@@ -205,7 +205,7 @@ fn inject_js(a: &serde_json::Value) -> String {
     format!(
         "(function(a){{try{{if(location.origin!=='{SITE_ORIGIN}')return;\
 var c=null;try{{c=JSON.parse(localStorage.getItem('ysw.team')||'null')}}catch(e){{}}\
-if(c&&c.ms)return;if(localStorage.getItem('ysw.desklast')===a.tok)return;\
+if(c&&c.pid===a.pid&&c.tok===a.tok)return;if(sessionStorage.getItem('ysw.deskinj')===a.tok)return;sessionStorage.setItem('ysw.deskinj',a.tok);\
 localStorage.setItem('ysw.desklast',a.tok);if(c)localStorage.setItem('ysw.team.prev',JSON.stringify(c));\
 localStorage.setItem('ysw.team',JSON.stringify({{pid:a.pid,tok:a.tok,name:a.name,email:a.email,ms:true,prov:a.prov}}));\
 location.reload()}}catch(e){{}}}})({a})"

@@ -67,8 +67,10 @@ function setMe(v: Id | null): void {
 }
 /* Scenario Writer の窓でログインしたとき：共有のログインを受け取る */
 async function adopt(): Promise<boolean> {
-  if (me()) return false;
   const s = await invoke<string | null>('acct_get').catch(() => null);
+  const m = me();
+  /* 前の版でログインした（共有のファイルがない・違う）ときは、Portal のログインを共有のファイルに書く */
+  if (m) { let o: Id | null = null; try { o = s ? JSON.parse(s) : null; } catch { o = null; } if (!o || o.pid !== m.pid || o.tok !== m.tok) invoke('acct_set', { v: JSON.stringify(m) }).catch(() => {}); return false; }
   if (!s) return false;
   try { localStorage.setItem(AKEY, s); } catch { return false; }
   return !!me();
