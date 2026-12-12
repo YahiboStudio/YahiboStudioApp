@@ -31,6 +31,7 @@ import { fillAdj } from '../colorUI';
 import { ANIM_DEF, TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { dv, hostById } from '../deco';
 import { libPanel } from '../library';
+import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
 import { SHAPES, isShape, shapeGallery, sv } from '../shapes';
 import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
@@ -315,9 +316,8 @@ PROPS={bgO:{min:0,max:100,step:1,unit:'%',def:60,dec:0},bgP:{min:0,max:200,step:
   spW:{min:4,max:3840,step:2,unit:'px',def:420,dec:0},spH:{min:4,max:2160,step:2,unit:'px',def:420,dec:0},spR:{min:0,max:500,step:1,unit:'px',def:0,dec:0},spSW:{min:0,max:540,step:0.5,unit:'px',def:0,dec:1},spSz:{min:4,max:3840,step:2,unit:'px',def:420,dec:0},mb:{min:0,max:360,step:1,unit:'°',def:180,dec:0},bdAng:{min:0,max:360,step:1,unit:'°',def:90,dec:0},spStAng:{min:0,max:360,step:1,unit:'°',def:90,dec:0},bw1:{min:0,max:40,step:0.5,unit:'px',def:0,dec:1},bw2:{min:0,max:40,step:0.5,unit:'px',def:0,dec:1},rbA:{min:0,max:100,step:1,unit:'%',def:0,dec:0},rbX:{min:-50,max:50,step:0.5,unit:'%',def:0,dec:1},rbY:{min:-50,max:50,step:0.5,unit:'%',def:0,dec:1},lbR:{min:0,max:100,step:0.5,unit:'px',def:0,dec:1},rsW:{min:1,max:400,step:1,unit:'%',def:100,dec:0},rsH:{min:1,max:400,step:1,unit:'%',def:100,dec:0},lpX:{min:-200,max:200,step:0.5,unit:'%',def:0,dec:1},lpY:{min:-200,max:200,step:0.5,unit:'%',def:0,dec:1},lpN:{min:1,max:5,step:1,unit:'',def:2,dec:0},ckT:{min:0,max:100,step:1,unit:'%',def:30,dec:0},ckB:{min:0,max:100,step:1,unit:'%',def:10,dec:0},ckSp:{min:0,max:100,step:1,unit:'%',def:50,dec:0},glS:{min:0,max:300,step:1,unit:'%',def:60,dec:0},glR:{min:1,max:200,step:1,unit:'px',def:20,dec:0},flA:{min:0,max:100,step:1,unit:'%',def:60,dec:0},dcA:{min:-180,max:180,step:1,unit:'°',def:30,dec:0},dcP:{min:-1500,max:1500,step:1,unit:'px',def:0,dec:0},dcF:{min:0,max:500,step:1,unit:'px',def:0,dec:0},srA:{min:0,max:300,step:1,unit:'%',def:80,dec:0},sgA:{min:0,max:100,step:1,unit:'',def:20,dec:0},fcA:{min:2,max:100,step:1,unit:'px',def:24,dec:0},moS:{min:0,max:100,step:1,unit:'%',def:100,dec:0},icO:{min:0,max:100,step:1,unit:'%',def:100,dec:0},fdI:{min:0,max:30,step:0.1,unit:'s',def:1,dec:1},fdO:{min:0,max:30,step:0.1,unit:'s',def:1,dec:1},grX:{min:-100,max:100,step:0.5,unit:'%',def:0,dec:1},grY:{min:-100,max:100,step:0.5,unit:'%',def:0,dec:1},grS:{min:5,max:400,step:1,unit:'%',def:100,dec:0},grAo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},grBo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},spN:{min:3,max:64,step:1,unit:'',def:5,dec:0},spIn:{min:5,max:95,step:1,unit:'%',def:45,dec:0}};
 R.edit=function(){
   var left;
-  var asw='<div class="seg asw" role="tablist" aria-label="素材の場所">'+[['proj','プロジェクト'],['lib','素材ブラウザ']].map(function(x){var on=(S.asrc||'proj')===x[0];return '<button role="tab" class="b s'+(on?' on':'')+'" aria-selected="'+on+'"'+A('asrc',x[0])+'>'+x[1]+'</button>';}).join('')+'</div>';
-  if(S.etab!=='text'&&S.etab!=='trans'&&S.etab!=='shape'&&S.asrc==='lib')left=asw+libPanel(ic);
-  else if(S.etab!=='text'&&S.etab!=='trans'&&S.etab!=='shape'){var L=P.media.filter(function(m){return (m.k==='映像'||m.k==='音声'||m.k==='画像'||m.k==='テイク')&&inBin(m,S.ebin||'all')&&(!S.eq||m.n.indexOf(S.eq)>=0);}),av=S.aview||'grid';
+  if(S.etab!=='text'&&S.etab!=='trans'&&S.etab!=='shape')left=assetBody();
+  else if(false){var L=P.media.filter(function(m){return (m.k==='映像'||m.k==='音声'||m.k==='画像'||m.k==='テイク')&&inBin(m,S.ebin||'all')&&(!S.eq||m.n.indexOf(S.eq)>=0);}),av=S.aview||'grid';
     left=asw+'<div class="row" style="padding:12px 16px 8px;gap:6px"><input class="inp grow" type="search" placeholder="素材を検索" aria-label="素材を検索" data-in="eq" value="'+h(S.eq||'')+'" style="height:28px">'+btn('＋ 読み込み','imp')+'</div>'+
 
       '<div class="scroll"><div class="'+(av==='list'?'asl':av==='large'?'asg lg':'asg')+'">'+L.map(function(m){return assetItem(m,av);}).join('')+'</div></div>'+
@@ -330,7 +330,7 @@ R.edit=function(){
     /* テロップのテンプレート：分類ごとに開閉できる。マイテンプレートは右クリックの「テンプレートを作成」で増える（myTemplates.ts） */
     left='<div class="scroll">'+cat('std','標準テキストスタイル',styleGallery())+cat('mine','マイテンプレート',myGallery())+'</div>';}
   var ins=inspector();
-  return '<div class="pn l" style="width:'+pw('editL')+'px">'+splitter('editL','l')+''+ph('素材')+tabs([['assets','アセット'],['text','テロップ'],['shape','図形'],['trans','トランジション']],S.etab==='text'||S.etab==='trans'||S.etab==='shape'?S.etab:'assets','etab','素材の種類')+left+'</div>'+
+  return '<div class="pn l" style="width:'+pw('editL')+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'?S.etab:'assets')+left+'</div>'+
   '<div class="pc" style="background:var(--bg0)">'+
     '<div '+pvh('editP',280)+';flex:none;display:flex;flex-direction:column;background:var(--bg1)">'+ph('プレビュー','<span class="x">全長 '+mmss(progDur())+'</span>')+'<div class="mon" style="flex:1;min-height:0"><canvas data-prog '+canvasAttrs()+' '+pvh('editP',203)+';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>'+vsplitter('editP')+'</div>'+
       '<div class="tp" style="height:34px;border-bottom:0;padding:0 12px"><span class="tc" data-time="edit">'+tc(S.t.edit)+'</span><span class="mid">'+ibtn('inPt','イン点を設定（I キー）','pin')+ibtn('outPt','アウト点を設定（O キー）','pout')+'<span class="vsep"></span>'+ibtn('prevCut','前の編集点へ（↑）','prev')+ibtn('back','1フレーム戻る（←）','fb')+playBtn(E.playing)+ibtn('fwd','1フレーム進む（→）','ff')+ibtn('nextCut','次の編集点へ（↓）','next')+'<span class="vsep"></span>'+ibtn('split','再生ヘッドで分割（S キー）','split')+'</span><span class="end row" style="justify-content:flex-end;gap:6px"><button class="b s" style="height:24px;padding:0 8px;border:0;background:none;color:var(--mu)" title="プレビューの画質"'+A('psOpen')+'>'+pqLabel()+'</button>'+ibtn('full','全画面','todo')+'</span></div></div>'+
@@ -357,8 +357,8 @@ function assetItem(m,av){var r=D.rights[m.r]||['—',''],can=(m.url&&!m.loading)
   return '<div style="position:relative"'+(can?' data-am="'+m.id+'"':'')+'><div class="tb" style="cursor:'+(can?'grab':'default')+';background:'+bg+'">'+wv+'<span>'+m.k+'</span><span>'+(m.k==='画像'?'':mmss(m.d))+'</span></div>'+add+
     '<div style="margin-top:4px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+nm+'</div><div class="'+(m.r==='wn'?'t-wn':'t-ok')+'">'+r[0]+'</div></div>';}
 /* アセットタブの表示とビンを覚えておく（この PC の、このブラウザだけ） */
-export function saveAview(){try{localStorage.setItem('matsuko.assets',JSON.stringify({v:S.aview||'grid',b:S.ebin||'all'}));}catch(e){}}
-export function loadAview(){try{var o=JSON.parse(localStorage.getItem('matsuko.assets')||'{}');if(['list','grid','large'].indexOf(o.v)>=0)S.aview=o.v;if(typeof o.b==='string')S.ebin=o.b;}catch(e){}}
+export function saveAview(){saveAp();}
+export function loadAview(){loadAp();}
 
 /* 右パネルの見出し：文字起こしのテロップがあれば「インスペクタ／文字起こし」を切り替えられる */
 function asrTab(){return S.insTab==='asr';}

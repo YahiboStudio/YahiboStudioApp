@@ -1056,3 +1056,60 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
   .fd-hd{display:none}.fd-rb{grid-template-columns:minmax(0,1fr) auto;height:auto;min-height:48px;padding:6px 6px 6px 12px}
   .fd-rb>span:nth-child(2),.fd-rb>span:nth-child(3){display:none}
 }
+/* ---- 編集のページの素材パネル（assetPanel.ts） ---- */
+.aptabs{flex:none;display:flex;border-bottom:1px solid var(--dv);padding:0 4px;background:var(--bg1)}
+.aptabs button{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 6px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mu);font-size:11px;white-space:nowrap}
+.aptabs button:hover{color:var(--tx)}
+.aptabs button[aria-selected="true"]{color:var(--ac);border-bottom-color:var(--ac);font-weight:700}
+.aphd{flex:none;display:flex;flex-direction:column;gap:7px;padding:8px 10px}
+.apsrc{display:flex;background:var(--bg3);border-radius:6px;padding:2px}
+.apsrc button{flex:1;min-width:0;height:24px;border:0;border-radius:5px;background:none;color:var(--tx2);font-size:12px}
+.apsrc button[aria-selected="true"]{background:var(--bg0);color:var(--tx);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.apsr{display:flex;gap:5px}
+.apq{flex:1;min-width:0;height:28px;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--ln);border-radius:5px;background:var(--bg0);color:var(--mu)}
+.apq:focus-within{border-color:var(--ac)}
+.apq input{flex:1;min-width:0;border:0;background:none;color:var(--tx);font:inherit;outline:none}
+.apib{width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid var(--ln);border-radius:5px;background:var(--bg0);color:var(--tx2)}
+.apib.on{border-color:var(--ac);color:var(--ac)}
+.apib.pri{border:0;background:var(--ac);color:#fff}
+.apib.pri:hover{background:var(--ach)}
+.apchips{display:flex;flex-wrap:wrap;gap:4px}
+.apchip{height:22px;padding:0 9px;border:0;border-radius:11px;background:var(--bg3);color:var(--tx2);font-size:11px;white-space:nowrap}
+.apchip span{margin-left:4px;opacity:.7}
+.apchip.on{background:var(--ac);color:#fff}
+.apchip.add{background:none;border:1px dashed var(--ln);color:var(--mu)}
+.apbody{padding:0 10px 10px}
+.apgh{width:100%;display:flex;align-items:center;gap:5px;padding:8px 0 6px;border:0;background:none;color:var(--tx2);font-weight:700;font-size:12px}
+.apgh .mu{font-weight:400}
+.apgrid{display:grid;gap:8px}
+.apc{position:relative;min-width:0;padding:3px;border-radius:6px;cursor:default}
+.apc[data-am]{cursor:grab}
+.apc:hover{background:var(--bg2)}
+.apc.on{background:color-mix(in srgb,var(--ac) 14%,transparent);outline:2px solid var(--ac);outline-offset:-1px}
+.apth{position:relative;display:block;aspect-ratio:16/9;border-radius:4px;overflow:hidden}
+.apth .tbw{position:absolute;inset:4px 0;pointer-events:none;display:flex}
+.apth .tbw>*{width:100%;height:100%}
+.apb{position:absolute;z-index:2;padding:0 4px;border-radius:3px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;line-height:15px}
+.apb.tl{left:4px;top:4px}.apb.br{right:4px;bottom:4px}
+.apu{position:absolute;z-index:2;right:4px;top:4px;width:15px;height:15px;border-radius:50%;background:#2d9d78;color:#fff;display:grid;place-items:center}
+.apadd{position:absolute;z-index:3;right:4px;top:4px;width:22px;height:22px;padding:0;display:none;place-items:center;border:0;border-radius:4px;background:var(--ac);color:#fff}
+.apc:hover .apadd{display:grid}.apc:hover .apu{display:none}
+.apsv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none}
+.apsl{position:absolute;z-index:2;top:0;bottom:0;width:1px;background:#fff;pointer-events:none}
+.apn{display:flex;align-items:center;gap:4px;padding:4px 1px 0;min-width:0;font-size:12px}
+.apn span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apdot{width:6px;height:6px;flex:none;border-radius:50%;background:#2d9d78}
+.apdot.wn{background:#e68619}.apdot.fr{background:#378ef0}
+.aplst{display:flex;flex-direction:column}
+.apr{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:4px;min-width:0}
+.apr[data-am]{cursor:grab}
+.apr:hover{background:var(--bg2)}
+.apr.on{background:color-mix(in srgb,var(--ac) 14%,transparent);box-shadow:inset 2px 0 0 var(--ac)}
+.apr .apth{width:52px;flex:none}
+.aprn{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.aprn b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aprn>span{display:flex;align-items:center;gap:4px;font-size:11px}
+.apcd{width:36px;flex:none;font-size:11px}.apdu{width:34px;flex:none;text-align:right;font-size:11px}
+.apemp{display:flex;flex-direction:column;gap:10px;align-items:center;padding:36px 10px;text-align:center;color:var(--mu)}
+.apft{flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-top:1px solid var(--dv)}
+.apsz{width:70px}

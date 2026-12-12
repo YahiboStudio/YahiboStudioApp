@@ -54,7 +54,7 @@ function clamp(k, w) {
 function save() { try { localStorage.setItem('matsuko.panels', JSON.stringify(PW)); } catch (e) {} }
 
 export function init() {
-  PW_DEF = { editL: 250, editR: 320, fxL: 260, fxR: 320, editP: 0, fxP: 0, fxS: 0, audL: 280, audR: 300, audC: 0 };
+  PW_DEF = { editL: 300, editR: 320, fxL: 260, fxR: 320, editP: 0, fxP: 0, fxS: 0, audL: 280, audR: 300, audC: 0 };
   PW = {};
   try {
     var o = JSON.parse(localStorage.getItem('matsuko.panels') || '{}');

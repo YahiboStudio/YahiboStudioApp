@@ -50,7 +50,8 @@ import { init as iTouch } from './touch';
 import { init as iMix } from './mixer';
 import { init as iPdev } from './prefsDev';
 import { init as iOd } from './onedrive';
-import { init as iFd } from './fileDialog';
+import { init as iFd } from './fileDialog'
+import { init as iAp } from './assetPanel';
 import { initMediaLink } from './mediaLink';
 
 iI18n(); // 言語（最初に。画面に出る文字を訳す）
@@ -103,6 +104,6 @@ iMix();
 iPdev();
 /* OneDrive（ブラウザ版）：使えるとわかったとき・ログインしたときに、環境設定（開いていれば）とメニューを描き直す */
 iOd(function(){var d=document.getElementById('dlg');if(d&&!d.hidden&&d.querySelector('.prefs'))renderPrefs();draw();});
-iFd(); // 保存・開くの画面
+iFd();iAp(); // 保存・開くの画面
 i26();
 initMediaLink(); // Media Browser でダウンロードした素材を取り込む（デスクトップ版）

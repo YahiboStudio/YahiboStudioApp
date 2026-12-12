@@ -200,6 +200,8 @@ export interface Host {
     fsPlaces(): Promise<{ id: string; name: string; path: string }[]>;
     /** 新しいフォルダー（name がなければ dir そのものを作る）。作ったフォルダーのパス */
     fsMkdir(dir: string, name?: string | null): Promise<string>;
+    /** ファイルを OS のフォルダーの中で見せる */
+    reveal(path: string): Promise<void>;
     devices(): Promise<{ host: string; outputs: { name: string; default: boolean }[]; inputs: { name: string; default: boolean }[] }>;
     encoders(): Promise<string[]>;
     pickFolder(title: string): Promise<string | null>;
@@ -395,6 +397,7 @@ const host: Host = {
     fsList: (dir) => invoke('fs_list', { dir: dir || null }),
     fsPlaces: () => invoke('fs_places'),
     fsMkdir: (dir, name) => invoke('fs_mkdir', { dir, name: name || null }),
+    reveal: (path) => invoke('mb_open_path', { path, reveal: true }),
     testTone: () => invoke('audio_test_tone'),
     pluginDirs: () => invoke('plugin_default_dirs'),
     pluginScan: (dirs) => invoke('plugin_scan', { dirs }),

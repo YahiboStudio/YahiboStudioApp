@@ -56,8 +56,9 @@ export function libPanel(ic) {
   var tab = S.libTab || (HOST ? 'dl' : 'cloud');
   if (!HOST && (tab === 'dl' || tab === 'team')) tab = 'cloud';
   libLoad(false);
-  var seg = '<div class="seg lbseg" role="tablist" aria-label="素材ブラウザ">' + (HOST ? [['dl', 'ダウンロード'], ['cloud', 'クラウド'], ['team', 'チーム'], ['sites', 'サイト']] : [['cloud', 'クラウド'], ['sites', '素材サイト']]).map(function (t) {
-    return '<button role="tab" class="b s' + (tab === t[0] ? ' on' : '') + '" aria-selected="' + (tab === t[0]) + '" data-a="libTab" data-v="' + t[0] + '">' + t[1] + '</button>';
+  /* ダウンロードは場所の切り替え（assetPanel.ts）で選ぶ。クラウドの中は、クラウド・チーム・素材サイトのチップ */
+  var seg = tab === 'dl' ? '' : '<div class="apchips" role="tablist" aria-label="クラウド">' + (HOST ? [['cloud', 'クラウド'], ['team', 'チーム'], ['sites', '素材サイト']] : [['cloud', 'クラウド'], ['sites', '素材サイト']]).map(function (t) {
+    return '<button role="tab" class="apchip' + (tab === t[0] ? ' on' : '') + '" aria-selected="' + (tab === t[0]) + '" data-a="libTab" data-v="' + t[0] + '">' + t[1] + '</button>';
   }).join('') + '</div>';
   var head = '<div class="lbh">' + seg + '<div class="row" style="gap:6px"><input class="inp grow" type="search" placeholder="素材を検索" aria-label="素材を検索" data-in="libq" value="' + h(S.libq || '') + '" style="height:28px">' +
     '<button class="b s ico" aria-label="読み込み直す" title="読み込み直す" data-a="libReload">' + ic('reload', 14) + '</button></div></div>';
