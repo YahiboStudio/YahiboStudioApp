@@ -91,7 +91,7 @@ function projBody() {
   var all = pool(), cur = S.ebin || 'all';
   if (cur !== 'all' && cur.indexOf('b:') !== 0 && KINDS.indexOf(cur) < 0) cur = 'all';
   if (cur.indexOf('b:') === 0 && !binById(cur.slice(2))) cur = 'all';
-  var L = all.filter(function (m) { return inBin(m, cur) && smartOk(m) && query(m); }), av = S.aview === 'list' ? 'list' : 'grid', cols = 4 - (S.asz || 2);
+  var L = all.filter(function (m) { return inBin(m, cur) && smartOk(m) && query(m); }), av = S.aview === 'list' || S.aview === 'large' ? S.aview : 'grid', cols = av === 'large' ? 1 : 2;
   var fon = (S.eflt || 'all') !== 'all';
   var head = '<div class="aphd">' + srcSwitch() + '<div class="apsr"><span class="apq">' + SV('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>').replace('width="16" height="16"', 'width="13" height="13"') +
     '<input type="search" placeholder="素材を検索" aria-label="素材を検索" data-in="eq" value="' + h(S.eq || '') + '"></span>' +
@@ -112,8 +112,7 @@ function projBody() {
     }).join('');
   }
   var foot = '<div class="apft"><span class="mu">' + L.length + ' 素材</span><span class="grow"></span>' +
-    (av === 'grid' ? '<input type="range" min="1" max="3" step="1" value="' + (S.asz || 2) + '" data-in="asz" aria-label="サムネイルの大きさ" title="サムネイルの大きさ" class="apsz">' : '') +
-    '<span class="seg">' + [['list', 'リスト', 'list'], ['grid', 'サムネイル', 'grid']].map(function (x) {
+    '<span class="seg">' + [['list', 'リスト', 'list'], ['grid', 'グリッド', 'grid'], ['large', '大きいグリッド', 'gridL']].map(function (x) {
       return '<button class="b s ico' + (av === x[0] ? ' on' : '') + '" aria-label="' + x[1] + '" title="' + x[1] + '" aria-pressed="' + (av === x[0]) + '"' + A('aview', x[0]) + '>' + ic(x[2], 14) + '</button>';
     }).join('') + '</span></div>';
   return head + '<div class="scroll apbody">' + body + '</div>' + foot;
@@ -126,14 +125,13 @@ export function assetBody() {
 }
 
 /* ---- 覚えておく（このブラウザ） ---- */
-export function saveAp() { try { localStorage.setItem('matsuko.assets', JSON.stringify({ v: S.aview || 'grid', b: S.ebin || 'all', f: S.eflt || 'all', z: S.asz || 2 })); } catch (e) { } }
+export function saveAp() { try { localStorage.setItem('matsuko.assets', JSON.stringify({ v: S.aview || 'grid', b: S.ebin || 'all', f: S.eflt || 'all' })); } catch (e) { } }
 export function loadAp() {
   try {
     var o = JSON.parse(localStorage.getItem('matsuko.assets') || '{}');
-    if (o.v === 'large') { S.aview = 'grid'; S.asz = 3; } else if (o.v === 'list' || o.v === 'grid') S.aview = o.v;
+    if (o.v === 'list' || o.v === 'grid' || o.v === 'large') S.aview = o.v;
     if (typeof o.b === 'string') { if (o.b === 'used' || o.b === 'unused' || o.b === 'wn') S.eflt = o.b; else S.ebin = o.b; }
     if (typeof o.f === 'string') S.eflt = o.f;
-    if (o.z >= 1 && o.z <= 3) S.asz = o.z;
   } catch (e) { }
 }
 
@@ -211,8 +209,6 @@ export function init() {
     apMoveNew: function (v) { var m = M(v); if (!m) return; ACT.apBinAdd(); var b = bins()[bins().length - 1]; m.bin = b.id; saveP(); draw(); },
     apReveal: function (v) { var m = M(v); if (m && m.path && HOST && HOST.sys && HOST.sys.reveal) HOST.sys.reveal(m.path).catch(function (e) { toast(String(e)); }); else toast('フォルダーを開けません'); }
   });
-  /* サムネイルの大きさ */
-  document.addEventListener('input', function (e) { var k = e.target.dataset && e.target.dataset.in; if (k === 'asz') { S.asz = +e.target.value || 2; saveAp(); draw(); } });
   /* マウスを乗せると、映像の中身を見られる（横の位置 = 時刻） */
   var HV = null;
   function off() { if (HV) { HV.v.remove(); HV.ln.remove(); HV = null; } }
