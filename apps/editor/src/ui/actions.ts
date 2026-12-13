@@ -21,7 +21,7 @@ import { webCreate, webDelete, webNewDlg, webOpen, webOpenDlg } from './webProje
 import { setPhonePane, phMenuWas } from './phone';
 import { C, M, P, T, cEnd, cLen, emptyProject, isUsed, progDur, sampleProject } from './project';
 import { S } from './state';
-import { h, mmss, tc } from './util';
+import { btn, h, mmss, tc } from './util';
 import { IDB, changed, mark, redo, saveP, undo } from './store';
 import { openPicker } from './importWeb';
 import { HOST, JOBS, createProject, ensureProject, newProjectDlg, openProject, packProject, projName, relink, saveNow, unpackProject, closeSave, closeNoSave, PKG_ACT } from './desktop';
@@ -102,7 +102,14 @@ ACT={
   clipClr:function(v){var n=+v,L=S.sel.map(C).filter(Boolean);if(!L.length)return;mark();L.forEach(function(c){if(n<0)delete c.clr;else c.clr=n;});changed();},
   thUp:function(){trackH(12);},thDn:function(){trackH(-12);},
   zin:function(){if(S.page==='fx'&&fxTlMode()==='kf')return fxZoom(1.5);zoomTo((S.pps||10)*1.5);},zout:function(){if(S.page==='fx'&&fxTlMode()==='kf')return fxZoom(1/1.5);zoomTo((S.pps||10)/1.5);},zfit:function(){if(S.page==='fx'&&fxTlMode()==='kf'){S.fxv={z:1,o:0};return draw();}fitZoom();drawTL();},
-  addTrk:function(){var b=document.querySelector('[data-a="addTrk"]'),r=b?b.getBoundingClientRect():{left:300,bottom:300};openCx(r.left,r.bottom,[['映像トラックを追加','addV'],['音声トラックを追加','addA']]);},
+  addTrk:function(){var d=document.getElementById('dlg');
+    d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">トラックを追加</h2>'+
+      '<div class="fg" style="margin:8px 0"><span>種類</span><select class="inp" id="atK" aria-label="トラックの種類"><option value="v">映像トラック</option><option value="a">音声トラック</option></select></div>'+
+      '<div class="fg" style="margin:8px 0 14px"><span>数</span><input class="inp" id="atN" type="number" min="1" max="20" step="1" value="1" aria-label="追加するトラックの数"></div>'+
+      '<div class="row" style="gap:8px;justify-content:flex-end">'+btn('キャンセル','dlgNo','','sec')+btn('追加','addTrkGo','','pri')+'</div></div>';
+    d.hidden=false;var n=document.getElementById('atN');if(n){n.focus();n.select();}},
+  addTrkGo:function(){var k=(document.getElementById('atK')||{}).value||'v',n=Math.max(1,Math.min(20,Math.round(+((document.getElementById('atN')||{}).value)||1)));
+    document.getElementById('dlg').hidden=true;mark();var ids=[];for(var i=0;i<n;i++)ids.push(addTrack(k).id);changed();toast(n===1?ids[0]+' を追加しました':(k==='v'?'映像':'音声')+'トラックを '+n+' 本追加しました');},
   addV:function(){mark();var t=addTrack('v');changed();toast(t.id+' を追加しました');},addA:function(){mark();var t=addTrack('a');changed();toast(t.id+' を追加しました');},
   delTrk:function(){if(S.cxTrack)delTrack(S.cxTrack);},
   gapClose:function(){var g=S.cxGap;if(!g)return;mark();closeRange(g.tr,g.a,g.b);changed();toast('すき間を詰めました');},

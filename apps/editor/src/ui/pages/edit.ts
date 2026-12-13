@@ -255,8 +255,8 @@ export function tlPanel(compact){var tools=[['select','選択',keyOf('tSel')],['
   return '<div style="flex:1;min-height:0;display:flex"><div style="width:'+(compact?'36px':'44px')+';flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:'+(compact?'4px':'6px')+';background:var(--bg1);border-right:1px solid var(--ln)">'+
       tools.map(function(t){var on=S.tool===t[0];return '<button aria-label="'+t[1]+'" title="'+t[1]+(t[2]?'（'+t[2]+' キー）':'')+'" aria-pressed="'+on+'"'+A('tool',t[0])+' style="width:'+(compact?'30px;height:28px;':'38px;height:44px;')+'padding:0;border:0;border-radius:4px;background:'+(on?'var(--bg4)':'transparent')+';color:'+(on?'var(--ac)':'var(--tx2)')+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">'+ic(t[0],16)+(compact?'':'<span style="font-size:10px;color:var(--tx2)">'+t[1]+'</span>')+'</button>';}).join('')+'</div>'+
       '<div style="flex:1;min-width:0;display:flex;flex-direction:column"><div class="row tlbar">'+
-        '<button class="b s'+(S.snap?' on':'')+'" aria-pressed="'+S.snap+'"'+A('snapT')+' title="スナップ（N キー）">スナップ</button>'+
-        btn('＋ トラック','addTrk','','s','トラックを追加')+
+        '<button class="ib tlib'+(S.snap?' on':'')+'" aria-pressed="'+S.snap+'"'+A('snapT')+' title="スナップ（N キー）" aria-label="スナップ">'+ic('magnet',16)+'</button>'+
+        '<button class="ib tlib" aria-label="トラックを追加" title="トラックを追加"'+A('addTrk')+'>'+ic('addTrk',16)+'</button>'+
         (rngOn?'<span class="t-ac" style="margin-left:6px">書き出し範囲 '+tc(P.pin||0)+' – '+tc(P.pout!=null?P.pout:progDur())+'</span>'+btn('範囲を消去','pclear','','s'):'')+
         '</div><div class="tl tl2" data-tlwrap>'+tlInner()+'</div>'+
       (compact?'':tlFoot())+'</div></div>';}
