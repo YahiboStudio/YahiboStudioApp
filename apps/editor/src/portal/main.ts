@@ -205,7 +205,7 @@ function saveSec(): string {
   const row = (name: string, path: string) => '<div class="arow"><b>' + h(name) + '</b><span class="grow mu" title="' + h(path) + '">' + h(path) + '</span>' +
     (path === cur ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="' + h(path) + '">使う</button>') + '</div>';
   const rows = L.map((f) => row(SVC[f.service] || f.name, f.path)).join('') + (cur && !L.some((f) => f.path === cur) ? row(cur.split(/[\\/]/).filter(Boolean).pop() || cur, cur) : '');
-  return head + '<div class="acard">' + (rows || '<div class="mu">同期フォルダーが見つかりません</div>') +
+  return head + '<div class="acard">' + (rows || '<div class="arow"><span class="grow mu">同期フォルダーが見つかりません</span><button class="b pri" data-a="link">クラウドを接続</button></div>') +
     '<div class="arow"><span class="grow"></span>' + (cur ? '<button class="b" data-a="croot" data-v="">使わない</button>' : '') + '<button class="b" data-a="cpick">フォルダーを選ぶ…</button></div></div>';
 }
 function setRoot(folder: string): void {
@@ -225,7 +225,7 @@ function accountPage(): string {
     saveSec() + '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
     '<div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form>' +
     '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
-    '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || '') + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join('') : '<div class="mu">まだありません</div>') + '</div>' +
+    '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || '') + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join('') : '<div class="arow"><span class="grow mu">接続されていません</span><button class="b pri" data-a="link">クラウドを接続</button></div>') + '</div>' +
     '<div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
 }
 
@@ -477,7 +477,7 @@ function loadThumbs(): void {
     st.th = o; render();
   }).catch(() => {});
 }
-window.addEventListener('focus', () => loadThumbs());
+window.addEventListener('focus', () => { loadThumbs(); if (st.page === 'account' && me()) loadAcct(); });
 
 function loadRecent(): void {
   invoke<{ dir: string; name: string; mt?: number | null }[]>('project_recent').catch(() => []).then((ed) => {
