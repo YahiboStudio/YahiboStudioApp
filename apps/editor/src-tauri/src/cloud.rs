@@ -222,6 +222,24 @@ pub fn remember(app: &tauri::AppHandle, folder: &str) {
     }
 }
 
+/// 残してある保存先（そのままの値）。一度も選んでいなければ None。空は「使わない」
+#[tauri::command]
+pub fn cloud_root_get(app: tauri::AppHandle) -> Option<String> {
+    let v: Value = serde_json::from_slice(&std::fs::read(conf_file(&app)?).ok()?).ok()?;
+    Some(v.get("folder")?.as_str()?.to_string())
+}
+
+/// Portal のアカウントのページから保存先を決める（空で使わない）
+#[tauri::command]
+pub fn cloud_root_set(app: tauri::AppHandle, folder: String) -> Result<(), String> {
+    if !folder.is_empty() && !Path::new(&folder).is_dir() {
+        return Err("このフォルダーは使えません".into());
+    }
+    remember(&app, &folder);
+    crate::settings::set_cloud(&folder);
+    Ok(())
+}
+
 /// 残してある保存先（Portal から）。環境設定で選んでいなければ None
 fn remembered(app: &tauri::AppHandle) -> Option<PathBuf> {
     let v: Value = serde_json::from_slice(&std::fs::read(conf_file(app)?).ok()?).ok()?;

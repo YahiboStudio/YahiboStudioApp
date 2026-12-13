@@ -194,6 +194,7 @@ export interface Host {
     set(opts: { out_dev: string; buffer: number; hwdec: boolean; encoder: string; threads: number; cloud: string }): Promise<void>;
     /** この PC のクラウドの同期フォルダー（OneDrive・Google ドライブ・iCloud Drive・Dropbox） */
     cloudFolders(): Promise<{ service: string; name: string; path: string }[]>;
+    cloudRoot(): Promise<string | null>;
     /** フォルダーの中身（フォルダーと .matsuko）。dir がなければ、前に保存した場所か「書類」 */
     fsList(dir?: string | null): Promise<{ dir: string; parent: string | null; exists: boolean; items: { name: string; path: string; dir: boolean; size: number; mt: number | null; locked_by: unknown }[] }>;
     /** よく使う場所（ホーム・デスクトップ・書類・ダウンロード） */
@@ -396,6 +397,7 @@ const host: Host = {
     encoders: () => invoke('sys_encoders'),
     pickFolder: (title) => invoke('sys_pick_folder', { title }),
     cloudFolders: () => invoke('cloud_folders'),
+    cloudRoot: () => invoke('cloud_root_get'),
     /* 保存・開くの画面（ui/fileDialog.ts）：フォルダーの中身・よく使う場所・新しいフォルダー（fsbrowse.rs） */
     fsList: (dir) => invoke('fs_list', { dir: dir || null }),
     fsPlaces: () => invoke('fs_places'),

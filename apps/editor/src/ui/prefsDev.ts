@@ -50,10 +50,17 @@ export function pushHost() {
   if (!HOST || !HOST.sys) return;
   HOST.sys.set({ out_dev: PREF.outDev || '', buffer: PREF.buf | 0, hwdec: !!PREF.hwdec, encoder: PREF.enc || '', threads: PREF.thr | 0, cloud: PREF.cloud || '' }).catch(function () {});
 }
+/* クラウドの保存先は Portal でも変えられる（cloud.json）。そちらを先に読んでから Rust に渡す */
+function syncCloud() {
+  if (!HOST || !HOST.sys || !HOST.sys.cloudRoot) { pushHost(); return; }
+  HOST.sys.cloudRoot().then(function (v) { if (v != null && v !== (PREF.cloud || '')) { PREF.cloud = v; savePref(); D.clouds = null; } pushHost(); }, pushHost);
+}
+var cloudFocus = false;
 function applyAll() {
   REC_PREF.dev = PREF.inDev || ''; REC_PREF.ofs = (PREF.recOfs || 0) / 1000; setRecGain(PREF.recGain || 0);
   setGpuOff(!PREF.gl);
-  pushHost(); applySink();
+  syncCloud(); applySink();
+  if (HOST && !cloudFocus) { cloudFocus = true; window.addEventListener('focus', syncCloud); }
 }
 
 /* ---------------- 音の機器 ---------------- */

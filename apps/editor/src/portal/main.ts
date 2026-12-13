@@ -30,6 +30,9 @@ const st = {
   upd: { enabled: false, state: 'idle' as 'idle' | 'checking' | 'none' | 'found' | 'error' | 'installing', found: null as Avail | null, err: '', p: 0, ask: false },
   recent: [] as Recent[],
   cloud: null as CloudList | null,
+  /* プロジェクトの保存先（アカウントのページ）：見つかった同期フォルダーと、今の保存先 */
+  cfold: null as { service: string; name: string; path: string }[] | null,
+  croot: '',
   /* Google ドライブの Matsuko Editor のプロジェクト（API。docs/cloud-sync-plan.md の段階 3） */
   gdp: [] as { id: string; name: string; size: number; mt: number }[],
   esh: [] as EdShare[],
@@ -189,18 +192,37 @@ function account(): string {
   return '<button class="b" data-a="login">ログイン</button>';
 }
 
+/* プロジェクトの保存先（Matsuko Editor の環境設定の「クラウド」と同じ。cloud.json） */
+const SVC: Record<string, string> = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', icloud: 'iCloud Drive', dropbox: 'Dropbox' };
+function loadSave(): void {
+  Promise.all([invoke<{ service: string; name: string; path: string }[]>('cloud_folders').catch(() => []), invoke<string | null>('cloud_root_get').catch(() => null)])
+    .then(([L, r]) => { st.cfold = L || []; st.croot = r || ''; render(); });
+}
+function saveSec(): string {
+  const L = st.cfold, cur = st.croot;
+  const head = '<div class="sec"><h2>プロジェクトの保存先</h2><span class="cat">Matsuko Editor</span></div>';
+  if (!L) return head + '<div class="acard"><div class="mu">調べています…</div></div>';
+  const row = (name: string, path: string) => '<div class="arow"><b>' + h(name) + '</b><span class="grow mu" title="' + h(path) + '">' + h(path) + '</span>' +
+    (path === cur ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="' + h(path) + '">使う</button>') + '</div>';
+  const rows = L.map((f) => row(SVC[f.service] || f.name, f.path)).join('') + (cur && !L.some((f) => f.path === cur) ? row(cur.split(/[\\/]/).filter(Boolean).pop() || cur, cur) : '');
+  return head + '<div class="acard">' + (rows || '<div class="mu">同期フォルダーが見つかりません</div>') +
+    '<div class="arow"><span class="grow"></span>' + (cur ? '<button class="b" data-a="croot" data-v="">使わない</button>' : '') + '<button class="b" data-a="cpick">フォルダーを選ぶ…</button></div></div>';
+}
+function setRoot(folder: string): void {
+  invoke('cloud_root_set', { folder }).then(() => { st.croot = folder; note(folder ? '保存先を変えました' : '保存先を使わないようにしました'); loadCloud(); render(); }, (x) => note(String(x)));
+}
 function accountPage(): string {
   const id = me();
-  if (!id) return '<h1>アカウント</h1><div class="empty">ログインしていません</div>';
+  if (!id) return '<h1>アカウント</h1>' + saveSec() + '<div class="sec"><h2>Yahibo アカウント</h2></div><div class="acard"><div class="arow"><span class="grow mu">ログインしていません</span>' + (provs().length ? '<button class="b pri" data-a="login">ログイン</button>' : '') + '</div></div>';
   const a = st.acct;
-  if (!a) return '<h1>アカウント</h1><div class="empty">' + (st.msg ? h(st.msg) : '読み込み中…') + '</div>';
+  if (!a) return '<h1>アカウント</h1>' + saveSec() + '<div class="empty">' + (st.msg ? h(st.msg) : '読み込み中…') + '</div>';
   const has = (p: string) => a.idents.some((i) => i.prov === p);
   const ids = a.idents.map((i) => '<div class="arow"><b>' + h(provName(i.prov)) + '</b><span class="grow mu">' + h(i.email) + '</span>' +
     (a.idents.some((x) => x.prov !== i.prov) ? '<button class="b" data-a="unlink" data-v="' + h(i.prov) + '">解除</button>' : '') + '</div>').join('');
   const add = provs().filter((p) => !has(p));
   const cl = Object.keys(a.cloud || {}).filter((k) => CLOUD_NAME[k]);
   return '<h1>アカウント</h1>' + (st.msg ? '<p class="amsg" role="status">' + h(st.msg) + '</p>' : '') +
-    '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
+    saveSec() + '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
     '<div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form>' +
     '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
     '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || '') + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join('') : '<div class="mu">まだありません</div>') + '</div>' +
@@ -286,7 +308,7 @@ function cloud(max: number): string {
   if (!c) return '';
   const cat = c.dir ? (c.service ? SERVICE[c.service] || c.service : 'フォルダー') : '';
   const head = '<div class="sec"><h2>クラウド</h2>' + (cat ? '<span class="cat" title="' + h(c.dir || '') + '">' + h(cat) + '</span>' : '') + '</div>';
-  if (!c.dir) return head + '<div class="empty">保存先が選ばれていません</div>';
+  if (!c.dir) return head + '<div class="empty">保存先が選ばれていません<button class="b" data-go="account">保存先を選ぶ</button></div>';
   const xs = c.projects.filter((p) => hit(p.name));
   if (!xs.length) return head + '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
   return head + '<div class="files">' + xs.slice(0, max).map((p) => {
@@ -420,7 +442,7 @@ function render(): void {
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + 'Yahibo Studio Portal</div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc"><span>版 ' + h(st.ver) + '</span>' + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') + (me() ? nav('account', 'アカウント') : '') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') + nav('account', 'アカウント') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
@@ -476,7 +498,7 @@ document.addEventListener('click', (e) => {
   const f = t.closest('[data-only]') as HTMLElement | null;
   if (f) { st.only = (f.dataset.only || '') as typeof st.only; render(); return; }
   const g = t.closest('[data-go]') as HTMLElement | null;
-  if (g) { st.page = g.dataset.go as Page; st.um = false; st.msg = ''; render(); if (st.page === 'account') loadAcct(); return; }
+  if (g) { st.page = g.dataset.go as Page; st.um = false; st.msg = ''; render(); if (st.page === 'account') { loadSave(); if (me()) loadAcct(); } return; }
   const mb = t.closest('[data-more]') as HTMLElement | null;
   if (mb) { e.preventDefault(); more(mb); return; }
   const tp = t.closest('[data-tp]') as HTMLElement | null;
@@ -528,6 +550,8 @@ document.addEventListener('click', (e) => {
   if (a === 'site') { openSite(v); return; }
   if (a === 'signup') { const p = provs()[0]; if (p) desktopLogin(p); return; }
   if (a === 'link') { openSite('app/?acct=1'); return; }
+  if (a === 'croot') { setRoot(v); return; }
+  if (a === 'cpick') { invoke<string | null>('sys_pick_folder', { title: 'プロジェクトの保存先' }).then((p) => { if (p) setRoot(p); }); return; }
   if (a === 'unlink' || a === 'uncloud') {
     st.msg = '';
     const p = a === 'unlink' ? api<{ account: Account }>('account/unlink', { prov: v }) : api<{ account: Account }>('account', { cloud: { [v]: null } });

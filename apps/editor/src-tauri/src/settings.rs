@@ -61,6 +61,11 @@ pub fn settings_set(app: AppHandle, opts: Opts) {
     }
 }
 
+/// クラウドの保存先だけを変える（Portal から。cloud.rs の cloud_root_set）
+pub fn set_cloud(s: &str) {
+    OPTS.lock().unwrap().cloud = s.to_string();
+}
+
 /// 音を出す機器（設定の名前のものがなければ OS の既定）
 pub fn output_device(host: &cpal::Host) -> Option<cpal::Device> {
     let name = opts().out_dev;

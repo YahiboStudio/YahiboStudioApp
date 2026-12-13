@@ -216,6 +216,8 @@ pub fn run() {
             package::project_pack,
             package::project_unpack,
             cloud::cloud_folders,
+            cloud::cloud_root_get,
+            cloud::cloud_root_set,
             cloud::cloud_projects,
             fsbrowse::fs_list,
             fsbrowse::fs_places,
