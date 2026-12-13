@@ -174,7 +174,7 @@ export function watchPackageProgress(){if(!HOST||!HOST.project.onPackageProgress
 /** OS から開くように頼まれた .matsuko があれば開く（あれば true） */
 export function openPending(){return HOST.project.takePending().then(function(p){if(p){unpackProject(p);return true;}
   /* Yahibo Studio Portal の「最近のプロジェクト」から開くように頼まれたとき */
-  return HOST.project.takeGd().then(function(g){if(g){if(/^share:[A-Za-z0-9_-]{1,40}$/.test(g[1]||''))openShare(g[1].slice(6),'gd',g[0]);else openById('gd',g[0]);return true;}
+  return HOST.project.takeGd().then(function(g){if(g){if(/^share:[A-Za-z0-9_-]{1,40}$/.test(g[1]||''))openShare(g[1].slice(6),'gd',g[0]);else if(g[0].indexOf('od:')===0)openById('od',g[0].slice(3));else openById('gd',g[0]);return true;}
   return HOST.project.takePortal().then(function(dir){if(!dir)return false;if(HOST.project.current&&HOST.project.current.dir===dir)return true;openProject(function(){return HOST.project.openRecent(dir);});return true;});});}).catch(function(){return false;});}
 
 /* ---------- 閉じるとき：プロジェクトファイルに保存していない変更があれば聞く ----------

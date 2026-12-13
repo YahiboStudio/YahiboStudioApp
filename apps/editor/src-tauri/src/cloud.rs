@@ -232,8 +232,8 @@ pub fn cloud_root_get(app: tauri::AppHandle) -> Option<String> {
 /// Portal のアカウントのページから保存先を決める（空で使わない）
 #[tauri::command]
 pub fn cloud_root_set(app: tauri::AppHandle, folder: String) -> Result<(), String> {
-    // gd: は Google ドライブ（API。同期のアプリがなくても使える）
-    if !folder.is_empty() && folder != "gd:" && !Path::new(&folder).is_dir() {
+    // gd:・od: は Google ドライブ・OneDrive（API。同期のアプリがなくても使える）
+    if !folder.is_empty() && folder != "gd:" && folder != "od:" && !Path::new(&folder).is_dir() {
         return Err("このフォルダーは使えません".into());
     }
     remember(&app, &folder);

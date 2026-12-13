@@ -152,9 +152,24 @@ function deskUpload(name, path, ver, force) {
   }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
 }
 /** ファイルを写しに受ける。受けた場所を返す */
-function deskDownload(id, name) { return token().then(function (at) { return inv('gd_download', { at: at, id: id, name: name }); }); }
+function deskDownload(id, name) { return token().then(function (at) { return inv('cloud_download', { pv: 'gd', at: at, id: id, drive: null, name: name }); }); }
 
 /* ---------- チームで共有（docs/cloud-sync-plan.md の段階 4） ---------- */
+/** 必要な部分だけ読む（projectFile.ts の openRemote） */
+function remote(id) {
+  var u = '/files/' + encodeURIComponent(id);
+  return g(u + '?fields=size').then(jsonOrThrow).then(function (m) {
+    var size = +m.size || 0;
+    function get(a, b) {
+      return g(u + '?alt=media', { headers: { Range: 'bytes=' + a + '-' + (b - 1) } }).then(function (r) {
+        if (!r.ok) return jsonOrThrow(r);
+        if (r.status !== 206 && !(a === 0 && b >= size)) { try { r.body && r.body.cancel(); } catch (e) { } throw new Error('NORANGE'); }
+        return r;
+      });
+    }
+    return { size: size, range: function (a, b) { return get(a, b).then(function (r) { return r.arrayBuffer(); }); }, part: function (a, b) { return get(a, b).then(function (r) { return r.blob(); }); } };
+  });
+}
 /** ID で見る（共有されたファイル。選んでいない・共有されていなければ 404） */
 function meta(id) { return g('/files/' + encodeURIComponent(id) + '?fields=id,name,version,capabilities/canEdit').then(jsonOrThrow); }
 /** ID で保存する（共有されたファイル。ver と違えば CHANGED） */
@@ -202,7 +217,7 @@ export var GD = {
   user: user, ready: ready, login: login, clear: function () { gaClear(); dirId = null; lockIds = {}; },
   list: function () { return list(); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
   upload: upload, download: download, deskUpload: deskUpload, deskDownload: deskDownload,
-  meta: meta, uploadById: uploadById, deskUploadById: deskUploadById, share: share
+  meta: meta, remote: remote, uploadById: uploadById, deskUploadById: deskUploadById, share: share
 };
 
 /* ---------- 素材ブラウザ（library.ts）：Google Picker で素材を選ぶ ----------

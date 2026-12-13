@@ -20,7 +20,7 @@ import { ACT } from './actions';
 import { toast } from './menus';
 import { btn, h } from './util';
 import { bytes, progressHide, progressSet, progressShow } from './progressDlg';
-import { buildProjectFile, openProjectBlob } from './projectFile';
+import { buildProjectFile, openProjectBlob, openRemote } from './projectFile';
 import { webCurId, webDrop, webMark } from './webProjects';
 import { GD, gdInit, gdPick, gdPickId, gdText } from './gdrive';
 import { LIB } from './library';
@@ -62,7 +62,7 @@ function store(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); e
 function redir() { return location.origin + '/auth/'; }
 
 /** 使えるか（サイトの /editor/ で、ログインのアプリが決まっているとき） */
-export function odOn() { return !HOST && !!(OD.cfg && OD.cfg.clientId); }
+export function odOn() { return !!(OD.cfg && OD.cfg.clientId); }
 export function gdOn() { return !!(OD.cfg && OD.cfg.googleId); }
 /** ログインしている人（なければ null） */
 export function odUser() { var t = load(); return t && t.rt ? { name: t.name || '', email: t.email || '' } : null; }
@@ -75,10 +75,11 @@ function check() {
   OD.cfg = null;
   if (HOST) {
     fetch(SITE + 'api/ping', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !j.googleId) return;
-      OD.cfg = { clientId: '', googleId: j.googleId };
-      gdInit(j.googleId, !!j.gcode); GA.api = SITE + 'api/';
-      GD.login = deskLogin;
+      if (!j || (!j.googleId && !j.clientId)) return;
+      OD.cfg = { clientId: j.clientId || '', googleId: j.googleId || '' };
+      if (j.googleId) { gdInit(j.googleId, !!j.gcode); GA.api = SITE + 'api/'; }
+      GD.login = function () { return deskLogin('gd'); };
+      ODB.login = function () { return deskLogin('od'); };
       afterCfg();
     }).catch(function () { });
     return;
@@ -215,7 +216,25 @@ function odDelLockNow(name) {
 /** OneDrive の読み書き（Google ドライブは gdrive.ts の GD。どちらも同じ形） */
 var ODB = { id: 'od', name: 'OneDrive', on: odOn, user: odUser, ready: function () { return !!odUser(); }, login: odLoginRaw, clear: function () { store(null); },
   list: function () { return odListRaw(); }, readLock: odReadLock, putLock: odPutLock, delLock: odDelLock, delLockNow: odDelLockNow,
-  upload: function (name, blob, eTag, force, onp) { return odUpload(name, blob, eTag, force, onp); }, download: function (id, onp) { return odDownload(id, onp); } };
+  upload: function (name, blob, eTag, force, onp) { return odUpload(name, blob, eTag, force, onp); }, download: function (id, onp) { return odDownload(id, onp); },
+  deskUpload: function (name, path, eTag, force) { return odDeskUpload(itemPath(name) + ':', path, eTag, force); },
+  deskUploadById: function (id, path, eTag, force) { return odDeskUpload('/me/drive/items/' + encodeURIComponent(id), path, eTag, force); },
+  deskDownload: function (id, name, drive) { return token().then(function (at) { return odInv('cloud_download', { pv: 'od', at: at, id: id, drive: drive || null, name: name }); }); } };
+/* デスクトップ版：送るのは Rust（gdapi.rs の od_upload）。セッションはここで作る（版の確かめ・同じ名前の扱いはブラウザ版と同じ） */
+function odInv(c, a) {
+  return window.__TAURI_INTERNALS__.invoke(c, a).catch(function (e) {
+    var m = String(e && e.message || e);
+    if (m === 'LOGIN') { var t = load(); if (t) { t.exp = 0; store(t); } }
+    throw new Error(m);
+  });
+}
+function odDeskUpload(base, path, eTag, force) {
+  var cb = force ? 'replace' : eTag ? 'replace' : 'fail';
+  var hd = { 'content-type': 'application/json' }; if (eTag && !force) hd['If-Match'] = eTag;
+  return g(base + '/createUploadSession', { method: 'POST', headers: hd, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': cb } }) }).then(jsonOrThrow)
+    .catch(function (e) { if (e.status === 412) throw new Error('CHANGED'); if (e.status === 409) throw new Error('EXISTS'); throw e; })
+    .then(function (s) { return odInv('od_upload', { url: s.uploadUrl, path: path }); });
+}
 function writeLock(b, name, since) {
   var o = me(b); o.since = since || now(); o.beat = now();
   return b.putLock(name, o).then(function () { return o; }).catch(function () { return null; });
@@ -278,6 +297,41 @@ export function odDownload(id, onp, drive) {
     if (!r.body || !onp) return r.blob();
     var rd = r.body.getReader(), parts = [], got = 0;
     return (function step() { return rd.read().then(function (x) { if (x.done) return new Blob(parts); parts.push(x.value); got += x.value.length; onp(got, total); return step(); }); })();
+  });
+}
+
+/** 必要な部分だけ読む（projectFile.ts の openRemote）。ダウンロード用のアドレス（鍵が要らない）に範囲を付けて読む */
+function odRemote(id, drive) {
+  return g((drive ? '/drives/' + encodeURIComponent(drive) : '/me/drive') + '/items/' + encodeURIComponent(id)).then(jsonOrThrow).then(function (m) {
+    var url = m['@microsoft.graph.downloadUrl'], size = +m.size || 0;
+    if (!url) throw new Error('NORANGE');
+    function get(a, b) {
+      return fetch(url, { headers: { Range: 'bytes=' + a + '-' + (b - 1) } }).then(function (r) {
+        if (!r.ok) return jsonOrThrow(r);
+        if (r.status !== 206 && !(a === 0 && b >= size)) { try { r.body && r.body.cancel(); } catch (e) { } throw new Error('NORANGE'); }
+        return r;
+      });
+    }
+    return { size: size, range: function (a, b) { return get(a, b).then(function (r) { return r.arrayBuffer(); }); }, part: function (a, b) { return get(a, b).then(function (r) { return r.blob(); }); } };
+  });
+}
+/** ブラウザ版：クラウドのファイルを開く。部分だけ読めないとき（NORANGE・通信の制限）は、今までどおり丸ごと受ける */
+function webOpen(pv, id, drive, name, onp, quiet, after) {
+  var whole = function () {
+    var dl = pv === 'gd' ? GD.download(id, onp) : odDownload(id, onp, drive);
+    return dl.then(function (blob) {
+      progressHide();
+      return new Promise(function (ok) { openProjectBlob(new File([blob], name, { type: 'application/zip' }), function () { after(); ok(true); }, quiet); });
+    });
+  };
+  return (pv === 'gd' ? GD.remote(id) : odRemote(id, drive)).then(function (o) {
+    o.name = name; o.src = pv + ':' + id;
+    return openRemote(o, after);
+  }).catch(function (e) {
+    var m = String(e && e.message || e);
+    if (m === 'LOGIN' || e.status === 403 || e.status === 404) throw e;
+    if (m === 'NORANGE' || e instanceof TypeError) return whole();
+    throw e;
   });
 }
 
@@ -415,15 +469,11 @@ function openItem(i) {
     return;
   }
   progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
-  b.download(x.id, function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); }).then(function (blob) {
-    progressHide();
-    var f = new File([blob], x.name, { type: 'application/zip' });
-    openProjectBlob(f, function () {
-      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P }; webMark(b.id + ':' + x.id); thumbSoon();
-      if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
-      else take(x.name);
-      attachShare(); afterCfg();
-    });
+  webOpen(b.id, x.id, '', x.name, function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); }, false, function () {
+    S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P }; webMark(b.id + ':' + x.id); thumbSoon();
+    if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
+    else take(x.name);
+    attachShare(); afterCfg();
   }).catch(function (e) { progressHide(); if (isLoginErr(e)) relogin(b.id, function () { openItem(i); }); else toast('開けませんでした：' + (e && e.message || e)); });
 }
 
@@ -451,13 +501,13 @@ function deskPack(name) {
 }
 function deskCode(c) { var x = c.slice(0, 6).toUpperCase(); return x.slice(0, 3) + '-' + x.slice(3); }
 var DESK = null, deskOpen = function () { };
-function deskLogin() {
+function deskLogin(pv) {
   var c = handCode(), k = handKey(), end = Date.now() + 600000;
-  var url = SITE + 'app/?gdesk=' + c + '#k=' + k;
+  var url = SITE + 'app/?gdesk=' + c + (pv === 'od' ? '&p=od' : '') + '#k=' + k;
   DESK = c;
   deskOpen = function () { window.__TAURI_INTERNALS__.invoke('app_open_web', { url: url }).catch(function (e) { toast(String(e)); }); };
   deskOpen();
-  dlg('Google ドライブにログイン', '<p class="mu" role="status">ブラウザーでログインしています…</p>' +
+  dlg((pv === 'od' ? 'OneDrive' : 'Google ドライブ') + 'にログイン', '<p class="mu" role="status">ブラウザーでログインしています…</p>' +
     '<div class="odcode"><span class="mu">確認コード</span><b>' + h(deskCode(c)) + '</b></div><p class="t-er" id="odDeskErr" role="alert"></p>',
     btn('ブラウザーをもう一度開く', 'gdDeskOpen', '', 'sec') + btn('キャンセル', 'dlgNo', '', 'sec'), 420);
   return new Promise(function (ok, ng) {
@@ -470,8 +520,9 @@ function deskLogin() {
         if (x.st === 410) { close(); return stop(new Error(x.j.error || '時間が過ぎました')); }
         if (!x.ok || !x.j.d) { setTimeout(tick, 2000); return; }
         return unseal(k, x.j.d).then(function (v) {
-          if (!gaSet(v)) throw new Error('受け取れませんでした');
-          DESK = null; close(); ok(GD.user());
+          if (pv === 'od') { if (!v || typeof v.at !== 'string' || !v.rt) throw new Error('受け取れませんでした'); store({ at: v.at, rt: v.rt, exp: +v.exp || 0, name: v.name || '', email: v.email || '' }); }
+          else if (!gaSet(v)) throw new Error('受け取れませんでした');
+          DESK = null; close(); ok(B().user());
         }, function () { close(); stop(new Error('受け取れませんでした')); });
       }, function () { if (DESK === c) setTimeout(tick, 4000); });
     }
@@ -647,7 +698,7 @@ export function openShare(pj, pv, fid) {
 }
 function shOpen(pj, x) {
   var b = B(), pv = x.prov, mine = x.mine;
-  if (HOST && pv === 'od') { toast('OneDrive で共有されたプロジェクトは、ブラウザ版で開きます'); window.__TAURI_INTERNALS__.invoke('app_open_web', { url: SITE + 'editor/?share=' + pj + '&cloud=od&id=' + encodeURIComponent(x.fid) }).catch(function () { }); return; }
+  if (HOST && pv === 'od' && !mine) { toast('OneDrive で共有されたプロジェクトは、ブラウザ版で開きます'); window.__TAURI_INTERNALS__.invoke('app_open_web', { url: SITE + 'editor/?share=' + pj + '&cloud=od&id=' + encodeURIComponent(x.fid) }).catch(function () { }); return; }
   var sh = { pj: pj, pjName: x.pjName || '', pv: pv, fid: x.fid, drive: x.drive, ver: x.ver, mine: mine, editorName: x.editorName };
   progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
   /* 1. 読めるか（Google ドライブ：選んでいなければ 404）と、今の版 */
@@ -660,13 +711,9 @@ function shOpen(pj, x) {
     return shOp(sh, 'take').then(function (r) { if (r.busy) ro = { user: shName(r.share), host: '' }; }, function (e) { if (e.status === 403) ro = { user: '', host: '', viewer: true }; else throw e; });
   }).then(function () {
     var onp = function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); };
-    if (HOST && b.deskDownload) { GDP = onp; return b.deskDownload(x.fid, info.name).then(function (path) { GDP = null; progressHide(); return unpackProject(path); }); }
-    var dl = pv === 'gd' ? b.download(x.fid, onp) : odDownload(x.fid, onp, mine ? '' : x.drive);
-    return dl.then(function (blob) {
-      progressHide();
-      var old = RELOAD; RELOAD = '';
-      return new Promise(function (ok) { openProjectBlob(new File([blob], info.name, { type: 'application/zip' }), function () { if (old) webDrop(old); ok(true); }, !!old); });
-    });
+    if (HOST && b.deskDownload) { GDP = onp; return b.deskDownload(x.fid, info.name, mine ? '' : x.drive).then(function (path) { GDP = null; progressHide(); return unpackProject(path); }); }
+    var old = RELOAD; RELOAD = '';
+    return webOpen(pv, x.fid, mine ? '' : x.drive, info.name, onp, !!old, function () { if (old) webDrop(old); });
   }).then(function (o) {
     if (!o) { if (!ro) shOp(sh, 'release').catch(function () { }); return; }
     S.od = { pv: pv, id: x.fid, eTag: info.eTag, name: info.name, ro: ro, p: P, sh: sh };

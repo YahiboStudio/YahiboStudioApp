@@ -186,6 +186,8 @@ pub fn run() {
             gdapi::gd_path,
             gdapi::gd_upload,
             gdapi::gd_download,
+            gdapi::cloud_download,
+            gdapi::od_upload,
             apps::app_version,
             apps::app_open_project,
             apps::app_take_project,

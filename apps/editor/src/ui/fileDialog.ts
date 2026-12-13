@@ -74,11 +74,11 @@ function places() {
     L.push({ g: '場所', id: 'pc', name: 'この PC', icon: IC.pc });
     (FD.fp || []).filter(function (p) { return p.id !== 'home'; }).forEach(function (p) { L.push({ g: '場所', id: 'fp:' + p.id, name: p.name, icon: IC.dir, sub: 1, path: p.path }); });
     (FD.sf || []).forEach(function (f, i) {
-      if (f.service === 'gdrive' && gdOn()) return; /* Google ドライブは API の場所を使う（ブラウザ版と同じ一覧にするため） */
+      if ((f.service === 'gdrive' && gdOn()) || (f.service === 'onedrive' && odOn())) return; /* Google ドライブ・OneDrive は API の場所を使う（ブラウザ版と同じ一覧にするため） */
       L.push({ g: '場所', id: 'sf:' + i, name: f.name, icon: f.service === 'onedrive' ? IC.od : f.service === 'gdrive' ? IC.gd : IC.cloud, path: f.path });
     });
   } else L.push({ g: '場所', id: 'web', name: 'このブラウザ', icon: IC.web });
-  if (!HOST && odOn()) L.push({ g: '場所', id: 'od', name: 'OneDrive', icon: IC.od, pv: 'od' });
+  if (odOn()) L.push({ g: '場所', id: 'od', name: 'OneDrive', icon: IC.od, pv: 'od' });
   if (gdOn()) L.push({ g: '場所', id: 'gd', name: 'Google ドライブ', icon: IC.gd, pv: 'gd' });
   if (FD.mode === 'open' && shareOk()) L.push({ g: 'チーム', id: 'team', name: 'チームで共有', icon: IC.team });
   return L;
@@ -93,7 +93,7 @@ function dot(p) {
 }
 function defPlace() {
   if (S.od && S.od.p === P && placeOf(S.od.pv)) return { id: S.od.pv };
-  if (HOST && PREF && PREF.cloud === 'gd:' && !P.saveFile && placeOf('gd')) return { id: 'gd' };
+  if (HOST && PREF && (PREF.cloud === 'gd:' || PREF.cloud === 'od:') && !P.saveFile && placeOf(PREF.cloud.slice(0, 2))) return { id: PREF.cloud.slice(0, 2) };
   if (HOST) return { id: 'pc', dir: P.saveFile ? P.saveFile.replace(/[\\/][^\\/]*$/, '') : null };
   return { id: 'web' };
 }

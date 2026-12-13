@@ -7,7 +7,7 @@
    - ブラウザ版では 4GB を超えるファイルは作れない（デスクトップ版は ZIP64 で作る。開くのはどちらも読める）
    - デスクトップ版（src-tauri/src/package.rs）と同じ形なので、互いに開ける
    ================================================================ */
-import { webFromFile } from './webProjects';
+import { webFromFile, webDbOf } from './webProjects';
 import { P, migrate } from './project';
 import { S } from './state';
 import { IDB, saveP } from './store';
@@ -180,6 +180,52 @@ export function openProjectFile() {
   i.style.display = 'none'; document.body.appendChild(i);
   i.addEventListener('change', function () { var f = i.files && i.files[0]; i.remove(); if (f) loadFile(f); });
   i.click();
+}
+/* ---------- クラウドから開く（ブラウザ版）：ファイルを丸ごと受けず、必要な部分だけ読む ----------
+   - zip の目次と project.json だけを先に読み、素材は 1 つずつ受ける（大きなファイルを丸ごとメモリに置かない。iPad の Safari で読めなくなるのを防ぐ）
+   - 前に同じファイルを開いたプロジェクトがこのブラウザにあれば、その素材（同じ ID・同じ大きさ）をそのまま使い、受けない
+   o：{ name, size, src, range(a, b)→ArrayBuffer, part(a, b)→Blob } */
+function oldFile(db, id) {
+  return new Promise(function (ok) {
+    if (!db || !window.indexedDB) return ok(null);
+    var q; try { q = indexedDB.open(db); } catch (e) { return ok(null); }
+    q.onerror = function () { ok(null); };
+    q.onupgradeneeded = function () { try { q.transaction.abort(); } catch (e) { } ok(null); };
+    q.onsuccess = function () {
+      var d = q.result;
+      try { var r = d.transaction('files').objectStore('files').get(id); r.onsuccess = function () { d.close(); ok(r.result || null); }; r.onerror = function () { d.close(); ok(null); }; } catch (e) { d.close(); ok(null); }
+    };
+  });
+}
+export function openRemote(o, after) {
+  progressShow('プロジェクトを読んでいます', o.name); progressSet(null);
+  var R = { size: o.size, slice: function (a, b) { return { arrayBuffer: function () { return o.range(a, b == null ? o.size : Math.min(b, o.size)); } }; } };
+  var z, pj, blobs = {};
+  return unzip(R).then(function (zz) {
+    z = zz; var x = z.map['project.json']; if (!x) throw new Error('Matsuko Editor のプロジェクトファイルではありません');
+    if (x.method !== 0) throw new Error('圧縮されたファイルは開けません');
+    return o.range(x.data, x.data + x.size);
+  }).then(function (ab) {
+    pj = JSON.parse(new TextDecoder().decode(ab));
+    if (!pj || !pj.project || !pj.meta || pj.meta.app !== 'Matsuko Editor') throw new Error('Matsuko Editor のプロジェクトファイルではありません');
+    var files = pj.meta.files || {}, db = webDbOf(o.src);
+    var L = (pj.project.media || []).map(function (m) { var e = files[m.id] && z.map[files[m.id]]; return e && e.method === 0 ? { id: m.id, e: e, n: m.f || m.n || e.name } : null; }).filter(Boolean);
+    var total = L.reduce(function (a, x) { return a + x.e.size; }, 0), done = 0, reused = 0, seq = Promise.resolve();
+    L.forEach(function (x, i) {
+      seq = seq.then(function () { return oldFile(db, x.id); }).then(function (b) {
+        if (b && b.size === x.e.size) { blobs[x.e.name] = b; reused++; return; }
+        progressShow('素材を受け取っています', o.name);
+        progressSet(total ? done / total : 0, '素材 ' + (i + 1) + '／' + L.length + '：' + x.n + '（' + bytes(x.e.size) + '）');
+        return o.part(x.e.data, x.e.data + x.e.size).then(function (b2) { blobs[x.e.name] = b2; });
+      }).then(function () { done += x.e.size; });
+    });
+    return seq.then(function () { return reused; });
+  }).then(function (reused) {
+    progressHide();
+    var nm = (pj.project && pj.project.name) || o.name.replace(/\.(matsuko|zip)$/i, '');
+    var zf = { map: z.map, blob: function (x) { if (!blobs[x.name]) throw new Error('素材を受け取れませんでした'); return blobs[x.name]; } };
+    return new Promise(function (ok) { webFromFile(nm, function () { apply(pj, zf); if (reused) toast('前に開いたときの素材を ' + reused + ' 件使いました'); if (after) after(); ok(true); }); });
+  }, function (e) { progressHide(); throw e; });
 }
 /** ファイル（File）から、このブラウザの新しいプロジェクトとして開く。after：開いたあと（onedrive.ts） */
 /** quiet：確かめずに開く（チームで共有したプロジェクトを読み込み直すとき） */

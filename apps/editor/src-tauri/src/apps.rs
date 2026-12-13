@@ -278,7 +278,7 @@ fn gd_arg<S: AsRef<str>>(args: &[S]) -> Option<(String, String)> {
         || id.len() > 200
         || !id
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            .all(|c| c.is_ascii_alphanumeric() || "-_!.:".contains(c))
     {
         return None;
     }
@@ -560,7 +560,7 @@ pub fn app_take_project() -> Option<String> {
     PENDING_DIR.lock().unwrap().take()
 }
 
-/// Portal から：Google ドライブの Matsuko Editor のプロジェクトを、Matsuko Editor で開く
+/// Portal から：Google ドライブ（OneDrive は「od:ID」）の Matsuko Editor のプロジェクトを、Matsuko Editor で開く
 #[tauri::command]
 pub fn app_open_gd(app: AppHandle, id: String, name: String) -> Result<(), String> {
     let args = vec!["--gd-open".to_string(), id, "--gd-name".to_string(), name];
@@ -871,6 +871,7 @@ mod tests {
             Some(("1aB-_x".into(), "番組.matsuko".into()))
         );
         assert_eq!(gd_arg(&["--gd-open", "a/b"]), None);
+        assert!(gd_arg(&["--gd-open", "od:ABC!12.3"]).is_some());
         assert_eq!(gd_arg(&["--app=portal"]), None);
     }
 

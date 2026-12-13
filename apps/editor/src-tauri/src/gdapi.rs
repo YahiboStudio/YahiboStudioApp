@@ -12,6 +12,9 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const UPLOAD: &str = "https://www.googleapis.com/upload/drive/v3/files";
 const FILES: &str = "https://www.googleapis.com/drive/v3/files/";
+const GRAPH: &str = "https://graph.microsoft.com/v1.0";
+/// OneDrive に 1 回に送る大きさ（320 KiB の倍数）
+const OD_CHUNK: u64 = 320 * 1024 * 32;
 /// 1 回に送る大きさ（256 KiB の倍数）
 const CHUNK: u64 = 256 * 1024 * 32;
 
@@ -197,7 +200,7 @@ pub async fn gd_upload(
     }
 }
 
-/// 画面から：Google ドライブのファイルを写しに受ける。受けた場所を返す
+/// 画面から：Google ドライブのファイルを写しに受ける（cloud_download の Google ドライブ）
 #[tauri::command]
 pub async fn gd_download(
     app: AppHandle,
@@ -205,40 +208,466 @@ pub async fn gd_download(
     id: String,
     name: String,
 ) -> Result<String, String> {
-    if !id_ok(&id) {
+    cloud_download(app, "gd".into(), at, id, None, name).await
+}
+
+/// 受け取るアドレス（gd：Google ドライブ、od：OneDrive）
+fn src_url(pv: &str, id: &str, drive: Option<&str>) -> Result<String, String> {
+    if !item_ok(id) {
         return Err("ファイルの ID が正しくありません".into());
     }
+    match pv {
+        "gd" if id_ok(id) => Ok(format!("{FILES}{id}?alt=media")),
+        "od" => match drive {
+            Some(d) if item_ok(d) => Ok(format!("{GRAPH}/drives/{d}/items/{id}/content")),
+            Some(_) => Err("ドライブの ID が正しくありません".into()),
+            None => Ok(format!("{GRAPH}/me/drive/items/{id}/content")),
+        },
+        _ => Err("ファイルの ID が正しくありません".into()),
+    }
+}
+
+/// OneDrive の ID（「!」「.」も使う）
+fn item_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 200
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_!.".contains(c))
+}
+
+/// 画面から：クラウドのファイルを写しに受ける。受けた場所を返す。
+/// 前に受けた写し（同じ名前）があれば、中の素材のうち同じもの（名前・CRC・大きさが同じ）は写しから使い、残りだけ受ける
+#[tauri::command]
+pub async fn cloud_download(
+    app: AppHandle,
+    pv: String,
+    at: String,
+    id: String,
+    drive: Option<String>,
+    name: String,
+) -> Result<String, String> {
+    let url = src_url(&pv, &id, drive.as_deref())?;
     let dest = mirror_dir(&app)?.join(safe_name(&name));
     let part = dest.with_extension("matsuko.part");
     let c = client()?;
-    let mut r = c
-        .get(format!("{FILES}{id}?alt=media"))
-        .bearer_auth(&at)
-        .send()
-        .await
-        .map_err(|e| format!("受け取れませんでした：{e}"))?;
-    if !r.status().is_success() {
-        return Err(fail(r).await);
+    let src = Src { c, url, at };
+    let mut prog = Prog {
+        app: Some(&app),
+        done: 0,
+        total: 0,
+        last: std::time::Instant::now(),
+    };
+    let ok = if dest.exists() {
+        delta(&src, &dest, &part, &mut prog).await?
+    } else {
+        false
+    };
+    if !ok {
+        whole(&src, &part, &mut prog).await?;
     }
-    let total = r.content_length().unwrap_or(0);
-    let mut f = std::fs::File::create(&part).map_err(|e| e.to_string())?;
-    let (mut got, mut last) = (0u64, std::time::Instant::now());
+    std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
+    Ok(dest.to_string_lossy().into_owned())
+}
+
+struct Src {
+    c: reqwest::Client,
+    url: String,
+    at: String,
+}
+struct Prog<'a> {
+    app: Option<&'a AppHandle>,
+    done: u64,
+    total: u64,
+    last: std::time::Instant,
+}
+impl Prog<'_> {
+    fn add(&mut self, n: u64) {
+        self.done += n;
+        if self.last.elapsed().as_millis() > 150 {
+            self.last = std::time::Instant::now();
+            if let Some(a) = self.app {
+                progress(a, self.done, self.total);
+            }
+        }
+    }
+}
+
+impl Src {
+    async fn get(&self, range: Option<(u64, u64)>) -> Result<reqwest::Response, String> {
+        let mut q = self.c.get(&self.url).bearer_auth(&self.at);
+        if let Some((a, b)) = range {
+            q = q.header("Range", format!("bytes={a}-{}", b - 1));
+        }
+        let r = q
+            .send()
+            .await
+            .map_err(|e| format!("受け取れませんでした：{e}"))?;
+        if !r.status().is_success() {
+            return Err(fail(r).await);
+        }
+        Ok(r)
+    }
+    /// [a, b) を受ける（範囲で読めなければ Err("NORANGE")）
+    async fn bytes(&self, a: u64, b: u64) -> Result<Vec<u8>, String> {
+        let r = self.get(Some((a, b))).await?;
+        if r.status().as_u16() != 206 {
+            return Err("NORANGE".into());
+        }
+        let v = r.bytes().await.map_err(|e| e.to_string())?;
+        if v.len() as u64 != b - a {
+            return Err("NORANGE".into());
+        }
+        Ok(v.to_vec())
+    }
+    /// [a, b) を受けて f に書き足す
+    async fn copy_to(
+        &self,
+        a: u64,
+        b: u64,
+        f: &mut std::fs::File,
+        p: &mut Prog<'_>,
+    ) -> Result<(), String> {
+        if b <= a {
+            return Ok(());
+        }
+        let mut r = self.get(Some((a, b))).await?;
+        if r.status().as_u16() != 206 {
+            return Err("NORANGE".into());
+        }
+        let mut got = 0u64;
+        while let Some(ch) = r
+            .chunk()
+            .await
+            .map_err(|e| format!("受け取るのが途切れました：{e}"))?
+        {
+            f.write_all(&ch).map_err(|e| e.to_string())?;
+            got += ch.len() as u64;
+            p.add(ch.len() as u64);
+        }
+        if got != b - a {
+            return Err("受け取るのが途切れました".into());
+        }
+        Ok(())
+    }
+}
+
+/// 丸ごと受ける
+async fn whole(src: &Src, part: &Path, p: &mut Prog<'_>) -> Result<(), String> {
+    let mut r = src.get(None).await?;
+    p.total = r.content_length().unwrap_or(0);
+    p.done = 0;
+    let mut f = std::fs::File::create(part).map_err(|e| e.to_string())?;
     while let Some(ch) = r
         .chunk()
         .await
         .map_err(|e| format!("受け取るのが途切れました：{e}"))?
     {
         f.write_all(&ch).map_err(|e| e.to_string())?;
-        got += ch.len() as u64;
-        if last.elapsed().as_millis() > 150 {
-            last = std::time::Instant::now();
-            progress(&app, got, total);
-        }
+        p.add(ch.len() as u64);
     }
     f.flush().map_err(|e| e.to_string())?;
-    drop(f);
-    std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
-    Ok(dest.to_string_lossy().into_owned())
+    Ok(())
+}
+
+/// zip の中のファイル（目次から）
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ent {
+    pub name: Vec<u8>,
+    pub crc: u32,
+    pub size: u64,
+    pub lo: u64,
+    pub method: u16,
+}
+
+fn u16_at(b: &[u8], o: usize) -> u64 {
+    u16::from_le_bytes([b[o], b[o + 1]]) as u64
+}
+fn u32_at(b: &[u8], o: usize) -> u64 {
+    u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]) as u64
+}
+fn u64_at(b: &[u8], o: usize) -> u64 {
+    let mut a = [0u8; 8];
+    a.copy_from_slice(&b[o..o + 8]);
+    u64::from_le_bytes(a)
+}
+
+/// 終わりの部分（tail）から、目次の数・大きさ・場所を読む。ZIP64 なら「ZIP64 の終わり」の場所も返す
+pub fn eocd(tail: &[u8]) -> Option<(u64, u64, u64, Option<u64>)> {
+    if tail.len() < 22 {
+        return None;
+    }
+    let e = (0..=tail.len() - 22)
+        .rev()
+        .find(|&i| u32_at(tail, i) == 0x0605_4b50)?;
+    let (n, cs, co) = (
+        u16_at(tail, e + 10),
+        u32_at(tail, e + 12),
+        u32_at(tail, e + 16),
+    );
+    let z64 = if e >= 20 && u32_at(tail, e - 20) == 0x0706_4b50 {
+        Some(u64_at(tail, e - 12))
+    } else {
+        None
+    };
+    Some((n, cs, co, z64))
+}
+
+/// 目次を読む
+pub fn central(cd: &[u8], n: u64) -> Result<Vec<Ent>, String> {
+    const FF: u64 = 0xffff_ffff;
+    let (mut p, mut out) = (0usize, Vec::new());
+    for _ in 0..n {
+        if p + 46 > cd.len() || u32_at(cd, p) != 0x0201_4b50 {
+            return Err("ファイルが壊れています".into());
+        }
+        let method = u16_at(cd, p + 10) as u16;
+        let crc = u32_at(cd, p + 16) as u32;
+        let (mut size, usize_, mut lo) =
+            (u32_at(cd, p + 20), u32_at(cd, p + 24), u32_at(cd, p + 42));
+        let (nl, xl, cl) = (
+            u16_at(cd, p + 28) as usize,
+            u16_at(cd, p + 30) as usize,
+            u16_at(cd, p + 32) as usize,
+        );
+        if p + 46 + nl + xl > cd.len() {
+            return Err("ファイルが壊れています".into());
+        }
+        let name = cd[p + 46..p + 46 + nl].to_vec();
+        if size == FF || usize_ == FF || lo == FF {
+            let (mut x, xe) = (p + 46 + nl, p + 46 + nl + xl);
+            while x + 4 <= xe {
+                let (id, len) = (u16_at(cd, x), u16_at(cd, x + 2) as usize);
+                let mut q = x + 4;
+                if id == 1 {
+                    if usize_ == FF && q + 8 <= xe {
+                        // 元の大きさ（無圧縮なので使わない）
+                        q += 8;
+                    }
+                    if size == FF && q + 8 <= xe {
+                        size = u64_at(cd, q);
+                        q += 8;
+                    }
+                    if lo == FF && q + 8 <= xe {
+                        lo = u64_at(cd, q);
+                    }
+                    break;
+                }
+                x += 4 + len;
+            }
+        }
+        out.push(Ent {
+            name,
+            crc,
+            size,
+            lo,
+            method,
+        });
+        p += 46 + nl + xl + cl;
+    }
+    Ok(out)
+}
+
+/// PC のファイルの目次
+fn local_central(f: &mut std::fs::File) -> Result<Vec<Ent>, String> {
+    let total = f.metadata().map_err(|e| e.to_string())?.len();
+    let tl = total.min(65557 + 76);
+    let tail = read_at(f, total - tl, tl)?;
+    let (mut n, mut cs, mut co, z64) = eocd(&tail).ok_or("目次がありません")?;
+    if let Some(zo) = z64 {
+        let b = read_at(f, zo, 56)?;
+        if u32_at(&b, 0) == 0x0606_4b50 {
+            n = u64_at(&b, 32);
+            cs = u64_at(&b, 40);
+            co = u64_at(&b, 48);
+        }
+    }
+    let cd = read_at(f, co, cs)?;
+    central(&cd, n)
+}
+fn read_at(f: &mut std::fs::File, o: u64, n: u64) -> Result<Vec<u8>, String> {
+    f.seek(SeekFrom::Start(o)).map_err(|e| e.to_string())?;
+    let mut b = vec![0u8; n as usize];
+    f.read_exact(&mut b).map_err(|e| e.to_string())?;
+    Ok(b)
+}
+/// 中身の始まり（ローカルヘッダーのあと）
+fn data_at(f: &mut std::fs::File, lo: u64) -> Result<u64, String> {
+    let h = read_at(f, lo, 30)?;
+    if u32_at(&h, 0) != 0x0403_4b50 {
+        return Err("ファイルが壊れています".into());
+    }
+    Ok(lo + 30 + u16_at(&h, 26) + u16_at(&h, 28))
+}
+
+/// 前の写し（old）を使って、変わったところだけ受ける。使える素材がなければ false（丸ごと受ける）
+async fn delta(src: &Src, old: &Path, part: &Path, p: &mut Prog<'_>) -> Result<bool, String> {
+    let mut of = match std::fs::File::open(old) {
+        Ok(f) => f,
+        Err(_) => return Ok(false),
+    };
+    let olds = match local_central(&mut of) {
+        Ok(v) => v,
+        Err(_) => return Ok(false),
+    };
+    // 大きさ：最初の 1 バイトを範囲で読み、Content-Range から
+    let r = src.get(Some((0, 1))).await?;
+    if r.status().as_u16() != 206 {
+        return Ok(false);
+    }
+    let total = r
+        .headers()
+        .get("content-range")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.rsplit('/').next())
+        .and_then(|n| n.parse::<u64>().ok());
+    drop(r);
+    let Some(total) = total else { return Ok(false) };
+    let tl = total.min(65557 + 76);
+    let tail = match src.bytes(total - tl, total).await {
+        Ok(v) => v,
+        Err(e) if e == "NORANGE" => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    let Some((mut n, mut cs, mut co, z64)) = eocd(&tail) else {
+        return Ok(false);
+    };
+    if let Some(zo) = z64 {
+        let b = src.bytes(zo, zo + 56).await?;
+        if u32_at(&b, 0) == 0x0606_4b50 {
+            n = u64_at(&b, 32);
+            cs = u64_at(&b, 40);
+            co = u64_at(&b, 48);
+        }
+    }
+    let cd = if co >= total - tl {
+        let s = (co - (total - tl)) as usize;
+        tail.get(s..s + cs as usize)
+            .ok_or("ファイルが壊れています")?
+            .to_vec()
+    } else {
+        src.bytes(co, co + cs).await?
+    };
+    let mut ents = central(&cd, n)?;
+    ents.sort_by_key(|e| e.lo);
+    let reuse: Vec<(Ent, u64)> = ents
+        .iter()
+        .filter_map(|e| {
+            olds.iter()
+                .find(|o| {
+                    o.name == e.name
+                        && o.crc == e.crc
+                        && o.size == e.size
+                        && o.method == e.method
+                        && e.size > 0
+                })
+                .map(|o| (e.clone(), o.lo))
+        })
+        .collect();
+    if reuse.is_empty() {
+        return Ok(false);
+    }
+    p.total = total;
+    p.done = 0;
+    let mut f = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(part)
+        .map_err(|e| e.to_string())?;
+    let mut cur = 0u64;
+    for (e, olo) in reuse {
+        if e.lo < cur {
+            continue;
+        }
+        // ローカルヘッダー（とそのあと少し）を受け、中身の始まりを読む
+        let he = (e.lo + 30 + e.name.len() as u64 + 512).min(total).max(cur);
+        src.copy_to(cur, he, &mut f, p).await?;
+        let d = data_at(&mut f, e.lo)?;
+        f.seek(SeekFrom::End(0)).map_err(|er| er.to_string())?;
+        let mut h = he;
+        if d > h {
+            src.copy_to(h, d, &mut f, p).await?;
+            h = d;
+        }
+        let end = d + e.size;
+        if h < end {
+            let od = data_at(&mut of, olo)?;
+            of.seek(SeekFrom::Start(od + (h - d)))
+                .map_err(|er| er.to_string())?;
+            let mut left = end - h;
+            let mut buf = vec![0u8; 1 << 20];
+            while left > 0 {
+                let k = left.min(buf.len() as u64) as usize;
+                of.read_exact(&mut buf[..k]).map_err(|er| er.to_string())?;
+                f.write_all(&buf[..k]).map_err(|er| er.to_string())?;
+                left -= k as u64;
+                p.add(k as u64);
+            }
+            h = end;
+        }
+        cur = h;
+    }
+    src.copy_to(cur, total, &mut f, p).await?;
+    f.flush().map_err(|e| e.to_string())?;
+    if f.metadata().map_err(|e| e.to_string())?.len() != total {
+        return Err("受け取るのが途切れました".into());
+    }
+    if let Some(a) = p.app {
+        progress(a, total, total);
+    }
+    Ok(true)
+}
+
+/// 画面から：OneDrive の「アップロードのセッション」（画面が作る）に、写しのファイルを送る。返すのは保存したファイルの情報
+#[tauri::command]
+pub async fn od_upload(app: AppHandle, url: String, path: String) -> Result<Value, String> {
+    let u = reqwest::Url::parse(&url).map_err(|_| "アップロードの場所が正しくありません")?;
+    let host = u.host_str().unwrap_or("").to_ascii_lowercase();
+    let okh = [
+        "sharepoint.com",
+        "onedrive.com",
+        "microsoft.com",
+        "live.com",
+        "1drv.com",
+    ]
+    .iter()
+    .any(|d| host == *d || host.ends_with(&format!(".{d}")));
+    if u.scheme() != "https" || !okh {
+        return Err("アップロードの場所が正しくありません".into());
+    }
+    let p = PathBuf::from(&path);
+    in_mirror(&app, &p)?;
+    let total = std::fs::metadata(&p).map_err(|e| e.to_string())?.len();
+    if total == 0 {
+        return Err("空のファイルは送れません".into());
+    }
+    let c = client()?;
+    let mut f = std::fs::File::open(&p).map_err(|e| e.to_string())?;
+    let mut off = 0u64;
+    loop {
+        progress(&app, off, total);
+        let end = (off + OD_CHUNK).min(total);
+        let buf = read_at(&mut f, off, end - off)?;
+        let r = c
+            .put(url.as_str())
+            .header("Content-Range", format!("bytes {off}-{}/{total}", end - 1))
+            .body(buf)
+            .send()
+            .await
+            .map_err(|e| format!("送るのが途切れました：{e}"))?;
+        let st = r.status().as_u16();
+        if st == 202 {
+            off = end;
+            continue;
+        }
+        if !r.status().is_success() {
+            return Err(fail(r).await);
+        }
+        progress(&app, total, total);
+        return r.json::<Value>().await.map_err(|e| e.to_string());
+    }
 }
 
 #[cfg(test)]
@@ -254,5 +683,193 @@ mod tests {
         assert!(id_ok("1AbC-_9"));
         assert!(!id_ok("a/b"));
         assert!(!id_ok(""));
+        assert!(item_ok("ABC!123"));
+        assert!(src_url("od", "a/b", None).is_err());
+        assert!(src_url("gd", "ABC!1", None).is_err());
+    }
+
+    /// 目次の読み取り（zip を作って確かめる）
+    #[test]
+    fn zip_index() {
+        let mut b: Vec<u8> = Vec::new();
+        let mut cd: Vec<u8> = Vec::new();
+        let files: [(&[u8], &[u8]); 2] =
+            [(b"project.json", b"{}"), (b"media/m1_a.wav", b"RIFFxxxx")];
+        for (nm, data) in files {
+            let lo = b.len() as u32;
+            let crc = crc32(data);
+            let common = |v: &mut Vec<u8>| {
+                v.extend_from_slice(&20u16.to_le_bytes());
+                v.extend_from_slice(&0u16.to_le_bytes());
+                v.extend_from_slice(&0u16.to_le_bytes());
+                v.extend_from_slice(&[0, 0, 0, 0]);
+                v.extend_from_slice(&crc.to_le_bytes());
+                v.extend_from_slice(&(data.len() as u32).to_le_bytes());
+                v.extend_from_slice(&(data.len() as u32).to_le_bytes());
+                v.extend_from_slice(&(nm.len() as u16).to_le_bytes());
+                v.extend_from_slice(&0u16.to_le_bytes());
+            };
+            b.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+            common(&mut b);
+            b.extend_from_slice(nm);
+            b.extend_from_slice(data);
+            cd.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+            cd.extend_from_slice(&20u16.to_le_bytes());
+            common(&mut cd);
+            cd.extend_from_slice(&[0u8; 10]);
+            cd.extend_from_slice(&lo.to_le_bytes());
+            cd.extend_from_slice(nm);
+        }
+        let co = b.len() as u32;
+        b.extend_from_slice(&cd);
+        b.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+        b.extend_from_slice(&[0u8; 6]);
+        b.extend_from_slice(&2u16.to_le_bytes());
+        b.extend_from_slice(&(cd.len() as u32).to_le_bytes());
+        b.extend_from_slice(&co.to_le_bytes());
+        b.extend_from_slice(&[0u8; 2]);
+        let (n, cs, co2, z) = eocd(&b).unwrap();
+        assert_eq!((n, cs, co2, z), (2, cd.len() as u64, co as u64, None));
+        let e = central(&b[co as usize..co as usize + cs as usize], n).unwrap();
+        assert_eq!(e[1].name, b"media/m1_a.wav");
+        assert_eq!(e[1].size, 8);
+        assert_eq!(e[1].crc, crc32(b"RIFFxxxx"));
+        let d = e[1].lo as usize + 30 + e[1].name.len();
+        assert_eq!(&b[d..d + 8], b"RIFFxxxx");
+    }
+    /// 範囲で読めるサーバー（テスト用）を立てる
+    fn serve(data: Vec<u8>) -> (String, std::sync::Arc<std::sync::atomic::AtomicU64>) {
+        use std::io::{BufRead, BufReader};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let sent = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let s2 = sent.clone();
+        std::thread::spawn(move || {
+            for st in l.incoming() {
+                let mut st = st.unwrap();
+                let mut rd = BufReader::new(st.try_clone().unwrap());
+                let mut range = None;
+                loop {
+                    let mut line = String::new();
+                    if rd.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+                        break;
+                    }
+                    let low = line.to_ascii_lowercase();
+                    if let Some(v) = low.strip_prefix("range: bytes=") {
+                        let mut it = v.trim().split('-');
+                        let a: usize = it.next().unwrap().parse().unwrap();
+                        let b: usize = it.next().unwrap().parse().unwrap();
+                        range = Some((a, b));
+                    }
+                }
+                let (a, b) = range.unwrap_or((0, data.len() - 1));
+                let body = &data[a..=b];
+                s2.fetch_add(body.len() as u64, std::sync::atomic::Ordering::SeqCst);
+                let head = format!(
+                    "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {a}-{b}/{}\r\nConnection: close\r\n\r\n",
+                    body.len(),
+                    data.len()
+                );
+                st.write_all(head.as_bytes()).unwrap();
+                st.write_all(body).unwrap();
+            }
+        });
+        (format!("http://127.0.0.1:{port}/f"), sent)
+    }
+    fn mkzip(files: &[(&[u8], Vec<u8>)]) -> Vec<u8> {
+        let (mut b, mut cd) = (Vec::new(), Vec::new());
+        for (nm, data) in files {
+            let lo = b.len() as u32;
+            let crc = crc32(data);
+            let mut common = Vec::new();
+            for v in [20u16, 0, 0] {
+                common.extend_from_slice(&v.to_le_bytes());
+            }
+            common.extend_from_slice(&[1, 2, 3, 4]);
+            common.extend_from_slice(&crc.to_le_bytes());
+            common.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            common.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            common.extend_from_slice(&(nm.len() as u16).to_le_bytes());
+            common.extend_from_slice(&0u16.to_le_bytes());
+            b.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+            b.extend_from_slice(&common);
+            b.extend_from_slice(nm);
+            b.extend_from_slice(data);
+            cd.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+            cd.extend_from_slice(&20u16.to_le_bytes());
+            cd.extend_from_slice(&common);
+            cd.extend_from_slice(&[0u8; 10]);
+            cd.extend_from_slice(&lo.to_le_bytes());
+            cd.extend_from_slice(nm);
+        }
+        let co = b.len() as u32;
+        b.extend_from_slice(&cd);
+        b.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+        b.extend_from_slice(&[0u8; 4]);
+        b.extend_from_slice(&(files.len() as u16).to_le_bytes());
+        b.extend_from_slice(&(files.len() as u16).to_le_bytes());
+        b.extend_from_slice(&(cd.len() as u32).to_le_bytes());
+        b.extend_from_slice(&co.to_le_bytes());
+        b.extend_from_slice(&[0u8; 2]);
+        b
+    }
+
+    /// 前の写しの素材を使い、変わったところだけ受ける
+    #[test]
+    fn delta_reuses_media() {
+        let big: Vec<u8> = (0..300_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        let big2: Vec<u8> = (0..200_000u32).map(|i| (i * 3 % 241) as u8).collect();
+        let old = mkzip(&[
+            (b"project.json", b"{\"v\":1}".to_vec()),
+            (b"media/a.mp4", big.clone()),
+        ]);
+        let new = mkzip(&[
+            (b"project.json", b"{\"v\":22}".to_vec()),
+            (b"media/a.mp4", big.clone()),
+            (b"media/b.wav", big2.clone()),
+        ]);
+        let dir = std::env::temp_dir().join(format!("mz-delta-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (op, pp) = (dir.join("x.matsuko"), dir.join("x.part"));
+        std::fs::write(&op, &old).unwrap();
+        let (url, sent) = serve(new.clone());
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let ok = rt.block_on(async {
+            let src = Src {
+                c: client().unwrap(),
+                url,
+                at: "x".into(),
+            };
+            let mut p = Prog {
+                app: None,
+                done: 0,
+                total: 0,
+                last: std::time::Instant::now(),
+            };
+            delta(&src, &op, &pp, &mut p).await
+        });
+        assert_eq!(ok, Ok(true));
+        assert_eq!(std::fs::read(&pp).unwrap(), new);
+        // 受けたのは a.mp4 以外（と確かめの分）だけ
+        let s = sent.load(std::sync::atomic::Ordering::SeqCst);
+        assert!(s < (new.len() - big.len() + 70_000) as u64, "sent {s}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    fn crc32(b: &[u8]) -> u32 {
+        let mut c = 0xffff_ffffu32;
+        for &x in b {
+            c ^= x as u32;
+            for _ in 0..8 {
+                c = if c & 1 != 0 {
+                    0xedb8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
+            }
+        }
+        !c
     }
 }

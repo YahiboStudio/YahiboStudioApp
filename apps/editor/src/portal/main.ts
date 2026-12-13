@@ -14,7 +14,7 @@ import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { provBtns, provName, welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, type Prov, type WStep } from './welcome';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
 import { shareMeta, type EdShare } from './share';
-import { cloudCfg, cloudOn, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
+import { odGet, odSet, cloudUser, cloudCfg, cloudOn, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
 import { withMore, moreMenu, confirmBox, note } from './more';
 import { gaState, gaUser, gaSet, handCode, handKey, unseal } from '../core/gauth';
 
@@ -37,6 +37,8 @@ const st = {
   gdc: '',
   /* Google ドライブの Matsuko Editor のプロジェクト（API。docs/cloud-sync-plan.md の段階 3） */
   gdp: [] as { id: string; name: string; size: number; mt: number }[],
+  odp: [] as { id: string; name: string; size: number; mt: number }[],
+  odc: '',
   esh: [] as EdShare[],
   /* プロジェクトのサムネイル（thumbs.rs。Matsuko Editor が保存したときに置く）：鍵 → data URL */
   th: {} as Record<string, string>,
@@ -142,12 +144,13 @@ function setAcct(a: Account): void {
 /* ---- ようこそ画面（Web 版と同じ welcome.ts。インストールの画面は出さない） ---- */
 const wlSaved = (): string | null => { try { return localStorage.getItem(WKEY); } catch { return 'x'; } };
 const wlKeep = (v: string) => { try { localStorage.setItem(WKEY, v); } catch { /* 保存できない */ } };
-const wlStepsNow = () => wlSteps(provs().length > 0 || !!me(), true, cloudOn('gd') || !!(st.cfold && st.cfold.length));
+const wlStepsNow = () => wlSteps(provs().length > 0 || !!me(), true, cloudOn('gd') || cloudOn('od') || !!(st.cfold && st.cfold.length));
 /* クラウドの接続先：Google ドライブ（アプリなし）と、この PC の同期フォルダー */
 function wlClouds() {
   const gs = gaState(), gu = gaUser(), out: NonNullable<Parameters<typeof welcome>[0]['clouds']> = [];
   if (cloudOn('gd')) out.push({ pv: 'gd:', name: 'Google ドライブ', state: st.gdc ? 'none' : gs === 'ok' ? (st.croot === 'gd:' ? 'ok' : 'use') : gs === 'expired' ? 'expired' : 'none', sub: st.gdc ? '確認コード ' + deskCode(st.gdc) : gs === 'ok' ? (gu && gu.email) || '' : 'アプリなしで使えます' });
-  (st.cfold || []).forEach((f) => out.push({ pv: f.path, name: SVC[f.service] || f.name, state: st.croot === f.path ? 'ok' : 'use', sub: f.path }));
+  if (cloudOn('od')) { const ou = cloudUser('od') as { email?: string } | null; out.unshift({ pv: 'od:', name: 'OneDrive', state: st.odc ? 'none' : ou ? (st.croot === 'od:' ? 'ok' : 'use') : 'none', sub: st.odc ? '確認コード ' + deskCode(st.odc) : ou ? ou.email || '' : 'アプリなしで使えます' }); }
+  (st.cfold || []).filter((f) => !(f.service === 'onedrive' && cloudOn('od'))).forEach((f) => out.push({ pv: f.path, name: SVC[f.service] || f.name, state: st.croot === f.path ? 'ok' : 'use', sub: f.path }));
   return out;
 }
 function wlDlg(): string {
@@ -218,7 +221,12 @@ function saveSec(): string {
     (st.gdc ? '確認コード ' + h(deskCode(st.gdc)) + '・ブラウザーで接続しています…' : gs === 'ok' ? h((gu && gu.email) || '') + ' › Matsuko Editor' : gs === 'expired' ? '接続が解除されています' : 'アプリなしで使えます') + '</span>' +
     (st.gdc ? '<button class="b" data-a="gdcx">キャンセル</button>' : gs !== 'ok' ? '<button class="b' + (cur === 'gd:' ? ' pri' : '') + '" data-a="gdcon">' + (gs === 'expired' ? '再接続' : '接続') + '</button>' :
       cur === 'gd:' ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="gd:">使う</button>') + '</div>' : '';
-  const rows = gd + L.map((f) => row(SVC[f.service] || f.name, f.path)).join('') + (cur && cur !== 'gd:' && !L.some((f) => f.path === cur) ? row(cur.split(/[\\/]/).filter(Boolean).pop() || cur, cur) : '');
+  const os = odGet() && (odGet() as { rt?: string }).rt ? 'ok' : 'none', ou = cloudUser('od') as { email?: string } | null;
+  const od = cloudOn('od') ? '<div class="arow"><b>OneDrive</b><span class="grow mu">' +
+    (st.odc ? '確認コード ' + h(deskCode(st.odc)) + '・ブラウザーで接続しています…' : os === 'ok' ? h((ou && ou.email) || '') + ' › Matsuko Editor' : 'アプリなしで使えます') + '</span>' +
+    (st.odc ? '<button class="b" data-a="odcx">キャンセル</button>' : os !== 'ok' ? '<button class="b' + (cur === 'od:' ? ' pri' : '') + '" data-a="odcon">接続</button>' :
+      cur === 'od:' ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="od:">使う</button>') + '</div>' : '';
+  const rows = od + gd + L.filter((f) => !(f.service === 'onedrive' && cloudOn('od'))).map((f) => row(SVC[f.service] || f.name, f.path)).join('') + (cur && cur !== 'gd:' && cur !== 'od:' && !L.some((f) => f.path === cur) ? row(cur.split(/[\\/]/).filter(Boolean).pop() || cur, cur) : '');
   return head + '<div class="acard">' + (rows || '<div class="arow"><span class="grow mu">同期フォルダーが見つかりません</span><button class="b pri" data-a="link">クラウドを接続</button></div>') +
     '<div class="arow"><span class="grow"></span>' + (cur ? '<button class="b" data-a="croot" data-v="">使わない</button>' : '') + '<button class="b" data-a="cpick">フォルダーを選ぶ…</button></div></div>';
 }
@@ -244,6 +252,36 @@ function gdConnect(): void {
     }, () => { if (st.gdc === c) setTimeout(tick, 4000); });
   };
   setTimeout(tick, 2000);
+}
+/* OneDrive（アプリなし）：Google ドライブと同じ受け渡し（?gdesk=…&p=od） */
+function odConnect(): void {
+  const c = handCode(), k = handKey(), end = Date.now() + 600000;
+  st.odc = c; render();
+  invoke('app_open_web', { url: SITE + 'app/?gdesk=' + c + '&p=od#k=' + k }).catch((x) => note(String(x)));
+  const tick = () => {
+    if (st.odc !== c) return;
+    if (Date.now() > end) { st.odc = ''; render(); note('時間が過ぎました。もう一度接続してください'); return; }
+    fetch(SITE + 'api/handoff?c=' + c, { cache: 'no-store' }).then(async (r) => {
+      const j = await r.json().catch(() => ({})) as { d?: string; error?: string };
+      if (st.odc !== c) return;
+      if (r.status === 410) { st.odc = ''; render(); note(j.error || '時間が過ぎました'); return; }
+      if (!r.ok || !j.d) { setTimeout(tick, 2000); return; }
+      const v = await unseal(k, j.d).catch(() => null) as { rt?: string } | null;
+      st.odc = '';
+      if (!v || !v.rt || !odSet(v)) { render(); note('受け取れませんでした'); return; }
+      note('OneDrive に接続しました');
+      if (!st.croot) setRoot('od:'); else render();
+      loadOd();
+    }, () => { if (st.odc === c) setTimeout(tick, 4000); });
+  };
+  setTimeout(tick, 2000);
+}
+async function loadOd(): Promise<void> {
+  await cloudCfg(SITE + 'api/');
+  if (!cloudOn('od') || !cloudUser('od')) { if (st.odp.length) { st.odp = []; render(); } return; }
+  try { st.odp = await cloudProjects('od'); } catch { st.odp = []; }
+  loadThumbs();
+  render();
 }
 function setRoot(folder: string): void {
   invoke('cloud_root_set', { folder }).then(() => { st.croot = folder; note(folder ? '保存先を変えました' : '保存先を使わないようにしました'); loadCloud(); render(); }, (x) => note(String(x)));
@@ -345,6 +383,10 @@ function cloud(max: number): string {
   if (!c) return '';
   const cat = c.dir ? (c.service ? SERVICE[c.service] || c.service : 'フォルダー') : '';
   const head = '<div class="sec"><h2>クラウド</h2>' + (cat ? '<span class="cat" title="' + h(c.dir || '') + '">' + h(cat) + '</span>' : '') + '</div>';
+  if (!c.dir && st.croot === 'od:') {
+    if (cloudUser('od') && st.odp.length) return '';
+    return '<div class="sec"><h2>クラウド</h2><span class="cat">OneDrive</span></div><div class="empty">' + (cloudUser('od') ? 'まだありません' : '接続されていません<button class="b" data-a="odcon">接続</button>') + '</div>';
+  }
   if (!c.dir && st.croot === 'gd:') {
     if (gaState() === 'ok' && st.gdp.length) return '';
     return '<div class="sec"><h2>クラウド</h2><span class="cat">Google ドライブ</span></div><div class="empty">' + (gaState() === 'ok' ? 'まだありません' : '接続されていません<button class="b" data-a="gdcon">接続</button>') + '</div>';
@@ -372,6 +414,16 @@ function shareSec(max: number): string {
       '<div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(p)) + '・' + when(p.saved || p.at) + '</div></button>', 'esh:' + st.esh.indexOf(p), nm);
   }).join('') + '</div>';
 }
+function pvSec(max: number): string { return odSec(max) + gdSec(max); }
+function odSec(max: number): string {
+  const xs = st.odp.filter((p) => hit(p.name));
+  if (!xs.length) return '';
+  return '<div class="sec"><h2>クラウド</h2><span class="cat">OneDrive</span></div><div class="files">' + xs.slice(0, max).map((p) => {
+    const nm = p.name.replace(/\.matsuko$/i, '');
+    return withMore('<button class="file" data-odp="' + h(p.id) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th['od:' + p.id], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
+      '<div class="nm">' + h(nm) + '</div><div class="mt">OneDrive・' + when(p.mt) + '</div></button>', 'odp:' + p.id, nm);
+  }).join('') + '</div>';
+}
 function gdSec(max: number): string {
   const xs = st.gdp.filter((p) => hit(p.name));
   if (!xs.length) return '';
@@ -393,6 +445,10 @@ async function more(btn: HTMLElement): Promise<void> {
   } else if (kind === 'pkg') {
     const x = st.cloud?.projects[+v]; if (!x) return; name = x.name;
     copy = () => invoke('cloud_pkg_copy', { path: x.path }); trash = () => invoke('cloud_pkg_trash', { path: x.path }); after = loadCloud;
+  } else if (kind === 'odp') {
+    const x = st.odp.find((p) => p.id === v); if (!x) return; name = x.name.replace(/\.matsuko$/i, '');
+    copy = () => cloudProjCopy('od', x.id, copyFileName(x.name, st.odp.map((p) => p.name)), '');
+    trash = () => cloudProjTrash('od', x.id); after = loadOd; msg = 'OneDrive のごみ箱に入れます。あとで元に戻せます。';
   } else if (kind === 'gdp') {
     const x = st.gdp.find((p) => p.id === v); if (!x) return; name = x.name.replace(/\.matsuko$/i, '');
     copy = () => cloudProjCopy('gd', x.id, copyFileName(x.name, st.gdp.map((p) => p.name)), '');
@@ -434,7 +490,7 @@ function home(): string {
   return '<h1>ホーム</h1>' +
     appSection('アプリ', 'デスクトップ版', DESK, updNote()) +
     appSection('Web 版', 'ブラウザーで開く', WEB) +
-    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + team(8) + shareSec(10) + cloud(10) + gdSec(10);
+    '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + team(8) + shareSec(10) + cloud(10) + pvSec(10);
 }
 
 function apps(): string {
@@ -442,7 +498,7 @@ function apps(): string {
 }
 
 function projects(): string {
-  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200) + team(500) + shareSec(500) + cloud(500) + gdSec(500);
+  return '<h1>プロジェクト</h1><div class="sec">' + seg() + '</div>' + files(200) + team(500) + shareSec(500) + cloud(500) + pvSec(500);
 }
 
 function update(): string {
@@ -506,7 +562,7 @@ function loadCloud(): void {
 function loadThumbs(): void {
   const keys = st.recent.filter((r) => r.app === 'editor' && r.dir).map((r) => 'dir:' + r.dir)
     .concat((st.cloud?.projects || []).map((p) => 'pkg:' + p.path))
-    .concat(st.gdp.map((p) => 'gd:' + p.id))
+    .concat(st.gdp.map((p) => 'gd:' + p.id), st.odp.map((p) => 'od:' + p.id))
     .concat(st.esh.map((p) => p.prov + ':' + p.fid));
   if (!keys.length) return;
   const cloudKeys = keys.filter((k) => /^(gd|od):/.test(k));
@@ -554,6 +610,12 @@ document.addEventListener('click', (e) => {
     else if (x) openSite('editor/?share=' + encodeURIComponent(x.pj) + '&cloud=od&id=' + encodeURIComponent(x.fid));
     return;
   }
+  const op = t.closest('[data-odp]') as HTMLElement | null;
+  if (op) {
+    const x = st.odp.find((p) => p.id === op.dataset.odp);
+    if (x) invoke('app_open_gd', { id: 'od:' + x.id, name: x.name }).catch((y) => alert(String(y)));
+    return;
+  }
   const gp = t.closest('[data-gdp]') as HTMLElement | null;
   if (gp) {
     const x = st.gdp.find((p) => p.id === gp.dataset.gdp);
@@ -580,7 +642,7 @@ document.addEventListener('click', (e) => {
   if (a === 'wl-open') { st.wl = 'intro'; render(); return; }
   if (a === 'wl-close') { wlClose(); return; }
   if ((a === 'wl-next' || a === 'wl-back') && st.wl) { const n = wlMove(wlStepsNow(), st.wl, a === 'wl-next' ? 1 : -1); if (n) { st.wl = n; render(); } else wlClose(); return; }
-  if (a === 'wl-cloud') { if (v === 'gd:' && gaState() !== 'ok') gdConnect(); else setRoot(v); return; }
+  if (a === 'wl-cloud') { if (v === 'gd:' && gaState() !== 'ok') gdConnect(); else if (v === 'od:' && !cloudUser('od')) odConnect(); else setRoot(v); return; }
   if (a === 'wl-login') { wlClose(); desktopLogin((v || provs()[0]) as Prov); return; }
   if (a === 'pnew' || a === 'pjoin') { st.pdlg = a === 'pnew' ? 'new' : 'join'; st.err = ''; st.busy = false; render(); (document.getElementById('p1') as HTMLInputElement | null)?.focus(); return; }
   if (a === 'pcancel') { st.pdlg = ''; render(); return; }
@@ -595,6 +657,8 @@ document.addEventListener('click', (e) => {
   if (a === 'croot') { setRoot(v); return; }
   if (a === 'gdcon') { gdConnect(); return; }
   if (a === 'gdcx') { st.gdc = ''; render(); return; }
+  if (a === 'odcon') { odConnect(); return; }
+  if (a === 'odcx') { st.odc = ''; render(); return; }
   if (a === 'cpick') { invoke<string | null>('sys_pick_folder', { title: 'プロジェクトの保存先' }).then((p) => { if (p) setRoot(p); }); return; }
   if (a === 'unlink' || a === 'uncloud') {
     st.msg = '';
@@ -652,10 +716,10 @@ document.addEventListener('keydown', (e) => {
 listen<{ p: number; done?: boolean }>('update-progress', (e) => { if (st.upd.state === 'installing') { st.upd.p = e.payload.p; render(); } }).catch(() => {});
 /* ほかの窓（Scenario Writer）が保存したら、一覧を取り直す */
 addEventListener('storage', () => loadRecent());
-addEventListener('focus', () => { loadRecent(); loadCloud(); loadSave(); loadGd(); adopt().then((n) => { if (n) { render(); loadAcct(); } loadTeam(); }); });
+addEventListener('focus', () => { loadRecent(); loadCloud(); loadSave(); loadGd(); loadOd(); adopt().then((n) => { if (n) { render(); loadAcct(); } loadTeam(); }); });
 
 Promise.all([invoke<{ enabled: boolean; current: string }>('update_info').catch(() => null)]).then(([info]) => {
   if (info) { st.ver = info.current; st.upd.enabled = info.enabled; }
   render(); loadRecent(); loadCloud(); loadSave(); check();
-  fetch(API + 'ping', { cache: 'no-store' }).then((r) => r.json().then((j) => { st.cfg = j; st.srv = r.ok && j.ok ? 'ok' : 'none'; }), () => { st.srv = 'none'; }).then(() => adopt()).then(() => { st.wl = wlStart(wlSaved(), ''); render(); loadAcct(); loadTeam(); loadGd(); });
+  fetch(API + 'ping', { cache: 'no-store' }).then((r) => r.json().then((j) => { st.cfg = j; st.srv = r.ok && j.ok ? 'ok' : 'none'; }), () => { st.srv = 'none'; }).then(() => adopt()).then(() => { st.wl = wlStart(wlSaved(), ''); render(); loadAcct(); loadTeam(); loadGd(); loadOd(); });
 });
