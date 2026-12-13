@@ -925,7 +925,7 @@ var MEDIA_DIR = 'Yahibo Media';
 function metaCred(m) { return m && typeof m === 'object' ? credFromDownload({ url: m.url, page: m.page, at: m.at, ctx: m.site }) : null; }
 function webItem(pv, x, meta, where) {
   var c = metaCred(meta), dl = pv === 'gd' ? GD.download : odDownload;
-  return { key: pv + ':' + x.id, name: x.name, path: '', at: (meta && meta.at) || x.mt || 0, size: x.size || 0, src: c ? c.name : '', where: where, cred: c, kind: kindOfName(x.name),
+  return { key: pv + ':' + x.id, name: x.name, path: '', at: (meta && meta.at) || x.mt || 0, size: x.size || 0, src: c ? c.name : '', where: where, cred: c, kind: kindOfName(x.name), thumb: x.thumb || '',
     web: function (each, done) {
       toast('「' + x.name + '」を読み込んでいます');
       if (HOST) {
@@ -967,11 +967,11 @@ export function libAuto(force) {
   if (AUTO.busy || (!force && Date.now() - AUTO.at < 60000)) return;
   var pvs = ['od', 'gd'].filter(clOk);
   AUTO.at = Date.now(); if (!pvs.length) return;
-  AUTO.busy = 1;
+  AUTO.busy = 1; draw();
   Promise.all(pvs.map(function (pv) {
     return mcList(pv).then(function (r) {
       var where = pv === 'gd' ? 'Google ドライブ' : 'OneDrive';
-      return { pv: pv, items: r.items.map(function (x) { return webItem(pv, { id: x.id, name: x.name, size: x.size, mt: x.mt }, x.meta, where); }).filter(function (x) { return x.kind !== 'その他'; }) };
+      return { pv: pv, items: r.items.map(function (x) { return webItem(pv, { id: x.id, name: x.name, size: x.size, mt: x.mt, thumb: x.thumb }, x.meta, where); }).filter(function (x) { return x.kind !== 'その他'; }) };
     }, function () { return null; });
   })).then(function (R) {
     R.forEach(function (r) {
@@ -982,6 +982,7 @@ export function libAuto(force) {
   }).then(function () { AUTO.busy = 0; draw(); });
 }
 /** クラウドの状態：{ od: 'ok'|'login'|'', gd: … } */
+export function libAutoBusy() { return !!AUTO.busy; }
 export function libCloudState() { var o = {}; ['od', 'gd'].forEach(function (pv) { o[pv] = !(pv === 'gd' ? gdOn() : odOn()) ? '' : clOk(pv) ? 'ok' : 'login'; }); return o; }
 /** 「＋ OneDrive に追加…」：ファイルを選んで「Yahibo Media/Matsuko Editor」に送る */
 /** 「メディアを読み込む」：ファイルを選び、つないだクラウドが 2 つなら保存先を選ぶ */

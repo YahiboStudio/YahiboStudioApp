@@ -11,7 +11,7 @@ import { HOST, importPaths } from './desktop';
 import { toast } from './menus';
 import { draw } from './render';
 import { h, btn } from './util';
-import { libAuto, libCloudState } from './onedrive';
+import { libAuto, libAutoBusy, libCloudState } from './onedrive';
 import { credFromDownload, ymd } from '../core/credits';
 import { kindOfName, dayLabel, libSearch } from '../core/library';
 
@@ -72,11 +72,11 @@ export function libPanel(ic) {
   var body = L.length ? order.map(function (d) {
     return '<div class="lbd">' + h(d) + '</div>' + g[d].map(function (x) {
       var inP = hv[x.path], tags = (inP ? '<span class="chip c-mu">読み込み済み</span>' : now - (x.at || 0) < 86400000 ? '<span class="chip c-in">新しい</span>' : '') + (x.cred ? '' : '<span class="chip c-wn">素材の元なし</span>');
-      return '<div class="lbr" data-lib="' + h(x.key) + '" title="' + h(x.path || x.name) + '"><span class="lbi k-' + (KI[x.kind] || 'file') + '">' + ic(KI[x.kind] || 'file', 16) + '</span>' +
+      return '<div class="lbr" data-lib="' + h(x.key) + '" title="' + h(x.path || x.name) + '">' + (x.thumb ? '<span class="lbi lbim"><img src="' + h(x.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '<span class="lbi k-' + (KI[x.kind] || 'file') + '">' + ic(KI[x.kind] || 'file', 16) + '</span>') + '' +
         '<span class="lbn"><b>' + h(x.name) + '</b><span class="mu">' + h([x.src, x.where].filter(Boolean).join('・')) + '</span><span class="lbt">' + tags + '</span></span>' +
         (inP ? '' : '<button class="b s ico" aria-label="「' + h(x.name) + '」をメディアに読み込む" title="メディアに読み込む" data-a="libAdd" data-v="' + h(x.key) + '">' + ic('plus', 14) + '</button>') + '</div>';
     }).join('');
-  }).join('') : '<div class="lbe mu">' + (LIB.busy && !LIB.at ? '読み込んでいます…' : (S.libq ? '該当する素材はありません' : tab === 'dl' ? 'ダウンロードした素材はありません' : tab === 'cloud' ? 'クラウドの素材はありません' : 'チームの素材はありません')) + '</div>';
+  }).join('') : '<div class="lbe mu">' + ((LIB.busy && !LIB.at) || (tab === 'cloud' && libAutoBusy()) ? '読み込んでいます…' : (S.libq ? '該当する素材はありません' : tab === 'dl' ? 'ダウンロードした素材はありません' : tab === 'cloud' ? 'クラウドの素材はありません' : 'チームの素材はありません')) + '</div>';
   var foot = HOST ? '<div class="row lbf" style="flex-wrap:wrap">' + btn('Media Browser を開く', 'mbSites') + webBtns(tab).join('') + '</div>' : webFoot(tab);
   return head + '<div class="scroll">' + body + '</div>' + foot;
 }
