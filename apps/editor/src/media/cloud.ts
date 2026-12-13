@@ -99,7 +99,7 @@ async function odToken(p) {
   store('od', { at: j.access_token, rt: j.refresh_token || old.rt, exp: now() + (j.expires_in || 3600), name: id.name || old.name || '', email: id.preferred_username || old.email || '', all: old.all || undefined });
   return j.access_token;
 }
-async function token(pv) {
+export async function token(pv) {
   const t = pv === 'gd' ? gaLoad() : load(pv);
   if (t && t.at && t.exp - 60 > now()) return t.at;
   if (pv === 'od' && t && t.rt) { try { return await odToken({ grant_type: 'refresh_token', refresh_token: t.rt }); } catch (e) { store('od', null); } }

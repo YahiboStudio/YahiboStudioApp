@@ -370,6 +370,63 @@ async fn whole(src: &Src, part: &Path, p: &mut Prog<'_>) -> Result<(), String> {
     Ok(())
 }
 
+/// クラウドの素材を PC に置く（素材パネル用）。前に置いたものがあれば使い回す
+#[tauri::command]
+pub async fn cloud_media_get(
+    app: AppHandle,
+    pv: String,
+    at: String,
+    id: String,
+    drive: Option<String>,
+    name: String,
+) -> Result<String, String> {
+    let url = src_url(&pv, &id, drive.as_deref())?;
+    let d = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("cloudmedia");
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let dest = d.join(media_name(&id, &name));
+    if !dest.exists() {
+        let part = d.join(format!("{}.part", media_name(&id, &name)));
+        let src = Src {
+            c: client()?,
+            url,
+            at,
+        };
+        let mut prog = Prog {
+            app: Some(&app),
+            done: 0,
+            total: 0,
+            last: std::time::Instant::now(),
+        };
+        whole(&src, &part, &mut prog).await?;
+        std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
+    }
+    crate::state::state(&app).allow(&app, &dest);
+    Ok(dest.to_string_lossy().into_owned())
+}
+
+/// 素材を置くときの名前（ID と名前。拡張子は残す）
+pub fn media_name(id: &str, name: &str) -> String {
+    let clean = |s: &str| -> String {
+        s.chars()
+            .map(|c| {
+                if "\\/:*?\"<>|".contains(c) || c.is_control() {
+                    '_'
+                } else {
+                    c
+                }
+            })
+            .collect()
+    };
+    let n: String = clean(name).chars().take(80).collect();
+    let n = n.trim().trim_matches('.');
+    let id: String = clean(id).chars().take(40).collect();
+    format!("{id}_{}", if n.is_empty() { "media" } else { n })
+}
+
 /// zip の中のファイル（目次から）
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ent {
@@ -673,6 +730,12 @@ pub async fn od_upload(app: AppHandle, url: String, path: String) -> Result<Valu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn media_name_keeps_ext() {
+        assert_eq!(media_name("A1", "曲/1.mp3"), "A1_曲_1.mp3");
+        assert_eq!(media_name("x", " .. "), "x_media");
+    }
 
     #[test]
     fn names() {

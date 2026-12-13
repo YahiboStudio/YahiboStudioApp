@@ -13,7 +13,7 @@
 import { putThumbNow, thumbSoon } from './projThumb';
 import { S } from './state';
 import { P } from './project';
-import { HOST, projName, forDisk, saveNow, unpackProject } from './desktop';
+import { HOST, importPaths, projName, forDisk, saveNow, unpackProject } from './desktop';
 import { GA, gaSet, handCode, handKey, unseal } from '../core/gauth';
 import { listen } from '@tauri-apps/api/event';
 import { ACT } from './actions';
@@ -28,7 +28,7 @@ import { importFiles } from './importWeb';
 import { draw } from './render';
 import { kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
-import { CL, cloudList as mcList, cloudUpload as mcUpload } from '../media/cloud';
+import { CL, cloudList as mcList, cloudUpload as mcUpload, token as mcToken } from '../media/cloud';
 
 var AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 var GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -855,6 +855,12 @@ function webItem(pv, x, meta, where) {
   return { key: pv + ':' + x.id, name: x.name, path: '', at: (meta && meta.at) || x.mt || 0, size: x.size || 0, src: c ? c.name : '', where: where, cred: c, kind: kindOfName(x.name),
     web: function (each, done) {
       toast('「' + x.name + '」を読み込んでいます');
+      if (HOST) {
+        /* デスクトップ版：PC に置いて（前に置いたものは使い回す）、ファイルとして読み込む */
+        (pv === 'gd' ? mcToken('gd') : token()).then(function (at) { return window.__TAURI_INTERNALS__.invoke('cloud_media_get', { pv: pv, at: at, id: x.id, drive: null, name: x.name }); })
+          .then(function (path) { importPaths([path], each, function (a) { if (done && a[0]) done(a[0]); }); }, function (e) { var m = String(e && e.message || e); if (m === 'LOGIN' || isLoginErr(e)) relogin(pv); else toast('読み込めませんでした：' + m); });
+        return;
+      }
       dl(x.id).then(function (b) { importFiles([new File([b], x.name, { type: b.type || '' })], each, function (a) { if (done && a[0]) done(a[0]); }); }, function (e) { if (isLoginErr(e)) relogin(pv); else toast('読み込めませんでした：' + e.message); });
     } };
 }
@@ -885,7 +891,7 @@ var AUTO = { at: 0, busy: 0 };
 function clOk(pv) { if (!OD.cfg) return false; CL.cfg = { od: OD.cfg.clientId || '', gd: OD.cfg.googleId || '' }; return pv === 'gd' ? gdOn() && !!GD.user() : odOn() && !!odUser(); }
 /** つないだクラウドの素材を一覧に出す（force：すぐに読み直す） */
 export function libAuto(force) {
-  if (HOST || AUTO.busy || (!force && Date.now() - AUTO.at < 60000)) return;
+  if (AUTO.busy || (!force && Date.now() - AUTO.at < 60000)) return;
   var pvs = ['od', 'gd'].filter(clOk);
   AUTO.at = Date.now(); if (!pvs.length) return;
   AUTO.busy = 1;
