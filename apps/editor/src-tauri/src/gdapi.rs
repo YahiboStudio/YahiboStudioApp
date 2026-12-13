@@ -72,6 +72,15 @@ fn in_mirror(app: &AppHandle, p: &Path) -> Result<(), String> {
     }
 }
 
+/// 送ってよいファイル（写しの場所、またはプロジェクトで使っている素材）
+fn upload_ok(app: &AppHandle, p: &Path) -> Result<(), String> {
+    if in_mirror(app, p).is_ok() || crate::state::state(app).served(p) {
+        Ok(())
+    } else {
+        Err("このファイルは送れません".into())
+    }
+}
+
 fn id_ok(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 200
@@ -117,7 +126,7 @@ pub async fn gd_upload(
     name: String,
 ) -> Result<Value, String> {
     let p = PathBuf::from(&path);
-    in_mirror(&app, &p)?;
+    upload_ok(&app, &p)?;
     let total = std::fs::metadata(&p).map_err(|e| e.to_string())?.len();
     let c = client()?;
     let (url, method, meta) = match id.as_deref() {
@@ -695,7 +704,7 @@ pub async fn od_upload(app: AppHandle, url: String, path: String) -> Result<Valu
         return Err("アップロードの場所が正しくありません".into());
     }
     let p = PathBuf::from(&path);
-    in_mirror(&app, &p)?;
+    upload_ok(&app, &p)?;
     let total = std::fs::metadata(&p).map_err(|e| e.to_string())?.len();
     if total == 0 {
         return Err("空のファイルは送れません".into());

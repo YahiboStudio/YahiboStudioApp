@@ -268,6 +268,9 @@ pub struct Media {
     /// 素材の元（Yahibo Media Browser の素材サイト。apps/editor/src/core/credits.ts と同じ形）
     #[serde(deserialize_with = "soft", skip_serializing_if = "Option::is_none")]
     pub cred: Option<Cred>,
+    /// クラウドのプロジェクトで、素材を別に置いた場所（{ pv, id, n, size }。apps/editor/src/ui/onedrive.ts の cmPrep）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cm: Option<serde_json::Value>,
 }
 
 /// 素材の元（素材サイトの名前・クレジットの書き方・ダウンロードしたページ・規約の写しの日時など）

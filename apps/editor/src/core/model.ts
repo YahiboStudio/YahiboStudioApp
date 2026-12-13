@@ -20,6 +20,8 @@ export interface Mark {
 
 /** 素材 */
 export interface Media {
+  /** クラウドのプロジェクトで、素材を別に置いた場所（ui/onedrive.ts の cmPrep。pv：od・gd、id：クラウドのファイルの ID、n：名前、size：大きさ） */
+  cm?: { pv: string; id: string; n: string; size: number };
   /** 入れてあるビンの id */
   bin?: string;
   id: string;

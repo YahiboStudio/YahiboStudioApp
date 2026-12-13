@@ -97,11 +97,35 @@ function safe(s) { return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, 
 
 /** いまのプロジェクトを、素材ごと 1 つのファイルにまとめる（{ name, blob }） */
 /** プロジェクトファイル（.matsuko）を作る：{ name, blob }（OneDrive への保存でも使う：onedrive.ts） */
-export function buildProjectFile() { return buildFile(); }
-function buildFile() {
+/** cm：クラウドに置いた素材（素材の ID → { pv, id, n, size }）。その素材はファイルに入れない（差分の保存：onedrive.ts） */
+export function buildProjectFile(cm) { return buildFile(cm || null); }
+/** クラウドの素材を受け取る（onedrive.ts が入れる）：(pv, id) → Blob */
+export var CM = { get: null };
+/** クラウドに置いた素材（m.cm）を受け取り、zip の中の素材と同じように読めるようにする */
+function cmFill(o, z, src) {
+  var files = o.meta.files || (o.meta.files = {}), blobs = {}, db = src ? webDbOf(src) : null;
+  var L = (o.project.media || []).filter(function (m) { return m.cm && m.cm.id && !(files[m.id] && z.map[files[m.id]]); });
+  if (!L.length) return Promise.resolve(z);
+  if (!CM.get) return Promise.reject(new Error('クラウドに接続してから開いてください'));
+  var seq = Promise.resolve(), reused = 0;
+  L.forEach(function (m, i) {
+    seq = seq.then(function () { return db ? oldFile(db, m.id) : null; }).then(function (b) {
+      if (b && (!m.cm.size || b.size === m.cm.size)) { reused++; return b; }
+      progressShow('素材を受け取っています', m.f || m.n || ''); progressSet(null, '素材 ' + (i + 1) + '／' + L.length + '：' + (m.f || m.n || ''));
+      return CM.get(m.cm.pv, m.cm.id);
+    }).then(function (b) { var k = 'cm/' + m.id; blobs[k] = b; files[m.id] = k; z.map[k] = { name: k, method: 0, size: b.size }; });
+  });
+  return seq.then(function () {
+    progressHide();
+    if (reused) toast('前に開いたときの素材を ' + reused + ' 件使いました');
+    return { map: z.map, blob: function (x) { return blobs[x.name] || z.blob(x); } };
+  }, function (e) { progressHide(); throw e; });
+}
+function buildFile(cm) {
   var name = safe(projName() || (P.sample ? D.title : '無題のプロジェクト')) || 'project';
   var proj = JSON.parse(JSON.stringify(P, function (k, v) { return k === 'url' || k === 'loading' ? undefined : v; }));
-  var files = P.media.filter(function (m) { return m.file; });
+  var files = P.media.filter(function (m) { return m.file && !(cm && cm[m.id]); });
+  proj.media.forEach(function (m) { if (cm && cm[m.id]) m.cm = cm[m.id]; else delete m.cm; });
   return Promise.all(files.map(function (m) { return IDB.get('files', m.id).then(function (b) { return b ? { m: m, b: b } : null; }); })).then(function (L) {
     L = L.filter(Boolean);
     /* 進み具合：素材を読み終えたバイト数 */
@@ -222,9 +246,11 @@ export function openRemote(o, after) {
     return seq.then(function () { return reused; });
   }).then(function (reused) {
     progressHide();
-    var nm = (pj.project && pj.project.name) || o.name.replace(/\.(matsuko|zip)$/i, '');
     var zf = { map: z.map, blob: function (x) { if (!blobs[x.name]) throw new Error('素材を受け取れませんでした'); return blobs[x.name]; } };
-    return new Promise(function (ok) { webFromFile(nm, function () { apply(pj, zf); if (reused) toast('前に開いたときの素材を ' + reused + ' 件使いました'); if (after) after(); ok(true); }); });
+    return cmFill(pj, zf, o.src).then(function (z2) { return { reused: reused, z: z2 }; });
+  }).then(function (r) {
+    var nm = (pj.project && pj.project.name) || o.name.replace(/\.(matsuko|zip)$/i, '');
+    return new Promise(function (ok) { webFromFile(nm, function () { apply(pj, r.z); if (r.reused) toast('前に開いたときの素材を ' + r.reused + ' 件使いました'); if (after) after(); ok(true); }); });
   }, function (e) { progressHide(); throw e; });
 }
 /** ファイル（File）から、このブラウザの新しいプロジェクトとして開く。after：開いたあと（onedrive.ts） */
@@ -239,7 +265,7 @@ function loadFile(f, handle, after, quiet) {
       var o = JSON.parse(t); if (!o || !o.project || !o.meta || o.meta.app !== 'Matsuko Editor') throw new Error('Matsuko Editor のプロジェクトファイルではありません');
       /* このブラウザの新しいプロジェクトとして開く（今のプロジェクトは「プロジェクトを開く」の一覧に残る：webProjects.ts） */
       var nm = (o.project && o.project.name) || f.name.replace(/\.(matsuko|zip)$/i, '');
-      var go = function () { webFromFile(nm, function () { apply(o, z); if (after) after(); if (handle) { remember(handle); saveP(); } }); };
+      var go = function () { cmFill(o, z, '').then(function (z2) { webFromFile(nm, function () { apply(o, z2); if (after) after(); if (handle) { remember(handle); saveP(); } }); }, function (e) { toast('開けませんでした：' + (e && e.message || e)); }); };
       if (quiet) go(); else ask('プロジェクトを開く', '「' + f.name + '」を、このブラウザの新しいプロジェクトとして開きます。', '開く', go);
     });
   }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });

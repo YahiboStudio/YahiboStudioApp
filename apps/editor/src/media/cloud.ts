@@ -371,3 +371,27 @@ export function copyFileName(name, taken) {
   while (has.has(n.toLowerCase())) n = stem + ' のコピー ' + (i++) + '.matsuko';
   return n;
 }
+
+/* ---------- Matsuko Editor のクラウドのプロジェクトの素材（差分で保存する。docs/cloud-sync-plan.md） ----------
+   素材は「Yahibo Media/.projects」に 1 つずつ置く（「.」で始まるので、素材の一覧には出ない）。名前は「素材の ID_大きさ_名前」 */
+export const PROJ_DIR = '.projects';
+/** 置いてある素材：名前 → { id, size } */
+export async function projMediaList(pv) {
+  const o = {};
+  if (pv === 'od') { (await odKids(PROJ_DIR)).forEach((x) => { if (x.file) o[x.name] = { id: x.id, size: x.size || 0 }; }); return o; }
+  const d = await gSub(PROJ_DIR, false); if (!d) return o;
+  (await gFind(q(d) + ' in parents', 'id,name,size')).forEach((x) => { o[x.name] = { id: x.id, size: +x.size || 0 }; });
+  return o;
+}
+/** 素材を 1 つ送る（ブラウザ版）。{ id } を返す */
+export async function projMediaPut(pv, name, blob, onp) {
+  if (pv === 'od') { const j = await odPut(PROJ_DIR + '/' + name, blob, onp); return { id: j && j.id }; }
+  const d = await gSub(PROJ_DIR, true);
+  const j = await gPut({ name, parents: [d] }, blob, null, onp);
+  return { id: j && j.id };
+}
+/** デスクトップ版の送り先：OneDrive は Graph の場所、Google ドライブはフォルダーの ID */
+export async function projMediaWhere(pv, name) {
+  if (pv === 'od') return '/me/drive/root:/' + [MEDIA_DIR, PROJ_DIR, name].map(encodeURIComponent).join('/') + ':';
+  return gSub(PROJ_DIR, true);
+}

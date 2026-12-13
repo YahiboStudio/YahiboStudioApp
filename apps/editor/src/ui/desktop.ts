@@ -29,7 +29,7 @@ export var RECENT;
 /** プロジェクトの名前：名前を変えていればその名前、なければ（デスクトップ版は）フォルダーの名前 */
 export function projName(){return P&&P.name?P.name:HOST&&HOST.project.current?HOST.project.current.name:null;}
 /* project.json に書く形。詳しい波形（wf）は大きいので、プロジェクトの cache/wave に置く（開くたびに読み直す） */
-export function forDisk(){return JSON.parse(JSON.stringify(P,function(k,v){return k==='url'||k==='loading'||k==='wf'?undefined:v;}));}
+export function forDisk(){return JSON.parse(JSON.stringify(P,function(k,v){return k==='url'||k==='loading'||k==='wf'||k==='cm'?undefined:v;}));}
 /* プロジェクトがまだなければ「無題のプロジェクト」を書類フォルダーに作る（素材を読み込んだときなど） */
 export function ensureProject(){if(!HOST)return Promise.resolve();if(HOST.project.current)return Promise.resolve(HOST.project.current);
   if(P.sample)resetProject(emptyProject());
@@ -162,8 +162,10 @@ export function packProject(asNew,force,to){if(!HOST.project.current)return ensu
       if(e==='CHANGED'){changedDlg();return null;}
       if(e==='LOCKED'){toast('ほかの人が使っているため、このファイルには保存できません');return null;}
       toast('保存できませんでした：'+e);return null;});}
+/** .matsuko を開いたあとに呼ぶ（onedrive.ts：クラウドの素材を受け取る） */
+export var AFTER_UNPACK=[];
 export function unpackProject(path){PKG=1;progressShow('プロジェクトを開いています');progressSet(null);
-  return saveNow().catch(function(){}).then(function(){return HOST.project.unpack(path||null);}).then(function(o){pkgEnd();if(o){loadOpened(o);refreshRecent();toast('「'+o.name+'」を開きました（'+o.dir+'）');}return o||null;})
+  return saveNow().catch(function(){}).then(function(){return HOST.project.unpack(path||null);}).then(function(o){pkgEnd();if(o){loadOpened(o);refreshRecent();toast('「'+o.name+'」を開きました（'+o.dir+'）');AFTER_UNPACK.forEach(function(f){try{f();}catch(e){}});}return o||null;})
     .catch(function(e){pkgEnd();toast('開けませんでした：'+e);return null;});}
 /* 保存・取り出しの進み具合（package.rs が送る）：進み具合の画面を出して更新する。閉じるのは、保存・開くが終わったとき */
 var PKG=0; /* 保存・開くの最中（このときだけ進み具合を出す。終わったあとに届いた知らせで画面を出し直さない） */

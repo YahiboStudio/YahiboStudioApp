@@ -327,6 +327,10 @@ pub fn pack(dir: &Path, project: Value, dest: &Path, pr: &mut Progress) -> Resul
     if let Some(list) = p.get_mut("media").and_then(Value::as_array_mut) {
         for m in list {
             let Some(o) = m.as_object_mut() else { continue };
+            // クラウドに置いた素材（cm）は入れない（クラウドのプロジェクトの差分の保存）
+            if o.contains_key("cm") {
+                continue;
+            }
             let Some(src) = o.get("path").and_then(Value::as_str).map(PathBuf::from) else {
                 continue;
             };
@@ -696,6 +700,25 @@ mod tests {
         assert_eq!(m1["file"], 1);
         // 見つからなかった素材は、元の場所のまま残る
         assert_eq!(saved["media"][1]["path"], "/nope/missing.mp4");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cloud_media_is_left_out() {
+        let base = std::env::temp_dir().join(format!("matsuko-pkg-cm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let src = base.join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        let media = src.join("a.wav");
+        std::fs::write(&media, b"RIFF-a").unwrap();
+        let project = json!({"v":2,"name":"t","media":[{"id":"m1","k":"音声","path":media.to_string_lossy(),"cm":{"pv":"od","id":"X","n":"m1_6_a.wav","size":6}}],"clips":[]});
+        let pkg = base.join("out.matsuko");
+        pack(&src, project, &pkg, &mut Progress::none()).unwrap();
+        let mut z = ZipArchive::new(File::open(&pkg).unwrap()).unwrap();
+        assert_eq!(z.len(), 1);
+        let doc: Value = serde_json::from_reader(z.by_name("project.json").unwrap()).unwrap();
+        assert_eq!(doc["meta"]["files"], json!({}));
+        assert_eq!(doc["project"]["media"][0]["cm"]["id"], "X");
         let _ = std::fs::remove_dir_all(&base);
     }
 }
