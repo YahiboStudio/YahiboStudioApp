@@ -11,6 +11,7 @@ import { HOST, importPaths } from './desktop';
 import { toast } from './menus';
 import { draw } from './render';
 import { h, btn } from './util';
+import { libAuto, libCloudState } from './onedrive';
 import { credFromDownload, ymd } from '../core/credits';
 import { kindOfName, dayLabel, libSearch } from '../core/library';
 
@@ -56,6 +57,7 @@ export function libPanel(ic) {
   var tab = S.libTab || (HOST ? 'dl' : 'cloud');
   if (!HOST && (tab === 'dl' || tab === 'team')) tab = 'cloud';
   libLoad(false);
+  if (!HOST && tab === 'cloud') libAuto(false);
   /* ダウンロードは場所の切り替え（assetPanel.ts）で選ぶ。クラウドの中は、クラウド・チーム・素材サイトのチップ */
   var seg = tab === 'dl' ? '' : '<div class="apchips" role="tablist" aria-label="クラウド">' + (HOST ? [['cloud', 'クラウド'], ['team', 'チーム'], ['sites', '素材サイト']] : [['cloud', 'クラウド'], ['sites', '素材サイト']]).map(function (t) {
     return '<button role="tab" class="apchip' + (tab === t[0] ? ' on' : '') + '" aria-selected="' + (tab === t[0]) + '" data-a="libTab" data-v="' + t[0] + '">' + t[1] + '</button>';
@@ -78,7 +80,16 @@ export function libPanel(ic) {
   var foot = HOST ? '<div class="row lbf">' + btn('Media Browser を開く', 'mbSites') + '</div>' : webFoot();
   return head + '<div class="scroll">' + body + '</div>' + foot;
 }
-function webFoot() { return (S.libTab || 'cloud') === 'cloud' ? '<div class="row lbf">' + btn('OneDrive から選ぶ…', 'libWeb', 'od') + btn('Google ドライブから選ぶ…', 'libWeb', 'gd') + '</div>' : ''; }
+function webFoot() {
+  if ((S.libTab || 'cloud') !== 'cloud') return '';
+  var st = libCloudState(), b = [];
+  [['od', 'OneDrive'], ['gd', 'Google ドライブ']].forEach(function (x) {
+    if (st[x[0]] === 'ok') b.push(btn('＋ ' + x[1] + ' に追加…', 'libUp', x[0]));
+    else if (st[x[0]] === 'login') b.push(btn(x[1] + ' に接続', 'libConnect', x[0]));
+  });
+  if (st.gd === 'ok') b.push(btn('Google ドライブから選ぶ…', 'libWeb', 'gd'));
+  return b.length ? '<div class="row lbf" style="flex-wrap:wrap">' + b.join('') + '</div>' : '';
+}
 
 var SITES = null;
 function sitesBody() {
@@ -102,5 +113,5 @@ export function libImport(key, done) {
   if (m0) { if (done) done(m0); else toast('すでに読み込んである素材です'); return; }
   importPaths([x.path], credOf(x), function (added) { if (added && added[0] && done) done(added[0]); });
 }
-export function libReset() { SITES = null; LIB.at = 0; libLoad(true); }
+export function libReset() { SITES = null; LIB.at = 0; libLoad(true); if (!HOST) libAuto(true); }
 export { ymd };
