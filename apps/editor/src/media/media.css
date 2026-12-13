@@ -306,3 +306,4 @@ tr.sel .wf,tr:hover .wf{color:var(--ac)}
 .mprev.cp.au{padding:16px}
 .mprev.cp audio{width:100%}
 .isel{width:100%;height:34px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--tx);padding:0 8px;font:inherit}
+.hcode{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;margin:8px 0}.hcode b{font-size:20px;letter-spacing:.12em;font-variant-numeric:tabular-nums}

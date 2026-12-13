@@ -163,6 +163,7 @@ pub fn run() {
             mediabrowser::mb_downloads,
             mediabrowser::mb_download_forget,
             mediabrowser::mb_open_path,
+            mediabrowser::mb_dl_read,
             mediabrowser::mb_conf,
             mediabrowser::mb_set_dir,
             mediabrowser::mb_cloud_lib,

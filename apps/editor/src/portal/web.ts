@@ -10,7 +10,7 @@ import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type 
 import { parseLib, sorted as sortedLib, removeEntry, type WebLib } from '../core/webLib';
 import { withMore, moreMenu, confirmBox, note, DOTS } from './more';
 import { copyDb } from './idbCopy';
-import { cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
+import { odGet, cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
 import { gaLoad, seal } from '../core/gauth';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
 import { shareMeta, type EdShare } from './share';
@@ -44,7 +44,7 @@ const st = {
   dlg: '' as '' | 'new' | 'join' | 'folder' | 'login' | 'signup' | 'desk' | 'gdesk',
   desk: '' as '' | 'ask' | 'done',
   /* デスクトップ版の Matsuko Editor に Google ドライブのログインを渡す（?gdesk=コード#k=鍵） */
-  gdesk: null as null | { c: string; k: string; done?: boolean },
+  gdesk: null as null | { c: string; k: string; pv: 'gd' | 'od'; done?: boolean },
   /* クラウド（OneDrive・Google ドライブ）の Matsuko Editor のプロジェクト */
   cprj: [] as { pv: string; id: string; name: string; size: number; mt: number }[],
   esh: [] as EdShare[],
@@ -353,14 +353,14 @@ function dialog(): string {
   }
   /* デスクトップ版の Matsuko Editor に Google ドライブのログインを渡す */
   if (st.dlg === 'gdesk' && st.gdesk) {
-    const g = st.gdesk, u = cloudUser('gd'), nm = (u && (u.name || u.email)) || '';
-    if (g.done) return card('<h2 id="dlgT">ログインしました</h2><p class="lgn-sub">Google ドライブ・デスクトップ版の Matsuko Editor</p>' +
+    const g = st.gdesk, u = cloudUser(g.pv), nm = (u && (u.name || u.email)) || '', svc = g.pv === 'od' ? 'OneDrive' : 'Google ドライブ', app = g.pv === 'od' ? 'Yahibo Media Browser' : 'Matsuko Editor';
+    if (g.done) return card('<h2 id="dlgT">ログインしました</h2><p class="lgn-sub">' + svc + '・デスクトップ版の ' + app + '</p>' +
       (nm ? '<div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h((u && u.email) || '') + '</span></div></div>' : '') +
       '<button type="button" class="b pri lgn-go" data-a="cancel">閉じる</button>');
-    return card('<h2 id="dlgT">Google ドライブ</h2><p class="lgn-sub">デスクトップ版の Matsuko Editor</p>' +
+    return card('<h2 id="dlgT">' + svc + '</h2><p class="lgn-sub">デスクトップ版の ' + app + '</p>' +
       '<div class="lgn-code"><span>確認コード</span><b>' + h(deskCode(g.c)) + '</b></div>' +
       '<p class="er" role="alert">' + h(st.err) + '</p>' +
-      '<button type="button" class="b pri lgn-go" data-a="gdesk-go"' + (st.busy || !cloudOn('gd') ? ' disabled' : '') + '>Google でログイン</button>' +
+      '<button type="button" class="b pri lgn-go" data-a="gdesk-go"' + (st.busy || !cloudOn(g.pv) ? ' disabled' : '') + '>' + (g.pv === 'od' ? 'Microsoft でログイン' : 'Google でログイン') + '</button>' +
       '<div class="lgn-ft"><button type="button" class="lk" data-a="cancel">キャンセル</button></div>');
   }
   /* デスクトップ版の Portal にログインを渡す（?desk=コード。main.ts の desktopLogin） */
@@ -471,7 +471,7 @@ function fromQuery(): void {
   const dk = q.get('desk') || '';
   if (DESK_RE.test(dk)) { deskSet(dk); st.wl = ''; const p = q.get('prov'); if (p === 'ms' || p === 'google') st.ret = p; }
   const gk = q.get('gdesk') || '', hk = new URLSearchParams(location.hash.replace(/^#/, '')).get('k') || '';
-  if (DESK_RE.test(gk) && /^[A-Za-z0-9_-]{43}$/.test(hk)) { st.gdesk = { c: gk, k: hk }; st.dlg = 'gdesk'; st.wl = ''; }
+  if (DESK_RE.test(gk) && /^[A-Za-z0-9_-]{43}$/.test(hk)) { st.gdesk = { c: gk, k: hk, pv: q.get('p') === 'od' ? 'od' : 'gd' }; st.dlg = 'gdesk'; st.wl = ''; }
   if (q.get('login') || q.get('signup') || q.get('acct') || q.get('desk') || gk) history.replaceState(null, '', location.pathname);
 }
 /* デスクトップ版から開かれたとき：ログインしていれば確かめる画面、まだならログイン（選ばれた方法があれば、そのまま進む） */
@@ -522,8 +522,8 @@ document.addEventListener('click', (e) => {
   else if (a === 'gdesk-go' && st.gdesk) {
     const g = st.gdesk;
     st.busy = true; st.err = ''; render();
-    cloudLogin('gd').then(() => {
-      const t = gaLoad();
+    cloudLogin(g.pv).then(() => {
+      const t = g.pv === 'od' ? Object.assign({ pv: 'od' }, odGet()) : gaLoad();
       if (!t || !t.at) throw new Error('ログインできませんでした');
       return seal(g.k, { at: t.at, exp: t.exp, rt: t.rt || '', name: t.name, email: t.email });
     }).then((d) => api('handoff', { c: g.c, d })).then(() => { st.busy = false; g.done = true; render(); }, (x: Error) => {

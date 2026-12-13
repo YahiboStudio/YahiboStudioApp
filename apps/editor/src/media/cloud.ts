@@ -49,6 +49,9 @@ export function cloudUser(pv) {
   return gaUser();
 }
 /** ログインが切れていて、再ログインが要るか */
+/** デスクトップ版へ OneDrive のログインを渡す・受け取る（Portal の受け渡し） */
+export function odGet() { return load('od'); }
+export function odSet(v) { if (!v || typeof v.at !== 'string' || typeof v.exp !== 'number') return false; store('od', { at: v.at, rt: v.rt || '', exp: v.exp, name: v.name || '', email: v.email || '' }); return true; }
 export function cloudExpired(pv) { return pv === 'gd' ? gaState() === 'expired' : false; }
 export function cloudLogout(pv) { if (pv === 'gd') { gaClear(); G.root = null; } else store(pv, null); }
 

@@ -13,8 +13,9 @@ import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel,
 import { diffCount, diffLines, foldSame, sideBySide, splitLines } from '../core/mediaTerms';
 import { kindOfName, dayLabel, dupKey, findDups, sameAs, expState, termsOld, parseTags } from '../core/library';
 import { parseLib, mergeLib, setLibMeta, hasMeta, relOf, folderName } from '../core/cloudLib';
-import { CL, NAMES, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
+import { odSet, CL, NAMES, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
 import { convertFileSrc } from '@tauri-apps/api/core';
+import { gaSet, handCode, handKey, unseal } from '../core/gauth';
 import { listen } from '@tauri-apps/api/event';
 
 const T = window.__TAURI_INTERNALS__;
@@ -34,6 +35,8 @@ const ENGINES = [
 const EDIT_ROLES = ['管理者', '企画担当'];
 
 const st = {
+  api: (() => { try { return JSON.parse(ls('ymb.api') || '{}') || {}; } catch (e) { return {}; } })(),
+  apiUp: {}, hand: null,
   view: DESK ? 'home' : 'mine', // home・mine・m:<分類>・dest:<保存先>・dl・terms・プロジェクトの ID
   msel: '', // 選んだ素材
   allow: {}, // チームの「使ってよい素材」：プロジェクトの ID → [{ id, name, size, site, siteName, by, at }]
@@ -607,6 +610,10 @@ function dlg() {
       '<input type="file" id="upf" data-ch="upf" multiple hidden></div>',
       btn('close', null, 'キャンセル') + btn('upGo', null, 'ファイルを選ぶ…', 'pri'));
   }
+  if (st.dlg === 'hand' && st.hand) {
+    const c = st.hand.c.slice(0, 6).toUpperCase();
+    return sheet(NAMES[st.hand.pv] + 'に接続', '<p class="mu" role="status">ブラウザーでログインしています…</p><p class="hcode"><span class="mu">確認コード</span><b>' + h(c.slice(0, 3) + '-' + c.slice(3)) + '</b></p>', btn('handOpen', null, 'ブラウザーをもう一度開く') + btn('handNo', null, 'キャンセル'));
+  }
   if (st.dlg === 'relog') {
     const pv = st.relog, u = cloudUser(pv) || {};
     return sheet(NAMES[pv] + 'のログインが切れました', u.email ? '<p class="mu">' + h(u.name ? u.name + '（' + u.email + '）' : u.email) + '</p>' : '', btn('close', null, 'キャンセル') + btn('cRelog', pv, '再ログイン', 'pri'));
@@ -716,8 +723,64 @@ function destRows() {
   D.forEach((d) => { if (!F.some((f) => f.path === d.path)) rows.push({ key: 'd:' + d.id, d, name: d.name, path: d.path, kind: d.kind, found: false }); });
   return rows;
 }
+/** デスクトップ版：同期フォルダーがなくても、API でクラウドの「Yahibo Media」に送る */
+function apiRows(short) {
+  if (!DESK) return '';
+  return ['od', 'gd'].filter(cloudOn).map((pv) => {
+    const u = cloudUser(pv), on = !!st.api[pv] && !!u, nm = NAMES[pv] + '（アプリなし）';
+    const sub = u ? (cloudExpired(pv) ? '接続が解除されています' : (u.email || u.name || '')) : '接続されていません';
+    return '<li><label class="dck"><input type="checkbox" data-in="apiDest" value="' + pv + '"' + (on ? ' checked' : '') + '><span class="dnm"><b>' + h(nm) + '</b>' + (short ? '' : '<span class="mu">' + h(sub) + '</span>') + '</span></label>' +
+      (!u || cloudExpired(pv) ? btn('apiLogin', pv, '接続', 'sm') : '<span class="tag">API</span>') + '</li>';
+  }).join('');
+}
+function apiSave() { ls('ymb.api', JSON.stringify(st.api)); }
+/** デスクトップ版のログイン：いつものブラウザーでサイトの Portal を開き、暗号にしたログインを受け取る */
+function login(pv) {
+  if (!DESK) return cloudLogin(pv);
+  const c = handCode(), k = handKey(), end = Date.now() + 600000;
+  const url = SITE + 'app/?gdesk=' + c + (pv === 'od' ? '&p=od' : '') + '#k=' + k;
+  st.hand = { pv, c, url }; st.dlg = 'hand'; draw(); ACT.handOpen();
+  return new Promise((ok, ng) => {
+    const live = () => st.hand && st.hand.c === c;
+    const stop = (e) => { if (live()) { st.hand = null; if (st.dlg === 'hand') st.dlg = ''; draw(); } ng(e); };
+    const tick = () => {
+      if (!live()) return ng(new Error('cancel'));
+      if (Date.now() > end) return stop(new Error('時間が過ぎました。もう一度ログインしてください'));
+      fetch(SITE + 'api/handoff?c=' + c, { cache: 'no-store' }).then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!live()) return ng(new Error('cancel'));
+        if (r.status === 410) return stop(new Error(j.error || '時間が過ぎました'));
+        if (!r.ok || !j.d) { setTimeout(tick, 2000); return; }
+        const v = await unseal(k, j.d).catch(() => null);
+        if (!v || !(pv === 'od' ? odSet(v) : gaSet(v))) return stop(new Error('受け取れませんでした'));
+        st.hand = null; st.dlg = ''; draw(); ok(cloudUser(pv));
+      }, () => { if (live()) setTimeout(tick, 4000); });
+    };
+    setTimeout(tick, 2000);
+  });
+}
+/** ダウンロードが終わったら、選んだクラウドに API で送る（素材の元の記録も一緒に） */
+async function apiSend(r, only) {
+  const L = ['od', 'gd'].filter((pv) => (only ? pv === only : st.api[pv]) && cloudOn(pv) && cloudUser(pv));
+  if (!L.length) return;
+  let b;
+  try { b = await call('mb_dl_read', { id: r.id }); } catch (e) { toast(String(e)); return; }
+  const f = new File([b], r.name), c = r.ctx || {};
+  const meta = { v: 1, app: 'Yahibo Media Browser', name: r.name, url: r.url || '', page: r.page || '', at: r.at || Date.now(), size: f.size, site: c.site ? c : null };
+  for (const pv of L) {
+    const S = st.apiUp[r.id] = st.apiUp[r.id] || {};
+    S[pv] = 'doing'; redraw();
+    try { await cloudUpload(pv, folderName(c.name || ''), f, meta, null); S[pv] = 'done'; }
+    catch (e) { S[pv] = 'fail'; const m = cloudErr(e, pv); if (m !== 'cancel') toast(NAMES[pv] + 'に保存できませんでした：' + m); }
+    redraw();
+  }
+}
 function copyTags(r) {
-  return (r.copies || []).map((c) => {
+  const A = st.apiUp[r.id] || {}, at = ['od', 'gd'].filter((pv) => A[pv]).map((pv) => {
+    const s = A[pv], cls = s === 'fail' ? 'tag warn' : s === 'doing' ? 'tag' : 'tag ok';
+    return '<span class="' + cls + '">' + h(NAMES[pv]) + (s === 'doing' ? '：保存中' : s === 'fail' ? '：失敗' : '') + '</span>' + (s === 'fail' ? ib('apiRetry', r.id + '|' + pv, 'reload', 'もう一度保存') : '');
+  }).join('');
+  return at + (r.copies || []).map((c) => {
     const cls = c.state === 'fail' ? 'tag warn' : c.state === 'doing' ? 'tag' : 'tag ok';
     return '<span class="' + cls + '" title="' + h(c.path || c.name) + '">' + h(c.name) + (c.state === 'doing' ? '：保存中' : c.state === 'fail' ? '：失敗' : '') + '</span>';
   }).join('') + ((r.copies || []).some((c) => c.state === 'fail') ? ib('copyRetry', r.id, 'reload', 'もう一度保存') : '');
@@ -729,7 +792,7 @@ function destList(short) {
     return '<li><label class="dck"><input type="checkbox" data-in="dest" value="' + h(x.key) + '"' + (on ? ' checked' : '') + '><span class="dnm"><b>' + h(x.name) + '</b>' + (short ? '' : '<span class="mu">' + h(x.d && x.kind !== 'team' && x.kind !== 'folder' ? x.path + (x.path.includes('\\') ? '\\' : '/') + 'Yahibo Media' : x.path) + '</span>') + '</span></label>' +
       (!x.found && x.d ? ib('destDel', x.d.id, 'x', '保存先を削除') : '') + '</li>';
   }).join('');
-  return '<ul class="cps dests">' + (li || '<li class="mu">同期フォルダーは見つかりませんでした</li>') + '</ul>' +
+  return '<ul class="cps dests">' + (li || (DESK ? '' : '<li class="mu">同期フォルダーは見つかりませんでした</li>')) + apiRows(short) + '</ul>' +
     (short ? '' : '<div class="row">' + btn('destAdd', null, 'フォルダーを追加…', 'sm') + (st.projects.length ? btn('destTeam', null, 'チームの共有フォルダー…', 'sm') : '') + '</div>');
 }
 async function saveDests(L) {
@@ -866,6 +929,7 @@ function deskStart() {
     const o = r.state === 'done' ? sameAs(r, st.dls.filter((x) => x.state === 'done' && x.id !== r.id)) : null;
     if (o) toast('同じ素材をもう持っています：' + o.name);
     else if (r.state === 'done') toast('ダウンロードしました：' + r.name);
+    if (r.state === 'done' && (!st.apiUp[r.id])) apiSend(r);
     else if (r.state === 'fail') toast('ダウンロードできませんでした：' + r.name);
     redraw();
   });
@@ -902,8 +966,12 @@ const ACT = {
   msel: (v) => { st.msel = v || ''; draw(); if (!DESK && v) cloudPreview(mats().find((m) => m.key === v)); },
   matStar: (v) => { const x = mats().find((m) => m.key === v); if (!x) return; setMetaX(x, { star: !x.meta.star }); draw(); },
   /* ---------- クラウド（Web 版） ---------- */
-  cLogin: async (v) => { try { await cloudLogin(v); toast(NAMES[v] + 'にログインしました'); await loadCloud(v); } catch (e) { const m = cloudErr(e); if (m !== 'cancel') toast('ログインできませんでした：' + m); } },
+  cLogin: async (v) => { try { await login(v); toast(NAMES[v] + 'にログインしました'); await loadCloud(v); } catch (e) { const m = cloudErr(e); if (m !== 'cancel') toast('ログインできませんでした：' + m); } },
   cRelog: (v) => { st.dlg = ''; ACT.cLogin(v); },
+  apiLogin: async (v) => { try { await login(v); st.api[v] = true; apiSave(); toast(NAMES[v] + 'に接続しました'); } catch (e) { const m = String(e && e.message || e); if (m !== 'cancel') toast('接続できませんでした：' + m); } draw(); },
+  handOpen: () => { if (st.hand) call('app_open_web', { url: st.hand.url }).catch((e) => toast(String(e))); },
+  handNo: () => { st.hand = null; st.dlg = ''; draw(); },
+  apiRetry: (v) => { const [id, pv] = v.split('|'), r = st.dls.find((x) => x.id === id); if (r) apiSend(r, pv); },
   cLoad: (v) => loadCloud(v),
   cOut: (v) => { cloudLogout(v); st.cloud[v] = null; delete CLIB[v]; st.msel = ''; toast(NAMES[v] + 'のログインを解除しました'); draw(); },
   cPick: async () => {
@@ -1015,6 +1083,7 @@ document.addEventListener('input', (e) => {
   else if (k === 'fk') { const L = st.form.kinds.filter((x) => x !== el.value); if (el.checked) L.push(el.value); st.form.kinds = L; }
   else if (k === 'rec') { st.rec[el.value] = el.checked; draw(); }
   else if (k === 'fold') { st.fold = el.checked; draw(); }
+  else if (k === 'apiDest') { const pv = el.value; if (el.checked && (!cloudUser(pv) || cloudExpired(pv))) { el.checked = false; ACT.apiLogin(pv); return; } st.api[pv] = el.checked; apiSave(); draw(); }
   else if (k === 'dest') destToggle(el.value, el.checked);
 });
 document.addEventListener('change', (e) => {
@@ -1037,7 +1106,7 @@ async function upload(files) {
   const pv = st.up.pv, [sc, sid] = (st.up.site || '').split('|'), s = sid ? siteIn(sc, sid) : null;
   st.dlg = ''; draw();
   try {
-    if (!cloudUser(pv)) await cloudLogin(pv);
+    if (!cloudUser(pv)) await login(pv);
     const l = s ? (st.latest[sc] || {})[s.id] : null;
     const ctx = s ? { site: s.id, scope: sc, name: s.name, credit: s.credit || '', url: s.url, tid: l ? l.id : '', tat: l ? l.at : 0 } : null;
     let i = 0;
@@ -1164,7 +1233,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) 
 
 (async function start() {
   deskStart();
-  if (!DESK) await cloudCfg(API);
+  await cloudCfg(API);
   draw();
   try { await Promise.all([loadMine(), loadProjects(), loadAcct(), loadLatest('me'), loadDls(), loadConf(), loadLib()]); } catch (e) { st.err = e.message; }
   await loadLibs();

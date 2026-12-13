@@ -917,6 +917,19 @@ pub fn mb_downloads(app: AppHandle) -> Vec<Rec> {
     v
 }
 
+/// 画面から：ダウンロードしたファイルの中身（クラウドへ API で送るため。記録にあるファイルだけ）
+#[tauri::command]
+pub fn mb_dl_read(app: AppHandle, id: String) -> Result<tauri::ipc::Response, String> {
+    let path = with_recs(&app, |m| {
+        m.iter()
+            .find(|r| r.id == id && r.state == "done")
+            .map(|r| r.path.clone())
+    })
+    .ok_or("ダウンロードの記録がありません")?;
+    let b = std::fs::read(&path).map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(b))
+}
+
 /// 画面から：記録を消す（ファイルは消さない）
 #[tauri::command]
 pub fn mb_download_forget(app: AppHandle, id: String) {
