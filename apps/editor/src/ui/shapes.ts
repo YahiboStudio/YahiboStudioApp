@@ -63,13 +63,18 @@ function strokePaint(cx, c, w, hh, sw) {
   }
   return sv(c, 'spStroke');
 }
+/** 形の道筋（中心 0,0、幅 w・高さ hh、角丸 r）。マスクでも使う。o は spN・spIn を持つもの */
+export function shapePath(kind, w, hh, r, o) {
+  var path = new Path2D();
+  if (kind === 'circle' || kind === 'ellipse') path.ellipse(0, 0, w / 2, hh / 2, 0, 0, Math.PI * 2);
+  else roundPoly(path, points(kind, w, hh, o || {}), Math.max(0, r || 0));
+  return path;
+}
 /** 図形を描く（中心は画面の真ん中。位置・拡大率・回転は、呼ぶ側の変換で） */
 export function drawShape(cx, W, H, c) {
   var k = H / 1080, w = Math.max(1, sv(c, 'spW') * k), hh = Math.max(1, sv(c, 'spH') * k), kind = sv(c, 'spK'), sw = Math.max(0, sv(c, 'spSW') * k);
   cx.save(); cx.translate(W / 2, H / 2);
-  var path = new Path2D();
-  if (kind === 'circle') path.ellipse(0, 0, w / 2, hh / 2, 0, 0, Math.PI * 2);
-  else roundPoly(path, points(kind, w, hh, c), Math.max(0, sv(c, 'spR') * k));
+  var path = shapePath(kind, w, hh, sv(c, 'spR') * k, c);
   if (+sv(c, 'spFillOn')) { cx.fillStyle = sv(c, 'spFill'); cx.fill(path); }
   /* ストローク（図形の線の太さ）：図形の外側に付ける（図形の大きさはそのままで、まわりに線が付く）。
      太さの 2 倍で描いて、図形の内側を切り抜く。角丸がなければ角をとがらせる（丸い角にすると、ぼやけて見える） */

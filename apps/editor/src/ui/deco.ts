@@ -9,6 +9,7 @@
    値はクリップに平らに持つ（数値の欄・キーフレームと同じ形）
    ================================================================ */
 
+import { shapePath } from './shapes';
 import { chromaKey, chromaOpt } from '../core/chroma';
 import { extraUnit } from './fxExtra';
 import { C, M } from './project';
@@ -40,7 +41,7 @@ export var DECO_DEF = {
   bdW: 0, bdC: '#ffffff', bdT: 'color', bdC2: '#ff8a00', bdAng: 90, bdImg: '',
   shOp: 0, shX: 12, shY: 12, shB: 16, shC: '#000000',
   cpL: 0, cpR: 0, cpT: 0, cpB: 0,
-  mkS: '', mkX: 0, mkY: 0, mkW: 60, mkH: 60, mkF: 20, mkInv: 0,
+  mkS: '', mkX: 0, mkY: 0, mkW: 60, mkH: 60, mkF: 20, mkInv: 0, mkR: 0, mkN: 5, mkIn: 45,
   grOp: 0, grA: '#ff8a00', grB: '#6a00ff', grAng: 90, grT: 'linear', grX: 0, grY: 0, grS: 100, grAo: 100, grBo: 100,
   bvW: 0, bvL: 60,
   rbA: 0, rbX: 0, rbY: 0, lbR: 0,
@@ -112,7 +113,7 @@ export function moveLast(c, u) { var o = fxOrder(c).filter(function (x) { return
 /** u を before の前に移す（before が null なら最後） */
 export function moveBefore(c, u, before) { var o = fxOrder(c).filter(function (x) { return x !== u; }), i = before ? o.indexOf(before) : -1; if (i < 0) o.push(u); else o.splice(i, 0, u); c.fxOrder = o; }
 
-var OVER_KEYS = { stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grA', 'grB', 'grAng', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'] }, MASK_KEYS = { stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv'] };
+var OVER_KEYS = { stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grA', 'grB', 'grAng', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'] }, MASK_KEYS = { stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'] };
 function keyOf(c, keys, w, h, k) { return keys.map(function (x) { return dv(c, x); }).join('|') + '@' + w + 'x' + h + '@' + k.toFixed(4); }
 
 /** 縁取りの色を塗る：単色・グラデーション（2 色と角度）・画像（素材の画像を範囲いっぱいに）。
@@ -163,9 +164,18 @@ export function maskCanvas(c, u, w, h, k, gray) {
     var f = Math.max(0.5, dv(c, 'mkF') * k), inv = !!+dv(c, 'mkInv');
     var cp = u === 'stCrop', l = cp ? dv(c, 'cpL') / 100 * w : 0, r = cp ? w - dv(c, 'cpR') / 100 * w : w, t = cp ? dv(c, 'cpT') / 100 * h : 0, b = cp ? h - dv(c, 'cpB') / 100 * h : h;
     var sstep = function (e) { return e <= 0 ? 0 : e >= 1 ? 1 : e * e * (3 - 2 * e); };
+    /* 図形タブの形・角丸の四角：形を塗って、境界はぼかしで柔らかくする（四角・円は下の計算のまま） */
+    var shA = null;
+    if (shape && shape !== 'ellipse' && !(shape === 'rect' && !(dv(c, 'mkR') > 0))) {
+      var pc = document.createElement('canvas'); pc.width = mw; pc.height = mh; var px2 = pc.getContext('2d');
+      px2.filter = 'blur(' + (f * s / 3).toFixed(2) + 'px)'; px2.translate(cx * s, cy * s); px2.scale(s, s); px2.fillStyle = '#fff';
+      px2.fill(shapePath(shape, rx * 2, ry * 2, dv(c, 'mkR') / 100 * Math.min(rx, ry), { spN: dv(c, 'mkN'), spIn: dv(c, 'mkIn') }));
+      shA = px2.getImageData(0, 0, mw, mh).data;
+    }
     for (var j = 0; j < mh; j++) for (var i = 0; i < mw; i++) {
       var px = (i + 0.5) / s, py = (j + 0.5) / s, v = px >= l && px < r && py >= t && py < b ? 1 : 0;
-      if (v && shape) {
+      if (v && shA) { var sa = shA[(j * mw + i) * 4 + 3] / 255; v *= inv ? 1 - sa : sa; }
+      else if (v && shape) {
         var dist;
         if (shape === 'ellipse') { var ex = (px - cx) / rx, ey = (py - cy) / ry, rr = Math.sqrt(ex * ex + ey * ey); dist = (rr - 1) * Math.min(rx, ry); }
         else { var qx = Math.abs(px - cx) - rx, qy = Math.abs(py - cy) - ry; dist = qx > 0 || qy > 0 ? Math.sqrt(Math.max(qx, 0) * Math.max(qx, 0) + Math.max(qy, 0) * Math.max(qy, 0)) : Math.max(qx, qy); }

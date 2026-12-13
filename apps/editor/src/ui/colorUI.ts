@@ -71,9 +71,9 @@ export function fxApply(c, id) {
     mark(); c.trM = tm; S.trMethod = tm; S.open.track = 1; changed(); return;
   }
   if (id === 'mb') { mark(); if (!(+c.mb > 0)) { c.mb = 180; moveLast(c, 'mblur'); } S.open.mblur = 1; changed(); return; }
-  var unit = id.indexOf('cc:') === 0 ? 'color' : id === 'blur' || id === 'mosaic' ? 'fxblur' : id === 'vig' || id === 'rblur' || id === 'lblur' || id === 'rsz' || id === 'flip' || id === 'loop' || id === 'chroma' || id === 'glow' || id === 'flash' || id === 'dclip' || id === 'sharp' || id === 'mono' || id === 'icomp' || id === 'seg' || id === 'face' || id === 'fade' ? id : { 'st:shadow': 'stShadow', 'st:border': 'stBorder', 'st:crop': 'stCrop', 'st:maskRect': 'stMask', 'st:maskEllipse': 'stMask', 'st:grad': 'stGrad', 'st:bevel': 'stBevel' }[id];
+  var unit = id.indexOf('cc:') === 0 ? 'color' : id === 'blur' || id === 'mosaic' ? 'fxblur' : id === 'vig' || id === 'rblur' || id === 'lblur' || id === 'rsz' || id === 'flip' || id === 'loop' || id === 'chroma' || id === 'glow' || id === 'flash' || id === 'dclip' || id === 'sharp' || id === 'mono' || id === 'icomp' || id === 'seg' || id === 'face' || id === 'fade' ? id : { 'st:shadow': 'stShadow', 'st:border': 'stBorder', 'st:crop': 'stCrop', 'st:mask': 'stMask', 'st:maskRect': 'stMask', 'st:maskEllipse': 'stMask', 'st:grad': 'stGrad', 'st:bevel': 'stBevel' }[id];
   /* もう付いているエフェクトなら、もう 1 つ重ねる（2 つ目からは c.fxx に持つ） */
-  var INIT = { rblur: { rbA: 30 }, lblur: { lbR: 12 }, blur: { fxBlur: 8 }, mosaic: { fxMosaic: 24 }, vig: { fxVig: 40 }, 'st:border': { bdW: 8 }, 'st:shadow': { shOp: 60 }, 'st:crop': { cpL: 10, cpR: 10 }, 'st:maskRect': { mkS: 'rect' }, 'st:maskEllipse': { mkS: 'ellipse' }, 'st:grad': { grOp: 40 }, 'st:bevel': { bvW: 12 } };
+  var INIT = { rblur: { rbA: 30 }, lblur: { lbR: 12 }, blur: { fxBlur: 8 }, mosaic: { fxMosaic: 24 }, vig: { fxVig: 40 }, 'st:border': { bdW: 8 }, 'st:shadow': { shOp: 60 }, 'st:crop': { cpL: 10, cpR: 10 }, 'st:mask': { mkS: 'rect' }, 'st:maskRect': { mkS: 'rect' }, 'st:maskEllipse': { mkS: 'ellipse' }, 'st:grad': { grOp: 40 }, 'st:bevel': { bvW: 12 } };
   if (unit && MULTI[unit] && (c.type === 'media' || c.type === 'title') && unitOn(c, unit, false)) {
     mark(); var key = addInstance(c, unit, INIT[id]); moveLast(c, key); S.open['fx_' + key] = 1; changed(); return;
   }
@@ -103,7 +103,7 @@ export function fxApply(c, id) {
   else if (id === 'st:border') { c.bdW = c.bdW || 8; S.open.stBorder = 1; }
   else if (id === 'st:shadow') { c.shOp = c.shOp || 60; S.open.stShadow = 1; }
   else if (id === 'st:crop') { if (!(c.cpL || c.cpR || c.cpT || c.cpB)) { c.cpL = c.cpR = 10; } S.open.stCrop = 1; }
-  else if (id === 'st:maskRect' || id === 'st:maskEllipse') { c.mkS = id === 'st:maskRect' ? 'rect' : 'ellipse'; S.open.stMask = 1; }
+  else if (id === 'st:mask' || id === 'st:maskRect' || id === 'st:maskEllipse') { c.mkS = id === 'st:maskEllipse' ? 'ellipse' : 'rect'; S.open.stMask = 1; }
   else if (id === 'st:grad') { c.grOp = c.grOp || 40; S.open.stGrad = 1; }
   else if (id === 'st:bevel') { c.bvW = c.bvW || 12; S.open.stBevel = 1; }
   else if (id.indexOf('ti:') === 0) c.tin = { k: id.slice(3), d: c.tin && c.tin.d || 0.6 };

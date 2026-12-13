@@ -49,6 +49,7 @@ var I = {
   'st:shadow': f('M9 9h12v12H9z') + '<rect x="3" y="3" width="12" height="12" rx="1.5" fill="var(--bg1)"/>',
   'st:crop': '<path d="M7 2.5V17h14.5M2.5 7H17v14.5"/>',
   dclip: F + f('M3.5 20.5 20.5 3.5V18a2.5 2.5 0 0 1-2.5 2.5z'),
+  'st:mask': F + '<path d="M12 6.5l1.7 3.6 3.8.5-2.8 2.6.7 3.8-3.4-1.9-3.4 1.9.7-3.8-2.8-2.6 3.8-.5z" fill="currentColor" stroke="none"/>',
   'st:maskRect': F + f('M7.5 7.5h9v9h-9z'),
   'st:maskEllipse': F + f('M12 6.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z'),
   'st:grad': F + bars(false),
