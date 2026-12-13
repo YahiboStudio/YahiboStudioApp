@@ -403,12 +403,19 @@ const keep = (v: string) => { try { localStorage.setItem(WKEY, v); } catch { /* 
 const standalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const ios = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const canLogin = () => provs().length > 0 || !!me().ms;
-const steps = () => wlSteps(canLogin());
+const steps = () => wlSteps(canLogin(), false, cloudOn('od') || cloudOn('gd'));
+const CN: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
+function wlClouds() {
+  return (['od', 'gd'] as const).filter((pv) => cloudOn(pv)).map((pv) => {
+    const u = cloudUser(pv) as { name: string; email: string } | null;
+    return { pv, name: CN[pv], state: (u ? (cloudExpired(pv) ? 'expired' : 'ok') : 'none') as 'ok' | 'expired' | 'none', sub: u ? u.email || u.name : '' };
+  });
+}
 function wlDlg(): string {
   if (!st.wl) return '';
   const ss = steps();
   if (!ss.includes(st.wl)) st.wl = ss[ss.length - 1];
-  return welcome({ step: st.wl, steps: ss, user: me(), provs: provs(), inst: !!INST, standalone: standalone(), ios: ios(), guide: GUIDE, download: DOWNLOAD });
+  return welcome({ step: st.wl, steps: ss, user: me(), provs: provs(), inst: !!INST, standalone: standalone(), ios: ios(), guide: GUIDE, download: DOWNLOAD, clouds: wlClouds() });
 }
 function wlClose(): void { st.wl = ''; keep('done'); render(); }
 function wlGo(s: WStep | ''): void {
@@ -538,6 +545,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'wl-close') wlClose();
   else if (a === 'wl-next' && st.wl) wlGo(wlMove(steps(), st.wl, 1));
   else if (a === 'wl-back' && st.wl) wlGo(wlMove(steps(), st.wl, -1));
+  else if (a === 'wl-cloud') cloudIn(v as 'od' | 'gd');
   else if (a === 'wl-login') { keep('login'); goAuth(v || 'ms', location.pathname); }
   else if (a === 'login') { st.dlg = 'login'; st.err = ''; st.ret = ''; render(); }
   else if (a === 'auth') goAuth(v, st.ret || location.pathname);

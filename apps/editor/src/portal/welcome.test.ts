@@ -8,13 +8,16 @@ describe('ようこそ画面', () => {
     // デスクトップ版はインストールの画面を出さない
     expect(wlSteps(true, true)).toEqual(['intro', 'guide', 'login']);
     expect(wlSteps(false, true)).toEqual(['intro', 'guide']);
+    // クラウドに接続できるときは、ログインのあとにクラウドの画面を出す
+    expect(wlSteps(true, false, true)).toEqual(['intro', 'guide', 'login', 'cloud', 'install']);
+    expect(wlSteps(true, true, true)).toEqual(['intro', 'guide', 'login', 'cloud']);
   });
   it('はじめてだけ出す。リンクから来たときは出さない。ログインのあとは続きから', () => {
     expect(wlStart(null, '')).toBe('intro');
     expect(wlStart('done', '')).toBe('');
     expect(wlStart(null, '?p=1')).toBe('');
-    expect(wlStart('login', '')).toBe('install');
-    expect(wlStart('login', '?x=1')).toBe('install');
+    expect(wlStart('login', '')).toBe('cloud');
+    expect(wlStart('login', '?x=1')).toBe('cloud');
   });
   it('次へ・戻る', () => {
     const s = wlSteps(true);

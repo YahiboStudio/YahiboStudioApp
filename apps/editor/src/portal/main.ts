@@ -142,13 +142,20 @@ function setAcct(a: Account): void {
 /* ---- ようこそ画面（Web 版と同じ welcome.ts。インストールの画面は出さない） ---- */
 const wlSaved = (): string | null => { try { return localStorage.getItem(WKEY); } catch { return 'x'; } };
 const wlKeep = (v: string) => { try { localStorage.setItem(WKEY, v); } catch { /* 保存できない */ } };
-const wlStepsNow = () => wlSteps(provs().length > 0 || !!me(), true);
+const wlStepsNow = () => wlSteps(provs().length > 0 || !!me(), true, cloudOn('gd') || !!(st.cfold && st.cfold.length));
+/* クラウドの接続先：Google ドライブ（アプリなし）と、この PC の同期フォルダー */
+function wlClouds() {
+  const gs = gaState(), gu = gaUser(), out: NonNullable<Parameters<typeof welcome>[0]['clouds']> = [];
+  if (cloudOn('gd')) out.push({ pv: 'gd:', name: 'Google ドライブ', state: st.gdc ? 'none' : gs === 'ok' ? (st.croot === 'gd:' ? 'ok' : 'use') : gs === 'expired' ? 'expired' : 'none', sub: st.gdc ? '確認コード ' + deskCode(st.gdc) : gs === 'ok' ? (gu && gu.email) || '' : 'アプリなしで使えます' });
+  (st.cfold || []).forEach((f) => out.push({ pv: f.path, name: SVC[f.service] || f.name, state: st.croot === f.path ? 'ok' : 'use', sub: f.path }));
+  return out;
+}
 function wlDlg(): string {
   if (!st.wl) return '';
   const ss = wlStepsNow();
   if (!ss.includes(st.wl)) st.wl = ss[ss.length - 1];
   const id = me();
-  return welcome({ step: st.wl, steps: ss, user: { ms: !!id, name: id?.name, email: id?.email }, provs: provs(), inst: false, standalone: true, ios: false, guide: SITE + 'guide/', download: SITE + 'downloads/', desk: true });
+  return welcome({ step: st.wl, steps: ss, user: { ms: !!id, name: id?.name, email: id?.email }, provs: provs(), inst: false, standalone: true, ios: false, guide: SITE + 'guide/', download: SITE + 'downloads/', desk: true, clouds: wlClouds() });
 }
 function wlClose(): void { st.wl = ''; wlKeep('done'); render(); }
 
@@ -573,6 +580,7 @@ document.addEventListener('click', (e) => {
   if (a === 'wl-open') { st.wl = 'intro'; render(); return; }
   if (a === 'wl-close') { wlClose(); return; }
   if ((a === 'wl-next' || a === 'wl-back') && st.wl) { const n = wlMove(wlStepsNow(), st.wl, a === 'wl-next' ? 1 : -1); if (n) { st.wl = n; render(); } else wlClose(); return; }
+  if (a === 'wl-cloud') { if (v === 'gd:' && gaState() !== 'ok') gdConnect(); else setRoot(v); return; }
   if (a === 'wl-login') { wlClose(); desktopLogin((v || provs()[0]) as Prov); return; }
   if (a === 'pnew' || a === 'pjoin') { st.pdlg = a === 'pnew' ? 'new' : 'join'; st.err = ''; st.busy = false; render(); (document.getElementById('p1') as HTMLInputElement | null)?.focus(); return; }
   if (a === 'pcancel') { st.pdlg = ''; render(); return; }

@@ -5,19 +5,22 @@
 // - 上の帯の「？」で、もう一度開ける
 import { h, logo } from './view';
 
-export type WStep = 'intro' | 'guide' | 'login' | 'install';
+export type WStep = 'intro' | 'guide' | 'login' | 'cloud' | 'install';
 export const WKEY = 'ysp.welcome';
 
-/** 出す画面の並び。ログインが使えないサーバーでは、ログインの画面を出さない */
-export function wlSteps(login: boolean, desk = false): WStep[] {
+/** 出す画面の並び。ログインが使えないサーバーでは、ログインの画面を出さない。cloud：クラウドに接続できる */
+export function wlSteps(login: boolean, desk = false, cloud = false): WStep[] {
   /* デスクトップ版（main.ts）は、もうインストールしているので、インストールの画面を出さない */
-  const s: WStep[] = login ? ['intro', 'guide', 'login', 'install'] : ['intro', 'guide', 'install'];
-  return desk ? s.filter((x) => x !== 'install') : s;
+  const s: WStep[] = ['intro', 'guide'];
+  if (login) s.push('login');
+  if (cloud) s.push('cloud');
+  if (!desk) s.push('install');
+  return s;
 }
 
 /** 開いたときに出す画面（'' は出さない）。saved は localStorage の値 */
 export function wlStart(saved: string | null, search: string): WStep | '' {
-  if (saved === 'login') return 'install';
+  if (saved === 'login') return 'cloud';
   if (saved) return '';
   return search && search !== '?' ? '' : 'intro';
 }
@@ -54,6 +57,8 @@ export interface WCtx {
   download: string;
   /** デスクトップ版の Portal */
   desk?: boolean;
+  /** クラウドの接続先（pv：data-v に入れる。state：ok・expired・none・use（同期フォルダーで使える）） */
+  clouds?: { pv: string; name: string; state: 'ok' | 'expired' | 'none' | 'use'; sub?: string }[];
 }
 
 const SV = (d: string, st = '') => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"' + (st ? ' style="' + st + '"' : '') + '>' + d + '</svg>';
@@ -89,6 +94,16 @@ function login(c: WCtx): string {
       : provBtns(c.provs, 'wl-login'));
 }
 
+const CLOUD = SV('<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.3 9.2 4.5 4.5 0 0 0 7 18z"/>');
+function cloud(c: WCtx): string {
+  const L = c.clouds || [];
+  const row = (x: NonNullable<WCtx['clouds']>[number]) => '<div class="wl-ins"><span class="lg wl-ic wl-tm">' + CLOUD + '</span><div class="grow"><b>' + h(x.name) + '</b><span>' + h(x.sub || '') + '</span></div>' +
+    (x.state === 'ok' ? '<span class="chip">接続しています</span>' : '<button class="b pri" data-a="wl-cloud" data-v="' + h(x.pv) + '">' + (x.state === 'expired' ? '再接続' : x.state === 'use' ? '使う' : '接続') + '</button>') + '</div>';
+  return '<h3 id="wlT">クラウドに接続</h3><p class="wl-lead">' + (c.desk ? 'プロジェクトをクラウドに保存し、ほかのパソコンやブラウザ版から開けます' : 'プロジェクトをクラウドに保存し、ほかのパソコンやデスクトップ版から開けます') + '</p>' +
+    '<ul class="wl-bl"><li>Matsuko Editor のプロジェクトを OneDrive・Google ドライブに保存できます</li><li>チームのメンバーとプロジェクトを共有できます</li></ul>' +
+    L.map(row).join('');
+}
+
 function install(c: WCtx): string {
   const row = (right: string) => '<div class="wl-ins">' + logo('wl-pwa') + '<div class="grow"><b>Yahibo Studio Portal</b><span>' + h(location.host) + '</span></div>' + right + '</div>';
   let body: string;
@@ -104,8 +119,8 @@ function install(c: WCtx): string {
 
 export function welcome(c: WCtx): string {
   const i = c.steps.indexOf(c.step), n = c.steps.length, last = i === n - 1;
-  const body = c.step === 'intro' ? intro() : c.step === 'guide' ? guide(c) : c.step === 'login' ? login(c) : install(c);
-  const later = c.step === 'login' && !c.user.ms;
+  const body = c.step === 'intro' ? intro() : c.step === 'guide' ? guide(c) : c.step === 'login' ? login(c) : c.step === 'cloud' ? cloud(c) : install(c);
+  const later = (c.step === 'login' && !c.user.ms) || (c.step === 'cloud' && !(c.clouds || []).some((x) => x.state === 'ok'));
   const right = (i === 0 ? '<button class="b wl-q" data-a="wl-close">スキップ</button>' : '<button class="b wl-q" data-a="wl-back">戻る</button>') +
     (later ? '<button class="b" data-a="wl-next">あとで</button>' : '<button class="b pri" data-a="' + (last ? 'wl-close' : 'wl-next') + '">' + (last ? 'はじめる' : '次へ') + '</button>');
   return '<div class="ov wl-ov"><div class="wl" role="dialog" aria-modal="true" aria-labelledby="wlT">' +
