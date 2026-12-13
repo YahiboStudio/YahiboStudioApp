@@ -36,6 +36,8 @@ const st = {
   srv: 'checking' as 'checking' | 'none' | 'ok',
   cfg: {} as Cfg,
   list: [] as WebProject[],
+  /* サーバーに置いたクラウドのプロジェクトのサムネイル（POST /api/edthumbs）：鍵 → data URL */
+  sth: {} as Record<string, string>,
   loading: false,
   dlg: '' as '' | 'new' | 'join' | 'folder' | 'login' | 'signup' | 'desk' | 'gdesk',
   desk: '' as '' | 'ask' | 'done',
@@ -150,7 +152,19 @@ function edFiles(max: number): string {
 
 /* Matsuko Editor のブラウザ版が、クラウドのプロジェクトを保存したときに置いたサムネイル（ui/projThumb.ts） */
 function thOf(k: string): string | undefined {
-  try { const o = JSON.parse(localStorage.getItem('matsuko.thumbs') || '{}') as Record<string, { t?: string }>; return o && o[k] ? o[k].t : undefined; } catch { return undefined; }
+  try { const o = JSON.parse(localStorage.getItem('matsuko.thumbs') || '{}') as Record<string, { t?: string }>; if (o && o[k] && o[k].t) return o[k].t; } catch { /* 読めない */ }
+  return st.sth[k];
+}
+/* ほかの PC・メンバーが保存したサムネイル（ログインしているときだけ。変わったときだけ描き直す） */
+async function loadSrvThumbs(): Promise<void> {
+  if (!/^(ms|ya)_/.test(me().pid)) return;
+  const keys = st.cprj.map((e) => e.pv + ':' + e.id).concat(st.esh.map((e) => e.prov + ':' + e.fid));
+  if (!keys.length) return;
+  try {
+    const o = (await api<{ thumbs: Record<string, string> }>('edthumbs', { keys: Array.from(new Set(keys)).slice(0, 100) })).thumbs || {};
+    if (JSON.stringify(o) === JSON.stringify(st.sth)) return;
+    st.sth = o; render();
+  } catch { /* 古いサーバー：出さない */ }
 }
 /* クラウドの Matsuko Editor のプロジェクト：押すと Web 版の Matsuko Editor で開く */
 function cloudFiles(max: number): string {
@@ -179,7 +193,7 @@ async function loadCloudProjects(): Promise<void> {
     try { out.push(...(await cloudProjects(pv))); } catch { /* ログインが切れた・読めない：出さない */ }
   }
   out.sort((a, b) => b.mt - a.mt);
-  st.cprj = out; render();
+  st.cprj = out; render(); loadSrvThumbs();
 }
 
 function home(): string {
@@ -375,7 +389,7 @@ async function load(): Promise<void> {
   } catch { /* そのまま */ }
   try { st.esh = (await api<{ shares: EdShare[] }>('edshares')).shares || []; } catch { /* 古いサーバー：出さない */ }
   st.loading = false;
-  render();
+  render(); loadSrvThumbs();
 }
 
 /* デスクトップ版へのログインの受け渡しのコード（ログインで別のページに行って戻っても残すため sessionStorage に置く） */

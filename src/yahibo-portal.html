@@ -790,6 +790,8 @@ const st = {
   srv: "checking",
   cfg: {},
   list: [],
+  /* サーバーに置いたクラウドのプロジェクトのサムネイル（POST /api/edthumbs）：鍵 → data URL */
+  sth: {},
   loading: false,
   dlg: "",
   desk: "",
@@ -898,9 +900,21 @@ function edFiles(max) {
 function thOf(k) {
   try {
     const o = JSON.parse(localStorage.getItem("matsuko.thumbs") || "{}");
-    return o && o[k] ? o[k].t : void 0;
+    if (o && o[k] && o[k].t) return o[k].t;
   } catch {
-    return void 0;
+  }
+  return st.sth[k];
+}
+async function loadSrvThumbs() {
+  if (!/^(ms|ya)_/.test(me().pid)) return;
+  const keys = st.cprj.map((e) => e.pv + ":" + e.id).concat(st.esh.map((e) => e.prov + ":" + e.fid));
+  if (!keys.length) return;
+  try {
+    const o = (await api("edthumbs", { keys: Array.from(new Set(keys)).slice(0, 100) })).thumbs || {};
+    if (JSON.stringify(o) === JSON.stringify(st.sth)) return;
+    st.sth = o;
+    render();
+  } catch {
   }
 }
 function cloudFiles(max) {
@@ -933,6 +947,7 @@ async function loadCloudProjects() {
   out.sort((a, b) => b.mt - a.mt);
   st.cprj = out;
   render();
+  loadSrvThumbs();
 }
 function home() {
   return "<h1>ホーム</h1>" + appSection("アプリ", "Web 版", WEB) + '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : "") + "</div>" + files(8) + edFiles(8) + shareFiles(8) + cloudFiles(8) + appSection("デスクトップ版", "ダウンロード", DESK);
@@ -1113,6 +1128,7 @@ async function load() {
   }
   st.loading = false;
   render();
+  loadSrvThumbs();
 }
 const DESK_RE = /^[A-Za-z0-9]{32,64}$/;
 function deskGet() {

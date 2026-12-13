@@ -409,8 +409,11 @@ function loadThumbs(): void {
     .concat(st.gdp.map((p) => 'gd:' + p.id))
     .concat(st.esh.map((p) => p.prov + ':' + p.fid));
   if (!keys.length) return;
-  invoke<Record<string, string>>('thumb_get', { keys }).then((m) => {
-    const o = m || {};
+  const cloudKeys = keys.filter((k) => /^(gd|od):/.test(k));
+  const srv = me() && cloudKeys.length ? api<{ thumbs: Record<string, string> }>('edthumbs', { keys: Array.from(new Set(cloudKeys)).slice(0, 100) }).then((j) => j.thumbs || {}, () => ({})) : Promise.resolve({} as Record<string, string>);
+  Promise.all([invoke<Record<string, string>>('thumb_get', { keys }).catch(() => ({} as Record<string, string>)), srv]).then(([m, sv]) => {
+    /* この PC のものを先に。ほかの PC・メンバーが保存したものはサーバーから */
+    const o: Record<string, string> = Object.assign({}, sv, m || {});
     if (JSON.stringify(o) === JSON.stringify(st.th)) return;
     st.th = o; render();
   }).catch(() => {});

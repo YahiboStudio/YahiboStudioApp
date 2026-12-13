@@ -9,9 +9,10 @@ import { M, P } from './project';
 import { S } from './state';
 import { drawFrame, E } from './engine';
 import { HOST } from './desktop';
+import { teamApi } from './onedrive';
 
 export var THUMBS_KEY = 'matsuko.thumbs';
-var MAXN = 60, last = 0;
+var MAXN = 60, last = 0, sent = {}; /* sent：鍵 → サーバーに送った時刻 */
 
 export function grabThumb() {
   /* 映像・画像・テロップがなければ作らない（音だけなら黒い絵になるため） */
@@ -26,11 +27,12 @@ export function grabThumb() {
 function cloudKeys() { return S.od && S.od.id ? [S.od.pv + ':' + S.od.id] : []; }
 
 /* 保存したとき：作って置く（15 秒に 1 回まで。再生中は作らない）。th があればそれを使う */
-export function putThumb(th) {
+export function putThumb(th, force) {
   if (!th) { if (Date.now() - last < 15000 || E.playing) return; th = grabThumb(); }
   if (!th) return;
   last = Date.now();
   var keys = cloudKeys();
+  toServer(keys, th, force);
   if (HOST) { if (HOST.sys && HOST.sys.thumbPut) HOST.sys.thumbPut(keys, th).catch(function () { }); return; }
   if (!keys.length) return;
   try {
@@ -41,7 +43,16 @@ export function putThumb(th) {
     localStorage.setItem(THUMBS_KEY, JSON.stringify(o));
   } catch (e) { }
 }
+/* クラウドのプロジェクト：ほかの PC・チームのメンバーの Portal にも出すため、サイトのサーバーにも置く（POST /api/edthumb）。
+   同じファイルは 10 分に 1 回まで（はっきり保存したときは送る）。ログインしていなければ送らない */
+function toServer(keys, th, force) {
+  keys.forEach(function (k) {
+    if (!force && Date.now() - (sent[k] || 0) < 600000) return;
+    sent[k] = Date.now();
+    teamApi('edthumb', { k: k, img: th }).catch(function () { });
+  });
+}
 /* はっきり保存したとき（クラウドへの保存など）：間をあけずに作る */
-export function putThumbNow() { last = 0; putThumb(); }
+export function putThumbNow() { last = 0; putThumb(null, true); }
 /* 開いたあと：素材が読み込まれるのを待ってから作る */
 export function thumbSoon() { setTimeout(function () { last = 0; putThumb(); }, 4000); }

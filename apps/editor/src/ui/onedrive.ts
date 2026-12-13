@@ -489,6 +489,8 @@ function teamWho() { var t = null; try { t = JSON.parse(localStorage.getItem(HOS
 function teamBase() { if (HOST) return SITE.replace(/\/$/, ''); return /^https:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : ''; }
 /** チームで共有できるか（Yahibo Studio にログインしているか） */
 export function shareOk() { return !!(teamBase() && teamWho()); }
+/* projThumb.ts からも使う */
+export function teamApi(path, body) { return tapi(path, body); }
 function tapi(path, body, keep) {
   var t = teamWho(); if (!t || !teamBase()) return Promise.reject(new Error(HOST ? 'Yahibo Studio Portal でログインしてください' : 'Yahibo Studio にログインしてください'));
   var o = { method: body ? 'POST' : 'GET', headers: { 'x-pid': t.pid, 'x-tok': t.tok }, cache: 'no-store' };
