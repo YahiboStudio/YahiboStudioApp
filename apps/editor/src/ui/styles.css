@@ -1114,3 +1114,18 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .apemp{display:flex;flex-direction:column;gap:10px;align-items:center;padding:36px 10px;text-align:center;color:var(--mu)}
 .apft{flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-top:1px solid var(--dv)}
 .tpl{width:150px;flex:none;gap:2px}.tpl .tc{width:auto;margin-right:12px}
+/* なめらかな動き（短く・小さく。目が疲れないように、動きを減らす設定のときは出さない） */
+:root{--ease:cubic-bezier(.32,.72,0,1)}
+@media (prefers-reduced-motion:no-preference){
+  .b,.ib,.tlib,.tg,.apchip,.apsrc button,.it,.sel,.seg button,.tabs button,.lbr{transition:background-color .18s var(--ease),color .18s var(--ease),border-color .18s var(--ease),box-shadow .18s var(--ease),transform .18s var(--ease)}
+  .b:active,.ib:active,.tlib:active{transform:scale(.96)}
+  .ov:not([hidden]){animation:mkFade .22s var(--ease)}
+  .ov.mkin>*{animation:mkPop .32s var(--ease)}
+  .dd:not([hidden]){animation:mkDrop .2s var(--ease);transform-origin:top left}
+  #toast:not([hidden]){animation:mkToast .3s var(--ease)}
+  #page.pgin{animation:mkFade .24s var(--ease)}
+}
+@keyframes mkFade{from{opacity:0}to{opacity:1}}
+@keyframes mkPop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes mkDrop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes mkToast{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}

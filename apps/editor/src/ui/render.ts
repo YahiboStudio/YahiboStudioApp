@@ -37,7 +37,7 @@ export function nav(){document.getElementById('pages').innerHTML=D.pages.map(fun
 export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,pos=f&&f.selectionStart;
   var sc=[].map.call(pg.querySelectorAll('.scroll'),function(e){return e.scrollTop;});
   pg.innerHTML=R[S.page]();phoneLayout();head();nav();
-  if(lastPage!==S.page)lastPage=S.page;
+  if(lastPage!==S.page){if(lastPage){pg.classList.remove('pgin');void pg.offsetWidth;pg.classList.add('pgin');}lastPage=S.page;}
   else [].forEach.call(pg.querySelectorAll('.scroll'),function(e,i){if(sc[i])e.scrollTop=sc[i];});
   if(fk){var n=pg.querySelector('[data-in="'+fk+'"]');if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}}
   var box=pg.querySelector('[data-srcbox]');if(box){var m=M(S.src);var el=m&&srcEl(m);if(el)box.appendChild(el);}
@@ -50,3 +50,5 @@ export function go(p){if(!R[p])return;stopAll();closeMenu();S.page=p;persist();d
 export function init(){
 lastPage=null;
 }
+/* ダイアログが開いたときだけ、中身を浮かび上がらせる（中を描き直しても、くり返さない） */
+(function(){var d=document.getElementById('dlg');if(!d||!window.MutationObserver)return;var was=d.hidden;new MutationObserver(function(){if(was&&!d.hidden){d.classList.add('mkin');clearTimeout(d.__mk);d.__mk=setTimeout(function(){d.classList.remove('mkin');},400);}was=d.hidden;}).observe(d,{attributes:true,attributeFilter:['hidden']});})();
