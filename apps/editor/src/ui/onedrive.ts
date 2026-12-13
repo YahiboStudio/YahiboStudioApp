@@ -10,6 +10,7 @@
    - ログインの鍵はこのブラウザ（localStorage の matsuko.od）にだけ置く。「ログインの解除」で消す
    - Google ドライブも同じ画面で使う（docs/account-plan.md の段階 5-1。中身は gdrive.ts）。PV が今使うクラウド
    ================================================================ */
+import { putThumbNow, thumbSoon } from './projThumb';
 import { S } from './state';
 import { P } from './project';
 import { HOST, projName, forDisk, saveNow, unpackProject } from './desktop';
@@ -323,7 +324,7 @@ export function odSave(asNew, force, nameIn) {
     return job.then(function (it) {
       GDP = null; progressHide();
       if (HOST) S.dirty = false;
-      S.od = { pv: b.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null };
+      S.od = { pv: b.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null }; putThumbNow();
       if (S.od.sh) shSaved(S.od); else { clearInterval(SHT); SHT = 0; }
       if (!byId) take(it.name);
       afterCfg();
@@ -406,7 +407,7 @@ function openItem(i) {
     GDP = function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); };
     b.deskDownload(x.id, x.name).then(function (path) { GDP = null; progressHide(); return unpackProject(path); }).then(function (o) {
       if (!o) return;
-      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P };
+      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P }; thumbSoon();
       if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
       else take(x.name);
       attachShare(); afterCfg();
@@ -418,7 +419,7 @@ function openItem(i) {
     progressHide();
     var f = new File([blob], x.name, { type: 'application/zip' });
     openProjectBlob(f, function () {
-      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P };
+      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P }; thumbSoon();
       if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
       else take(x.name);
       attachShare(); afterCfg();

@@ -33,6 +33,11 @@ export function thumb(name: string, app: Recent['app']): string {
   return 'linear-gradient(135deg,hsl(' + hue + ' 42% 34%),hsl(' + hue + ' 46% 16%))';
 }
 
+/** 保存されたサムネイル（data:image/jpeg）があればそれを、なければ色のサムネイルを背景にする */
+export function imgBg(t: string | undefined, fallback: string): string {
+  return t && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(t) ? 'url(' + t + ') center/cover no-repeat,' + fallback : fallback;
+}
+
 export const ICON: Record<string, string> = {
   account: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M3.5 17.5c0-3.4 2.9-5.5 6.5-5.5s6.5 2.1 6.5 5.5"/></svg>',
   home: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg>',

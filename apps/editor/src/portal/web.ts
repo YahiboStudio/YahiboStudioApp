@@ -5,7 +5,7 @@
 // - プロジェクト：サーバーの Scenario Writer のプロジェクト。作る・招待コードで参加・開く
 import './portal.css';
 import './web.css';
-import { h, when, thumb, ICON, logo, deskCode } from './view';
+import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
 import { parseLib, sorted as sortedLib } from '../core/webLib';
 import { cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects } from '../media/cloud';
@@ -148,6 +148,10 @@ function edFiles(max: number): string {
   }).join('') + '</div>';
 }
 
+/* Matsuko Editor のブラウザ版が、クラウドのプロジェクトを保存したときに置いたサムネイル（ui/projThumb.ts） */
+function thOf(k: string): string | undefined {
+  try { const o = JSON.parse(localStorage.getItem('matsuko.thumbs') || '{}') as Record<string, { t?: string }>; return o && o[k] ? o[k].t : undefined; } catch { return undefined; }
+}
 /* クラウドの Matsuko Editor のプロジェクト：押すと Web 版の Matsuko Editor で開く */
 function cloudFiles(max: number): string {
   const xs = st.cprj;
@@ -155,7 +159,7 @@ function cloudFiles(max: number): string {
   const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
   return '<div class="sec"><span class="cat">Matsuko Editor（クラウド）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
     const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
-    return '<a class="file" href="' + h(EDITOR + '?cloud=' + e.pv + '&id=' + encodeURIComponent(e.id)) + '" title="' + h(nm + '（' + NM[e.pv] + '）') + '"><div class="th" style="background:' + h(thumb(nm, 'editor')) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(NM[e.pv]) + '・' + when(e.mt) + '</div></a>';
+    return '<a class="file" href="' + h(EDITOR + '?cloud=' + e.pv + '&id=' + encodeURIComponent(e.id)) + '" title="' + h(nm + '（' + NM[e.pv] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(e.pv + ':' + e.id), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(NM[e.pv]) + '・' + when(e.mt) + '</div></a>';
   }).join('') + '</div>';
 }
 /* チームで共有された Matsuko Editor のプロジェクト：押すと Web 版の Matsuko Editor で開く */
@@ -165,7 +169,7 @@ function shareFiles(max: number): string {
   const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
   return '<div class="sec"><span class="cat">Matsuko Editor（チームで共有）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
     const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
-    return '<a class="file" href="' + h(EDITOR + '?share=' + encodeURIComponent(e.pj) + '&cloud=' + e.prov + '&id=' + encodeURIComponent(e.fid)) + '" title="' + h(nm + '（' + NM[e.prov] + '）') + '"><div class="th" style="background:' + h(thumb(nm, 'editor')) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(e)) + '・' + when(e.saved || e.at) + '</div></a>';
+    return '<a class="file" href="' + h(EDITOR + '?share=' + encodeURIComponent(e.pj) + '&cloud=' + e.prov + '&id=' + encodeURIComponent(e.fid)) + '" title="' + h(nm + '（' + NM[e.prov] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(e.prov + ':' + e.fid), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(e)) + '・' + when(e.saved || e.at) + '</div></a>';
   }).join('') + '</div>';
 }
 async function loadCloudProjects(): Promise<void> {

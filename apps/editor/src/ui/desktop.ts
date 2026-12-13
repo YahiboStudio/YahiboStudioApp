@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { putThumb, thumbSoon } from './projThumb';
 import { ps } from './projectSettings';
 import { syncNativeMenu } from './menus';
 import { historyReset, historyTick } from './history';
@@ -34,12 +35,12 @@ export function ensureProject(){if(!HOST)return Promise.resolve();if(HOST.projec
   if(P.sample)resetProject(emptyProject());
   return HOST.project.create('無題のプロジェクト',null,forDisk()).then(function(o){historyReset();historyTick('open');S.savedAt=hm();head();refreshRecent();toast('プロジェクト「'+o.name+'」を作成しました');return o;});}
 export function saveNow(){if(!HOST||!HOST.project.current)return Promise.resolve(false);clearTimeout(saveTimer);
-  return HOST.project.save(forDisk()).then(function(){S.savedAt=hm();var e=document.querySelector('[data-saved]');if(e)e.textContent='● 自動保存済み '+S.savedAt;return true;}).catch(function(e){toast('保存できませんでした：'+e);return false;});}
+  return HOST.project.save(forDisk()).then(function(){putThumb();S.savedAt=hm();var e=document.querySelector('[data-saved]');if(e)e.textContent='● 自動保存済み '+S.savedAt;return true;}).catch(function(e){toast('保存できませんでした：'+e);return false;});}
 export function refreshRecent(){if(HOST)HOST.project.recent().then(function(r){RECENT=r||[];syncNativeMenu();}).catch(function(){});}
 /* 素材のファイルを画面で読める URL にする：プロキシ → 元のファイル（そのまま再生できるとき） */
 export function mediaUrl(m){if(!HOST||!m.file)return null;if(m.proxyPath)return HOST.media.url(m.proxyPath);if(!m.missing&&m.path&&m.pl!==0)return HOST.media.url(m.path);return null;}
 /* 開いたプロジェクトを画面に入れる */
-export function loadOpened(o){stopAll();Object.keys(E.els).forEach(dropEl);E.imgs={};JOBS={};
+export function loadOpened(o){thumbSoon();stopAll();Object.keys(E.els).forEach(dropEl);E.imgs={};JOBS={};
   var np=migrate(o.project);np.saveFile=o.pkg||null;np.media.forEach(function(m){if(!m.file)return;m.px=m.np?(m.proxyPath?1:0):-1;m.url=mediaUrl(m);});
   setP(np);setHIST([]);setREDO([]);S.media=P.media[0]?P.media[0].id:null;S.src=(P.media.filter(function(m){return m.k==='映像';})[0]||{}).id||null;S.sel=[];S.t.edit=0;S.t.cut=0;S.bin='all';S.pps=null;S.tlx=S.tly=0;SRC.id=null;SRC.el=null;
   clampProg();S.savedAt=null;S.dirty=false;refreshRecent();draw();historyReset();historyTick('open');checkPkg(true);

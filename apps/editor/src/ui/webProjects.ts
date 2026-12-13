@@ -16,6 +16,7 @@ import { clampProg, drawFrame, E } from './engine';
 import { historyReset, historyTick } from './history';
 import { nameDlg } from './myTemplates';
 import { fileDlg } from './fileDialog';
+import { grabThumb, putThumb } from './projThumb';
 
 export var WEB_KEY = 'matsuko.web.projects';
 export var LIB = null;
@@ -57,16 +58,9 @@ export function webTouch() {
   var th;
   if (Date.now() - lastThumb > 15000 && !E.playing) { th = grabThumb(); if (th) lastThumb = Date.now(); }
   LIB = touch(LIB, P.name || '', Date.now(), th); writeLib();
+  if (th) putThumb(th);
 }
-function grabThumb() {
-  /* 映像・画像・テロップがなければ作らない（音だけなら黒い絵になるため） */
-  if (!(P.clips || []).some(function (c) { var m = c.m && M(c.m); return c.type === 'title' || m && (m.k === '映像' || m.k === '画像'); })) return null;
-  try {
-    var W = 192, H = 108, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    drawFrame(cv.getContext('2d'), W, H, S.t.edit || 0, null);
-    return cv.toDataURL('image/jpeg', 0.7);
-  } catch (e) { return null; }
-}
+
 
 /* 別のプロジェクトに切り替える。fresh があれば、空のデータベースにその中身で始める */
 function switchTo(nextLib, fresh) {

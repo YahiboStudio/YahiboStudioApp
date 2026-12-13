@@ -40,6 +40,7 @@ mod server;
 mod settings;
 mod state;
 mod swsite;
+mod thumbs;
 mod tools;
 mod track;
 mod update;
@@ -203,6 +204,8 @@ pub fn run() {
             project::project_create,
             project::project_open_dialog,
             project::project_last,
+            thumbs::thumb_put,
+            thumbs::thumb_get,
             project::project_recent,
             project::project_open_recent,
             project::project_save,

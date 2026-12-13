@@ -10,7 +10,7 @@ import '../titlebar.js';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { scenarioProjects, type Recent } from './recent';
-import { h, when, thumb, ICON, logo, deskCode } from './view';
+import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { provBtns, provName, welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, type Prov, type WStep } from './welcome';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
 import { shareMeta, type EdShare } from './share';
@@ -32,6 +32,8 @@ const st = {
   /* Google ドライブの Matsuko Editor のプロジェクト（API。docs/cloud-sync-plan.md の段階 3） */
   gdp: [] as { id: string; name: string; size: number; mt: number }[],
   esh: [] as EdShare[],
+  /* プロジェクトのサムネイル（thumbs.rs。Matsuko Editor が保存したときに置く）：鍵 → data URL */
+  th: {} as Record<string, string>,
   /* Yahibo アカウント：ログインはブラウザーでして、受け渡しのコードで受け取る（サイトの /api/desk） */
   srv: 'checking' as 'checking' | 'none' | 'ok',
   cfg: {} as { ok?: boolean; clientId?: string; googleId?: string },
@@ -151,7 +153,7 @@ async function loadTeam(): Promise<void> {
   try { st.team = sortProjects((await api<{ projects: WebProject[] }>('projects')).projects || []); } catch { /* そのまま */ }
   try { st.esh = (await api<{ shares: EdShare[] }>('edshares')).shares || []; } catch { /* 古いサーバー：出さない */ }
   st.teamLoading = false;
-  render();
+  render(); loadThumbs();
 }
 function team(max: number): string {
   if (!me() || st.srv !== 'ok') return '';
@@ -273,7 +275,7 @@ function files(max: number): string {
   if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
   return '<div class="files">' + xs.slice(0, max).map((r) => {
     const i = st.recent.indexOf(r), ed = r.app === 'editor';
-    return '<button class="file" data-r="' + i + '" title="' + h(ed ? r.dir || r.name : r.name) + '"><div class="th" style="background:' + thumb(r.name, r.app) + '"><span class="lg ' + (ed ? 'me' : 'sw') + '">' + (ed ? 'M' : 'S') + '</span>' +
+    return '<button class="file" data-r="' + i + '" title="' + h(ed ? r.dir || r.name : r.name) + '"><div class="th" style="background:' + h(ed && r.dir ? imgBg(st.th['dir:' + r.dir], thumb(r.name, r.app)) : thumb(r.name, r.app)) + '"><span class="lg ' + (ed ? 'me' : 'sw') + '">' + (ed ? 'M' : 'S') + '</span>' +
       (r.pct != null ? '<span class="pg"><i style="width:' + r.pct + '%"></i></span>' : '') + '</div><div class="nm">' + h(r.name) + '</div><div class="mt">' + (ed ? 'Matsuko Editor' : 'Scenario Writer') + '・' + when(r.mt) + (r.pct != null ? '・' + r.pct + '%' : '') + '</div></button>';
   }).join('') + '</div>';
 }
@@ -289,7 +291,7 @@ function cloud(max: number): string {
   return head + '<div class="files">' + xs.slice(0, max).map((p) => {
     const i = c.projects.indexOf(p);
     const who = p.locked_by ? (p.locked_by.user || '') + (p.locked_by.host ? '（' + p.locked_by.host + '）' : '') : '';
-    return '<button class="file" data-pkg="' + i + '" title="' + h(p.path) + '"><div class="th" style="background:' + thumb(p.name, 'editor') + '"><span class="lg me">M</span>' +
+    return '<button class="file" data-pkg="' + i + '" title="' + h(p.path) + '"><div class="th" style="background:' + h(imgBg(st.th['pkg:' + p.path], thumb(p.name, 'editor'))) + '"><span class="lg me">M</span>' +
       (p.locked_by || p.conflicts ? '<span class="cbs">' + (p.locked_by ? '<span class="cbadge" title="' + h(who + ' が編集中') + '">編集中</span>' : '') +
         (p.conflicts ? '<span class="cbadge wn" title="競合したコピー ' + p.conflicts + ' 件">競合 ' + p.conflicts + '</span>' : '') + '</span>' : '') + '</div>' +
       '<div class="nm">' + h(p.name) + '</div><div class="mt">' + (who ? h(who) + ' が編集中' : 'Matsuko Editor') + '・' + when(p.mt) + '</div></button>';
@@ -302,7 +304,7 @@ function shareSec(max: number): string {
   if (!xs.length || !me()) return '';
   return '<div class="sec"><h2>チームで共有</h2><span class="cat">Matsuko Editor</span></div><div class="files">' + xs.slice(0, max).map((p) => {
     const nm = p.name.replace(/\.matsuko$/i, '');
-    return '<button class="file" data-esh="' + st.esh.indexOf(p) + '" title="' + h(nm) + '"><div class="th" style="background:' + thumb(nm, 'editor') + '"><span class="lg me">M</span></div>' +
+    return '<button class="file" data-esh="' + st.esh.indexOf(p) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th[p.prov + ':' + p.fid], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
       '<div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(p)) + '・' + when(p.saved || p.at) + '</div></button>';
   }).join('') + '</div>';
 }
@@ -311,7 +313,7 @@ function gdSec(max: number): string {
   if (!xs.length) return '';
   return '<div class="sec"><h2>クラウド</h2><span class="cat">Google ドライブ</span></div><div class="files">' + xs.slice(0, max).map((p) => {
     const nm = p.name.replace(/\.matsuko$/i, '');
-    return '<button class="file" data-gdp="' + h(p.id) + '" title="' + h(nm) + '"><div class="th" style="background:' + thumb(nm, 'editor') + '"><span class="lg me">M</span></div>' +
+    return '<button class="file" data-gdp="' + h(p.id) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th['gd:' + p.id], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
       '<div class="nm">' + h(nm) + '</div><div class="mt">Google ドライブ・' + when(p.mt) + '</div></button>';
   }).join('') + '</div>';
 }
@@ -319,6 +321,7 @@ async function loadGd(): Promise<void> {
   await cloudCfg(SITE + 'api/');
   if (!cloudOn('gd') || gaState() !== 'ok') { if (st.gdp.length) { st.gdp = []; render(); } return; }
   try { st.gdp = await cloudProjects('gd'); } catch { st.gdp = []; }
+  loadThumbs();
   render();
 }
 
@@ -396,14 +399,29 @@ function check(): void {
 }
 
 function loadCloud(): void {
-  invoke<CloudList>('cloud_projects').then((c) => { st.cloud = c; render(); }, () => { st.cloud = null; });
+  invoke<CloudList>('cloud_projects').then((c) => { st.cloud = c; render(); loadThumbs(); }, () => { st.cloud = null; });
 }
+
+/* 一覧のプロジェクトのサムネイルを読む（変わったときだけ描き直す） */
+function loadThumbs(): void {
+  const keys = st.recent.filter((r) => r.app === 'editor' && r.dir).map((r) => 'dir:' + r.dir)
+    .concat((st.cloud?.projects || []).map((p) => 'pkg:' + p.path))
+    .concat(st.gdp.map((p) => 'gd:' + p.id))
+    .concat(st.esh.map((p) => p.prov + ':' + p.fid));
+  if (!keys.length) return;
+  invoke<Record<string, string>>('thumb_get', { keys }).then((m) => {
+    const o = m || {};
+    if (JSON.stringify(o) === JSON.stringify(st.th)) return;
+    st.th = o; render();
+  }).catch(() => {});
+}
+window.addEventListener('focus', () => loadThumbs());
 
 function loadRecent(): void {
   invoke<{ dir: string; name: string; mt?: number | null }[]>('project_recent').catch(() => []).then((ed) => {
     const list: Recent[] = (ed || []).map((r) => ({ app: 'editor', name: r.name, dir: r.dir, mt: r.mt ?? null, pct: null }));
     st.recent = list.concat(scenarioProjects(localStorage)).sort((a, b) => (b.mt || 0) - (a.mt || 0));
-    render();
+    render(); loadThumbs();
   });
 }
 

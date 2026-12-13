@@ -4525,6 +4525,65 @@ function gainFrac(db) {
 function gainFromFrac(f) {
   return GAIN_MAX - Math.max(0, Math.min(1, f)) * (GAIN_MAX - GAIN_MIN);
 }
+var THUMBS_KEY = "matsuko.thumbs";
+var MAXN = 60, last$1 = 0;
+function grabThumb() {
+  if (!(P.clips || []).some(function(c) {
+    var m = c.m && M(c.m);
+    return c.type === "title" || m && (m.k === "映像" || m.k === "画像");
+  })) return null;
+  try {
+    var W2 = 320, H = 180, cv = document.createElement("canvas");
+    cv.width = W2;
+    cv.height = H;
+    drawFrame(cv.getContext("2d"), W2, H, S.t.edit || 0, null);
+    return cv.toDataURL("image/jpeg", 0.72);
+  } catch (e) {
+    return null;
+  }
+}
+function cloudKeys() {
+  return S.od && S.od.id ? [S.od.pv + ":" + S.od.id] : [];
+}
+function putThumb(th) {
+  if (!th) {
+    if (Date.now() - last$1 < 15e3 || E.playing) return;
+    th = grabThumb();
+  }
+  if (!th) return;
+  last$1 = Date.now();
+  var keys = cloudKeys();
+  if (HOST) {
+    if (HOST.sys && HOST.sys.thumbPut) HOST.sys.thumbPut(keys, th).catch(function() {
+    });
+    return;
+  }
+  if (!keys.length) return;
+  try {
+    var o = JSON.parse(localStorage.getItem(THUMBS_KEY) || "{}") || {};
+    keys.forEach(function(k) {
+      o[k] = { t: th, at: Date.now() };
+    });
+    var ks = Object.keys(o).sort(function(a, b3) {
+      return (o[b3].at || 0) - (o[a].at || 0);
+    });
+    ks.slice(MAXN).forEach(function(k) {
+      delete o[k];
+    });
+    localStorage.setItem(THUMBS_KEY, JSON.stringify(o));
+  } catch (e) {
+  }
+}
+function putThumbNow() {
+  last$1 = 0;
+  putThumb();
+}
+function thumbSoon() {
+  setTimeout(function() {
+    last$1 = 0;
+    putThumb();
+  }, 4e3);
+}
 const SNAPSHOT_INTERVAL = 2 * 60 * 1e3;
 const SNAPSHOT_KEEP = 100;
 const KIND_LABEL = { auto: "自動", open: "開いたとき", restore: "復元する前" };
@@ -8744,21 +8803,7 @@ function webTouch() {
   }
   LIB = touch(LIB, P.name || "", Date.now(), th);
   writeLib();
-}
-function grabThumb() {
-  if (!(P.clips || []).some(function(c) {
-    var m = c.m && M(c.m);
-    return c.type === "title" || m && (m.k === "映像" || m.k === "画像");
-  })) return null;
-  try {
-    var W2 = 192, H = 108, cv = document.createElement("canvas");
-    cv.width = W2;
-    cv.height = H;
-    drawFrame(cv.getContext("2d"), W2, H, S.t.edit || 0, null);
-    return cv.toDataURL("image/jpeg", 0.7);
-  } catch (e) {
-    return null;
-  }
+  if (th) putThumb(th);
 }
 function switchTo(nextLib, fresh) {
   return flushWeb().then(function() {
@@ -13950,6 +13995,7 @@ function odSave(asNew, force, nameIn) {
       progressHide();
       if (HOST) S.dirty = false;
       S.od = { pv: b3.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null };
+      putThumbNow();
       if (S.od.sh) shSaved(S.od);
       else {
         clearInterval(SHT);
@@ -14104,6 +14150,7 @@ function openItem(i) {
     }).then(function(o) {
       if (!o) return;
       S.od = { pv: b3.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P };
+      thumbSoon();
       if (x.lockedBy) toast(who$2(x.lockedBy) + " が編集中のため、読み取り専用で開きました");
       else take$1(x.name);
       attachShare();
@@ -14127,6 +14174,7 @@ function openItem(i) {
     var f = new File([blob], x.name, { type: "application/zip" });
     openProjectBlob(f, function() {
       S.od = { pv: b3.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P };
+      thumbSoon();
       if (x.lockedBy) toast(who$2(x.lockedBy) + " が編集中のため、読み取り専用で開きました");
       else take$1(x.name);
       attachShare();
@@ -20789,7 +20837,7 @@ function init$q() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.44.0（ブラウザ版）"], ["更新日時", "2026/12/13 09:41"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.44.0（ブラウザ版）"], ["更新日時", "2026/12/13 09:48"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -24459,6 +24507,7 @@ function saveNow() {
   if (!HOST || !HOST.project.current) return Promise.resolve(false);
   clearTimeout(saveTimer);
   return HOST.project.save(forDisk()).then(function() {
+    putThumb();
     S.savedAt = hm();
     var e = document.querySelector("[data-saved]");
     if (e) e.textContent = "● 自動保存済み " + S.savedAt;
@@ -24482,6 +24531,7 @@ function mediaUrl(m) {
   return null;
 }
 function loadOpened(o) {
+  thumbSoon();
   stopAll();
   Object.keys(E.els).forEach(dropEl);
   E.imgs = {};
