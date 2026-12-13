@@ -807,7 +807,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-row{display:flex;flex:none;border-bottom:1px solid var(--ln);box-sizing:border-box}
 .atl-hd{width:176px;flex:none;position:relative;box-sizing:border-box;background:var(--bg1);border-right:1px solid var(--ln);padding:5px 22px 5px 8px;display:flex;flex-direction:column;gap:3px;overflow:hidden}
 .atl-hd.atl-cur{box-shadow:inset 3px 0 var(--ac)}
-.atl-ln{flex:1;min-width:0;position:relative;overflow:hidden;background:#1e1e1e}
+.atl-ln{flex:1;min-width:0;position:relative;overflow:hidden;background:var(--bg0)}
 .atl-ln.off canvas{opacity:.45}
 .atl-ghost{position:absolute;top:2px;bottom:2px;border:2px dashed #7fb3ff;background:rgba(80,140,255,.18);border-radius:3px;pointer-events:none;z-index:5}
 .atl-ln canvas{position:absolute;left:0;top:0;pointer-events:none}
@@ -818,7 +818,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-rul .atl-ln span{position:absolute;top:3px;padding-left:4px;font-size:10px;color:var(--mu);white-space:nowrap;pointer-events:none}
 .atl-rul .atl-ln em{position:absolute;top:0;bottom:0;right:0;background:rgba(0,0,0,.28);pointer-events:none}
 .atl-vid{height:30px}
-.atl-vid .atl-ln{cursor:pointer;background:#191919}
+.atl-vid .atl-ln{cursor:pointer;background:var(--bg1)}
 .atl-c0{flex-direction:row;align-items:center;gap:6px;padding:0 10px;color:var(--tx2)}
 .atl-vc{position:absolute;top:3px;bottom:3px;box-sizing:border-box;border-radius:2px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
 .atl-vc span{position:absolute;left:5px;top:5px;font-size:10px;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap}
@@ -832,7 +832,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-nm{flex:1;min-width:0;display:flex;gap:6px;align-items:baseline;background:none;border:0;color:var(--tx);padding:0;text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap}
 .atl-nm b{font-size:12px}.atl-nm span{color:var(--mu);font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .atl-hd.off .atl-nm{opacity:.55}
-.atl-bus .atl-hd{background:var(--bg2)}.atl-bus .atl-bv{font-size:11px}.atl-bln{background:#1a1a1a}
+.atl-bus .atl-hd{background:var(--bg2)}.atl-bus .atl-bv{font-size:11px}.atl-bln{background:var(--bg1)}
 .atl-hbt{display:flex;gap:1px;flex:none}
 .atl-sl{display:grid;grid-template-columns:26px 1fr 46px;align-items:center;gap:4px;font-size:10px;color:var(--mu)}
 .atl-sl b{font-weight:400;text-align:right;color:var(--tx2);white-space:nowrap}

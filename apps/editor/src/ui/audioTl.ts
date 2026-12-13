@@ -224,7 +224,9 @@ export function atlOnHead(t, follow) {
 }
 
 /* ---- レーン：波形（canvas）・クリップの箱・クロスフェード・オートメーション・録音中の帯 ---- */
-var KIND_COL = { wave: '#cfe9ff', bgm: '#c4f5e4', na: '#e4dafc' };
+var KIND_COL = { wave: '#cfe9ff', bgm: '#c4f5e4', na: '#e4dafc' }, KIND_COL_LT = { wave: '#2f6fb5', bgm: '#1d8762', na: '#6a4fc2' };
+/** ライトのテーマか（波形の色を濃くする） */
+function lightUi() { try { return getComputedStyle(document.documentElement).colorScheme === 'light'; } catch (e) { return false; } }
 function kindOf(m) { return m && m.k === '音声' ? 'bgm' : m && m.k === 'テイク' ? 'na' : 'wave'; }
 export function paintLane(tr, el) {
   var a = atl(), W = G.W, H = trH(tr), t0 = a.t0, t1 = t0 + W / a.pps, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -265,10 +267,10 @@ function hatch(g) {
   return g.createPattern(HATCH, 'repeat');
 }
 function paintClip(g, c, W, H) {
-  var a = atl(), m = c.m ? M(c.m) : null, L = cLen(c), col = KIND_COL[kindOf(m)];
+  var a = atl(), m = c.m ? M(c.m) : null, L = cLen(c), lt = lightUi(), col = (lt ? KIND_COL_LT : KIND_COL)[kindOf(m)];
   var s0 = Math.max(0, a.t0 - c.start), s1 = Math.min(L, a.t0 + W / a.pps - c.start); if (s1 <= s0) return;
   var x0 = Math.round(xOf(c.start + s0)), x1 = Math.round(xOf(c.start + s1)), n = Math.max(1, x1 - x0), top = HB, wh = H - HB - 1;
-  g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(x0, top, n, wh);
+  g.fillStyle = lt ? 'rgba(0,0,0,.04)' : 'rgba(255,255,255,.05)'; g.fillRect(x0, top, n, wh);
   if (!m || m.k === '画像') return;
   /* 素材の範囲（逆再生は後ろから） */
   var ma, mb;
@@ -292,7 +294,7 @@ function paintWave(g, c, cols, s0, s1, x0, n, top, wh, col) {
   var ch = cols.ch, lanes = ch === 2 && wh >= 36 ? 2 : 1, LH = wh / lanes;
   for (var L2 = 0; L2 < lanes; L2++) {
     var cy = top + LH * (L2 + 0.5), hh = LH / 2 * 0.94;
-    g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x0, Math.round(cy), n, 1);
+    var lt = lightUi(); g.fillStyle = lt ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.14)'; g.fillRect(x0, Math.round(cy), n, 1);
     for (var x = 0; x < n; x++) {
       var k = clipLin(c, s0 + (x + 0.5) / n * (s1 - s0)), hi, lo, rr;
       if (lanes === ch) { var j = x * ch + L2; hi = cols.max[j]; lo = cols.min[j]; rr = cols.rms[j]; }
@@ -302,7 +304,7 @@ function paintWave(g, c, cols, s0, s1, x0, n, top, wh, col) {
       if (y1 - y0 < 1) { y0 = cy - 0.5; y1 = cy + 0.5; }
       g.fillStyle = col; g.fillRect(x0 + x, y0, 1, y1 - y0);
       var rh = Math.min(ampH(rr), Math.max(hc, -lc)) * hh;
-      if (rh > 0.5) { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x0 + x, cy - rh, 1, rh * 2); }
+      if (rh > 0.5) { g.fillStyle = lt ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.55)'; g.fillRect(x0 + x, cy - rh, 1, rh * 2); }
       if (hi >= 0.995 || lo <= -0.995) { g.fillStyle = '#ff3b30'; g.fillRect(x0 + x, cy - hh, 1, 2); g.fillRect(x0 + x, cy + hh - 2, 1, 2); }
     }
   }
