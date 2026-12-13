@@ -19,7 +19,7 @@ import { listen } from '@tauri-apps/api/event';
 import { ACT } from './actions';
 import { toast } from './menus';
 import { btn, h } from './util';
-import { bytes, progressHide, progressSet, progressShow } from './progressDlg';
+import { bytes, progressHide, progressOn, progressSet, progressShow } from './progressDlg';
 import { buildProjectFile, openProjectBlob, openRemote } from './projectFile';
 import { webCurId, webDrop, webMark } from './webProjects';
 import { GD, gdInit, gdPick, gdPickId, gdText } from './gdrive';
@@ -437,21 +437,26 @@ function fromPortal() {
   if (pj) openShare(pj, pv, id); else openById(pv, id);
 }
 /** クラウドのファイルを ID で開く（Portal から。デスクトップ版は Google ドライブだけ） */
+/** 開き始めたらすぐ「読み込んでいます」を出して、前のプロジェクトを触れないようにする */
+function early(pv) { if (!progressOn()) { progressShow(J(pv === 'gd' ? 'Google ドライブ' : 'OneDrive') + 'から読み込んでいます'); progressSet(null); } }
+function stop(msg) { progressHide(); if (msg) toast(msg); }
 export function openById(pv, id) {
   if ((pv !== 'od' && pv !== 'gd') || !/^[A-Za-z0-9!_.-]{1,200}$/.test(id)) return;
+  early(pv);
   if (OD.cfg === undefined || (OD.cfg === null && HOST && !(openById.n > 20))) { openById.n = (openById.n || 0) + 1; check(); setTimeout(function () { openById(pv, id); }, 500); return; }
-  if ((pv === 'od' && !odOn()) || (pv === 'gd' && !gdOn())) { toast('このクラウドは使えません'); return; }
+  if ((pv === 'od' && !odOn()) || (pv === 'gd' && !gdOn())) { stop('このクラウドは使えません'); return; }
   PV = pv;
   var go = function () {
+    early(pv);
     B().list().then(function (L) {
       var b = B(); L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); });
       OD.files = L;
       var i = L.findIndex(function (x) { return x.id === id; });
-      if (i < 0) toast('ファイルが見つかりませんでした'); else openItem(i);
-    }, function (e) { if (isLoginErr(e)) relogin(pv, go); else toast('開けませんでした：' + (e && e.message || e)); });
+      if (i < 0) stop('ファイルが見つかりませんでした'); else openItem(i);
+    }, function (e) { progressHide(); if (isLoginErr(e)) relogin(pv, go); else toast('開けませんでした：' + (e && e.message || e)); });
   };
   if (B().ready()) go();
-  else { again = go; dlg(J(NM()) + 'にログイン', '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odRelogin', pv, 'pri'), 420); }
+  else { progressHide(); again = go; dlg(J(NM()) + 'にログイン', '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odRelogin', pv, 'pri'), 420); }
 }
 function openItem(i) {
   var x = (OD.files || [])[+i]; if (!x) return;
@@ -683,23 +688,25 @@ function odShare(id, emails) {
 var SHOPEN = null;
 export function openShare(pj, pv, fid) {
   if ((pv !== 'od' && pv !== 'gd') || !/^[A-Za-z0-9_-]{1,40}$/.test(pj) || !/^[A-Za-z0-9!_.-]{1,200}$/.test(fid)) return;
+  early(pv);
   if (OD.cfg === undefined || (OD.cfg === null && HOST && !(openShare.n > 20))) { openShare.n = (openShare.n || 0) + 1; check(); setTimeout(function () { openShare(pj, pv, fid); }, 500); return; }
-  if ((pv === 'od' && !odOn()) || (pv === 'gd' && !gdOn())) { toast('このクラウドは使えません'); return; }
-  if (!shareOk()) { toast(HOST ? 'Yahibo Studio Portal でログインしてください' : 'Yahibo Studio にログインしてください'); return; }
+  if ((pv === 'od' && !odOn()) || (pv === 'gd' && !gdOn())) { stop('このクラウドは使えません'); return; }
+  if (!shareOk()) { progressHide(); toast(HOST ? 'Yahibo Studio Portal でログインしてください' : 'Yahibo Studio にログインしてください'); return; }
   SHOPEN = [pj, pv, fid];
   PV = pv;
   tapi('p/' + encodeURIComponent(pj) + '/edshare').then(function (j) {
     var x = (j.shares || []).filter(function (y) { return y.prov === pv && y.fid === fid; })[0];
-    if (!x) { toast('共有されたファイルが見つかりませんでした'); return; }
+    if (!x) { stop('共有されたファイルが見つかりませんでした'); return; }
     var go = function () { shOpen(pj, x); };
+    if (!B().ready() || (pv === 'od' && !x.mine && !odAll())) progressHide();
     if (!B().ready()) { again = go; dlg(J(NM()) + 'にログイン', '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odRelogin', pv, 'pri'), 420); return; }
     if (pv === 'od' && !x.mine && !odAll()) { again = go; dlg('OneDrive の権限を広げる', '<p>ほかの人の OneDrive のファイルを開くために、もう一度ログインしてください。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odLoginAll', '', 'pri'), 440); return; }
     go();
-  }).catch(function (e) { toast('開けませんでした：' + (e && e.message || e)); });
+  }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });
 }
 function shOpen(pj, x) {
   var b = B(), pv = x.prov, mine = x.mine;
-  if (HOST && pv === 'od' && !mine) { toast('OneDrive で共有されたプロジェクトは、ブラウザ版で開きます'); window.__TAURI_INTERNALS__.invoke('app_open_web', { url: SITE + 'editor/?share=' + pj + '&cloud=od&id=' + encodeURIComponent(x.fid) }).catch(function () { }); return; }
+  if (HOST && pv === 'od' && !mine) { progressHide(); toast('OneDrive で共有されたプロジェクトは、ブラウザ版で開きます'); window.__TAURI_INTERNALS__.invoke('app_open_web', { url: SITE + 'editor/?share=' + pj + '&cloud=od&id=' + encodeURIComponent(x.fid) }).catch(function () { }); return; }
   var sh = { pj: pj, pjName: x.pjName || '', pv: pv, fid: x.fid, drive: x.drive, ver: x.ver, mine: mine, editorName: x.editorName };
   progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
   /* 1. 読めるか（Google ドライブ：選んでいなければ 404）と、今の版 */
@@ -799,6 +806,7 @@ export function teamShareStart() { shareStart(); }
 
 export function init(rerender) {
   afterCfg = rerender || function () { };
+  try { var q0 = new URL(location.href).searchParams.get('cloud'); if (!HOST && (q0 === 'od' || q0 === 'gd')) early(q0); } catch (e) { }
   check();
   addEventListener('pagehide', function () { shRelease(true); releaseNow(); });
   if (HOST) {
