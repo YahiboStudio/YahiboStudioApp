@@ -104,6 +104,33 @@ pub fn run() {
         .manage(rec::Recorder::default())
         .manage(audio::AudioEngine::default())
         .setup(move |app| {
+            // 失敗（panic）の場所を、ログのフォルダーの crash.log に書く（落ちた原因を調べるため）
+            if let Ok(dir) = app.path().app_log_dir() {
+                let _ = std::fs::create_dir_all(&dir);
+                let file = dir.join("crash.log");
+                let prev = std::panic::take_hook();
+                std::panic::set_hook(Box::new(move |info| {
+                    use std::io::Write;
+                    if let Ok(mut f) = std::fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(&file)
+                    {
+                        let t = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map(|d| d.as_secs())
+                            .unwrap_or(0);
+                        let th = std::thread::current();
+                        let _ = writeln!(
+                            f,
+                            "[{t}] v{} thread={} {info}",
+                            env!("CARGO_PKG_VERSION"),
+                            th.name().unwrap_or("?")
+                        );
+                    }
+                    prev(info);
+                }));
+            }
             // ファイルのダブルクリックで起動したとき（Windows・Linux）：開く .matsuko を覚えておく
             package::take_args();
             // 引数で開くアプリを決める（Matsuko Editor・Scenario Writer・Yahibo Studio Portal）

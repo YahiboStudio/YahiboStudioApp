@@ -29,7 +29,7 @@ fn pcm_registry() -> &'static Mutex<HashMap<PathBuf, Weak<Pcm>>> {
     R.get_or_init(Default::default)
 }
 fn open_pcm(path: &Path) -> Option<Arc<Pcm>> {
-    let mut r = pcm_registry().lock().unwrap();
+    let mut r = pcm_registry().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(p) = r.get(path).and_then(Weak::upgrade) {
         return Some(p);
     }
@@ -295,12 +295,15 @@ fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
                             f64_store(&sh.latency, d.as_secs_f64());
                         }
                         let n = data.len() / ch.max(1);
-                        if !sh.playing.load(Ordering::Relaxed) {
+                        if !sh.playing.load(Ordering::Relaxed) || sh.dead.load(Ordering::Relaxed) {
                             for v in data.iter_mut() {
                                 *v = $conv(0.0);
                             }
                             return;
                         }
+                        // 音を作る途中で失敗しても、アプリを落とさない（Mac の CoreAudio の中では、失敗がそのまま
+                        // アプリの終了になるため）。無音にして、この出力を終える（次に鳴らすときに作り直す）
+                        let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         pull(&mut out, &sh, n, |i, l, r| {
                             let f = &mut data[i * ch..(i + 1) * ch];
                             if ch == 1 {
@@ -313,6 +316,13 @@ fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
                                 }
                             }
                         });
+                        }));
+                        if ok.is_err() {
+                            sh.dead.store(true, Ordering::Relaxed);
+                            for v in data.iter_mut() {
+                                *v = $conv(0.0);
+                            }
+                        }
                     },
                     err,
                     None,
@@ -372,7 +382,7 @@ fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
 impl AudioEngine {
     /// 出力を用意する（なければ作る。機器がなくなっていたら作り直す）
     fn output(&self) -> Result<Arc<Shared>, String> {
-        let mut g = self.shared.lock().unwrap();
+        let mut g = self.shared.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(s) = g.as_ref() {
             if !s.dead.load(Ordering::Relaxed) {
                 return Ok(s.clone());
@@ -385,7 +395,7 @@ impl AudioEngine {
             heard_at: AtomicU64::new(0),
             latency: AtomicU64::new(0),
             start: Instant::now(),
-            new_mix: Mutex::new(self.last.lock().unwrap().clone()),
+            new_mix: Mutex::new(self.last.lock().unwrap_or_else(|e| e.into_inner()).clone()),
             dead: AtomicBool::new(false),
             meters: Mutex::new(Meters::default()),
         });
@@ -403,7 +413,7 @@ impl AudioEngine {
 
     /// 出力を作り直す（環境設定で機器・バッファを変えたとき）。次に鳴らすときに新しく作る
     pub fn reopen(&self) {
-        if let Some(s) = self.shared.lock().unwrap().take() {
+        if let Some(s) = self.shared.lock().unwrap_or_else(|e| e.into_inner()).take() {
             s.playing.store(false, Ordering::Relaxed);
             s.dead.store(true, Ordering::Relaxed);
         }
@@ -420,9 +430,14 @@ impl AudioEngine {
 
     fn push(&self, mix: Mix) {
         let m = Arc::new(mix);
-        *self.last.lock().unwrap() = Some(m.clone());
-        if let Some(s) = self.shared.lock().unwrap().as_ref() {
-            *s.new_mix.lock().unwrap() = Some(m);
+        *self.last.lock().unwrap_or_else(|e| e.into_inner()) = Some(m.clone());
+        if let Some(s) = self
+            .shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+        {
+            *s.new_mix.lock().unwrap_or_else(|e| e.into_inner()) = Some(m);
         }
     }
 }
@@ -437,7 +452,7 @@ pub async fn audio_set(app: AppHandle, project: Project) -> usize {
     let todo = missing(&project, &dir, dn);
     let mix = build_live(&project, &dir);
     {
-        let mut g = eng.project.lock().unwrap();
+        let mut g = eng.project.lock().unwrap_or_else(|e| e.into_inner());
         g.0 += 1;
         g.1 = Some(project);
     }
@@ -451,7 +466,7 @@ pub async fn audio_set(app: AppHandle, project: Project) -> usize {
             let mut failed: Vec<Job> = vec![];
             let mut model = None;
             loop {
-                let p = proj.lock().unwrap().1.clone();
+                let p = proj.lock().unwrap_or_else(|e| e.into_inner()).1.clone();
                 let Some(p) = p else { break };
                 let todo = missing(&p, &dir, crate::dfn::installed(&app2));
                 let left = todo.iter().filter(|j| !failed.contains(j)).count();
@@ -474,14 +489,14 @@ pub async fn audio_set(app: AppHandle, project: Project) -> usize {
                     failed.push(j);
                     continue;
                 }
-                let latest = proj.lock().unwrap().1.clone();
+                let latest = proj.lock().unwrap_or_else(|e| e.into_inner()).1.clone();
                 if let Some(lp) = latest {
                     app2.state::<AudioEngine>().push(build_live(&lp, &dir));
                 }
             }
             let _ = app2.emit("audio-prep", serde_json::json!({"left": 0}));
             busy.store(false, Ordering::SeqCst);
-            if let Some(lp) = proj.lock().unwrap().1.clone() {
+            if let Some(lp) = proj.lock().unwrap_or_else(|e| e.into_inner()).1.clone() {
                 app2.state::<AudioEngine>().push(build_live(&lp, &dir));
             }
         });
@@ -578,7 +593,13 @@ pub async fn audio_play(app: AppHandle, t: f64) -> Result<(), String> {
 /// 止める
 #[tauri::command]
 pub fn audio_stop(app: AppHandle) {
-    if let Some(s) = app.state::<AudioEngine>().shared.lock().unwrap().as_ref() {
+    if let Some(s) = app
+        .state::<AudioEngine>()
+        .shared
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
         s.playing.store(false, Ordering::Relaxed);
     }
 }
@@ -587,7 +608,11 @@ pub fn audio_stop(app: AppHandle) {
 #[tauri::command]
 pub fn audio_pos(app: AppHandle) -> Option<f64> {
     let eng = app.state::<AudioEngine>();
-    let s = eng.shared.lock().unwrap().clone()?;
+    let s = eng
+        .shared
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()?;
     if !s.playing.load(Ordering::Relaxed) || s.dead.load(Ordering::Relaxed) {
         return None;
     }
@@ -601,10 +626,10 @@ pub fn audio_pos(app: AppHandle) -> Option<f64> {
 #[tauri::command]
 pub fn audio_meters(app: AppHandle) -> serde_json::Value {
     let eng = app.state::<AudioEngine>();
-    let Some(s) = eng.shared.lock().unwrap().clone() else {
+    let Some(s) = eng.shared.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
         return serde_json::Value::Null;
     };
-    let mut m = s.meters.lock().unwrap();
+    let mut m = s.meters.lock().unwrap_or_else(|e| e.into_inner());
     let peaks = std::mem::take(&mut m.peaks);
     let f = |v: f64| {
         if v.is_finite() {
@@ -624,7 +649,13 @@ pub fn audio_meters(app: AppHandle) -> serde_json::Value {
 
 /// アプリを終えるとき
 pub fn shutdown(app: &AppHandle) {
-    if let Some(s) = app.state::<AudioEngine>().shared.lock().unwrap().as_ref() {
+    if let Some(s) = app
+        .state::<AudioEngine>()
+        .shared
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
         s.playing.store(false, Ordering::Relaxed);
         s.dead.store(true, Ordering::Relaxed);
     }
