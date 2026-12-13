@@ -57,6 +57,8 @@ export function webTouch() {
   if (!LIB) return;
   var th;
   if (Date.now() - lastThumb > 15000 && !E.playing) { th = grabThumb(); if (th) lastThumb = Date.now(); }
+  /* Portal が一覧を変えている（複製・削除）ことがあるので、読み直してから書く */
+  var c = current(LIB); readLib(); if (!LIB.list.some(function (e) { return e.id === c.id; })) LIB.list.unshift(c); LIB.cur = c.id;
   LIB = touch(LIB, P.name || '', Date.now(), th); writeLib();
   if (th) putThumb(th);
 }

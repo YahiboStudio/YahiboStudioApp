@@ -136,3 +136,16 @@ button.uav:hover{filter:brightness(1.1)}
 .um-hd{display:flex;align-items:center;gap:10px;padding:8px 8px 10px;border-bottom:1px solid var(--dv);margin-bottom:4px;text-align:left}
 .um-hd b{display:block;font-size:13.5px;color:var(--tx)}.um-hd span{font-size:12px;color:var(--tx2);overflow-wrap:anywhere}
 .um button[role=menuitem]{text-align:left;height:34px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--tx);font:inherit;font-size:13px;cursor:pointer}.um button[role=menuitem]:hover{background:var(--bg3)}
+/* プロジェクトのカードの「…」（複製・削除）：portal/more.ts */
+.fw [data-more]{opacity:0;transition:opacity .12s}
+.fw:hover [data-more],.fw:focus-within [data-more],.fw [data-more][aria-expanded="true"]{opacity:1}
+@media (hover:none){.fw [data-more]{opacity:1}}
+.fw .file .th .cbs{right:auto;left:8px}
+.pmenu{position:fixed;z-index:60;min-width:160px;padding:4px;background:var(--bg2);border:1px solid var(--dv);border-radius:9px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.pmenu button{border:0;background:none;text-align:left;padding:7px 10px;border-radius:6px;font:inherit;font-size:13px;color:inherit;cursor:pointer}
+.pmenu button:hover,.pmenu button:focus-visible{background:var(--bg3, rgba(127,127,127,.14));outline:none}
+.pmenu button.dg{color:var(--er)}
+.pcm{margin:0;font-size:13px;line-height:1.6;color:var(--mu)}
+.b.pri.dgb{background:#d93025;border-color:var(--er)}
+.pnote{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#222;color:#fff;font-size:13px;padding:9px 16px;border-radius:9px;transition:.2s;z-index:70;max-width:calc(100vw - 32px)}
+.pnote.on{opacity:1;transform:translate(-50%,0)}

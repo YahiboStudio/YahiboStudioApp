@@ -7,8 +7,10 @@ import './portal.css';
 import './web.css';
 import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
-import { parseLib, sorted as sortedLib } from '../core/webLib';
-import { cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects } from '../media/cloud';
+import { parseLib, sorted as sortedLib, removeEntry, type WebLib } from '../core/webLib';
+import { withMore, moreMenu, confirmBox, note, DOTS } from './more';
+import { copyDb } from './idbCopy';
+import { cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
 import { gaLoad, seal } from '../core/gauth';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
 import { shareMeta, type EdShare } from './share';
@@ -128,7 +130,7 @@ function files(max: number): string {
       (admin ? '<button class="fbtn" data-folder="' + h(p.id) + '" title="共有フォルダーのリンク" aria-label="共有フォルダーのリンク">' + ICON.link + '</button>' : '');
     return '<div class="fw"><a class="file" href="' + h(SW + '?p=' + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'editor'))) + '"><span class="lg sw">S</span>' +
       '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></a>' +
-      (fb ? '<span class="fbs">' + fb + '</span>' : '') + '</div>';
+      '<span class="fbs">' + fb + '<button class="fbtn" data-more="team:' + h(p.id) + '" title="その他の操作" aria-label="' + h(p.name + ' のその他の操作') + '" aria-haspopup="menu">' + DOTS + '</button></span></div>';
   }).join('') + '</div>';
 }
 
@@ -146,7 +148,7 @@ function edFiles(max: number): string {
   return '<div class="sec"><span class="cat">Matsuko Editor（このブラウザ）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
     const nm = e.name || '無題のプロジェクト';
     const bg = e.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(e.thumb) ? 'url(' + e.thumb + ') center/cover no-repeat' : thumb(nm, 'editor');
-    return '<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + when(e.at) + '</div></a>';
+    return withMore('<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + when(e.at) + '</div></a>', 'web:' + e.id, nm);
   }).join('') + '</div>';
 }
 
@@ -173,7 +175,7 @@ function cloudFiles(max: number): string {
   const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
   return '<div class="sec"><span class="cat">Matsuko Editor（クラウド）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
     const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
-    return '<a class="file" href="' + h(EDITOR + '?cloud=' + e.pv + '&id=' + encodeURIComponent(e.id)) + '" title="' + h(nm + '（' + NM[e.pv] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(e.pv + ':' + e.id), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(NM[e.pv]) + '・' + when(e.mt) + '</div></a>';
+    return withMore('<a class="file" href="' + h(EDITOR + '?cloud=' + e.pv + '&id=' + encodeURIComponent(e.id)) + '" title="' + h(nm + '（' + NM[e.pv] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(e.pv + ':' + e.id), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(NM[e.pv]) + '・' + when(e.mt) + '</div></a>', 'cl:' + e.pv + ':' + e.id, nm);
   }).join('') + '</div>';
 }
 /* チームで共有された Matsuko Editor のプロジェクト：押すと Web 版の Matsuko Editor で開く */
@@ -183,8 +185,58 @@ function shareFiles(max: number): string {
   const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
   return '<div class="sec"><span class="cat">Matsuko Editor（チームで共有）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
     const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
-    return '<a class="file" href="' + h(EDITOR + '?share=' + encodeURIComponent(e.pj) + '&cloud=' + e.prov + '&id=' + encodeURIComponent(e.fid)) + '" title="' + h(nm + '（' + NM[e.prov] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(e.prov + ':' + e.fid), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(e)) + '・' + when(e.saved || e.at) + '</div></a>';
+    return withMore('<a class="file" href="' + h(EDITOR + '?share=' + encodeURIComponent(e.pj) + '&cloud=' + e.prov + '&id=' + encodeURIComponent(e.fid)) + '" title="' + h(nm + '（' + NM[e.prov] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(e.prov + ':' + e.fid), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(e)) + '・' + when(e.saved || e.at) + '</div></a>', 'esh:' + st.esh.indexOf(e), nm);
   }).join('') + '</div>';
+}
+/* カードの「…」：複製・削除（ごみ箱へ） */
+const LIBK = 'matsuko.web.projects';
+const readLib = (): WebLib => { let x: string | null = null; try { x = localStorage.getItem(LIBK); } catch { x = null; } return parseLib(x); };
+const errMsg = (x: unknown) => String((x as Error)?.message || x).replace(/^Error: /, '');
+function rid(): string { const c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(10); crypto.getRandomValues(a); return Array.from(a, (n) => c[n % c.length]).join(''); }
+async function more(btn: HTMLElement): Promise<void> {
+  const key = btn.dataset.more || '', i = key.indexOf(':'), kind = key.slice(0, i), v = key.slice(i + 1);
+  let name = '', del = 'ごみ箱に入れる', ask = 'ごみ箱に入れますか？', done = 'ごみ箱に入れました', msg = 'ごみ箱に入れます。あとで元に戻せます。';
+  let copy: () => Promise<unknown>, trash: () => Promise<unknown>, after: () => unknown;
+  if (kind === 'web') {
+    const L = readLib(), x = L.list.find((e) => e.id === v); if (!x) return; name = x.name || '無題のプロジェクト';
+    copy = async () => {
+      const id = rid(), db = 'matsuko-editor-' + id, nm = name + ' のコピー';
+      await copyDb(x.db, db, nm);
+      const L2 = readLib(); L2.list.unshift({ id, db, name: nm, at: Date.now(), ...(x.thumb ? { thumb: x.thumb } : {}) });
+      localStorage.setItem(LIBK, JSON.stringify(L2));
+    };
+    trash = async () => {
+      const L2 = readLib();
+      if (L2.cur === v) throw new Error('開いているプロジェクトは削除できません。Matsuko Editor でほかのプロジェクトを開いてから削除してください');
+      localStorage.setItem(LIBK, JSON.stringify(removeEntry(L2, v)));
+      indexedDB.deleteDatabase(x.db);
+    };
+    after = render; del = '削除'; ask = '削除しますか？'; done = '削除しました'; msg = 'このブラウザから削除します。元に戻せません。';
+  } else if (kind === 'cl') {
+    const j = v.indexOf(':'), pv = v.slice(0, j), id = v.slice(j + 1), x = st.cprj.find((e) => e.pv === pv && e.id === id); if (!x) return;
+    name = x.name.replace(/\.matsuko$/i, '');
+    copy = () => cloudProjCopy(pv, id, copyFileName(x.name, st.cprj.filter((e) => e.pv === pv).map((e) => e.name)), '');
+    trash = () => cloudProjTrash(pv, id); after = loadCloudProjects;
+    msg = (pv === 'gd' ? 'Google ドライブ' : 'OneDrive') + 'のごみ箱に入れます。あとで元に戻せます。';
+  } else if (kind === 'esh') {
+    const x = st.esh[+v]; if (!x) return; name = x.name.replace(/\.matsuko$/i, '');
+    copy = () => cloudProjCopy(x.prov, x.fid, copyFileName(x.name, []), x.drive || '');
+    trash = () => api('p/' + encodeURIComponent(x.pj) + '/edshare', { op: 'del', prov: x.prov, fid: x.fid });
+    after = load; del = '共有をやめる'; ask = '共有をやめますか？'; done = '共有をやめました'; msg = 'チームでの共有をやめます。クラウドのファイルは消えません。';
+  } else if (kind === 'team') {
+    const x = st.list.find((p) => p.id === v); if (!x) return; name = x.name;
+    copy = () => api('projects/' + encodeURIComponent(x.id) + '/copy', {}); trash = () => api('projects/' + encodeURIComponent(x.id) + '/delete', {});
+    after = load; del = '削除'; ask = '削除しますか？'; done = '削除しました'; msg = 'メンバー全員の一覧から消えます。元に戻せません。';
+  } else return;
+  const act = await moreMenu(btn, [{ act: 'copy', label: '複製' }, { act: 'del', label: del + '…', danger: true }]);
+  if (act === 'copy') {
+    note('複製しています…');
+    try { await copy(); note('「' + name + '」を複製しました'); } catch (x) { note('複製できませんでした：' + errMsg(x)); return; }
+  } else if (act === 'del') {
+    if (!(await confirmBox('「' + name + '」を' + ask, msg, del))) return;
+    try { await trash(); note(done); } catch (x) { note(errMsg(x)); return; }
+  } else return;
+  await after();
 }
 async function loadCloudProjects(): Promise<void> {
   const out: typeof st.cprj = [];
@@ -452,6 +504,8 @@ document.addEventListener('click', (e) => {
   const g = t.closest('[data-go]') as HTMLElement | null;
   if (g) { st.page = g.dataset.go as Page; st.msg = ''; render(); if (st.page === 'account') loadAcct(); return; }
   if (t.classList.contains('wl-ov')) { wlClose(); return; }
+  const mb = t.closest('[data-more]') as HTMLElement | null;
+  if (mb) { e.preventDefault(); more(mb); return; }
   const fd = t.closest('[data-folder]') as HTMLElement | null;
   if (fd) { e.preventDefault(); st.fpj = fd.dataset.folder || ''; openDlg('folder'); return; }
   const ab = t.closest('[data-a]') as HTMLElement | null;

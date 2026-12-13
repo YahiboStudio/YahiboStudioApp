@@ -432,6 +432,87 @@ pub fn open_at(app: &AppHandle, path: &Path) -> Result<Opened, String> {
     })
 }
 
+/* ---------- Yahibo Studio Portal：最近開いたプロジェクトを削除・複製する ---------- */
+
+fn recent_dir(app: &AppHandle, dir: &str) -> Result<PathBuf, String> {
+    let d = PathBuf::from(dir);
+    if read_recent(app).contains(&d) && d.join(PROJECT_FILE).is_file() {
+        Ok(d)
+    } else {
+        Err("最近開いたプロジェクトにありません".into())
+    }
+}
+
+fn forget_recent(app: &AppHandle, dir: &Path) {
+    let Some(f) = recent_file(app) else { return };
+    let s: Vec<String> = read_recent(app)
+        .into_iter()
+        .filter(|d| d != dir)
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    let _ = std::fs::write(f, serde_json::to_string(&s).unwrap_or_default());
+}
+
+/// プロジェクトのフォルダーをごみ箱へ入れ、最近の一覧から削除する
+#[tauri::command]
+pub fn project_trash(app: AppHandle, dir: String) -> Result<(), String> {
+    let d = recent_dir(&app, &dir)?;
+    if state(&app).current().is_some_and(|o| o.dir == d) {
+        return Err("開いているプロジェクトは削除できません".into());
+    }
+    trash::delete(&d).map_err(|e| format!("ごみ箱に入れられませんでした：{e}"))?;
+    forget_recent(&app, &d);
+    Ok(())
+}
+
+/// フォルダーの中身を写す（作業用のファイル cache/ と、.matsuko との結び付きは写さない）
+fn copy_tree(from: &Path, to: &Path, top: bool) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let n = e.file_name();
+        if top && (n == "cache" || n == "matsuko-file.json" || n == ".matsuko-lock.json") {
+            continue;
+        }
+        let ft = e.file_type()?;
+        if ft.is_dir() {
+            copy_tree(&e.path(), &to.join(&n), false)?;
+        } else if ft.is_file() {
+            std::fs::copy(e.path(), to.join(&n))?;
+        }
+    }
+    Ok(())
+}
+
+/// プロジェクトを複製する（同じ場所に「<名前> のコピー」のフォルダー）。最近の一覧に入れる
+#[tauri::command]
+pub fn project_copy(app: AppHandle, dir: String) -> Result<String, String> {
+    let d = recent_dir(&app, &dir)?;
+    let name = project_name(&d, None);
+    let base = d
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| name.clone());
+    let to = crate::cloud::copy_name(d.parent().unwrap_or(Path::new(".")), &base, None);
+    if let Err(e) = copy_tree(&d, &to, true) {
+        let _ = std::fs::remove_dir_all(&to);
+        return Err(format!("複製できませんでした：{e}"));
+    }
+    // プロジェクトの名前も「<名前> のコピー」にする
+    let f = to.join(PROJECT_FILE);
+    if let Some(mut v) = std::fs::read_to_string(&f)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+    {
+        if let Some(o) = v.as_object_mut() {
+            o.insert("name".into(), Value::String(format!("{name} のコピー")));
+            let _ = std::fs::write(&f, serde_json::to_vec_pretty(&v).unwrap_or_default());
+        }
+    }
+    push_recent(&app, &to);
+    Ok(to.to_string_lossy().into_owned())
+}
+
 fn recent_file(app: &AppHandle) -> Option<PathBuf> {
     app.path()
         .app_config_dir()

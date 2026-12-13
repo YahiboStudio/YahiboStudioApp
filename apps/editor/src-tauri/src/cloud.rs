@@ -498,3 +498,61 @@ mod tests {
         assert!(detect(Path::new("/home/a"), &|_| None, &fs, false).is_empty());
     }
 }
+
+/* ---------- Yahibo Studio Portal：クラウドのフォルダーのプロジェクトファイルを削除・複製する ---------- */
+
+/// 保存先のフォルダーの中の .matsuko だけ
+fn pkg_in_folder(app: &tauri::AppHandle, path: &str) -> Result<PathBuf, String> {
+    let p = PathBuf::from(path);
+    let root = remembered(app).ok_or("保存先が選ばれていません")?;
+    let ok = p.is_file()
+        && p.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(crate::package::EXT))
+        && p.parent().is_some_and(|d| norm(d) == norm(&root));
+    if ok {
+        Ok(p)
+    } else {
+        Err("このファイルは扱えません".into())
+    }
+}
+
+/// 同じフォルダーで使っていない「<名前> のコピー」の名前
+pub fn copy_name(dir: &Path, stem: &str, ext: Option<&str>) -> PathBuf {
+    let f = |n: String| match ext {
+        Some(e) => dir.join(format!("{n}.{e}")),
+        None => dir.join(n),
+    };
+    let mut p = f(format!("{stem} のコピー"));
+    let mut i = 2;
+    while p.exists() {
+        p = f(format!("{stem} のコピー {i}"));
+        i += 1;
+    }
+    p
+}
+
+/// ごみ箱へ（ロックのファイルがあれば一緒に）
+#[tauri::command]
+pub fn cloud_pkg_trash(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let p = pkg_in_folder(&app, &path)?;
+    if crate::pkglock::locked_by(&p).is_some() {
+        return Err("ほかの人が編集中のため削除できません".into());
+    }
+    trash::delete(&p).map_err(|e| format!("ごみ箱に入れられませんでした：{e}"))?;
+    let _ = std::fs::remove_file(crate::pkglock::lock_path(&p));
+    Ok(())
+}
+
+/// 複製する（同じフォルダーに「<名前> のコピー.matsuko」）。作ったファイルのパス
+#[tauri::command]
+pub fn cloud_pkg_copy(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    let p = pkg_in_folder(&app, &path)?;
+    let stem = crate::package::file_stem(&p).unwrap_or_else(|| "プロジェクト".into());
+    let to = copy_name(
+        p.parent().unwrap_or(Path::new(".")),
+        &stem,
+        Some(crate::package::EXT),
+    );
+    std::fs::copy(&p, &to).map_err(|e| format!("複製できませんでした：{e}"))?;
+    Ok(to.to_string_lossy().into_owned())
+}

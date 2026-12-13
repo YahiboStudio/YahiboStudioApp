@@ -14,7 +14,8 @@ import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { provBtns, provName, welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, type Prov, type WStep } from './welcome';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
 import { shareMeta, type EdShare } from './share';
-import { cloudCfg, cloudOn, cloudProjects } from '../media/cloud';
+import { cloudCfg, cloudOn, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
+import { withMore, moreMenu, confirmBox, note } from './more';
 import { gaState } from '../core/gauth';
 
 export { h, when, thumb };
@@ -161,9 +162,9 @@ function team(max: number): string {
   if (st.teamLoading && !st.team.length) return head + '<div class="empty">読み込み中…</div>';
   const xs = filterProjects(st.team, st.q);
   if (!xs.length) return head + '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
-  return head + '<div class="files">' + xs.slice(0, max).map((p) =>
+  return head + '<div class="files">' + xs.slice(0, max).map((p) => withMore(
     '<button class="file" data-tp="' + h(p.id) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'scenario'))) + '"><span class="lg sw">S</span>' +
-    '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></button>').join('') + '</div>';
+    '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></button>', 'team:' + p.id, p.name)).join('') + '</div>';
 }
 const openTeam = (id: string, extra = '') => invoke('app_open_scenario', { url: SITE + 'scenario/?p=' + encodeURIComponent(id) + extra }).catch((x) => alert(String(x)));
 function projDlg(): string {
@@ -275,8 +276,8 @@ function files(max: number): string {
   if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
   return '<div class="files">' + xs.slice(0, max).map((r) => {
     const i = st.recent.indexOf(r), ed = r.app === 'editor';
-    return '<button class="file" data-r="' + i + '" title="' + h(ed ? r.dir || r.name : r.name) + '"><div class="th" style="background:' + h(ed && r.dir ? imgBg(st.th['dir:' + r.dir], thumb(r.name, r.app)) : thumb(r.name, r.app)) + '"><span class="lg ' + (ed ? 'me' : 'sw') + '">' + (ed ? 'M' : 'S') + '</span>' +
-      (r.pct != null ? '<span class="pg"><i style="width:' + r.pct + '%"></i></span>' : '') + '</div><div class="nm">' + h(r.name) + '</div><div class="mt">' + (ed ? 'Matsuko Editor' : 'Scenario Writer') + '・' + when(r.mt) + (r.pct != null ? '・' + r.pct + '%' : '') + '</div></button>';
+    return (ed && r.dir ? (c: string) => withMore(c, 'r:' + i, r.name) : (c: string) => c)('<button class="file" data-r="' + i + '" title="' + h(ed ? r.dir || r.name : r.name) + '"><div class="th" style="background:' + h(ed && r.dir ? imgBg(st.th['dir:' + r.dir], thumb(r.name, r.app)) : thumb(r.name, r.app)) + '"><span class="lg ' + (ed ? 'me' : 'sw') + '">' + (ed ? 'M' : 'S') + '</span>' +
+      (r.pct != null ? '<span class="pg"><i style="width:' + r.pct + '%"></i></span>' : '') + '</div><div class="nm">' + h(r.name) + '</div><div class="mt">' + (ed ? 'Matsuko Editor' : 'Scenario Writer') + '・' + when(r.mt) + (r.pct != null ? '・' + r.pct + '%' : '') + '</div></button>');
   }).join('') + '</div>';
 }
 
@@ -291,10 +292,10 @@ function cloud(max: number): string {
   return head + '<div class="files">' + xs.slice(0, max).map((p) => {
     const i = c.projects.indexOf(p);
     const who = p.locked_by ? (p.locked_by.user || '') + (p.locked_by.host ? '（' + p.locked_by.host + '）' : '') : '';
-    return '<button class="file" data-pkg="' + i + '" title="' + h(p.path) + '"><div class="th" style="background:' + h(imgBg(st.th['pkg:' + p.path], thumb(p.name, 'editor'))) + '"><span class="lg me">M</span>' +
+    return withMore('<button class="file" data-pkg="' + i + '" title="' + h(p.path) + '"><div class="th" style="background:' + h(imgBg(st.th['pkg:' + p.path], thumb(p.name, 'editor'))) + '"><span class="lg me">M</span>' +
       (p.locked_by || p.conflicts ? '<span class="cbs">' + (p.locked_by ? '<span class="cbadge" title="' + h(who + ' が編集中') + '">編集中</span>' : '') +
         (p.conflicts ? '<span class="cbadge wn" title="競合したコピー ' + p.conflicts + ' 件">競合 ' + p.conflicts + '</span>' : '') + '</span>' : '') + '</div>' +
-      '<div class="nm">' + h(p.name) + '</div><div class="mt">' + (who ? h(who) + ' が編集中' : 'Matsuko Editor') + '・' + when(p.mt) + '</div></button>';
+      '<div class="nm">' + h(p.name) + '</div><div class="mt">' + (who ? h(who) + ' が編集中' : 'Matsuko Editor') + '・' + when(p.mt) + '</div></button>', 'pkg:' + i, p.name);
   }).join('') + '</div>';
 }
 
@@ -304,8 +305,8 @@ function shareSec(max: number): string {
   if (!xs.length || !me()) return '';
   return '<div class="sec"><h2>チームで共有</h2><span class="cat">Matsuko Editor</span></div><div class="files">' + xs.slice(0, max).map((p) => {
     const nm = p.name.replace(/\.matsuko$/i, '');
-    return '<button class="file" data-esh="' + st.esh.indexOf(p) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th[p.prov + ':' + p.fid], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
-      '<div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(p)) + '・' + when(p.saved || p.at) + '</div></button>';
+    return withMore('<button class="file" data-esh="' + st.esh.indexOf(p) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th[p.prov + ':' + p.fid], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
+      '<div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(p)) + '・' + when(p.saved || p.at) + '</div></button>', 'esh:' + st.esh.indexOf(p), nm);
   }).join('') + '</div>';
 }
 function gdSec(max: number): string {
@@ -313,9 +314,45 @@ function gdSec(max: number): string {
   if (!xs.length) return '';
   return '<div class="sec"><h2>クラウド</h2><span class="cat">Google ドライブ</span></div><div class="files">' + xs.slice(0, max).map((p) => {
     const nm = p.name.replace(/\.matsuko$/i, '');
-    return '<button class="file" data-gdp="' + h(p.id) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th['gd:' + p.id], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
-      '<div class="nm">' + h(nm) + '</div><div class="mt">Google ドライブ・' + when(p.mt) + '</div></button>';
+    return withMore('<button class="file" data-gdp="' + h(p.id) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th['gd:' + p.id], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
+      '<div class="nm">' + h(nm) + '</div><div class="mt">Google ドライブ・' + when(p.mt) + '</div></button>', 'gdp:' + p.id, nm);
   }).join('') + '</div>';
+}
+/* カードの「…」：複製・削除（ごみ箱へ） */
+const errMsg = (x: unknown) => String((x as Error)?.message || x).replace(/^Error: /, '');
+async function more(btn: HTMLElement): Promise<void> {
+  const key = btn.dataset.more || '', i = key.indexOf(':'), kind = key.slice(0, i), v = key.slice(i + 1);
+  let name = '', del = 'ごみ箱に入れる', ask = 'ごみ箱に入れますか？', done = 'ごみ箱に入れました', msg = 'ごみ箱に入れます。あとで元に戻せます。';
+  let copy: () => Promise<unknown>, trash: () => Promise<unknown>, after: () => unknown;
+  if (kind === 'r') {
+    const x = st.recent[+v]; if (!x || !x.dir) return; name = x.name;
+    copy = () => invoke('project_copy', { dir: x.dir }); trash = () => invoke('project_trash', { dir: x.dir }); after = loadRecent;
+  } else if (kind === 'pkg') {
+    const x = st.cloud?.projects[+v]; if (!x) return; name = x.name;
+    copy = () => invoke('cloud_pkg_copy', { path: x.path }); trash = () => invoke('cloud_pkg_trash', { path: x.path }); after = loadCloud;
+  } else if (kind === 'gdp') {
+    const x = st.gdp.find((p) => p.id === v); if (!x) return; name = x.name.replace(/\.matsuko$/i, '');
+    copy = () => cloudProjCopy('gd', x.id, copyFileName(x.name, st.gdp.map((p) => p.name)), '');
+    trash = () => cloudProjTrash('gd', x.id); after = loadGd; msg = 'Google ドライブのごみ箱に入れます。あとで元に戻せます。';
+  } else if (kind === 'esh') {
+    const x = st.esh[+v]; if (!x) return; name = x.name.replace(/\.matsuko$/i, '');
+    copy = () => cloudProjCopy(x.prov, x.fid, copyFileName(x.name, []), x.drive || '');
+    trash = () => api('p/' + encodeURIComponent(x.pj) + '/edshare', { op: 'del', prov: x.prov, fid: x.fid });
+    after = loadTeam; del = '共有をやめる'; ask = '共有をやめますか？'; done = '共有をやめました'; msg = 'チームでの共有をやめます。クラウドのファイルは消えません。';
+  } else if (kind === 'team') {
+    const x = st.team.find((p) => p.id === v); if (!x) return; name = x.name;
+    copy = () => api('projects/' + encodeURIComponent(x.id) + '/copy', {}); trash = () => api('projects/' + encodeURIComponent(x.id) + '/delete', {});
+    after = loadTeam; del = '削除'; ask = '削除しますか？'; done = '削除しました'; msg = 'メンバー全員の一覧から消えます。元に戻せません。';
+  } else return;
+  const act = await moreMenu(btn, [{ act: 'copy', label: '複製' }, { act: 'del', label: del + '…', danger: true }]);
+  if (act === 'copy') {
+    note('複製しています…');
+    try { await copy(); note('「' + name + '」を複製しました'); } catch (x) { note('複製できませんでした：' + errMsg(x)); return; }
+  } else if (act === 'del') {
+    if (!(await confirmBox('「' + name + '」を' + ask, msg, del))) return;
+    try { await trash(); note(done); } catch (x) { note(errMsg(x)); return; }
+  } else return;
+  await after();
 }
 async function loadGd(): Promise<void> {
   await cloudCfg(SITE + 'api/');
@@ -440,6 +477,8 @@ document.addEventListener('click', (e) => {
   if (f) { st.only = (f.dataset.only || '') as typeof st.only; render(); return; }
   const g = t.closest('[data-go]') as HTMLElement | null;
   if (g) { st.page = g.dataset.go as Page; st.um = false; st.msg = ''; render(); if (st.page === 'account') loadAcct(); return; }
+  const mb = t.closest('[data-more]') as HTMLElement | null;
+  if (mb) { e.preventDefault(); more(mb); return; }
   const tp = t.closest('[data-tp]') as HTMLElement | null;
   if (tp) { openTeam(tp.dataset.tp || ''); return; }
   /* サイトへのリンク（ようこそ画面の使い方など）は、いつものブラウザーで開く */

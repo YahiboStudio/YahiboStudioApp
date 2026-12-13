@@ -334,3 +334,37 @@ export async function cloudProjects(pv) {
   }
   return L.filter((x) => /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0).map((x) => Object.assign(x, { pv })).sort((a, b) => b.mt - a.mt);
 }
+/** Matsuko Editor のプロジェクトをごみ箱へ（OneDrive はごみ箱、Google ドライブはゴミ箱。あとで戻せる） */
+export async function cloudProjTrash(pv, id) { if (pv === 'od') await odDel(id); else await gTrash(id); }
+/** 自分の「Matsuko Editor」フォルダー（なければ作る）。OneDrive は { id, drive }、Google ドライブは { id } */
+async function edFolder(pv) {
+  if (pv === 'od') {
+    let r = await req('od', GRAPH + '/me/drive/root:/' + encodeURIComponent(ED_DIR));
+    if (r.status === 404) r = await req('od', GRAPH + '/me/drive/root/children', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: ED_DIR, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) });
+    const j = await okJson(r);
+    return { id: j.id, drive: j.parentReference && j.parentReference.driveId };
+  }
+  const L = await gFind('name=' + q(ED_DIR) + " and mimeType='application/vnd.google-apps.folder' and 'root' in parents", 'id');
+  if (L.length) return { id: L[0].id };
+  const j = await okJson(await req('gd', GAPI + '/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: ED_DIR, mimeType: 'application/vnd.google-apps.folder', parents: ['root'] }) }));
+  return { id: j.id };
+}
+/** Matsuko Editor のプロジェクトを、自分の「Matsuko Editor」フォルダーに複製する（name：新しいファイルの名前。drive：ほかの人の OneDrive のファイルなら、そのドライブ） */
+export async function cloudProjCopy(pv, id, name, drive) {
+  const to = await edFolder(pv);
+  if (pv === 'od') {
+    const src = drive ? GRAPH + '/drives/' + encodeURIComponent(drive) + '/items/' + encodeURIComponent(id) : GRAPH + '/me/drive/items/' + encodeURIComponent(id);
+    const r = await req('od', src + '/copy?@microsoft.graph.conflictBehavior=rename', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, parentReference: { driveId: to.drive, id: to.id } }) });
+    if (r.status !== 202 && !r.ok) await okJson(r);
+    return;
+  }
+  await okJson(await req('gd', GAPI + '/files/' + encodeURIComponent(id) + '/copy?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, parents: [to.id] }) }));
+}
+/** 「<名前> のコピー.matsuko」（同じ名前があれば番号を付ける） */
+export function copyFileName(name, taken) {
+  const stem = String(name || '').replace(/\.matsuko$/i, '') || 'プロジェクト';
+  const has = new Set((taken || []).map((x) => String(x).toLowerCase()));
+  let n = stem + ' のコピー.matsuko', i = 2;
+  while (has.has(n.toLowerCase())) n = stem + ' のコピー ' + (i++) + '.matsuko';
+  return n;
+}
