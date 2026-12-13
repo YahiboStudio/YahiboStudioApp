@@ -148,7 +148,7 @@ function edFiles(max: number): string {
   return '<div class="sec"><span class="cat">Matsuko Editor（このブラウザ）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
     const nm = e.name || '無題のプロジェクト';
     const bg = e.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(e.thumb) ? 'url(' + e.thumb + ') center/cover no-repeat' : thumb(nm, 'editor');
-    return withMore('<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + when(e.at) + '</div></a>', 'web:' + e.id, nm);
+    return withMore('<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + (e.src ? (e.src.slice(0, 3) === 'gd:' ? 'Google ドライブ' : 'OneDrive') + '・' : '') + when(e.at) + '</div></a>', 'web:' + e.id, nm);
   }).join('') + '</div>';
 }
 

@@ -21,7 +21,7 @@ import { toast } from './menus';
 import { btn, h } from './util';
 import { bytes, progressHide, progressSet, progressShow } from './progressDlg';
 import { buildProjectFile, openProjectBlob } from './projectFile';
-import { webCurId, webDrop } from './webProjects';
+import { webCurId, webDrop, webMark } from './webProjects';
 import { GD, gdInit, gdPick, gdPickId, gdText } from './gdrive';
 import { LIB } from './library';
 import { importFiles } from './importWeb';
@@ -324,7 +324,7 @@ export function odSave(asNew, force, nameIn) {
     return job.then(function (it) {
       GDP = null; progressHide();
       if (HOST) S.dirty = false;
-      S.od = { pv: b.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null }; putThumbNow();
+      S.od = { pv: b.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null }; if (!HOST) webMark(b.id + ':' + it.id); putThumbNow();
       if (S.od.sh) shSaved(S.od); else { clearInterval(SHT); SHT = 0; }
       if (!byId) take(it.name);
       afterCfg();
@@ -419,7 +419,7 @@ function openItem(i) {
     progressHide();
     var f = new File([blob], x.name, { type: 'application/zip' });
     openProjectBlob(f, function () {
-      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P }; thumbSoon();
+      S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P }; webMark(b.id + ':' + x.id); thumbSoon();
       if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
       else take(x.name);
       attachShare(); afterCfg();
@@ -670,6 +670,7 @@ function shOpen(pj, x) {
   }).then(function (o) {
     if (!o) { if (!ro) shOp(sh, 'release').catch(function () { }); return; }
     S.od = { pv: pv, id: x.fid, eTag: info.eTag, name: info.name, ro: ro, p: P, sh: sh };
+    if (!HOST) webMark(pv + ':' + x.fid);
     SHSEEN = sh.ver;
     if (ro) toast(ro.viewer ? '閲覧者のため、読み取り専用で開きました' : ro.user + 'が編集中のため、読み取り専用で開きました');
     else if (mine) take(info.name);

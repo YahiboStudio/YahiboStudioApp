@@ -5,7 +5,7 @@
    - 新規プロジェクト・プロジェクトを開く（一覧から／ファイルから）・削除
    - Yahibo Studio Portal の Web 版（同じサイトの /app/）も、この一覧を読んで並べる。?open=ID で開く
    ================================================================ */
-import { parseLib, current, addEntry, select, removeEntry, touch, sorted } from '../core/webLib';
+import { parseLib, current, addEntry, select, removeEntry, touch, sorted, markSrc } from '../core/webLib';
 import { IDB, flushWeb } from './store';
 import { C, M, P, setP, migrate, emptyProject } from './project';
 import { S } from './state';
@@ -102,6 +102,13 @@ export function webDelete(id) {
     try { indexedDB.deleteDatabase(e.db); } catch (x) {}
     toast('「' + (e.name || '無題のプロジェクト') + '」を削除しました'); webOpenDlg();
   });
+}
+
+/** クラウドのファイルを開いた・保存したとき：今のプロジェクトにその元を記し、同じファイルの古い写しを削除する（開くたびに増えないように） */
+export function webMark(src) {
+  if (!LIB) readLib();
+  var r = markSrc(LIB, src); LIB = r.lib; writeLib();
+  r.old.forEach(function (e) { webDrop(e.id); });
 }
 
 /** 今のプロジェクトの ID（チームで共有したプロジェクトを読み込み直すときに、前の写しを片付けるため：onedrive.ts） */

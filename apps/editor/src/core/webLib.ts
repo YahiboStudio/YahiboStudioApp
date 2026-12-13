@@ -2,7 +2,8 @@
 // プロジェクトの中身（タイムライン・素材のファイル・変更履歴）は、プロジェクトごとに別の IndexedDB のデータベースに入れる。
 // 一番はじめのプロジェクトは、前からのデータベース（matsuko-editor）をそのまま使う。
 
-export interface WebEntry { id: string; db: string; name: string; at: number; thumb?: string }
+/** src：クラウドのファイルを開いた写しのとき、その元（'gd:<ID>'・'od:<ID>'） */
+export interface WebEntry { id: string; db: string; name: string; at: number; thumb?: string; src?: string }
 export interface WebLib { cur: string; list: WebEntry[] }
 
 export const LEGACY_DB = 'matsuko-editor';
@@ -14,7 +15,7 @@ export function parseLib(s: string | null): WebLib {
   try { o = s ? JSON.parse(s) : null; } catch { o = null; }
   const L = o as WebLib | null;
   const list = L && Array.isArray(L.list)
-    ? L.list.filter((e) => e && typeof e.id === 'string' && typeof e.db === 'string').map((e) => ({ id: e.id, db: e.db, name: typeof e.name === 'string' ? e.name : '', at: +e.at || 0, ...(typeof e.thumb === 'string' ? { thumb: e.thumb } : {}) }))
+    ? L.list.filter((e) => e && typeof e.id === 'string' && typeof e.db === 'string').map((e) => ({ id: e.id, db: e.db, name: typeof e.name === 'string' ? e.name : '', at: +e.at || 0, ...(typeof e.thumb === 'string' ? { thumb: e.thumb } : {}), ...(typeof e.src === 'string' ? { src: e.src } : {}) }))
     : [];
   if (!list.length) list.push({ id: FIRST_ID, db: LEGACY_DB, name: '', at: 0 });
   const cur = L && list.some((e) => e.id === L.cur) ? L.cur : list[0].id;
@@ -48,6 +49,12 @@ export function touch(L: WebLib, name: string, now: number, thumb?: string): Web
     cur: L.cur,
     list: L.list.map((e) => (e.id === L.cur ? { ...e, name, at: now, ...(thumb ? { thumb } : {}) } : e)),
   };
+}
+
+/** 開いているプロジェクトに、クラウドの元を記す。同じ元の古い写しの id を返す（呼ぶ側で削除する） */
+export function markSrc(L: WebLib, src: string): { lib: WebLib; old: WebEntry[] } {
+  const old = L.list.filter((e) => e.src === src && e.id !== L.cur);
+  return { lib: { cur: L.cur, list: L.list.map((e) => (e.id === L.cur ? { ...e, src } : e)) }, old };
 }
 
 /** 新しく保存したものから */

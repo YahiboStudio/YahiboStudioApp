@@ -38,3 +38,14 @@ describe('webLib', () => {
     expect(parseLib(JSON.stringify({ cur: 'nope', list: L.list })).cur).toBe('abc');
   });
 });
+
+import { markSrc } from './webLib';
+describe('クラウドの写し', () => {
+  it('開いたプロジェクトに元を記し、同じ元の古い写しを返す', () => {
+    const L = { cur: 'b', list: [{ id: 'a', db: 'x-a', name: 'A', at: 1, src: 'gd:F' }, { id: 'b', db: 'x-b', name: 'A', at: 2 }, { id: 'c', db: 'x-c', name: 'C', at: 3, src: 'od:F' }] };
+    const r = markSrc(L, 'gd:F');
+    expect(r.old.map((e) => e.id)).toEqual(['a']);
+    expect(r.lib.list.find((e) => e.id === 'b')?.src).toBe('gd:F');
+    expect(r.lib.list.find((e) => e.id === 'c')?.src).toBe('od:F');
+  });
+});
