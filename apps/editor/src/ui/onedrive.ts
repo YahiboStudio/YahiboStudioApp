@@ -21,7 +21,7 @@ import { toast } from './menus';
 import { btn, h } from './util';
 import { bytes, progressHide, progressOn, progressSet, progressShow } from './progressDlg';
 import { buildProjectFile, openProjectBlob, openRemote } from './projectFile';
-import { webCurId, webDrop, webMark } from './webProjects';
+import { webCurId, webCurSrc, webDrop, webMark } from './webProjects';
 import { GD, gdInit, gdPick, gdPickId, gdText } from './gdrive';
 import { LIB } from './library';
 import { importFiles } from './importWeb';
@@ -795,6 +795,19 @@ export function cloudList(pv) {
   return b.list().then(function (L) { L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); }); L.sort(function (x, y) { return y.mt - x.mt; }); return L; });
 }
 export function cloudLogin(pv) { PV = pv === 'gd' ? 'gd' : 'od'; return odLogin().then(function (u) { afterCfg(); return u; }); }
+/** ブラウザ版：開き直したプロジェクトを、開いたクラウドのファイルにつなぎ直す（つなげたら true で then） */
+export function cloudReattach() {
+  if (HOST || cur()) return Promise.resolve(!!cur());
+  var m = /^(od|gd):(.+)$/.exec(webCurSrc()); if (!m || (m[1] === 'od' ? !odOn() : !gdOn())) return Promise.resolve(false);
+  var pv = m[1], id = m[2], p = P; PV = pv;
+  var b = B(); if (!b.ready()) return Promise.resolve(false);
+  var meta = pv === 'gd' ? b.meta(id).then(function (x) { return { eTag: x.version, name: x.name }; })
+    : g('/me/drive/items/' + encodeURIComponent(id) + '?$select=id,name,eTag').then(jsonOrThrow).then(function (x) { return { eTag: x.eTag, name: x.name }; });
+  return meta.then(function (x) {
+    if (P !== p) return false;
+    S.od = { pv: pv, id: id, eTag: x.eTag, name: x.name, ro: null, p: P }; take(x.name); afterCfg(); return true;
+  }, function () { return false; });
+}
 export function cloudOpen(pv, x) { PV = pv === 'gd' ? 'gd' : 'od'; OD.files = [x]; openItem(0); }
 /** 名前を決めて保存する（force：同じ名前のファイルに上書きする） */
 export function cloudSaveAs(pv, name, force) { PV = pv === 'gd' ? 'gd' : 'od'; return odSave(true, !!force, name); }

@@ -114,6 +114,8 @@ export function webMark(src) {
 /** 今のプロジェクトの ID（チームで共有したプロジェクトを読み込み直すときに、前の写しを片付けるため：onedrive.ts） */
 /** そのクラウドのファイル（src）を前に開いた、このブラウザのプロジェクトの保存（IndexedDB の名前）。なければ '' */
 export function webDbOf(src) { readLib(); var e = LIB && src ? LIB.list.filter(function (x) { return x.src === src; })[0] : null; return e ? e.db : ''; }
+/** 今のプロジェクトを開いたクラウドのファイル（'od:ID' など。なければ ''） */
+export function webCurSrc() { if (!LIB) readLib(); var e = LIB && LIB.list.filter(function (x) { return x.id === LIB.cur; })[0]; return (e && e.src) || ''; }
 export function webCurId() { if (!LIB) readLib(); return LIB ? LIB.cur : ''; }
 /** 確かめずに一覧と素材を削除する（読み込み直した前の写し。今のプロジェクトは削除しない） */
 export function webDrop(id) {

@@ -18,7 +18,7 @@ import { bytes } from './progressDlg';
 import { saveP, flushWeb } from './store';
 import { head } from './render';
 import { DOC_ICON } from './docIcon';
-import { odOn, gdOn, cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, cloudDetach, lockWho, teamList, teamShareStart, shareOk, openShare, isLoginErr, CLOUD_DIR } from './onedrive';
+import { cloudReattach, odOn, gdOn, cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, cloudDetach, lockWho, teamList, teamShareStart, shareOk, openShare, isLoginErr, CLOUD_DIR } from './onedrive';
 import { webList, webOpen, webDelete } from './webProjects';
 import { saveProjectFile, openProjectFile } from './projectFile';
 
@@ -311,6 +311,10 @@ function ok(confirmed) {
 /** 「保存」：前に保存した場所に上書きする。はじめての保存は、保存の画面を出す */
 export function saveHere() {
   if (S.od && S.od.p === P && ACT.cloudSave) return ACT.cloudSave();
+  if (!HOST && !S.od) return cloudReattach().then(function (ok) { if (ok && ACT.cloudSave) ACT.cloudSave(); else saveLocal(); });
+  saveLocal();
+}
+function saveLocal() {
   if (HOST) { if (P.saveFile) return packProject(false); return fileDlg('save'); }
   if (S.webSaved === P) { saveP(); return flushWeb().then(function () { toast('このブラウザに保存しました'); }); }
   if (P.saveId) return saveProjectFile(false);
