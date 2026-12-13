@@ -22678,7 +22678,7 @@ function init$i() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.44.7（ブラウザ版）"], ["更新日時", "2026/12/13 22:39"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.44.7（ブラウザ版）"], ["更新日時", "2026/12/13 22:42"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
@@ -24210,7 +24210,7 @@ function relogin(pv2, retry) {
   PV$1 = pv2;
   again = retry || null;
   var u = B().user() || {};
-  dlg$1(J(NM()) + "のログインが切れました", u.email ? '<p class="mu">' + h(u.name ? u.name + "（" + u.email + "）" : u.email) + "</p>" : "", btn("キャンセル", "dlgNo", "", "sec") + btn("再ログイン", "odRelogin", pv2, "pri"), 420);
+  dlg$1(J(NM()) + "の接続が切れています", u.email ? '<p class="mu">' + h(u.name ? u.name + "（" + u.email + "）" : u.email) + "</p>" : "", btn("キャンセル", "dlgNo", "", "sec") + btn("再ログイン", "odRelogin", pv2, "pri"), 420);
 }
 function isLoginErr(e) {
   return String(e && e.message || e) === "LOGIN";
@@ -24412,11 +24412,29 @@ function openById(pv2, id) {
     dlg$1(J(NM()) + "にログイン", "", btn("キャンセル", "dlgNo", "", "sec") + btn("ログイン", "odRelogin", pv2, "pri"), 420);
   }
 }
-function openItem(i) {
+function alive(pv2, fn) {
+  progressShow(J(pv2 === "gd" ? "Google ドライブ" : "OneDrive") + "に接続しています");
+  progressSet(null);
+  var t = pv2 === "gd" ? (clOk("gd"), token$1("gd")) : token();
+  t.then(function() {
+    fn();
+  }, function(e) {
+    progressHide();
+    if (isLoginErr(e) || /login|token|auth/i.test(String(e && e.message || e))) relogin(pv2, fn);
+    else fn();
+  });
+}
+function openItem(i, ok2) {
   var x = (OD.files || [])[+i];
   if (!x) return;
   close$1();
   var b3 = B();
+  if (!ok2) {
+    alive(b3.id, function() {
+      openItem(i, true);
+    });
+    return;
+  }
   if (HOST && b3.deskDownload) {
     progressShow(J(b3.name) + "から読み込んでいます", x.name);
     progressSet(null);
@@ -24847,7 +24865,14 @@ function openShare(pj, pv2, fid) {
     toast("開けませんでした：" + (e && e.message || e));
   });
 }
-function shOpen(pj, x) {
+function shOpen(pj, x, ok2) {
+  if (!ok2) {
+    PV$1 = x.prov === "gd" ? "gd" : "od";
+    alive(PV$1, function() {
+      shOpen(pj, x, true);
+    });
+    return;
+  }
   var b3 = B(), pv2 = x.prov, mine = x.mine;
   if (HOST && pv2 === "od" && !mine) {
     progressHide();

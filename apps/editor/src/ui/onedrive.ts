@@ -353,7 +353,7 @@ var again = null;
 function relogin(pv, retry) {
   PV = pv; again = retry || null;
   var u = B().user() || {};
-  dlg(J(NM()) + 'のログインが切れました', u.email ? '<p class="mu">' + h(u.name ? u.name + '（' + u.email + '）' : u.email) + '</p>' : '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('再ログイン', 'odRelogin', pv, 'pri'), 420);
+  dlg(J(NM()) + 'の接続が切れています', u.email ? '<p class="mu">' + h(u.name ? u.name + '（' + u.email + '）' : u.email) + '</p>' : '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('再ログイン', 'odRelogin', pv, 'pri'), 420);
 }
 export function isLoginErr(e) { return String(e && e.message || e) === 'LOGIN'; }
 function who(o) { return (o.user || '') + (o.host ? '（' + o.host + '）' : ''); }
@@ -461,10 +461,17 @@ export function openById(pv, id) {
   if (B().ready()) go();
   else { progressHide(); again = go; dlg(J(NM()) + 'にログイン', '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odRelogin', pv, 'pri'), 420); }
 }
-function openItem(i) {
+/** 開く前に、クラウドの接続が生きているかを確かめる（切れていれば再ログインを出し、つないだあとに fn） */
+function alive(pv, fn) {
+  progressShow(J(pv === 'gd' ? 'Google ドライブ' : 'OneDrive') + 'に接続しています'); progressSet(null);
+  var t = pv === 'gd' ? (clOk('gd'), mcToken('gd')) : token();
+  t.then(function () { fn(); }, function (e) { progressHide(); if (isLoginErr(e) || /login|token|auth/i.test(String(e && e.message || e))) relogin(pv, fn); else fn(); });
+}
+function openItem(i, ok) {
   var x = (OD.files || [])[+i]; if (!x) return;
   close();
   var b = B();
+  if (!ok) { alive(b.id, function () { openItem(i, true); }); return; }
   if (HOST && b.deskDownload) {
     progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
     GDP = function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); };
@@ -710,7 +717,8 @@ export function openShare(pj, pv, fid) {
     go();
   }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });
 }
-function shOpen(pj, x) {
+function shOpen(pj, x, ok) {
+  if (!ok) { PV = x.prov === 'gd' ? 'gd' : 'od'; alive(PV, function () { shOpen(pj, x, true); }); return; }
   var b = B(), pv = x.prov, mine = x.mine;
   if (HOST && pv === 'od' && !mine) { progressHide(); toast('OneDrive で共有されたプロジェクトは、ブラウザ版で開きます'); window.__TAURI_INTERNALS__.invoke('app_open_web', { url: SITE + 'editor/?share=' + pj + '&cloud=od&id=' + encodeURIComponent(x.fid) }).catch(function () { }); return; }
   var sh = { pj: pj, pjName: x.pjName || '', pv: pv, fid: x.fid, drive: x.drive, ver: x.ver, mine: mine, editorName: x.editorName };
