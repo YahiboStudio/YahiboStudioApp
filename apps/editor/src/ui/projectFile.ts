@@ -107,15 +107,18 @@ function cmFill(o, z, src) {
   var L = (o.project.media || []).filter(function (m) { return m.cm && m.cm.id && !(files[m.id] && z.map[files[m.id]]); });
   if (!L.length) return Promise.resolve(z);
   if (!CM.get) return Promise.reject(new Error('クラウドに接続してから開いてください'));
-  var seq = Promise.resolve(), reused = 0;
-  L.forEach(function (m, i) {
-    seq = seq.then(function () { return db ? oldFile(db, m.id) : null; }).then(function (b) {
+  /* 素材は 3 つずつ同時に受け取る（1 つずつより速い） */
+  var reused = 0, done = 0, next = 0;
+  function one(m) {
+    return Promise.resolve(db ? oldFile(db, m.id) : null).then(function (b) {
       if (b && (!m.cm.size || b.size === m.cm.size)) { reused++; return b; }
-      progressShow('素材を受け取っています', m.f || m.n || ''); progressSet(null, '素材 ' + (i + 1) + '／' + L.length + '：' + (m.f || m.n || ''));
+      progressShow('素材を受け取っています', m.f || m.n || ''); progressSet(done / L.length, '素材 ' + (done + 1) + '／' + L.length + '：' + (m.f || m.n || ''));
       return CM.get(m.cm.pv, m.cm.id);
-    }).then(function (b) { var k = 'cm/' + m.id; blobs[k] = b; files[m.id] = k; z.map[k] = { name: k, method: 0, size: b.size }; });
-  });
-  return seq.then(function () {
+    }).then(function (b) { var k = 'cm/' + m.id; blobs[k] = b; files[m.id] = k; z.map[k] = { name: k, method: 0, size: b.size }; done++; progressSet(done / L.length); });
+  }
+  function worker() { if (next >= L.length) return Promise.resolve(); var m = L[next++]; return one(m).then(worker); }
+  var W = []; for (var w = 0; w < Math.min(3, L.length); w++) W.push(worker());
+  return Promise.all(W).then(function () {
     progressHide();
     if (reused) toast('前に開いたときの素材を ' + reused + ' 件使いました');
     return { map: z.map, blob: function (x) { return blobs[x.name] || z.blob(x); } };

@@ -390,16 +390,25 @@ export function redrawProg(){if(X&&X.run&&!X.desk){clearTops();return;}var t=S.t
     var o=topCanvas(c),x=o.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,o.width,o.height);tt.forEach(function(tc0){mbDraw(drawTitleClip,x,o.width,o.height,tc0,t);});});
   AFTER.forEach(function(f){try{f();}catch(e){}});}
 export function clampProg(){var d=progDur();S.t.edit=Math.max(0,Math.min(d,S.t.edit));if(P.pout!=null&&P.pout>d)P.pout=d;if(P.pin!=null&&P.pin>=(P.pout!=null?P.pout:d))P.pin=null;}
-export function setProg(t){S.t.edit=Math.max(0,Math.min(progDur(),t));heads();if(!E.playing){sync(S.t.edit,false);redrawProg();}}
-export function heads(follow){var t=S.t.edit,d=progDur()||1,pps=S.pps||10;
-  [].forEach.call(document.querySelectorAll('[data-head="edit"]'),function(e){e.style.left=(t*pps)+'px';});
-  [].forEach.call(document.querySelectorAll('[data-bar="edit"]'),function(e){e.style.width=(t/d*100)+'%';});
-  [].forEach.call(document.querySelectorAll('[data-time="edit"],[data-time="fx"]'),function(e){e.textContent=tc(t);});
+/* 位置を動かす：針・時間はすぐ、映像の描き直しは画面の 1 コマに 1 回にまとめる（ドラッグで速く動かしても重くならない） */
+var SP_RAF=0;
+export function setProg(t){S.t.edit=Math.max(0,Math.min(progDur(),t));heads();if(!E.playing&&!SP_RAF)SP_RAF=requestAnimationFrame(function(){SP_RAF=0;if(!E.playing){sync(S.t.edit,false);redrawProg();}});}
+/* 針・時間の要素：コマごとに探し直さず、画面を描き直したときだけ探し直す */
+var HC=null;
+function hcGet(){var pg=document.getElementById('page'),f=pg&&pg.firstElementChild;
+  if(HC&&HC.f===f&&HC.all.every(function(e){return e.isConnected;}))return HC;
+  var q=function(s){return [].slice.call(document.querySelectorAll(s));};
+  HC={f:f,hd:q('[data-head="edit"]'),bar:q('[data-bar="edit"]'),tm:q('[data-time="edit"],[data-time="fx"]'),fxh:q('[data-fxhead]'),body:document.querySelector('[data-body]')};
+  HC.all=HC.hd.concat(HC.bar,HC.tm,HC.fxh);if(HC.body)HC.all.push(HC.body);return HC;}
+export function heads(follow){var t=S.t.edit,d=progDur()||1,pps=S.pps||10,hc=hcGet(),ts=tc(t);
+  hc.hd.forEach(function(e){e.style.left=(t*pps)+'px';});
+  hc.bar.forEach(function(e){e.style.width=(t/d*100)+'%';});
+  hc.tm.forEach(function(e){if(e.textContent!==ts)e.textContent=ts;});
   if(E.onHead&&(S.page==='edit'||S.page==='fx'))E.onHead(t);
   if(E.onAtl&&S.page==='audio')E.onAtl(t,follow);
   /* エフェクトページのクリップの長さのタイムライン */
-  [].forEach.call(document.querySelectorAll('[data-fxhead]'),function(e){var a=+e.dataset.a,b=+e.dataset.b,q=(t-a)/Math.max(0.01,b-a)*100;e.style.left=q+'%';e.style.display=q<-0.01||q>100.01?'none':'';});
-  if(follow&&PREF.follow){var b=document.querySelector('[data-body]');if(b){var x=t*pps;if(x>b.scrollLeft+b.clientWidth-30||x<b.scrollLeft)b.scrollLeft=Math.max(0,x-60);}}}
+  hc.fxh.forEach(function(e){var a=+e.dataset.a,b=+e.dataset.b,q=(t-a)/Math.max(0.01,b-a)*100;e.style.left=q+'%';e.style.display=q<-0.01||q>100.01?'none':'';});
+  if(follow&&PREF.follow){var b=hc.body;if(b){var x=t*pps;if(x>b.scrollLeft+b.clientWidth-30||x<b.scrollLeft)b.scrollLeft=Math.max(0,x-60);}}}
 export function progPlay(){if(X&&X.run&&!X.desk)return toast('書き出し中は再生できません');if(E.playing)return progStop();if(!P.clips.length)return toast('タイムラインにクリップがありません');
   audioInit();if(E.ctx&&E.ctx.state==='suspended')E.ctx.resume();if(S.t.edit>=progDur()-0.05)S.t.edit=0;
   E.playing=true;syncPlayBtn();

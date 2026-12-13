@@ -853,17 +853,18 @@ export function cmDesk() {
   if (!HOST) return Promise.resolve();
   var L = P.media.filter(function (m) { return m.cm && m.cm.id && (!m.path || m.missing); });
   if (!L.length) return Promise.resolve();
-  var seq = Promise.resolve(), bad = 0;
-  progressShow('素材を受け取っています');
-  L.forEach(function (m, i) {
-    seq = seq.then(function () {
-      var pv = m.cm.pv === 'gd' ? 'gd' : 'od'; clOk(pv);
-      progressSet(null, '素材 ' + (i + 1) + '／' + L.length + '：' + (m.f || m.n || ''));
-      GDP = function (d, t) { progressSet(t ? d / t : null, '素材 ' + (i + 1) + '／' + L.length + '：' + (m.f || m.n || '') + '（' + bytes(d) + (t ? '／' + bytes(t) : '') + '）'); };
-      return (pv === 'gd' ? mcToken('gd') : token()).then(function (at) { return window.__TAURI_INTERNALS__.invoke('cloud_media_get', { pv: pv, at: at, id: m.cm.id, drive: null, name: m.cm.n || m.f || 'media' }); })
-        .then(function (path) { m.path = path; m.file = 1; delete m.missing; delete m.rel; delete m.proxyPath; m.url = mediaUrl(m); queueJobs(m); }, function () { bad++; });
-    });
-  });
+  /* 3 つずつ同時に受け取る */
+  var bad = 0, done = 0, next = 0;
+  progressShow('素材を受け取っています'); progressSet(0, '素材 0／' + L.length);
+  function one(m) {
+    var pv = m.cm.pv === 'gd' ? 'gd' : 'od'; clOk(pv);
+    return (pv === 'gd' ? mcToken('gd') : token()).then(function (at) { return window.__TAURI_INTERNALS__.invoke('cloud_media_get', { pv: pv, at: at, id: m.cm.id, drive: null, name: m.cm.n || m.f || 'media' }); })
+      .then(function (path) { m.path = path; m.file = 1; delete m.missing; delete m.rel; delete m.proxyPath; m.url = mediaUrl(m); queueJobs(m); }, function () { bad++; })
+      .then(function () { done++; progressSet(done / L.length, '素材 ' + done + '／' + L.length + '：' + (m.f || m.n || '')); });
+  }
+  function worker() { if (next >= L.length) return Promise.resolve(); return one(L[next++]).then(worker); }
+  var W = []; for (var w = 0; w < Math.min(3, L.length); w++) W.push(worker());
+  var seq = Promise.all(W);
   return seq.then(function () { GDP = null; progressHide(); saveNow(); draw(); if (bad) toast(bad + ' 件の素材を受け取れませんでした'); });
 }
 export function cloudOpen(pv, x) { PV = pv === 'gd' ? 'gd' : 'od'; OD.files = [x]; openItem(0); }
