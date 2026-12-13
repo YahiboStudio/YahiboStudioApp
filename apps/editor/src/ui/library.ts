@@ -88,11 +88,8 @@ function webFoot(tab) {
 function webBtns(tab) {
   if (tab !== 'cloud') return [];
   var st = libCloudState(), b = [];
-  [['od', 'OneDrive'], ['gd', 'Google ドライブ']].forEach(function (x) {
-    if (st[x[0]] === 'ok') b.push(btn('＋ ' + x[1] + ' に追加…', 'libUp', x[0]));
-    else if (st[x[0]] === 'login') b.push(btn(x[1] + ' に接続', 'libConnect', x[0]));
-  });
-  if (st.gd === 'ok' && !HOST) b.push(btn('Google ドライブから選ぶ…', 'libWeb', 'gd'));
+  if (st.od === 'ok' || st.gd === 'ok') b.push(btn('メディアを読み込む…', 'libUpPick'));
+  else if (st.od === 'login' || st.gd === 'login') b.push(btn('クラウドに接続', 'libConnPick'));
   return b;
 }
 

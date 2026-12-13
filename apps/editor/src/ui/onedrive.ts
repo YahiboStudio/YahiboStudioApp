@@ -976,11 +976,29 @@ export function libAuto(force) {
 /** クラウドの状態：{ od: 'ok'|'login'|'', gd: … } */
 export function libCloudState() { var o = {}; ['od', 'gd'].forEach(function (pv) { o[pv] = !(pv === 'gd' ? gdOn() : odOn()) ? '' : clOk(pv) ? 'ok' : 'login'; }); return o; }
 /** 「＋ OneDrive に追加…」：ファイルを選んで「Yahibo Media/Matsuko Editor」に送る */
-export function libUp(pv) {
-  if (!clOk(pv)) { libConnect(pv); return; }
+/** 「メディアを読み込む」：ファイルを選び、つないだクラウドが 2 つなら保存先を選ぶ */
+var UPF = null;
+export function libUpPick() {
+  var pvs = ['od', 'gd'].filter(clOk); if (!pvs.length) { libConnPick(); return; }
   var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'video/*,audio/*,image/*';
   inp.onchange = function () {
     var L = [].slice.call(inp.files || []); if (!L.length) return;
+    if (pvs.length === 1) { libUp(pvs[0], L); return; }
+    UPF = L;
+    dlg('保存先を選ぶ', '<p class="mu">' + L.length + ' 件</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('OneDrive', 'libUpTo', 'od', 'sec') + btn('Google ドライブ', 'libUpTo', 'gd', 'pri'), 420);
+  };
+  inp.click();
+}
+export function libUpTo(pv) { var L = UPF; UPF = null; close(); if (L) libUp(pv, L); }
+/** 「クラウドに接続」：つなげるクラウドが 2 つなら選ぶ */
+export function libConnPick() {
+  var st = libCloudState(), pvs = ['od', 'gd'].filter(function (pv) { return st[pv]; });
+  if (pvs.length === 1) { libConnect(pvs[0]); return; }
+  dlg('クラウドに接続', '', btn('キャンセル', 'dlgNo', '', 'sec') + (st.od === 'login' ? btn('OneDrive', 'libConnTo', 'od', 'sec') : '') + (st.gd === 'login' ? btn('Google ドライブ', 'libConnTo', 'gd', 'pri') : ''), 420);
+}
+export function libUp(pv, files) {
+  if (!clOk(pv)) { libConnect(pv); return; }
+  var go = function (L) {
     var name = pv === 'gd' ? 'Google ドライブ' : 'OneDrive', i = 0, ok = 0;
     progressShow(name + 'に追加しています');
     (function next() {
@@ -988,9 +1006,12 @@ export function libUp(pv) {
       var f = L[i++];
       progressSet(0, f.name + '（' + i + '/' + L.length + '）');
       mcUpload(pv, 'Matsuko Editor', f, { name: f.name, at: Date.now(), site: 'Matsuko Editor' }, function (d, t) { progressSet(t ? d / t : null); })
-        .then(function () { ok++; next(); }, function (e) { progressHide(); var m = String(e && e.message || e); if (m === 'LOGIN') relogin(pv, function () { libUp(pv); }); else toast('追加できませんでした：' + m); });
+        .then(function () { ok++; next(); }, function (e) { progressHide(); var m = String(e && e.message || e); if (m === 'LOGIN') relogin(pv, function () { libUp(pv, L.slice(i - 1)); }); else toast('追加できませんでした：' + m); });
     })();
   };
+  if (files) { go(files); return; }
+  var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'video/*,audio/*,image/*';
+  inp.onchange = function () { var L = [].slice.call(inp.files || []); if (L.length) go(L); };
   inp.click();
 }
 /** つなぐ（ログインのあと一覧を読む） */
