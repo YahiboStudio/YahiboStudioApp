@@ -16,7 +16,7 @@ import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdat
 import { shareMeta, type EdShare } from './share';
 import { cloudCfg, cloudOn, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
 import { withMore, moreMenu, confirmBox, note } from './more';
-import { gaState } from '../core/gauth';
+import { gaState, gaUser, gaSet, handCode, handKey, unseal } from '../core/gauth';
 
 export { h, when, thumb };
 
@@ -33,6 +33,8 @@ const st = {
   /* プロジェクトの保存先（アカウントのページ）：見つかった同期フォルダーと、今の保存先 */
   cfold: null as { service: string; name: string; path: string }[] | null,
   croot: '',
+  /* Google ドライブ（アプリなし）に接続しているところ：確認コード */
+  gdc: '',
   /* Google ドライブの Matsuko Editor のプロジェクト（API。docs/cloud-sync-plan.md の段階 3） */
   gdp: [] as { id: string; name: string; size: number; mt: number }[],
   esh: [] as EdShare[],
@@ -204,29 +206,57 @@ function saveSec(): string {
   if (!L) return head + '<div class="acard"><div class="mu">調べています…</div></div>';
   const row = (name: string, path: string) => '<div class="arow"><b>' + h(name) + '</b><span class="grow mu" title="' + h(path) + '">' + h(path) + '</span>' +
     (path === cur ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="' + h(path) + '">使う</button>') + '</div>';
-  const rows = L.map((f) => row(SVC[f.service] || f.name, f.path)).join('') + (cur && !L.some((f) => f.path === cur) ? row(cur.split(/[\\/]/).filter(Boolean).pop() || cur, cur) : '');
+  const gs = gaState(), gu = gaUser();
+  const gd = cloudOn('gd') ? '<div class="arow"><b>Google ドライブ</b><span class="grow mu">' +
+    (st.gdc ? '確認コード ' + h(deskCode(st.gdc)) + '・ブラウザーで接続しています…' : gs === 'ok' ? h((gu && gu.email) || '') + ' › Matsuko Editor' : gs === 'expired' ? '接続が解除されています' : 'アプリなしで使えます') + '</span>' +
+    (st.gdc ? '<button class="b" data-a="gdcx">キャンセル</button>' : gs !== 'ok' ? '<button class="b' + (cur === 'gd:' ? ' pri' : '') + '" data-a="gdcon">' + (gs === 'expired' ? '再接続' : '接続') + '</button>' :
+      cur === 'gd:' ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="gd:">使う</button>') + '</div>' : '';
+  const rows = gd + L.map((f) => row(SVC[f.service] || f.name, f.path)).join('') + (cur && cur !== 'gd:' && !L.some((f) => f.path === cur) ? row(cur.split(/[\\/]/).filter(Boolean).pop() || cur, cur) : '');
   return head + '<div class="acard">' + (rows || '<div class="arow"><span class="grow mu">同期フォルダーが見つかりません</span><button class="b pri" data-a="link">クラウドを接続</button></div>') +
     '<div class="arow"><span class="grow"></span>' + (cur ? '<button class="b" data-a="croot" data-v="">使わない</button>' : '') + '<button class="b" data-a="cpick">フォルダーを選ぶ…</button></div></div>';
+}
+/* Google ドライブ（アプリなし）：いつものブラウザーでログインして、暗号にした鍵をサイトの /api/handoff で受け取る（Matsuko Editor と同じ） */
+function gdConnect(): void {
+  const c = handCode(), k = handKey(), end = Date.now() + 600000;
+  st.gdc = c; render();
+  invoke('app_open_web', { url: SITE + 'app/?gdesk=' + c + '#k=' + k }).catch((x) => note(String(x)));
+  const tick = () => {
+    if (st.gdc !== c) return;
+    if (Date.now() > end) { st.gdc = ''; render(); note('時間が過ぎました。もう一度接続してください'); return; }
+    fetch(SITE + 'api/handoff?c=' + c, { cache: 'no-store' }).then(async (r) => {
+      const j = await r.json().catch(() => ({})) as { d?: string; error?: string };
+      if (st.gdc !== c) return;
+      if (r.status === 410) { st.gdc = ''; render(); note(j.error || '時間が過ぎました'); return; }
+      if (!r.ok || !j.d) { setTimeout(tick, 2000); return; }
+      const v = await unseal(k, j.d).catch(() => null);
+      st.gdc = '';
+      if (!v || !gaSet(v as Parameters<typeof gaSet>[0])) { render(); note('受け取れませんでした'); return; }
+      note('Google ドライブに接続しました');
+      if (!st.croot) setRoot('gd:'); else render();
+      loadGd();
+    }, () => { if (st.gdc === c) setTimeout(tick, 4000); });
+  };
+  setTimeout(tick, 2000);
 }
 function setRoot(folder: string): void {
   invoke('cloud_root_set', { folder }).then(() => { st.croot = folder; note(folder ? '保存先を変えました' : '保存先を使わないようにしました'); loadCloud(); render(); }, (x) => note(String(x)));
 }
 function accountPage(): string {
   const id = me();
-  if (!id) return '<h1>アカウント</h1>' + saveSec() + '<div class="sec"><h2>Yahibo アカウント</h2></div><div class="acard"><div class="arow"><span class="grow mu">ログインしていません</span>' + (provs().length ? '<button class="b pri" data-a="login">ログイン</button>' : '') + '</div></div>';
+  if (!id) return '<h1>アカウント</h1><div class="sec"><h2>Yahibo アカウント</h2></div><div class="acard"><div class="arow"><span class="grow mu">ログインしていません</span>' + (provs().length ? '<button class="b pri" data-a="login">ログイン</button>' : '') + '</div></div>' + saveSec();
   const a = st.acct;
-  if (!a) return '<h1>アカウント</h1>' + saveSec() + '<div class="empty">' + (st.msg ? h(st.msg) : '読み込み中…') + '</div>';
+  if (!a) return '<h1>アカウント</h1><div class="empty">' + (st.msg ? h(st.msg) : '読み込み中…') + '</div>' + saveSec();
   const has = (p: string) => a.idents.some((i) => i.prov === p);
   const ids = a.idents.map((i) => '<div class="arow"><b>' + h(provName(i.prov)) + '</b><span class="grow mu">' + h(i.email) + '</span>' +
     (a.idents.some((x) => x.prov !== i.prov) ? '<button class="b" data-a="unlink" data-v="' + h(i.prov) + '">解除</button>' : '') + '</div>').join('');
   const add = provs().filter((p) => !has(p));
   const cl = Object.keys(a.cloud || {}).filter((k) => CLOUD_NAME[k]);
   return '<h1>アカウント</h1>' + (st.msg ? '<p class="amsg" role="status">' + h(st.msg) + '</p>' : '') +
-    saveSec() + '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
+    '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
     '<div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form>' +
     '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
     '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || '') + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join('') : '<div class="arow"><span class="grow mu">接続されていません</span><button class="b pri" data-a="link">クラウドを接続</button></div>') + '</div>' +
-    '<div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
+    saveSec() + '<div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
 }
 
 /* ログインの画面（Web 版の web.ts と同じ形） */
@@ -308,6 +338,10 @@ function cloud(max: number): string {
   if (!c) return '';
   const cat = c.dir ? (c.service ? SERVICE[c.service] || c.service : 'フォルダー') : '';
   const head = '<div class="sec"><h2>クラウド</h2>' + (cat ? '<span class="cat" title="' + h(c.dir || '') + '">' + h(cat) + '</span>' : '') + '</div>';
+  if (!c.dir && st.croot === 'gd:') {
+    if (gaState() === 'ok' && st.gdp.length) return '';
+    return '<div class="sec"><h2>クラウド</h2><span class="cat">Google ドライブ</span></div><div class="empty">' + (gaState() === 'ok' ? 'まだありません' : '接続されていません<button class="b" data-a="gdcon">接続</button>') + '</div>';
+  }
   if (!c.dir) return head + '<div class="empty">保存先が選ばれていません<button class="b" data-go="account">保存先を選ぶ</button></div>';
   const xs = c.projects.filter((p) => hit(p.name));
   if (!xs.length) return head + '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
@@ -551,6 +585,8 @@ document.addEventListener('click', (e) => {
   if (a === 'signup') { const p = provs()[0]; if (p) desktopLogin(p); return; }
   if (a === 'link') { openSite('app/?acct=1'); return; }
   if (a === 'croot') { setRoot(v); return; }
+  if (a === 'gdcon') { gdConnect(); return; }
+  if (a === 'gdcx') { st.gdc = ''; render(); return; }
   if (a === 'cpick') { invoke<string | null>('sys_pick_folder', { title: 'プロジェクトの保存先' }).then((p) => { if (p) setRoot(p); }); return; }
   if (a === 'unlink' || a === 'uncloud') {
     st.msg = '';
@@ -608,10 +644,10 @@ document.addEventListener('keydown', (e) => {
 listen<{ p: number; done?: boolean }>('update-progress', (e) => { if (st.upd.state === 'installing') { st.upd.p = e.payload.p; render(); } }).catch(() => {});
 /* ほかの窓（Scenario Writer）が保存したら、一覧を取り直す */
 addEventListener('storage', () => loadRecent());
-addEventListener('focus', () => { loadRecent(); loadCloud(); loadGd(); adopt().then((n) => { if (n) { render(); loadAcct(); } loadTeam(); }); });
+addEventListener('focus', () => { loadRecent(); loadCloud(); loadSave(); loadGd(); adopt().then((n) => { if (n) { render(); loadAcct(); } loadTeam(); }); });
 
 Promise.all([invoke<{ enabled: boolean; current: string }>('update_info').catch(() => null)]).then(([info]) => {
   if (info) { st.ver = info.current; st.upd.enabled = info.enabled; }
-  render(); loadRecent(); loadCloud(); check();
+  render(); loadRecent(); loadCloud(); loadSave(); check();
   fetch(API + 'ping', { cache: 'no-store' }).then((r) => r.json().then((j) => { st.cfg = j; st.srv = r.ok && j.ok ? 'ok' : 'none'; }), () => { st.srv = 'none'; }).then(() => adopt()).then(() => { st.wl = wlStart(wlSaved(), ''); render(); loadAcct(); loadTeam(); loadGd(); });
 });

@@ -8,6 +8,7 @@
    - 中身の読み書きは、今までの処理をそのまま使う（packProject・unpackProject・onedrive.ts・webProjects.ts・projectFile.ts）
    ================================================================ */
 import { S } from './state';
+import { PREF } from './prefs';
 import { P } from './project';
 import { HOST, RECENT, projName, packProject, unpackProject, openProject } from './desktop';
 import { ACT } from './actions';
@@ -92,6 +93,7 @@ function dot(p) {
 }
 function defPlace() {
   if (S.od && S.od.p === P && placeOf(S.od.pv)) return { id: S.od.pv };
+  if (HOST && PREF && PREF.cloud === 'gd:' && !P.saveFile && placeOf('gd')) return { id: 'gd' };
   if (HOST) return { id: 'pc', dir: P.saveFile ? P.saveFile.replace(/[\\/][^\\/]*$/, '') : null };
   return { id: 'web' };
 }

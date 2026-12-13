@@ -204,9 +204,9 @@ var CLOUD_ICON = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', icloud: 
 function cloudTab() {
   if (!D.clouds) { D.clouds = 'busy'; HOST.sys.cloudFolders().then(function (L) { D.clouds = L || []; again(); }, function () { D.clouds = []; again(); }); }
   var L = Array.isArray(D.clouds) ? D.clouds : [], cur = PREF.cloud || '';
-  var opts = [['', '使わない']].concat(L.map(function (f) { return [f.path, f.name]; }));
-  if (cur && !L.some(function (f) { return f.path === cur; })) opts.push([cur, cur.split(/[\\/]/).filter(Boolean).pop() || cur]);
-  var sep = cur.indexOf('\\') >= 0 ? '\\' : '/', dest = cur ? cur.replace(/[\\/]+$/, '') + sep + 'Matsuko Editor' : '';
+  var opts = [['', '使わない'], ['gd:', 'Google ドライブ（アプリなし）']].concat(L.map(function (f) { return [f.path, f.name]; }));
+  if (cur && cur !== 'gd:' && !L.some(function (f) { return f.path === cur; })) opts.push([cur, cur.split(/[\\/]/).filter(Boolean).pop() || cur]);
+  var sep = cur.indexOf('\\') >= 0 ? '\\' : '/', dest = cur === 'gd:' ? 'Google ドライブ › Matsuko Editor' : cur ? cur.replace(/[\\/]+$/, '') + sep + 'Matsuko Editor' : '';
   return '<h3>クラウド</h3>' +
     prefRow('保存先', row(sel('pdCloud', opts, cur, 220, 'クラウドの保存先') + btn('フォルダーを選ぶ…', 'pdCloudPick', '', 's'))) +
     (cur ? prefRow('保存する場所', '<span class="pdpath pdval" title="' + h(dest) + '">' + h(dest) + '</span>') : '') +
