@@ -6,3 +6,4 @@ Exec=matsuko-editor --app=portal
 Icon=matsuko-portal
 Terminal=false
 Categories=Utility;
+StartupWMClass=matsuko-portal

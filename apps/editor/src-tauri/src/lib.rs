@@ -78,6 +78,11 @@ pub fn run() {
         prev(info);
     }));
     let kind = apps::at_start();
+    // Linux：タスクバーで、アプリごとに分けて見せる
+    #[cfg(target_os = "linux")]
+    if apps::separate() {
+        apps::unix::set_wm_class(kind);
+    }
     // Windows で別々のアプリ（Scenario Writer.exe など）として動くとき：もう動いていれば、その窓を前に出して終わる
     if apps::already_running(kind) {
         return;

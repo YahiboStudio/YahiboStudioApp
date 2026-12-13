@@ -6,3 +6,4 @@ Exec=matsuko-editor --app=media
 Icon=matsuko-media
 Terminal=false
 Categories=Utility;
+StartupWMClass=matsuko-media

@@ -65,6 +65,14 @@ pub async fn update_check(app: AppHandle) -> Result<Option<Available>, String> {
     if let Some(a) = crate::apps::restart_arg() {
         b = b.installer_arg(a);
     }
+    // Mac の別々のアプリ（Matsuko Editor.app の中の Scenario Writer.app など）から更新したとき：
+    // 入れ替えるのは外側の Matsuko Editor.app（中のアプリもいっしょに新しくなる）
+    #[cfg(target_os = "macos")]
+    if crate::apps::separate() {
+        if let Some(p) = crate::apps::unix::editor_exe() {
+            b = b.executable_path(p);
+        }
+    }
     // 試験用：MATSUKO_UPDATE_URL で、確認する latest.json の場所を変えられる
     if let Some(url) = std::env::var("MATSUKO_UPDATE_URL")
         .ok()

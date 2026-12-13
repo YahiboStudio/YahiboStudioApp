@@ -7,3 +7,4 @@ MimeType=application/vnd.yahibo.swdx;
 Icon=matsuko-scenario
 Terminal=false
 Categories=Office;
+StartupWMClass=matsuko-scenario

@@ -175,6 +175,7 @@ fn kind_of_stem(stem: &str) -> Option<Kind> {
         })
 }
 
+#[cfg_attr(unix, allow(dead_code))]
 fn exe_dir() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()?
@@ -188,13 +189,27 @@ pub fn separate() -> bool {
     if cfg!(debug_assertions) && std::env::var_os("MATSUKO_SEPARATE").is_some() {
         return true;
     }
-    cfg!(windows)
-        && exe_dir().is_some_and(|d| {
-            d.join("Scenario Writer.exe").is_file()
-                || d.join("Yahibo Studio Portal.exe").is_file()
-                || d.join("Yahibo Portal.exe").is_file()
-                || d.join("Yahibo Media Browser.exe").is_file()
+    // Mac：Matsuko Editor.app の中に、ほかのアプリ（Contents/Apps/<名前>.app）が入っているとき（scripts/mac-suite.sh）
+    #[cfg(target_os = "macos")]
+    {
+        unix::editor_bundle().is_some_and(|b| {
+            b.join("Contents/Apps")
+                .join(format!("{}.app", Kind::Portal.title()))
+                .is_dir()
         })
+    }
+    // Linux：リリース版は、いつも別々のプロセスで動かす（同じプログラムに --app=名前 を付けて起動する）
+    #[cfg(target_os = "linux")]
+    {
+        !cfg!(debug_assertions)
+    }
+    #[cfg(not(unix))]
+    exe_dir().is_some_and(|d| {
+        d.join("Scenario Writer.exe").is_file()
+            || d.join("Yahibo Studio Portal.exe").is_file()
+            || d.join("Yahibo Portal.exe").is_file()
+            || d.join("Yahibo Media Browser.exe").is_file()
+    })
 }
 
 /// このアプリが、Matsuko Editor のプロセスに同居するか（Mac・Linux と、Windows の Matsuko Editor）
@@ -203,6 +218,7 @@ pub fn shares_process(kind: Kind) -> bool {
 }
 
 /// 別々のアプリのとき、そのアプリのプログラム
+#[cfg_attr(unix, allow(dead_code))]
 fn exe_of(kind: Kind) -> Option<PathBuf> {
     let d = exe_dir()?;
     if kind != Kind::Editor {
@@ -218,6 +234,7 @@ fn exe_of(kind: Kind) -> Option<PathBuf> {
 
 /// Matsuko Editor の exe：まず「Matsuko Editor.exe」。なければ、インストール先の exe のうち、
 /// ほかの 2 つ・アンインストーラー・いっしょに入れているプログラム（ffmpeg など）でないもの
+#[cfg_attr(unix, allow(dead_code))]
 fn editor_exe_in(d: &std::path::Path) -> Option<PathBuf> {
     let p = d.join(format!("{}.exe", Kind::Editor.title()));
     if p.is_file() {
@@ -256,12 +273,19 @@ fn editor_exe_in(d: &std::path::Path) -> Option<PathBuf> {
 
 /// 別々のアプリを起動する（動いていれば、そちらが自分の窓を前に出す）
 pub(crate) fn launch(kind: Kind, args: &[String]) -> Result<(), String> {
-    let p = exe_of(kind).ok_or_else(|| format!("{} が見つかりません", kind.title()))?;
-    std::process::Command::new(p)
-        .args(args)
-        .spawn()
-        .map_err(|e| format!("{} を起動できませんでした：{e}", kind.title()))?;
-    Ok(())
+    #[cfg(unix)]
+    {
+        unix::launch(kind, args)
+    }
+    #[cfg(not(unix))]
+    {
+        let p = exe_of(kind).ok_or_else(|| format!("{} が見つかりません", kind.title()))?;
+        std::process::Command::new(p)
+            .args(args)
+            .spawn()
+            .map_err(|e| format!("{} を起動できませんでした：{e}", kind.title()))?;
+        Ok(())
+    }
 }
 
 /// 引数の --gd-open ID（Portal から頼まれた Google ドライブのプロジェクト。名前は --gd-name）
@@ -302,6 +326,8 @@ fn open_dir_arg<S: AsRef<str>>(args: &[S]) -> Option<String> {
 /// 起動したとき：このプロセスのアプリを覚えて、窓を開く
 pub fn start(app: &AppHandle, kind: Kind) -> Result<(), String> {
     let _ = ME.set(kind);
+    #[cfg(unix)]
+    unix::ready(app);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(d) = open_dir_arg(&args) {
         *PENDING_DIR.lock().unwrap() = Some(d);
@@ -347,7 +373,21 @@ pub fn already_running(kind: Kind) -> bool {
         }
         win::already_running(kind)
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    {
+        // Mac：Matsuko Editor のプログラムに --app=… が付いて起動したとき（前の版の起動用アプリ・更新のあとなど）：
+        // そのアプリ（Contents/Apps/<名前>.app）を起動し直して終わる。Dock で Matsuko Editor として見えないようにする
+        #[cfg(target_os = "macos")]
+        if exe_kind() != Some(kind) {
+            let args: Vec<String> = std::env::args().skip(1).collect();
+            match launch(kind, &without_app_args(&args)) {
+                Ok(()) => return true,
+                Err(e) => log::warn!("{e}"),
+            }
+        }
+        unix::already_running(kind)
+    }
+    #[cfg(not(any(windows, unix)))]
     false
 }
 
@@ -883,5 +923,161 @@ mod tests {
         );
         assert_eq!(open_dir_arg(&["--open-dir=/x"]), Some("/x".into()));
         assert_eq!(open_dir_arg(&["--app=portal"]), None);
+    }
+}
+
+/// Mac・Linux で別々のアプリとして動くときの仕組み（Windows は mod win）
+/// - 起動：Mac は `open -n <アプリ>.app --args …`、Linux は同じプログラム（AppImage はそのファイル）に `--app=名前`
+/// - 2 回目の起動：アプリごとのソケットで、動いているほうに引数を渡して終わる（動いているほうが窓を前に出す）
+#[cfg(unix)]
+pub(crate) mod unix {
+    use super::Kind;
+    use std::io::{Read, Write};
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::PathBuf;
+    use std::sync::{Mutex, OnceLock};
+    use tauri::AppHandle;
+
+    static APP: OnceLock<AppHandle> = OnceLock::new();
+    /// 窓ができる前に届いた引数
+    static EARLY: Mutex<Vec<Vec<String>>> = Mutex::new(Vec::new());
+
+    /// Matsuko Editor.app（Mac）。ほかのアプリの中（Contents/Apps/<名前>.app）から動いていても、外側の Matsuko Editor.app
+    pub fn editor_bundle() -> Option<PathBuf> {
+        let exe = std::env::current_exe().ok()?;
+        let s = exe.to_string_lossy().to_string();
+        if let Some(i) = s.find("/Contents/Apps/") {
+            return Some(PathBuf::from(&s[..i]));
+        }
+        let b = exe.parent()?.parent()?.parent()?;
+        b.extension()
+            .is_some_and(|e| e == "app")
+            .then(|| b.to_path_buf())
+    }
+
+    /// 更新で入れ替える Matsuko Editor のプログラム（Mac：外側の Matsuko Editor.app の中のもの）
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn editor_exe() -> Option<PathBuf> {
+        let b = editor_bundle()?;
+        std::fs::read_dir(b.join("Contents/MacOS"))
+            .ok()?
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| {
+                let n = p
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                p.is_file()
+                    && !n.starts_with("ffmpeg")
+                    && !n.starts_with("ffprobe")
+                    && !n.starts_with("matsuko-whisper")
+            })
+    }
+
+    pub fn launch(kind: Kind, args: &[String]) -> Result<(), String> {
+        let fail = |e: std::io::Error| format!("{} を起動できませんでした：{e}", kind.title());
+        if cfg!(target_os = "macos") {
+            let b = editor_bundle().ok_or_else(|| format!("{} が見つかりません", kind.title()))?;
+            let app = if kind == Kind::Editor {
+                b
+            } else {
+                b.join("Contents/Apps")
+                    .join(format!("{}.app", kind.title()))
+            };
+            if !app.is_dir() {
+                return Err(format!("{} が見つかりません", kind.title()));
+            }
+            let mut c = std::process::Command::new("/usr/bin/open");
+            c.arg("-n").arg(&app);
+            if !args.is_empty() {
+                c.arg("--args").args(args);
+            }
+            c.spawn().map_err(fail)?;
+            return Ok(());
+        }
+        // Linux：AppImage は、そのファイルを起動する（中のプログラムは、終わると消える場所にある）
+        let exe = std::env::var_os("APPIMAGE")
+            .map(PathBuf::from)
+            .or_else(|| std::env::current_exe().ok())
+            .ok_or_else(|| format!("{} が見つかりません", kind.title()))?;
+        std::process::Command::new(exe)
+            .arg(format!("--app={}", kind.arg()))
+            .args(args)
+            .spawn()
+            .map_err(fail)?;
+        Ok(())
+    }
+
+    fn sock(kind: Kind) -> PathBuf {
+        let dir = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|d| d.is_dir())
+            .unwrap_or_else(std::env::temp_dir);
+        let user = std::env::var("USER").unwrap_or_default();
+        let user: String = user
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .take(32)
+            .collect();
+        dir.join(format!("jp.yahibo.{}.{}.sock", kind.arg(), user))
+    }
+
+    /// もう動いていれば、引数を渡して true（このプロセスは終わる）。動いていなければ、受け口を作って false
+    pub fn already_running(kind: Kind) -> bool {
+        let path = sock(kind);
+        let args: Vec<String> = std::env::args().collect();
+        if let Ok(mut s) = UnixStream::connect(&path) {
+            let _ = s.write_all(args.join("\0").as_bytes());
+            return true;
+        }
+        let _ = std::fs::remove_file(&path);
+        let Ok(l) = UnixListener::bind(&path) else {
+            return false;
+        };
+        std::thread::spawn(move || {
+            for mut s in l.incoming().flatten() {
+                let mut b = String::new();
+                if s.read_to_string(&mut b).is_err() {
+                    continue;
+                }
+                let v: Vec<String> = b.split('\0').map(|x| x.to_string()).collect();
+                match APP.get() {
+                    Some(app) => deliver(app, v),
+                    None => EARLY.lock().unwrap_or_else(|e| e.into_inner()).push(v),
+                }
+            }
+        });
+        false
+    }
+
+    fn deliver(app: &AppHandle, v: Vec<String>) {
+        let a = app.clone();
+        let _ = app.run_on_main_thread(move || super::second_launch(&a, v));
+    }
+
+    /// 窓を作ったあと：受け口に届いていた引数を渡す
+    pub fn ready(app: &AppHandle) {
+        let _ = APP.set(app.clone());
+        let early: Vec<Vec<String>> =
+            std::mem::take(&mut *EARLY.lock().unwrap_or_else(|e| e.into_inner()));
+        for v in early {
+            deliver(app, v);
+        }
+    }
+
+    /// Linux：タスクバーでアプリを分けて見せる名前（.desktop の StartupWMClass と同じ）。GTK を始める前に呼ぶ
+    #[cfg(target_os = "linux")]
+    pub fn set_wm_class(kind: Kind) {
+        #[link(name = "glib-2.0")]
+        extern "C" {
+            fn g_set_prgname(name: *const std::os::raw::c_char);
+        }
+        if kind == Kind::Editor {
+            return;
+        }
+        if let Ok(n) = std::ffi::CString::new(format!("matsuko-{}", kind.arg())) {
+            unsafe { g_set_prgname(n.as_ptr()) };
+        }
     }
 }
