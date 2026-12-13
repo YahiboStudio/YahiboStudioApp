@@ -183,7 +183,24 @@ pub fn mb_take_sent(app: AppHandle) -> Result<Vec<Value>, String> {
     if !l.is_empty() {
         let _ = std::fs::remove_file(&p);
     }
+    for v in &l {
+        if let Some(f) = v.get("path").and_then(|x| x.as_str()) {
+            let_use(&app, Path::new(f));
+        }
+    }
     Ok(l)
+}
+
+/// Media Browser が置いた素材を、Matsuko Editor で読み込めるようにする
+/// （Windows では 2 つのアプリが別のプログラムで動くので、Editor の側で使ってよい一覧に入れる）
+fn let_use(app: &AppHandle, p: &Path) {
+    if p.is_file()
+        && !p
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        crate::state::state(app).allow(app, p);
+    }
 }
 
 fn read_conf(app: &AppHandle) -> Conf {
@@ -878,8 +895,25 @@ async fn shot_png(v: &tauri::Webview) -> Result<Vec<u8>, String> {
 /// 画面から：ダウンロードの記録（新しい順）
 #[tauri::command]
 pub fn mb_downloads(app: AppHandle) -> Vec<Rec> {
-    let mut v = with_recs(&app, |v| v.clone());
+    // 別のプログラム（Windows の Media Browser）が足した記録も見るため、毎回ファイルから読み直して合わせる
+    let disk: Vec<Rec> = recs_path(&app)
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    let mut v = with_recs(&app, |m| {
+        for r in disk {
+            if !m.iter().any(|x| x.id == r.id) {
+                m.push(r);
+            }
+        }
+        m.sort_by_key(|r| r.at);
+        m.clone()
+    });
     v.reverse();
+    for r in &v {
+        let_use(&app, Path::new(&r.path));
+    }
     v
 }
 
@@ -1103,6 +1137,9 @@ pub async fn mb_library(app: AppHandle) -> Value {
         tauri::async_runtime::spawn_blocking(move || scan.iter().flat_map(scan_dest).collect())
             .await
             .unwrap_or_default();
+    for it in &items {
+        let_use(&app, Path::new(&it.path));
+    }
     json!({ "dests": dests, "items": items })
 }
 
