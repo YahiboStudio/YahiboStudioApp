@@ -323,7 +323,7 @@ function loginDlg(): string {
     '<div class="lgn-btns">' + (ps.length ? provBtns(ps, 'auth', ' でログイン') : '<div class="empty">' + (st.srv === 'checking' ? '読み込み中…' : 'サーバーにつながりません') + '</div>') + '</div>' +
     '<p class="er" role="alert">' + h(st.err) + '</p>' +
     '<div class="lgn-ft"><button type="button" class="lk" data-a="help">ログインのヘルプ</button>　<button type="button" class="lk" data-a="signup">アカウントを作成</button></div>' +
-    '<div class="lgn-lg2"><button type="button" class="lk" data-a="site" data-v="privacy/">プライバシーポリシー</button><button type="button" class="lk" data-a="site" data-v="terms/">利用規約</button></div>');
+    '<div class="lgn-lg2"><button type="button" class="lk" data-a="site" data-v="privacy/">プライバシーポリシー</button><button type="button" class="lk" data-a="site" data-v="terms/">利用規約</button><button type="button" class="lk" data-a="site" data-v="admin/">管理者の方へ</button></div>');
 }
 
 /** クラウドの同期フォルダーのプロジェクトファイル（src-tauri/src/cloud.rs の cloud_projects） */
