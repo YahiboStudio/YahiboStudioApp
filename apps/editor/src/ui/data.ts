@@ -9,6 +9,7 @@
    ================================================================ */
 
 /* ---------- 見本データ ---------- */
+import {SAMPLE_THUMBS} from './sampleThumbs';
 export var D;
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
@@ -78,5 +79,5 @@ D={
         edit:{role:'タイムライン編集中：佐藤（編集担当）',people:1},
         fx:{role:'編集担当：佐藤'},audio:{role:'録音担当：山田（音声担当）'},export:{role:'編集担当：佐藤'}}
 };
-D.media.forEach(function(m){m.sample=1;});
+D.media.forEach(function(m){m.sample=1;if(SAMPLE_THUMBS[m.id])m.thumb=SAMPLE_THUMBS[m.id];});
 }

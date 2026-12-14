@@ -214,7 +214,7 @@ export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;c=fxEval(c,t);var m=M
   var sc=Math.max(0,valueAt(c,'scale',t))/100;cx.save();cx.globalAlpha=Math.max(0,Math.min(1,valueAt(c,'op',t)/100))*fadeOp(c,t-c.start,cLen(c));
   cx.translate(W/2+valueAt(c,'x',t)/100*W,H/2+valueAt(c,'y',t)/100*H);cx.rotate(valueAt(c,'rot',t)*Math.PI/180);
   /* 映像の絵がまだ出ないとき（位置合わせ中・読み込み中）は、そのクリップで最後に描けた絵、なければサムネイルを出す */
-  if(!w&&m.k==='映像'&&m.url&&!m.loading){var fb=E.last[c.id];if(!fb&&m.thumb){var ti=thumbFor(m);if(ti.complete&&ti.naturalWidth)fb=ti;}
+  if(!w&&(m.k==='映像'||m.k==='画像')&&(m.url?!m.loading:!!m.thumb)){var fb=E.last[c.id];if(!fb&&m.thumb){var ti=thumbFor(m);if(ti.complete&&ti.naturalWidth)fb=ti;}
     if(fb){E.idle.fb++;if(fb===E.thumbs[m.id])E.idle.thumb=(E.idle.thumb||0)+1;src=fb;w=fb.width||fb.naturalWidth;hh=fb.height||fb.naturalHeight;}}
   else if(w&&m.k==='映像'&&!E.playing)keepFrame(c.id,src,w,hh);
   if(!E.playing&&m.k==='映像'&&m.url)E.idle.frames++;
