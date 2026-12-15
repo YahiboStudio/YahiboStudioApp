@@ -18,7 +18,6 @@ var DIR = 'Matsuko Editor';
 var FOLDER = 'application/vnd.google-apps.folder';
 var CHUNK = 256 * 1024 * 20; /* 5 MiB（256 KiB の倍数） */
 
-var dirId = null, lockIds = {};
 
 function now() { return Math.floor(Date.now() / 1000); }
 function q(v) { return "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
@@ -33,27 +32,30 @@ function token() { return gaToken(); }
 function login() {
   var before = (gaUser() || {}).email || '';
   return gaLogin((gaUser() || {}).email || GD.hint || '').then(function (u) {
-    if (before && u && u.email !== before) { dirId = null; lockIds = {}; }
+    if (before && u && u.email !== before) ME.reset();
     return u;
   });
 }
 
+/* ---------- Drive の読み書き（自分の鍵でも、チームの保存先の中継でも同じ処理を使う） ----------
+   env.g(url, o)：Drive API に送る（url は API の後ろの部分か、https から始まる完全な URL）
+   env.put(loc, o)：アップロードの続き。env.loc(r)：アップロードの続きの場所
+   env.delNow(path)：閉じるときに消す（keepalive）。env.dirKey・env.dirName：フォルダーの目印と名前（チームの保存先） */
+export function driveCore(env) {
+  var dirId = null, lockIds = {};
+  var g = env.g;
 /* ---------- Drive API ---------- */
-function g(url, o) {
-  o = o || {};
-  return token().then(function (at) {
-    return fetch(/^https:/.test(url) ? url : API + url, Object.assign({}, o, { headers: Object.assign({ Authorization: 'Bearer ' + at }, o.headers || {}) }));
-  }).then(function (r) { if (r.status === 401) { gaExpire(); throw new Error('LOGIN'); } return r; });
-}
 function jsonOrThrow(r) { if (r.ok) return r.status === 204 ? null : r.json(); return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
 function find(qs, fields) { return g('/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&fields=' + encodeURIComponent('files(' + (fields || 'id,name') + ')') + '&pageSize=1000&spaces=drive').then(jsonOrThrow).then(function (j) { return j.files || []; }); }
 /** 「Matsuko Editor」フォルダー（なければ作る。make が false なら作らない） */
 function folder(make) {
   if (dirId) return Promise.resolve(dirId);
-  return find('name=' + q(DIR) + ' and mimeType=' + q(FOLDER) + " and 'root' in parents").then(function (L) {
+  var key = env.dirKey ? env.dirKey() : '';
+  return find((key ? "appProperties has { key='yteam' and value=" + q(key) + ' }' : 'name=' + q(DIR)) + ' and mimeType=' + q(FOLDER) + " and 'root' in parents").then(function (L) {
     if (L.length) return (dirId = L[0].id);
     if (!make) return null;
-    return g('/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: DIR, mimeType: FOLDER, parents: ['root'] }) }).then(jsonOrThrow).then(function (j) { return (dirId = j.id); });
+    var m = { name: env.dirName ? env.dirName() : DIR, mimeType: FOLDER, parents: ['root'] }; if (key) m.appProperties = { yteam: key };
+    return g('/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m) }).then(jsonOrThrow).then(function (j) { return (dirId = j.id); });
   });
 }
 function byName(name) { return folder(false).then(function (d) { return d ? find('name=' + q(name) + ' and ' + q(d) + ' in parents', 'id,name,version').then(function (L) { return L[0] || null; }) : null; }); }
@@ -88,10 +90,7 @@ function putLock(name, o) {
   }).then(function (id) { lockIds[name] = id; return g(UP + '/files/' + id + '?uploadType=media', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: body }).then(jsonOrThrow); });
 }
 function delLock(name) { return byName(name + '-lock').then(function (f) { delete lockIds[name]; if (f) return g('/files/' + f.id, { method: 'DELETE' }); }); }
-function delLockNow(name) {
-  var t = gaLoad(), id = lockIds[name]; if (!id || !t || !t.at || t.exp <= now()) return;
-  try { fetch(API + '/files/' + id, { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + t.at } }); } catch (e) { }
-}
+function delLockNow(name) { var id = lockIds[name]; if (id) env.delNow('/files/' + id); }
 
 /* ---------- 保存・読み込み ---------- */
 /** blob を name で保存する。ver：上書きしてよい版（なければ新しいファイル。同じ名前があれば EXISTS）。force：確かめずに上書き */
@@ -109,13 +108,13 @@ function send(f, d, name, blob, onp) {
       var meta = f ? {} : { name: name, parents: [d] };
       return g(url, { method: f ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(meta) }).then(function (r) {
         if (!r.ok) return jsonOrThrow(r);
-        var loc = r.headers.get('location'); if (!loc) throw new Error('アップロードを始められませんでした');
+        var loc = env.loc(r); if (!loc) throw new Error('アップロードを始められませんでした');
         var off = 0, total = blob.size;
         function next() {
           var end = Math.min(off + CHUNK, total);
           if (onp) onp(off, total);
           var hd = { 'Content-Range': total ? 'bytes ' + off + '-' + (end - 1) + '/' + total : 'bytes */0' };
-          return fetch(loc, { method: 'PUT', headers: hd, body: blob.slice(off, end) }).then(function (r2) {
+          return env.put(loc, { method: 'PUT', headers: hd, body: blob.slice(off, end) }).then(function (r2) {
             if (r2.status === 308) { var rg = r2.headers.get('range'); off = rg ? +rg.split('-')[1] + 1 : end; return next(); }
             return jsonOrThrow(r2);
           });
@@ -133,28 +132,7 @@ function download(id, onp) {
   });
 }
 
-/* ---------- デスクトップ版（docs/cloud-sync-plan.md の段階 3）：大きなファイルは Rust（gdapi.rs）が送り・受ける ---------- */
-function inv(c, a) {
-  return window.__TAURI_INTERNALS__.invoke(c, a).catch(function (e) {
-    var m = String(e && e.message || e);
-    if (m === 'LOGIN') gaExpire();
-    throw new Error(m);
-  });
-}
-/** 写し（path）を name で保存する。ver・force は upload と同じ */
-function deskUpload(name, path, ver, force) {
-  return folder(true).then(function (d) {
-    return byName(name).then(function (f) {
-      if (f && !ver && !force) throw new Error('EXISTS');
-      if (f && ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
-      return token().then(function (at) { return inv('gd_upload', { at: at, path: path, id: f ? f.id : null, parent: d, name: name }); });
-    });
-  }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
-}
-/** ファイルを写しに受ける。受けた場所を返す */
-function deskDownload(id, name) { return token().then(function (at) { return inv('cloud_download', { pv: 'gd', at: at, id: id, drive: null, name: name }); }); }
 
-/* ---------- チームで共有（docs/cloud-sync-plan.md の段階 4） ---------- */
 /** 必要な部分だけ読む（projectFile.ts の openRemote） */
 function remote(id) {
   var u = '/files/' + encodeURIComponent(id);
@@ -179,6 +157,50 @@ function uploadById(id, blob, ver, force, onp) {
     return send(f, null, f.name, blob, onp);
   }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
 }
+  return {
+    reset: function () { dirId = null; lockIds = {}; }, folder: folder, byName: byName,
+    list: function () { return list(); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
+    upload: upload, send: send, download: download, meta: meta, remote: remote, uploadById: uploadById
+  };
+}
+
+/* ---------- 自分の Google ドライブ ---------- */
+function myG(url, o) {
+  o = o || {};
+  return token().then(function (at) {
+    return fetch(/^https:/.test(url) ? url : API + url, Object.assign({}, o, { headers: Object.assign({ Authorization: 'Bearer ' + at }, o.headers || {}) }));
+  }).then(function (r) { if (r.status === 401) { gaExpire(); throw new Error('LOGIN'); } return r; });
+}
+var ME = driveCore({
+  g: myG,
+  put: function (loc, o) { return fetch(loc, o); },
+  loc: function (r) { return r.headers.get('location'); },
+  delNow: function (path) { var t = gaLoad(); if (!t || !t.at || t.exp <= now()) return; try { fetch(API + path, { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + t.at } }); } catch (e) { } }
+});
+var g = myG, folder = ME.folder, byName = ME.byName, meta = ME.meta;
+function jsonOrThrow(r) { if (r.ok) return r.status === 204 ? null : r.json(); return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
+
+/* ---------- デスクトップ版（docs/cloud-sync-plan.md の段階 3）：大きなファイルは Rust（gdapi.rs）が送り・受ける ---------- */
+function inv(c, a) {
+  return window.__TAURI_INTERNALS__.invoke(c, a).catch(function (e) {
+    var m = String(e && e.message || e);
+    if (m === 'LOGIN') gaExpire();
+    throw new Error(m);
+  });
+}
+/** 写し（path）を name で保存する。ver・force は upload と同じ */
+function deskUpload(name, path, ver, force) {
+  return folder(true).then(function (d) {
+    return byName(name).then(function (f) {
+      if (f && !ver && !force) throw new Error('EXISTS');
+      if (f && ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
+      return token().then(function (at) { return inv('gd_upload', { at: at, path: path, id: f ? f.id : null, parent: d, name: name }); });
+    });
+  }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
+}
+/** ファイルを写しに受ける。受けた場所を返す */
+function deskDownload(id, name) { return token().then(function (at) { return inv('cloud_download', { pv: 'gd', at: at, id: id, drive: null, name: name }); }); }
+
 function deskUploadById(id, path, ver, force) {
   return meta(id).then(function (f) {
     if (ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
@@ -214,10 +236,10 @@ export function gdPickId(id, name) {
 /** Google ドライブ（onedrive.ts の ODB と同じ形）。hint：Yahibo アカウントに紐づけた Google アカウント */
 export var GD = {
   id: 'gd', name: 'Google ドライブ', hint: null,
-  user: user, ready: ready, login: login, clear: function () { gaClear(); dirId = null; lockIds = {}; },
-  list: function () { return list(); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
-  upload: upload, download: download, deskUpload: deskUpload, deskDownload: deskDownload,
-  meta: meta, remote: remote, uploadById: uploadById, deskUploadById: deskUploadById, share: share
+  user: user, ready: ready, login: login, clear: function () { gaClear(); ME.reset(); },
+  list: ME.list, readLock: ME.readLock, putLock: ME.putLock, delLock: ME.delLock, delLockNow: ME.delLockNow,
+  upload: ME.upload, download: ME.download, deskUpload: deskUpload, deskDownload: deskDownload,
+  meta: ME.meta, remote: ME.remote, uploadById: ME.uploadById, deskUploadById: deskUploadById, share: share
 };
 
 /* ---------- 素材ブラウザ（library.ts）：Google Picker で素材を選ぶ ----------
@@ -251,4 +273,4 @@ export function gdPick() {
     });
   });
 }
-export function gdText(id) { return download(id).then(function (b) { return b.text(); }); }
+export function gdText(id) { return ME.download(id).then(function (b) { return b.text(); }); }

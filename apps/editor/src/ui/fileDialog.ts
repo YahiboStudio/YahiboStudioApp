@@ -21,6 +21,7 @@ import { DOC_ICON } from './docIcon';
 import { cloudReattach, odOn, gdOn, cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, cloudDetach, lockWho, teamList, teamShareStart, shareOk, openShare, isLoginErr, CLOUD_DIR } from './onedrive';
 import { webList, webOpen, webDelete } from './webProjects';
 import { saveProjectFile, openProjectFile } from './projectFile';
+import { tmOn, tmList, tmCached, TM } from './teamDrive';
 
 var EXT = '.matsuko';
 var VKEY = 'matsuko.fdView';
@@ -81,18 +82,23 @@ function places() {
   if (odOn()) L.push({ g: '場所', id: 'od', name: 'OneDrive', icon: IC.od, pv: 'od' });
   if (gdOn()) L.push({ g: '場所', id: 'gd', name: 'Google ドライブ', icon: IC.gd, pv: 'gd' });
   if (FD.mode === 'open' && shareOk()) L.push({ g: 'チーム', id: 'team', name: 'チームで共有', icon: IC.team });
+  /* チームの保存先（管理者がつないだ Google ドライブ。ブラウザ版） */
+  if (!HOST && tmOn()) tmCached().forEach(function (t) { L.push({ g: 'チームの保存先', id: 'tm:' + t.id, name: t.name, icon: IC.team, pv: 'tm:' + t.id }); });
   return L;
 }
 function placeOf(id) { return places().filter(function (p) { return p.id === id; })[0] || null; }
-function kindOf(id) { return id === 'pc' || /^(fp|sf):/.test(id) ? 'fs' : id; }
+function kindOf(id) { return id === 'pc' || /^(fp|sf):/.test(id) ? 'fs' : /^tm:/.test(id) ? 'tm' : id; }
+function isCl(k) { return k === 'od' || k === 'gd' || k === 'tm'; }
+/** 開いているクラウドのファイルの場所の名前 */
+function odPlace() { return S.od ? (S.od.pv === 'tm' ? 'tm:' + S.od.tm : S.od.pv) : ''; }
 function cloudState(pv) { var x = cloudBack(pv); return x.ready() ? 'ok' : x.user() ? 'expired' : 'login'; }
 function dot(p) {
   if (!p.pv) return '';
   var st = cloudState(p.pv);
-  return st === 'ok' ? '<span class="fd-dot" title="接続しています"></span>' : st === 'expired' ? '<span class="fd-dot wn" title="接続が解除されています"></span>' : '<span class="fd-dot off" title="ログインしていません"></span>';
+  return st === 'ok' ? '<span class="fd-dot" title="接続しています"></span>' : st === 'expired' ? '<span class="fd-dot wn" title="接続が解除されています"></span>' : '<span class="fd-dot off" title="' + (/^tm:/.test(p.pv) ? 'つながっていません' : 'ログインしていません') + '"></span>';
 }
 function defPlace() {
-  if (S.od && S.od.p === P && placeOf(S.od.pv)) return { id: S.od.pv };
+  if (S.od && S.od.p === P && placeOf(odPlace())) return { id: odPlace() };
   if (HOST && PREF && (PREF.cloud === 'gd:' || PREF.cloud === 'od:') && !P.saveFile && placeOf(PREF.cloud.slice(0, 2))) return { id: PREF.cloud.slice(0, 2) };
   if (HOST) return { id: 'pc', dir: P.saveFile ? P.saveFile.replace(/[\\/][^\\/]*$/, '') : null };
   return { id: 'web' };
@@ -105,7 +111,7 @@ export function fileDlg(mode, place) {
   FD = { mode: mode, id: '', dir: null, root: '', parent: null, exists: true, items: [], st: 'load', err: '', sel: -1, q: '', name: clean(nm) || '無題のプロジェクト', share: false, hist: [], fwd: [], fp: [], sf: [], ow: null, mk: false };
   var start = place ? { id: place } : defPlace();
   draw();
-  (HOST ? Promise.all([HOST.sys.fsPlaces().catch(function () { return []; }), HOST.sys.cloudFolders().catch(function () { return []; })]) : Promise.resolve([[], []])).then(function (r) {
+  (HOST ? Promise.all([HOST.sys.fsPlaces().catch(function () { return []; }), HOST.sys.cloudFolders().catch(function () { return []; })]) : tmList().catch(function () { return []; }).then(function () { return [[], []]; })).then(function (r) {
     if (!FD) return;
     FD.fp = r[0] || []; FD.sf = r[1] || [];
     if (!placeOf(start.id)) start = { id: HOST ? 'pc' : 'web' };
@@ -133,10 +139,10 @@ function load() {
     }).catch(fail);
   } else if (k === 'web') {
     done(webList().map(function (e) { return { k: 'web', name: e.name, id: e.id, mt: e.at, thumb: e.thumb, open: e.cur }; }));
-  } else if (k === 'od' || k === 'gd') {
-    var st = cloudState(k);
+  } else if (isCl(k)) {
+    var pid = FD.id, st = cloudState(pid);
     if (st !== 'ok') { FD.st = st; FD.items = []; draw(); return; }
-    cloudList(k).then(function (L) { done(L.map(function (x) { return { k: 'cloud', name: x.name, id: x.id, mt: x.mt, size: x.size, lock: x.lockedBy || null, raw: x, open: !!(S.od && S.od.p === P && S.od.pv === k && S.od.id === x.id) }; })); }).catch(fail);
+    cloudList(pid).then(function (L) { done(L.map(function (x) { return { k: 'cloud', name: x.name, id: x.id, mt: x.mt, size: x.size, lock: x.lockedBy || null, raw: x, open: !!(S.od && S.od.p === P && odPlace() === pid && S.od.id === x.id) }; })); }).catch(fail);
   } else if (k === 'team') {
     teamList().then(function (L) {
       done(L.map(function (x) { return { k: 'team', name: x.name, id: x.fid, mt: x.saved || x.at || 0, pj: x.pjName || '', ed: x.editor && !(S.od && S.od.id === x.fid) ? (x.editorName || 'ほかのメンバー') : '', raw: x, open: !!(S.od && S.od.p === P && S.od.id === x.fid) }; }));
@@ -165,6 +171,7 @@ function crumb() {
     if (parts.length > 4) parts = [{ n: '…', d: parts[parts.length - 5].d }].concat(parts.slice(-4));
     return parts.map(function (x, i) { return i === parts.length - 1 ? '<span class="cur">' + h(x.n) + '</span>' : '<button type="button" data-a="fdDir" data-v="' + h(x.d) + '">' + h(x.n) + '</button><i>›</i>'; }).join('');
   }
+  if (k === 'tm') return '<span>チームの保存先</span><i>›</i><span class="cur">' + h(p.name || '') + '</span>';
   if (k === 'od' || k === 'gd') return '<span>' + h(p.name || '') + '</span><i>›</i><span class="cur">' + h(CLOUD_DIR) + '</span>';
   return '<span class="cur">' + h(p.name || '') + '</span>';
 }
@@ -185,6 +192,7 @@ function listHtml() {
   if (st === 'load') return '<div class="fd-empty"><span class="mu">読み込み中…</span></div>';
   if (st === 'expired' || st === 'login') {
     var p = placeOf(FD.id) || {};
+    if (k === 'tm') return '<div class="fd-empty"><div class="fd-login">' + (p.icon || '').replace(/width="16" height="16"/, 'width="44" height="44"') + '<b>チームの保存先がつながっていません</b>' + b('Google ドライブをつなぐ', 'fdLogin', null, 'pri') + '</div></div>';
     return '<div class="fd-empty"><div class="fd-login">' + (p.icon || '').replace(/width="16" height="16"/, 'width="44" height="44"') + '<b>' + (st === 'expired' ? '接続が解除されています' : h(p.name) + 'にログインしていません') + '</b>' + b(st === 'expired' ? '再ログイン' : 'ログイン', 'fdLogin', null, 'pri') + '</div></div>';
   }
   if (st === 'err') return '<div class="fd-empty"><span class="t-er">' + h(FD.err) + '</span></div>';
@@ -200,7 +208,7 @@ function listHtml() {
     return '<div class="fd-r' + (x.i === FD.sel ? ' sel' : '') + '" role="option" aria-selected="' + (x.i === FD.sel) + '"><button type="button" class="fd-rb" data-a="fdSel" data-v="' + x.i + '"><span class="fd-nm">' + icon(x) + '<span class="fd-n">' + h(x.name) + '</span></span><span class="mu">' + h(when(x.mt)) + '</span><span class="mu">' + (x.size != null ? bytes(x.size) : '') + '</span><span>' + status(x) + '</span></button>' + del(x) + '</div>';
   }).join('') + '</div>';
 }
-function canSaveHere() { var k = kindOf(FD.id); return FD.mode === 'save' && FD.st === 'ok' && (k === 'fs' || k === 'web' || k === 'od' || k === 'gd'); }
+function canSaveHere() { var k = kindOf(FD.id); return FD.mode === 'save' && FD.st === 'ok' && (k === 'fs' || k === 'web' || isCl(k)) && (k !== 'tm' || cloudBack(FD.id).canWrite()); }
 function canOpenSel() { var x = FD.items[FD.sel]; return FD.mode === 'open' && FD.st === 'ok' && !!x && x.k !== 'dir'; }
 function footHtml() {
   var k = kindOf(FD.id), p = placeOf(FD.id) || {};
@@ -208,7 +216,7 @@ function footHtml() {
     return '<div class="fd-ft"><div class="fd-btns"><span class="fd-sp">「' + h(FD.ow + EXT) + '」を上書きしますか</span>' + b('キャンセル', 'fdOwNo', null, 'sec') + b('上書きする', 'fdOk', '1', 'pri') + '</div></div>';
   }
   if (FD.mode === 'save') {
-    var to = k === 'fs' ? h(FD.dir || '') : k === 'od' || k === 'gd' ? h(p.name + ' › ' + CLOUD_DIR) : h(p.name || '');
+    var to = k === 'fs' ? h(FD.dir || '') : k === 'tm' ? h('チームの保存先 › ' + p.name) : k === 'od' || k === 'gd' ? h(p.name + ' › ' + CLOUD_DIR) : h(p.name || '');
     var left = (k === 'od' || k === 'gd') && shareOk() ? '<label class="fd-chk"><input type="checkbox" id="fdShare"' + (FD.share ? ' checked' : '') + '>チームに共有する</label>' : k === 'web' ? b('ファイルに書き出す（.matsuko）', 'fdExport', null, 'sec s') : '';
     return '<div class="fd-ft"><label class="fd-l" for="fdName">名前</label><input class="inp" id="fdName" value="' + h(FD.name) + '" autocomplete="off"><span class="mu">' + (k === 'web' ? '' : EXT) + '</span>' +
       '<span class="fd-l">保存先</span><span class="fd-to">' + (p.icon || '') + '<span>' + to + '</span></span><span></span>' +
@@ -300,7 +308,7 @@ function ok(confirmed) {
   if (k === 'fs') {
     cloudDetach();
     (exists ? Promise.resolve() : HOST.sys.fsMkdir(dir)).then(function () { return packProject(false, force && !hit.open, join(dir, name + EXT)); }).catch(function (e) { toast('保存できませんでした：' + (e && e.message || e)); });
-  } else if (k === 'od' || k === 'gd') {
+  } else if (isCl(k)) {
     cloudSaveAs(place, name + EXT, force).then(function () { if (share && S.od && S.od.p === P) teamShareStart(); });
   } else if (k === 'web') {
     cloudDetach();
@@ -335,7 +343,7 @@ export function init() {
     fdSel: function (v) { if (FD) select(+v); },
     fdOk: function (v) { ok(v === '1'); },
     fdOwNo: function () { if (FD) { FD.ow = null; draw(); } },
-    fdLogin: function () { if (!FD) return; var pv = FD.id; cloudLogin(pv).then(function () { if (FD && FD.id === pv) load(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); },
+    fdLogin: function () { if (!FD) return; var pv = FD.id; cloudLogin(pv).then(function () { if (FD && FD.id === pv) load(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast((/^tm:/.test(pv) ? 'つなげませんでした：' : 'ログインできませんでした：') + e.message); }); },
     fdDel: function (v) { webDelete(v); },
     fdExport: function () { close(); saveProjectFile(true); },
     fdFile: function () { close(); openProjectFile(); },

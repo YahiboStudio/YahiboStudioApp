@@ -23,6 +23,7 @@ import { bytes, progressHide, progressOn, progressSet, progressShow } from './pr
 import { CM, buildProjectFile, openProjectBlob, openRemote } from './projectFile';
 import { webCurId, webCurSrc, webDrop, webMark } from './webProjects';
 import { GD, gdInit, gdPick, gdPickId, gdText } from './gdrive';
+import { TM, tmList, tmOn as TM_ON } from './teamDrive';
 import { LIB } from './library';
 import { importFiles } from './importWeb';
 import { draw } from './render';
@@ -50,7 +51,13 @@ var RUN = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export var OD = { cfg: undefined, files: null, busy: false, link: null, glink: null, acct: '' };
 /** 今使うクラウド：od（OneDrive）・gd（Google ドライブ） */
 var PV = 'od';
-function B() { return PV === 'gd' ? GD : ODB; }
+function B() { return PV === 'gd' ? GD : PV === 'tm' ? TM : ODB; }
+/** 場所の名前（'od'・'gd'・'tm:<チームのプロジェクト>'）から、使うクラウドを決める */
+function setPv(pv) { if (/^tm:/.test(pv)) { TM.use(pv.slice(3)); PV = 'tm'; } else PV = pv === 'gd' ? 'gd' : 'od'; return PV; }
+/** 開いた場所の名前（S.od から） */
+function pvOf(c) { return c.pv === 'tm' ? 'tm:' + c.tm : c.pv; }
+/** ブラウザの一覧に付ける印（開き直したときに、つなぎ直すため） */
+function srcOf(b, id) { return b.id === 'tm' ? 'tm:' + TM.pj + '/' + id : b.id + ':' + id; }
 function NM() { return B().name; }
 /** 名前と助詞のあいだ：英字で終わる名前（OneDrive）だけ空ける */
 function J(n) { return /[A-Za-z]$/.test(n) ? n + ' ' : n; }
@@ -320,14 +327,14 @@ function odRemote(id, drive) {
 /** ブラウザ版：クラウドのファイルを開く。部分だけ読めないとき（NORANGE・通信の制限）は、今までどおり丸ごと受ける */
 function webOpen(pv, id, drive, name, onp, quiet, after) {
   var whole = function () {
-    var dl = pv === 'gd' ? GD.download(id, onp) : odDownload(id, onp, drive);
+    var dl = pv === 'gd' ? GD.download(id, onp) : pv === 'tm' ? TM.download(id, onp) : odDownload(id, onp, drive);
     return dl.then(function (blob) {
       progressHide();
       return new Promise(function (ok) { openProjectBlob(new File([blob], name, { type: 'application/zip' }), function () { after(); ok(true); }, quiet); });
     });
   };
-  return (pv === 'gd' ? GD.remote(id) : odRemote(id, drive)).then(function (o) {
-    o.name = name; o.src = pv + ':' + id;
+  return (pv === 'gd' ? GD.remote(id) : pv === 'tm' ? TM.remote(id) : odRemote(id, drive)).then(function (o) {
+    o.name = name; o.src = pv === 'tm' ? 'tm:' + TM.pj + '/' + id : pv + ':' + id;
     return openRemote(o, after);
   }).catch(function (e) {
     var m = String(e && e.message || e);
@@ -364,13 +371,13 @@ export function odSave(asNew, force, nameIn) {
   return needLogin(function () {
     if (cur() && cur().ro && !asNew && !force) { roDlg(); return; }
     if (asNew && !nameIn) { nameDlg(); return; }
-    var b = B(), c0 = cur(), c = c0 && c0.pv === b.id ? c0 : null, name = nameIn || fname(), eTag = !asNew && c && c.name === name ? c.eTag : null;
+    var b = B(), c0 = cur(), c = c0 && c0.pv === b.id && (b.id !== 'tm' || c0.tm === TM.pj) ? c0 : null, name = nameIn || fname(), eTag = !asNew && c && c.name === name ? c.eTag : null;
     progressShow(J(b.name) + 'に保存しています', name); progressSet(null);
     var onp = function (d, t) { progressSet(t ? d / t : null, 'アップロードしています…（' + bytes(d) + '／' + bytes(t) + '）'); };
     /* チームで共有されたほかの人のファイル：ID で保存する */
     var sh = !asNew && c && c.sh ? c.sh : null, byId = sh && !sh.mine;
     /* 自分のファイル（チームで共有していないもの）は、素材をクラウドに 1 つずつ置き、変わった素材だけを送る */
-    var diff = !sh && (b.id === 'od' ? odOn() : gdOn()), usedCm = false;
+    var diff = !sh && b.id !== 'tm' && (b.id === 'od' ? odOn() : gdOn()), usedCm = false;
     var job = shCheck(sh ? c : null, force).then(function () { return diff ? (GDP = onp, cmPrep(b.id, onp)) : null; }).then(function (cm) { usedCm = !!(cm && Object.keys(cm).length); return HOST && b.deskUpload ? deskPack(name, cm).then(function (path) {
       progressShow(J(b.name) + 'に保存しています', name); progressSet(0, 'アップロードしています…'); GDP = onp;
       return byId ? b.deskUploadById(c.id, path, eTag, force) : b.deskUpload(name, path, eTag, force);
@@ -382,12 +389,12 @@ export function odSave(asNew, force, nameIn) {
     return job.then(function (it) {
       GDP = null; progressHide();
       if (HOST) S.dirty = false;
-      S.od = { pv: b.id, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null, diff: usedCm }; if (!HOST) webMark(b.id + ':' + it.id); putThumbNow();
+      S.od = { pv: b.id, tm: b.id === 'tm' ? TM.pj : undefined, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null, diff: usedCm }; if (!HOST) webMark(srcOf(b, it.id)); putThumbNow();
       if (S.od.sh) shSaved(S.od); else { clearInterval(SHT); SHT = 0; }
       if (!byId) take(it.name);
       afterCfg();
-      if (!S.od.sh) attachShare();
-      toast(J(b.name) + 'の「' + DIR + '」に「' + it.name + '」を保存しました');
+      if (!S.od.sh && b.id !== 'tm') attachShare();
+      toast(b.id === 'tm' ? '「' + TM.title() + '」のチームの保存先に「' + it.name + '」を保存しました' : J(b.name) + 'の「' + DIR + '」に「' + it.name + '」を保存しました');
     }).catch(function (e) {
       GDP = null; progressHide(); var m = String(e && e.message || e);
       if (m === 'RO') roDlg();
@@ -399,8 +406,8 @@ export function odSave(asNew, force, nameIn) {
   });
 }
 function roDlg() {
-  var c = cur(); if (c && c.pv) PV = c.pv;
-  if (c.sh && c.ro && (c.ro.viewer || c.ro.free)) {
+  var c = cur(); if (c && c.pv) setPv(pvOf(c));
+  if ((c.sh || c.pv === 'tm') && c.ro && (c.ro.viewer || c.ro.free)) {
     dlg('読み取り専用で開いています', '<p>「' + h(c.name) + '」は' + (c.ro.viewer ? '閲覧者のため、上書き保存できません。' : '読み取り専用で開いています。') + '</p>', btn('キャンセル', 'dlgNo', '', 'sec') + (c.ro.viewer ? '' : btn('編集を始める', 'shTake', '', 'sec')) + btn('別の名前で保存', 'odSaveAs', 'dlg', 'pri'));
     return;
   }
@@ -471,7 +478,7 @@ function openItem(i, ok) {
   var x = (OD.files || [])[+i]; if (!x) return;
   close();
   var b = B();
-  if (!ok) { alive(b.id, function () { openItem(i, true); }); return; }
+  if (!ok) { if (b.id === 'tm') { openItem(i, true); return; } alive(b.id, function () { openItem(i, true); }); return; }
   if (HOST && b.deskDownload) {
     progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
     GDP = function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); };
@@ -486,10 +493,11 @@ function openItem(i, ok) {
   }
   progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
   webOpen(b.id, x.id, '', x.name, function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); }, false, function () {
-    S.od = { pv: b.id, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || null, p: P }; webMark(b.id + ':' + x.id); thumbSoon();
-    if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
+    S.od = { pv: b.id, tm: b.id === 'tm' ? TM.pj : undefined, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || (b.id === 'tm' && !TM.canWrite() ? { user: '', host: '', viewer: true } : null), p: P }; webMark(srcOf(b, x.id)); thumbSoon();
+    if (S.od.ro && S.od.ro.viewer) toast('閲覧者のため、読み取り専用で開きました');
+    else if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
     else take(x.name);
-    attachShare(); afterCfg();
+    if (b.id !== 'tm') attachShare(); afterCfg();
   }).catch(function (e) { progressHide(); if (isLoginErr(e)) relogin(b.id, function () { openItem(i); }); else toast('開けませんでした：' + (e && e.message || e)); });
 }
 
@@ -677,12 +685,12 @@ function shareStopOk(i) {
 /** 上の帯：開いているクラウドのプロジェクトの状態（render.ts）。押すと、読み取り専用の窓か「チームに共有」 */
 export function cloudBadge() {
   var c = S.od; if (!c || c.p !== P) return '';
-  var NMS = { od: 'OneDrive', gd: 'Google ドライブ' };
-  var t = c.sh ? (c.sh.pjName ? c.sh.pjName : 'チーム') : NMS[c.pv] || '';
+  var NMS = { od: 'OneDrive', gd: 'Google ドライブ', tm: 'チームの保存先' };
+  var t = c.pv === 'tm' ? TM.titleOf(c.tm) : c.sh ? (c.sh.pjName ? c.sh.pjName : 'チーム') : NMS[c.pv] || '';
   var ro = c.ro ? (c.ro.viewer ? '閲覧のみ' : c.ro.free ? '読み取り専用' : (c.ro.user || 'ほかの人') + ' が編集中') : c.sh ? '編集中' : '';
   var tip = (c.sh ? 'チームで共有：' + (c.sh.pjName || '') + '（' + (NMS[c.pv] || '') + '）' : NMS[c.pv] + '：' + c.name) + (ro ? '・' + ro : '');
-  return '<button class="odst' + (c.ro ? ' ro' : '') + '"' + ' data-a="' + (c.ro ? 'cloudRo' : 'teamShare') + '" title="' + h(tip) + '" aria-label="' + h(tip) + '">' +
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' + (c.sh ? '<circle cx="7" cy="8" r="2.5"/><circle cx="13.5" cy="8" r="2.5"/><path d="M2.5 16c.6-2.4 2.3-3.6 4.5-3.6s3.9 1.2 4.5 3.6M11 12.6c.8-.2 1.6-.2 2.5-.2 2.2 0 3.9 1.2 4.5 3.6"/>' : '<path d="M6 15.5h8.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 5.3 7.7 4 4 0 0 0 6 15.5z"/>') + '</svg>' +
+  return '<button class="odst' + (c.ro ? ' ro' : '') + '"' + (c.ro ? ' data-a="cloudRo"' : c.pv === 'tm' ? '' : ' data-a="teamShare"') + ' title="' + h(tip) + '" aria-label="' + h(tip) + '">' +
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' + (c.sh || c.pv === 'tm' ? '<circle cx="7" cy="8" r="2.5"/><circle cx="13.5" cy="8" r="2.5"/><path d="M2.5 16c.6-2.4 2.3-3.6 4.5-3.6s3.9 1.2 4.5 3.6M11 12.6c.8-.2 1.6-.2 2.5-.2 2.2 0 3.9 1.2 4.5 3.6"/>' : '<path d="M6 15.5h8.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 5.3 7.7 4 4 0 0 0 6 15.5z"/>') + '</svg>' +
     '<span>' + h(t) + '</span>' + (ro ? '<span class="odst-s">' + h(ro) + '</span>' : '') + '</button>';
 }
 function shOpAdd(pj, pv, c, drive) { return tapi('p/' + encodeURIComponent(pj) + '/edshare', { op: 'add', prov: pv, fid: c.id, name: c.name, drive: drive || undefined }); }
@@ -802,24 +810,32 @@ function shSaved(c) {
 /* 読み込んだときの準備（main.ts が、ACT ができた後に呼ぶ） *//* 読み込んだときの準備（main.ts が、ACT ができた後に呼ぶ） */
 /* ---------- 保存・開くの画面（fileDialog.ts）から使う ---------- */
 export var CLOUD_DIR = DIR;
-export function cloudBack(pv) { return pv === 'gd' ? GD : ODB; }
+export function cloudBack(pv) { return /^tm:/.test(pv) ? TM.use(pv.slice(3)) : pv === 'gd' ? GD : ODB; }
 /** 一覧（新しい順。lockedBy：ほかの人が使っていれば、その人） */
 export function cloudList(pv) {
   var b = cloudBack(pv);
   return b.list().then(function (L) { L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); }); L.sort(function (x, y) { return y.mt - x.mt; }); return L; });
 }
-export function cloudLogin(pv) { PV = pv === 'gd' ? 'gd' : 'od'; return odLogin().then(function (u) { afterCfg(); return u; }); }
+export function cloudLogin(pv) {
+  if (setPv(pv) === 'tm') return TM.login().then(function (u) { toast('「' + TM.title() + '」のチームの保存先に Google ドライブをつなぎました'); afterCfg(); return u; });
+  return odLogin().then(function (u) { afterCfg(); return u; }); }
 /** ブラウザ版：開き直したプロジェクトを、開いたクラウドのファイルにつなぎ直す（つなげたら true で then） */
 export function cloudReattach() {
   if (HOST || cur()) return Promise.resolve(!!cur());
-  var m = /^(od|gd):(.+)$/.exec(webCurSrc()); if (!m || (m[1] === 'od' ? !odOn() : !gdOn())) return Promise.resolve(false);
-  var pv = m[1], id = m[2], p = P; PV = pv;
+  var m = /^(od|gd|tm):(.+)$/.exec(webCurSrc()); if (!m || (m[1] === 'od' ? !odOn() : m[1] === 'gd' ? !gdOn() : !TM_ON())) return Promise.resolve(false);
+  var pv = m[1], id = m[2], p = P, tpj = '';
+  if (pv === 'tm') { var k = id.indexOf('/'); if (k < 0) return Promise.resolve(false); tpj = id.slice(0, k); id = id.slice(k + 1); return tmList().then(function () { setPv('tm:' + tpj); return reattach(pv, id, p, tpj); }); }
+  PV = pv;
+  return reattach(pv, id, p, '');
+}
+function reattach(pv, id, p, tpj) {
   var b = B(); if (!b.ready()) return Promise.resolve(false);
-  var meta = pv === 'gd' ? b.meta(id).then(function (x) { return { eTag: x.version, name: x.name }; })
+  var meta = pv === 'gd' || pv === 'tm' ? b.meta(id).then(function (x) { return { eTag: x.version, name: x.name }; })
     : g('/me/drive/items/' + encodeURIComponent(id) + '?$select=id,name,eTag').then(jsonOrThrow).then(function (x) { return { eTag: x.eTag, name: x.name }; });
   return meta.then(function (x) {
     if (P !== p) return false;
-    S.od = { pv: pv, id: id, eTag: x.eTag, name: x.name, ro: null, p: P }; take(x.name); afterCfg(); return true;
+    var ro = pv === 'tm' && !TM.canWrite() ? { user: '', host: '', viewer: true } : null;
+    S.od = { pv: pv, tm: tpj || undefined, id: id, eTag: x.eTag, name: x.name, ro: ro, p: P }; if (!ro) take(x.name); afterCfg(); return true;
   }, function () { return false; });
 }
 /* ---------- 差分の保存：素材を「Yahibo Media/.projects」に 1 つずつ置く（media/cloud.ts） ----------
@@ -867,9 +883,9 @@ export function cmDesk() {
   var seq = Promise.all(W);
   return seq.then(function () { GDP = null; progressHide(); saveNow(); draw(); if (bad) toast(bad + ' 件の素材を受け取れませんでした'); });
 }
-export function cloudOpen(pv, x) { PV = pv === 'gd' ? 'gd' : 'od'; OD.files = [x]; openItem(0); }
+export function cloudOpen(pv, x) { setPv(pv); OD.files = [x]; openItem(0); }
 /** 名前を決めて保存する（force：同じ名前のファイルに上書きする） */
-export function cloudSaveAs(pv, name, force) { PV = pv === 'gd' ? 'gd' : 'od'; return odSave(true, !!force, name); }
+export function cloudSaveAs(pv, name, force) { setPv(pv); return odSave(true, !!force, name); }
 /** 今のプロジェクトを、クラウドのファイルから切り離す（ほかの場所に保存したとき） */
 export function cloudDetach() { if (!S.od) return; shRelease(); release(); clearInterval(SHT); SHT = 0; S.od = null; afterCfg(); }
 export function lockWho(o) { return who(o); }
@@ -890,7 +906,7 @@ export function init(rerender) {
   Object.assign(ACT, {
     odSave: function () { PV = 'od'; odSave(false); },
     gdSave: function () { PV = 'gd'; odSave(false); },
-    cloudSave: function () { var c = cur(); if (c) PV = c.pv || 'od'; odSave(false); },
+    cloudSave: function () { var c = cur(); if (c) setPv(pvOf(c) || 'od'); odSave(false); },
     gdSaveAs: function () { PV = 'gd'; close(); odSave(true); },
     odSaveAs: function (v) { if (v !== 'dlg') PV = 'od'; close(); odSave(true); },
     odSaveName: function () { var i = document.getElementById('odName'), v = (i && i.value || '').trim().replace(/[\\/:*?"<>|]/g, '_'); if (!v) return; close(); odSave(true, false, /\.matsuko$/i.test(v) ? v : v + EXT); },
