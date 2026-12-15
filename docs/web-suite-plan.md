@@ -24,7 +24,7 @@
 
 ドメインは `yahibo.〇〇`（〇〇は取るときに決める）。それまでは仮に `yahibostudio.pages.dev`（Pages のプロジェクト名 `yahibostudio`）を使う。
 
-サイトのリポジトリ：**marimonokeshin/Yahibostudio**（2026-12-08 に作成）。公開するものは `public/`。
+サイトのリポジトリ：**YahiboStudio/YahiboStudio**（2026-12-08 に作成）。公開するものは `public/`。
 
 | パス | 中身 | 作り |
 |---|---|---|
@@ -45,7 +45,7 @@
 
 ## 作り方
 
-- **サイトのリポジトリ**：marimonokeshin/Yahibostudio。Yahibo-Scenario-Writer のサーバー（`functions/`）・同時編集（`collab/`）・`team.js` を移した。D1 は今のデータベースを同じ名前 `DB` でつなげば、プロジェクト・メンバーをそのまま使える。
+- **サイトのリポジトリ**：YahiboStudio/YahiboStudio。Yahibo-Scenario-Writer のサーバー（`functions/`）・同時編集（`collab/`）・`team.js` を移した。D1 は今のデータベースを同じ名前 `DB` でつなげば、プロジェクト・メンバーをそのまま使える。
 - **アプリ**：MatsukoEditor の main から、同期のワークフローで 3 つを取ってくる（今の `sync.yml` を広げる）。
   - Portal：`src/yahibo-portal.html` → `app/index.html`
   - Scenario Writer：`src/yahibo-scenario-writer.html` → `scenario/index.html`

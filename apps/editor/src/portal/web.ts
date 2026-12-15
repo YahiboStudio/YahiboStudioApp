@@ -1,5 +1,5 @@
 // Yahibo Studio Portal の Web 版
-// - Yahibo Studio のサイト（marimonokeshin/Yahibostudio）の /app/ に置く。docs/web-suite-plan.md
+// - Yahibo Studio のサイト（YahiboStudio/YahiboStudio）の /app/ に置く。docs/web-suite-plan.md
 //   同じサイトの /scenario/・/editor/・/downloads/ と、ログイン（localStorage の ysw.team）・API（/api/）を共有する
 // - アプリ：Web 版を開く。デスクトップ版はダウンロード
 // - プロジェクト：サーバーの Scenario Writer のプロジェクト。作る・招待コードで参加・開く

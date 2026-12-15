@@ -141,8 +141,8 @@
     "updater": {
       "pubkey": "",
       "endpoints": [
-        "https://github.com/marimonokeshin/MatsukoEditor/releases/latest/download/latest.json",
-        "https://github.com/marimonokeshin/Yahibo-Matsuko/releases/latest/download/latest.json"
+        "https://github.com/YahiboStudio/MatsukoEditor/releases/latest/download/latest.json",
+        "https://github.com/marimonokeshin/MatsukoEditor/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

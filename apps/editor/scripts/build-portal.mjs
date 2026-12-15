@@ -1,6 +1,6 @@
 // dist-portal/portal-web.html の JavaScript と CSS を中に入れて、1 枚の HTML（リポジトリ直下の src/yahibo-portal.html）にする。
 // このファイルは生成物。画面を変えるときは apps/editor/src/portal/（web.ts・web.css・view.ts・portal.css）を直す
-// 置き場所：Yahibo Studio のサイト（marimonokeshin/Yahibostudio）の /app/（同じサイトの /api/ と、ログインを使う）。
+// 置き場所：Yahibo Studio のサイト（YahiboStudio/YahiboStudio）の /app/（同じサイトの /api/ と、ログインを使う）。
 // PWA の manifest とアイコン（apps/editor/public-portal/）も、同じ /app/ に置く
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

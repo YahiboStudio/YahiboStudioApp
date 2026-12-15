@@ -1,6 +1,6 @@
 // dist-media/media-web.html の JavaScript と CSS を中に入れて、1 枚の HTML（リポジトリ直下の src/yahibo-media.html）にする。
 // このファイルは生成物。画面を変えるときは apps/editor/src/media/（web.ts・media.css）を直す
-// 置き場所：Yahibo Studio のサイト（marimonokeshin/YahiboStudio）の /media/（同じサイトの /api/ と、ログインを使う）
+// 置き場所：Yahibo Studio のサイト（YahiboStudio/YahiboStudio）の /media/（同じサイトの /api/ と、ログインを使う）
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

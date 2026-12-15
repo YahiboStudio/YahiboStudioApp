@@ -20,8 +20,8 @@
 
 ## リポジトリ
 
-- 正本は **marimonokeshin/MatsukoEditor の main**。セッションのリポジトリ（482q7g2rx9-cloud/Yahibo-Matsuko）は前の場所で、セッションのブランチの置き場として使う。
-- 手元に正本の remote がなければ足す：`git remote add new https://github.com/marimonokeshin/MatsukoEditor.git`（取れなければ add_repo で marimonokeshin/MatsukoEditor を足す）。
+- 正本は **YahiboStudio/MatsukoEditor の main**。セッションのリポジトリ（482q7g2rx9-cloud/Yahibo-Matsuko）は前の場所で、セッションのブランチの置き場として使う。
+- 手元に正本の remote がなければ足す：`git remote add new https://github.com/YahiboStudio/MatsukoEditor.git`（取れなければ add_repo で YahiboStudio/MatsukoEditor を足す。2026-12-15 に marimonokeshin から組織 YahiboStudio へ移した）。
 - 置き場所：
   - `apps/editor/src/core/`：計算（型つきの TypeScript、テストつき）
   - `apps/editor/src/ui/`：画面（`// @ts-nocheck`、`var` と文字列の HTML で書く ES5 風）
@@ -72,7 +72,7 @@
    - セッションのブランチ：`git push origin HEAD:<セッションのブランチ>`
 6. Yahibo Studio のサイトを同期する（MatsukoEditorLite のサイトはもう使わないので、同期しない）：
    ```
-   gh api -X POST repos/marimonokeshin/YahiboStudio/actions/workflows/sync.yml/dispatches -f ref=main
+   gh api -X POST repos/YahiboStudio/YahiboStudio/actions/workflows/sync.yml/dispatches -f ref=main
    ```
    - サイトの同期は、アプリが変わっていれば「使い方」（/guide/）の画像も自動で撮り直す。終わったら、実行に警告（撮れなかった画像）がないかを見る。警告があれば、YahiboStudio の `scripts/guide-shots.mjs` を今の画面に合わせて直す。
    - 機能を足した・名前を変えたときは、YahiboStudio の `scripts/guide-content.mjs`（使い方の文）も直す。
@@ -89,7 +89,7 @@
 - プロジェクトの中身が入っている場所（どれも、前の版で保存したものを新しい版で読む）：
   - このブラウザの保存：localStorage の `ysw-project-1`（`snap()` で作り、`apply()` で読む。`v:1`）
   - プロジェクトのファイル（`snap()` の JSON）
-  - 共同作業：サイト（marimonokeshin/YahiboStudio）の D1 の `docs` の表（`sections/<項目>` に JSON）と、Yjs（collab/）
+  - 共同作業：サイト（YahiboStudio/YahiboStudio）の D1 の `docs` の表（`sections/<項目>` に JSON）と、Yjs（collab/）
   - ほか：テンプレート `mtpl`、テーマ `mtheme`・`maccent`
 - 守ること：
   - 項目の名前（`plan`・`scenes`・`rows`・`memos`・`cards`・`link`、行の `id` など）や、保存の鍵の名前は**変えない・削除しない**。
@@ -114,7 +114,7 @@
 3. コミット「Release Alpha X.Y.Z: version and release notes」→ main とセッションのブランチに push する。
 4. ビルドを始める：
    ```
-   gh api -X POST repos/marimonokeshin/MatsukoEditor/actions/workflows/editor.yml/dispatches -f ref=main -f 'inputs[release]=vX.Y.Z'
+   gh api -X POST repos/YahiboStudio/MatsukoEditor/actions/workflows/editor.yml/dispatches -f ref=main -f 'inputs[release]=vX.Y.Z'
    ```
 5. 終わるまでバックグラウンドで見守る。**ビルド中は main に push しない**。
 6. 確かめる：
