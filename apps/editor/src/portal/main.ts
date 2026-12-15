@@ -13,7 +13,7 @@ import { scenarioProjects, type Recent } from './recent';
 import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { provBtns, provName, welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, type Prov, type WStep } from './welcome';
 import { sortProjects, filterProjects, thumbBg, type WebProject } from './webdata';
-import { shareMeta, type EdShare } from './share';
+import { mergeShares, shareKey, shareMeta, type EdShare, type TeamFile } from './share';
 import { odGet, odSet, cloudUser, cloudCfg, cloudOn, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
 import { withMore, moreMenu, confirmBox, note } from './more';
 import { gaState, gaUser, gaSet, handCode, handKey, unseal } from '../core/gauth';
@@ -167,7 +167,7 @@ async function loadTeam(): Promise<void> {
   if (!me() || st.srv !== 'ok') { st.team = []; return; }
   st.teamLoading = true;
   try { st.team = sortProjects((await api<{ projects: WebProject[] }>('projects')).projects || []); } catch { /* そのまま */ }
-  try { st.esh = (await api<{ shares: EdShare[] }>('edshares')).shares || []; } catch { /* 古いサーバー：出さない */ }
+  try { { const j = await api<{ shares: EdShare[]; tfiles?: TeamFile[] }>('edshares'); st.esh = mergeShares(j.shares || [], j.tfiles); } } catch { /* 古いサーバー：出さない */ }
   st.teamLoading = false;
   render(); loadThumbs();
 }
@@ -410,8 +410,9 @@ function shareSec(max: number): string {
   if (!xs.length || !me()) return '';
   return '<div class="sec"><h2>チームで共有</h2><span class="cat">Matsuko Editor</span></div><div class="files">' + xs.slice(0, max).map((p) => {
     const nm = p.name.replace(/\.matsuko$/i, '');
-    return withMore('<button class="file" data-esh="' + st.esh.indexOf(p) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th[p.prov + ':' + p.fid], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
-      '<div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(p)) + '・' + when(p.saved || p.at) + '</div></button>', 'esh:' + st.esh.indexOf(p), nm);
+    const card = ('<button class="file" data-esh="' + st.esh.indexOf(p) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(imgBg(st.th[shareKey(p)], thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div>' +
+      '<div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(p)) + '・' + when(p.saved || p.at) + '</div></button>');
+    return p.prov === 'tm' ? card : withMore(card, 'esh:' + st.esh.indexOf(p), nm);
   }).join('') + '</div>';
 }
 function pvSec(max: number): string { return odSec(max) + gdSec(max); }
@@ -563,7 +564,7 @@ function loadThumbs(): void {
   const keys = st.recent.filter((r) => r.app === 'editor' && r.dir).map((r) => 'dir:' + r.dir)
     .concat((st.cloud?.projects || []).map((p) => 'pkg:' + p.path))
     .concat(st.gdp.map((p) => 'gd:' + p.id), st.odp.map((p) => 'od:' + p.id))
-    .concat(st.esh.map((p) => p.prov + ':' + p.fid));
+    .concat(st.esh.map(shareKey));
   if (!keys.length) return;
   const cloudKeys = keys.filter((k) => /^(gd|od):/.test(k));
   const srv = me() && cloudKeys.length ? api<{ thumbs: Record<string, string> }>('edthumbs', { keys: Array.from(new Set(cloudKeys)).slice(0, 100) }).then((j) => j.thumbs || {}, () => ({})) : Promise.resolve({} as Record<string, string>);
@@ -606,7 +607,8 @@ document.addEventListener('click', (e) => {
   const es = t.closest('[data-esh]') as HTMLElement | null;
   if (es) {
     const x = st.esh[+(es.dataset.esh || 0)];
-    if (x && x.prov === 'gd') invoke('app_open_gd', { id: x.fid, name: 'share:' + x.pj }).catch((y) => alert(String(y)));
+    if (x && x.prov === 'tm') openSite('editor/?share=' + encodeURIComponent(x.pj) + '&cloud=tm&id=' + encodeURIComponent(x.fid));
+    else if (x && x.prov === 'gd') invoke('app_open_gd', { id: x.fid, name: 'share:' + x.pj }).catch((y) => alert(String(y)));
     else if (x) openSite('editor/?share=' + encodeURIComponent(x.pj) + '&cloud=od&id=' + encodeURIComponent(x.fid));
     return;
   }

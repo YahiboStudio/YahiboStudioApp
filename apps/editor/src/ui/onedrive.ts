@@ -444,7 +444,23 @@ function fromPortal() {
   var pj = u.searchParams.get('share') || '';
   ['cloud', 'id', 'name', 'share'].forEach(function (k) { u.searchParams.delete(k); });
   history.replaceState(null, '', u.pathname + u.search + u.hash);
-  if (pj) openShare(pj, pv, id); else openById(pv, id);
+  if (pv === 'tm') openTeamFile(pj, id); else if (pj) openShare(pj, pv, id); else openById(pv, id);
+}
+/** チームの保存先のファイルを開く（Portal の「チームで共有」から。ブラウザ版） */
+function openTeamFile(pj, id) {
+  if (HOST || !/^[a-z0-9]{1,40}$/.test(pj) || !/^[A-Za-z0-9_-]{1,200}$/.test(id)) return;
+  if (!TM_ON()) { toast('Yahibo Studio にログインしてください'); return; }
+  progressShow('チームの保存先から読み込んでいます'); progressSet(null);
+  tmList(true).then(function () {
+    setPv('tm:' + pj);
+    if (!TM.ready()) { stop('チームの保存先がつながっていません'); return; }
+    return TM.list().then(function (L) {
+      L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, TM); });
+      OD.files = L;
+      var i = L.findIndex(function (x) { return x.id === id; });
+      if (i < 0) stop('ファイルが見つかりませんでした'); else openItem(i);
+    });
+  }).catch(function (e) { stop('開けませんでした：' + (e && e.message || e)); });
 }
 /** クラウドのファイルを ID で開く（Portal から。デスクトップ版は Google ドライブだけ） */
 /** 開き始めたらすぐ「読み込んでいます」を出して、前のプロジェクトを触れないようにする */
@@ -896,7 +912,7 @@ export function init(rerender) {
   afterCfg = rerender || function () { };
   CM.get = function (pv, id) { clOk(pv); return cloudBlob(pv, id); };
   AFTER_UNPACK.push(cmDesk);
-  try { var q0 = new URL(location.href).searchParams.get('cloud'); if (!HOST && (q0 === 'od' || q0 === 'gd')) early(q0); } catch (e) { }
+  try { var q0 = new URL(location.href).searchParams.get('cloud'); if (!HOST && (q0 === 'od' || q0 === 'gd')) early(q0); else if (!HOST && q0 === 'tm') { progressShow('チームの保存先から読み込んでいます'); progressSet(null); } } catch (e) { }
   check();
   addEventListener('pagehide', function () { shRelease(true); releaseNow(); });
   if (HOST) {

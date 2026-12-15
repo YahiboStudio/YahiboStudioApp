@@ -13,7 +13,7 @@ import { copyDb } from './idbCopy';
 import { odGet, cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
 import { gaLoad, seal } from '../core/gauth';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
-import { shareMeta, type EdShare } from './share';
+import { mergeShares, shareKey, shareMeta, type EdShare, type TeamFile } from './share';
 
 type Page = 'home' | 'apps' | 'projects' | 'account';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean; prov?: string }
@@ -149,7 +149,7 @@ function edFiles(max: number): string {
   return '<div class="sec"><span class="cat">Matsuko Editor（このブラウザ）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
     const nm = e.name || '無題のプロジェクト';
     const bg = e.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(e.thumb) ? 'url(' + e.thumb + ') center/cover no-repeat' : thumb(nm, 'editor');
-    return withMore('<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + (e.src ? (e.src.slice(0, 3) === 'gd:' ? 'Google ドライブ' : 'OneDrive') + '・' : '') + when(e.at) + '</div></a>', 'web:' + e.id, nm);
+    return withMore('<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + (e.src ? (e.src.slice(0, 3) === 'gd:' ? 'Google ドライブ' : e.src.slice(0, 3) === 'tm:' ? 'チームの保存先' : 'OneDrive') + '・' : '') + when(e.at) + '</div></a>', 'web:' + e.id, nm);
   }).join('') + '</div>';
 }
 
@@ -161,7 +161,7 @@ function thOf(k: string): string | undefined {
 /* ほかの PC・メンバーが保存したサムネイル（ログインしているときだけ。変わったときだけ描き直す） */
 async function loadSrvThumbs(): Promise<void> {
   if (!/^(ms|ya)_/.test(me().pid)) return;
-  const keys = st.cprj.map((e) => e.pv + ':' + e.id).concat(st.esh.map((e) => e.prov + ':' + e.fid));
+  const keys = st.cprj.map((e) => e.pv + ':' + e.id).concat(st.esh.map(shareKey));
   if (!keys.length) return;
   try {
     const o = (await api<{ thumbs: Record<string, string> }>('edthumbs', { keys: Array.from(new Set(keys)).slice(0, 100) })).thumbs || {};
@@ -183,10 +183,11 @@ function cloudFiles(max: number): string {
 function shareFiles(max: number): string {
   const xs = st.esh;
   if (!xs.length) return '';
-  const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
+  const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ', tm: 'チームの保存先' };
   return '<div class="sec"><span class="cat">Matsuko Editor（チームで共有）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
     const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
-    return withMore('<a class="file" href="' + h(EDITOR + '?share=' + encodeURIComponent(e.pj) + '&cloud=' + e.prov + '&id=' + encodeURIComponent(e.fid)) + '" title="' + h(nm + '（' + NM[e.prov] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(e.prov + ':' + e.fid), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(e)) + '・' + when(e.saved || e.at) + '</div></a>', 'esh:' + st.esh.indexOf(e), nm);
+    const card = ('<a class="file" href="' + h(EDITOR + '?share=' + encodeURIComponent(e.pj) + '&cloud=' + e.prov + '&id=' + encodeURIComponent(e.fid)) + '" title="' + h(nm + '（' + NM[e.prov] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(shareKey(e)), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(e)) + '・' + when(e.saved || e.at) + '</div></a>');
+    return e.prov === 'tm' ? card : withMore(card, 'esh:' + st.esh.indexOf(e), nm);
   }).join('') + '</div>';
 }
 /* カードの「…」：複製・削除（ごみ箱へ） */
@@ -447,7 +448,7 @@ async function load(): Promise<void> {
     const j = await api<{ projects: WebProject[] }>('projects');
     st.list = sortProjects(j.projects || []);
   } catch { /* そのまま */ }
-  try { st.esh = (await api<{ shares: EdShare[] }>('edshares')).shares || []; } catch { /* 古いサーバー：出さない */ }
+  try { { const j = await api<{ shares: EdShare[]; tfiles?: TeamFile[] }>('edshares'); st.esh = mergeShares(j.shares || [], j.tfiles); } } catch { /* 古いサーバー：出さない */ }
   st.loading = false;
   render(); loadSrvThumbs();
 }

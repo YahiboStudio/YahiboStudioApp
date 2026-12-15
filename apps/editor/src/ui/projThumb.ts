@@ -24,7 +24,7 @@ export function grabThumb() {
   } catch (e) { return null; }
 }
 
-function cloudKeys() { return S.od && S.od.id ? [S.od.pv + ':' + S.od.id] : []; }
+function cloudKeys() { return S.od && S.od.id ? [S.od.pv === 'tm' ? 'tm:' + S.od.tm + '.' + S.od.id : S.od.pv + ':' + S.od.id] : []; }
 
 /* 保存したとき：作って置く（15 秒に 1 回まで。再生中は作らない）。th があればそれを使う */
 export function putThumb(th, force) {
