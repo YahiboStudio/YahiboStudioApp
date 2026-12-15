@@ -70,10 +70,7 @@
 5. push する：
    - 正本：`git push new HEAD:main`
    - セッションのブランチ：`git push origin HEAD:<セッションのブランチ>`
-6. Lite と Yahibo Studio のサイトを同期する：
-   ```
-   gh api -X POST repos/marimonokeshin/MatsukoEditorLite/actions/workflows/sync.yml/dispatches -f ref=main
-   ```
+6. Yahibo Studio のサイトを同期する（MatsukoEditorLite のサイトはもう使わないので、同期しない）：
    ```
    gh api -X POST repos/marimonokeshin/YahiboStudio/actions/workflows/sync.yml/dispatches -f ref=main
    ```

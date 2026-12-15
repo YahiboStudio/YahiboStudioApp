@@ -16,9 +16,9 @@ GitHub の組織「Yahibo Studio」（名前は作ったものに合わせる）
 | Portal | Yahibo Studio Portal（ブラウザ版・デスクトップ版） | インストーラー |
 | MatsukoEditor | Matsuko Editor と、付属の Media Browser。音声エンジン（crates） | インストーラー |
 | ScenarioWriter | Scenario Writer（ブラウザ版・デスクトップ版） | インストーラー |
-| MatsukoEditorLite | Lite | 今のまま |
 | 共通の部品（shared） | 各アプリで共通に使うもの（下） | 各アプリから読み込む |
 
+- Lite（台本も書ける個人向けの Matsuko Editor。docs/media-browser-plan.md）は、MatsukoEditor のリポジトリの中で作る。
 - Media Browser は Matsuko Editor の付属ソフトウエア。同じリポジトリ・同じインストーラーに入れる。
 - 今のリポジトリは、組織へ**移す**（transfer）。GitHub が古い URL から転送するので、入っている古い版の自動更新も届く。念のため、古い場所の Release にも、しばらく `latest.json` を置く。
 
@@ -61,7 +61,7 @@ GitHub の組織「Yahibo Studio」（名前は作ったものに合わせる）
 
 ## 段階
 
-1. 組織を作る（ユーザー）。今のリポジトリ（MatsukoEditor・MatsukoEditorLite・サイト）を組織へ移す。
+1. 組織を作る（ユーザー）。今のリポジトリ（MatsukoEditor・サイト）を組織へ移す。MatsukoEditorLite（ブラウザ版に仮で付けた名前のサイト）はもう使わないので、移さない。
 2. 共通の部品を、今のリポジトリの中でフォルダーに分ける（まだ 1 つのリポジトリのまま。動きは変えない）。
 3. 共通の部品のリポジトリを作り、MatsukoEditor から読み込む形にする。
 4. Portal・Scenario Writer のリポジトリを作り、ビルドと配布を分ける。Portal からの起動を、別のプログラムを探す形にする。
