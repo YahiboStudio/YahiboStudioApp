@@ -185,44 +185,41 @@ jobs:
         id: vk-cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.os == 'Windows' && 'C:\VulkanSDK\latest' || format('{0}/vksdk', runner.temp) }}
-          key: vulkan-sdk-${{ runner.os }}-latest-2026-12
+          path: ${{ runner.os == 'Windows' && 'C:\VulkanSDK\sdk' || format('{0}/vksdk', runner.temp) }}
+          key: vulkan-sdk-${{ runner.os }}-pinned-1
       - name: Vulkan SDK（Windows）
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          # 配布元が古い版（1.3.296.0）を削除したので、最新の版を取る
-          $v = "latest"
+          # 配布元が 1.3.296.0 を削除した。最新の版（1.4.370）では whisper.cpp がリンクできないので、残っている近い版を順に試す
+          $vs = @("1.3.296.0","1.4.304.1","1.4.304.0","1.4.309.0","1.3.290.0","1.3.283.0")
           if ("${{ steps.vk-cache.outputs.cache-hit }}" -ne "true") {
             $f = "$env:RUNNER_TEMP\vksdk.exe"; $ok = $false
-            # 取ったものが本当にプログラム（先頭が MZ）かを確かめる。違えば、自動のダウンロード用の形でもう一度取る
-            foreach ($u in @("https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe", "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe?Human=true")) {
+            # 取ったものが本当にプログラム（先頭が MZ）かを確かめる。違えば次の版を試す
+            foreach ($u in ($vs | ForEach-Object { "https://sdk.lunarg.com/sdk/download/$_/windows/VulkanSDK-$_-Installer.exe" })) {
               curl.exe -sSL --retry 5 -D "$env:RUNNER_TEMP\vkhead.txt" -o $f $u
               $b = [IO.File]::ReadAllBytes($f)
-              if ($b.Length -gt 1000000 -and $b[0] -eq 0x4D -and $b[1] -eq 0x5A) { $ok = $true; break }
+              if ($b.Length -gt 1000000 -and $b[0] -eq 0x4D -and $b[1] -eq 0x5A) { $ok = $true; Write-Host "Vulkan SDK：$u"; break }
               Write-Host "::warning::Vulkan SDK を取れませんでした：$u（$($b.Length) バイト）"
-              Get-Content "$env:RUNNER_TEMP\vkhead.txt" | Select-Object -First 20 | Write-Host
-              Write-Host ([Text.Encoding]::UTF8.GetString($b, 0, [Math]::Min(400, $b.Length)))
             }
             if (!$ok) { throw "Vulkan SDK を取れませんでした" }
-            Start-Process -Wait -FilePath $f -ArgumentList "--root","C:\VulkanSDK\$v","--accept-licenses","--default-answer","--confirm-command","install"
+            Start-Process -Wait -FilePath $f -ArgumentList "--root","C:\VulkanSDK\sdk","--accept-licenses","--default-answer","--confirm-command","install"
           }
-          if (!(Test-Path "C:\VulkanSDK\$v\Bin\glslc.exe")) { throw "Vulkan SDK が入っていません" }
-          "VULKAN_SDK=C:\VulkanSDK\$v" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "C:\VulkanSDK\$v\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          if (!(Test-Path "C:\VulkanSDK\sdk\Bin\glslc.exe")) { throw "Vulkan SDK が入っていません" }
+          "VULKAN_SDK=C:\VulkanSDK\sdk" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "C:\VulkanSDK\sdk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Vulkan SDK（Linux）
         if: runner.os == 'Linux'
         run: |
-          # 配布元が古い版（1.3.296.0）を削除したので、最新の版を取る
+          # 配布元が 1.3.296.0 を削除した。最新の版（1.4.370）では whisper.cpp がリンクできないので、残っている近い版を順に試す
           sudo apt-get install -y libvulkan-dev
           if [ "${{ steps.vk-cache.outputs.cache-hit }}" != "true" ]; then
             f="$RUNNER_TEMP/vksdk.tar.xz"; ok=
-            # 取ったものが本当に xz（先頭が FD 37 7A 58 5A）かを確かめる。違えば、自動のダウンロード用の形でもう一度取る
-            for u in "https://sdk.lunarg.com/sdk/download/latest/linux/vulkan-sdk.tar.xz" "https://sdk.lunarg.com/sdk/download/latest/linux/vulkan-sdk.tar.xz?Human=true"; do
+            # 取ったものが本当に xz（先頭が FD 37 7A 58 5A）かを確かめる。違えば次の版を試す
+            for u in $(for v in 1.3.296.0 1.4.304.1 1.4.304.0 1.4.309.0 1.3.290.0 1.3.283.0; do echo "https://sdk.lunarg.com/sdk/download/$v/linux/vulkansdk-linux-x86_64-$v.tar.xz"; done); do
               curl -sSL --retry 5 -D "$RUNNER_TEMP/vkhead.txt" -o "$f" "$u" || true
-              if [ "$(head -c 6 "$f" | od -An -tx1 | tr -d ' \n')" = "fd377a585a00" ]; then ok=1; break; fi
+              if [ "$(head -c 6 "$f" | od -An -tx1 | tr -d ' \n')" = "fd377a585a00" ]; then ok=1; echo "Vulkan SDK：$u"; break; fi
               echo "::warning::Vulkan SDK を取れませんでした：$u（$(stat -c %s "$f" 2>/dev/null) バイト）"
-              head -n 20 "$RUNNER_TEMP/vkhead.txt"; head -c 400 "$f"; echo
             done
             [ -n "$ok" ] || { echo "Vulkan SDK を取れませんでした"; exit 1; }
             mkdir -p "$RUNNER_TEMP/vksdk" && tar -xJf "$f" -C "$RUNNER_TEMP/vksdk"
