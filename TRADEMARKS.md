@@ -20,4 +20,4 @@
 - アプリのストア（Microsoft Store・Flathub・Snap Store など）に、上の名前やロゴを使って出すこと
 - Yahibo Studio が作った・認めたと思われる形で、名前やロゴを使うこと
 
-わからないときは、[Issues](https://github.com/YahiboStudio/MatsukoEditor/issues) で聞いてください。
+わからないときは、[Issues](https://github.com/YahiboStudio/YahiboStudioApp/issues) で聞いてください。

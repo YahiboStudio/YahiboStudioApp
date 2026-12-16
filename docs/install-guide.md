@@ -15,7 +15,7 @@
 
 ## 2. ダウンロード
 
-<https://github.com/YahiboStudio/MatsukoEditor/releases/latest> を開き、「Assets」から選びます。
+<https://github.com/YahiboStudio/YahiboStudioApp/releases/latest> を開き、「Assets」から選びます。
 
 | パソコン | ファイル |
 |---|---|

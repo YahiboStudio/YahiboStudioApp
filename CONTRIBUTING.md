@@ -4,7 +4,7 @@ Matsuko Editor・Yahibo Studio に関心を持っていただき、ありがと�
 
 ## 不具合の報告・提案
 
-[Issues](https://github.com/YahiboStudio/MatsukoEditor/issues/new/choose) から、テンプレートを選んで書いてください。不具合のときは、次があると原因を見つけやすくなります。
+[Issues](https://github.com/YahiboStudio/YahiboStudioApp/issues/new/choose) から、テンプレートを選んで書いてください。不具合のときは、次があると原因を見つけやすくなります。
 
 - 使っている版（「ヘルプ → バージョン情報」）と OS
 - 起きたときの手順

@@ -4,5 +4,5 @@ contact_links:
     url: https://yahibostudio.pages.dev/guide/
     about: 使い方のページ
   - name: セキュリティの問題
-    url: https://github.com/YahiboStudio/MatsukoEditor/security/advisories/new
+    url: https://github.com/YahiboStudio/YahiboStudioApp/security/advisories/new
     about: 公開の場所に書かずに、ここから知らせてください

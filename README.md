@@ -10,7 +10,7 @@
 
 | 入手先 | 対象 | |
 |---|---|---|
-| [GitHub の Releases](https://github.com/YahiboStudio/MatsukoEditor/releases/latest) | Windows・Mac・Linux | 無料 |
+| [GitHub の Releases](https://github.com/YahiboStudio/YahiboStudioApp/releases/latest) | Windows・Mac・Linux | 無料 |
 | [Web 版](https://yahibostudio.pages.dev/editor/) | ブラウザ | 無料・インストールなし |
 | Microsoft Store | Windows | 準備中（有料・無料体験あり） |
 | Flathub・Snap Store | Linux | 準備中 |
@@ -49,7 +49,7 @@ npx tauri dev         # デスクトップ版を開発用に起動
 
 ## 参加する
 
-不具合の報告や提案は、[Issues](https://github.com/YahiboStudio/MatsukoEditor/issues) にお願いします。くわしくは [CONTRIBUTING.md](CONTRIBUTING.md) を見てください。セキュリティの問題は [SECURITY.md](SECURITY.md) の方法で知らせてください。
+不具合の報告や提案は、[Issues](https://github.com/YahiboStudio/YahiboStudioApp/issues) にお願いします。くわしくは [CONTRIBUTING.md](CONTRIBUTING.md) を見てください。セキュリティの問題は [SECURITY.md](SECURITY.md) の方法で知らせてください。
 
 ## ライセンス
 
