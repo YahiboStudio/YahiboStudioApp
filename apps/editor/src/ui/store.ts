@@ -19,15 +19,15 @@ import { LEGACY_DB } from '../core/webLib';
    ================================================================ */
 export var IDB;
 export var saveTimer;
-/* 保存していない変更があるか（プロジェクト名の前の「（未保存）」）
+/* 保存の状態（プロジェクト名の前の「（未保存）」「（保存済み）」。前の「● 自動保存済み」の表示もここにまとめた）
    デスクトップ版：プロジェクトファイル（.matsuko）に保存していない変更がある。ブラウザ版：自動保存がまだ終わっていない（または失敗した） */
 export function unsaved(){return HOST?!!(S.dirty&&HOST.project.current):!!S.webPend;}
-export function unsavedMark(){return unsaved()?'（未保存）':'';}
+export function unsavedMark(){if(HOST&&!HOST.project.current)return '';return unsaved()?'（未保存）':'（保存済み）';}
 export function syncUnsaved(){var t=unsavedMark();document.querySelectorAll('[data-unsaved]').forEach(function(e){e.textContent=t;});}
 export function saveP(){fanApply();historyTick();clearTimeout(saveTimer);if(HOST){if(HOST.project.current)saveTimer=setTimeout(saveNow,300);return;}S.webPend=true;syncUnsaved();saveTimer=setTimeout(putWeb,400);}
 /* ブラウザ版：開いているプロジェクトを、そのデータベースに入れる。一覧（webProjects.ts）の名前・日時も新しくする */
 function putWeb(){saveTimer=null;var o=JSON.parse(JSON.stringify(P,function(k,v){return k==='url'||k==='loading'?undefined:v;}));
-  return IDB.put('kv','project',o).then(function(ok){if(ok){S.webPend=false;syncUnsaved();webTouch();S.savedAt=hm();var e=document.querySelector('[data-saved]');if(e)e.textContent='● 自動保存済み '+S.savedAt;}});}
+  return IDB.put('kv','project',o).then(function(ok){if(ok){S.webPend=false;syncUnsaved();webTouch();S.savedAt=hm();}});}
 /* 待っている保存を、すぐに行う（ほかのプロジェクトに切り替える前） */
 export function flushWeb(){if(!saveTimer)return Promise.resolve();clearTimeout(saveTimer);return putWeb();}
 
