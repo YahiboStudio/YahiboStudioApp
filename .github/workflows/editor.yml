@@ -179,13 +179,33 @@ jobs:
 
       # 文字起こしの GPU（Vulkan）：Windows・Linux は別のプログラム（matsuko-whisper）にして、アプリに同梱する。
       # Vulkan のない PC でもアプリが起動できるように（その PC では CPU で文字起こしをする）
+      # Vulkan SDK は一度取れたらキャッシュに残す（配布元の LunarG が自動のダウンロードに別のページを返すことがあるため）
+      - name: Vulkan SDK のキャッシュ
+        if: runner.os != 'macOS'
+        id: vk-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.os == 'Windows' && 'C:\VulkanSDK\1.3.296.0' || format('{0}/vksdk', runner.temp) }}
+          key: vulkan-sdk-${{ runner.os }}-1.3.296.0
       - name: Vulkan SDK（Windows）
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $v = "1.3.296.0"
-          curl.exe -sSL --retry 5 -o "$env:RUNNER_TEMP\vksdk.exe" "https://sdk.lunarg.com/sdk/download/$v/windows/VulkanSDK-$v-Installer.exe"
-          Start-Process -Wait -FilePath "$env:RUNNER_TEMP\vksdk.exe" -ArgumentList "--root","C:\VulkanSDK\$v","--accept-licenses","--default-answer","--confirm-command","install"
+          if ("${{ steps.vk-cache.outputs.cache-hit }}" -ne "true") {
+            $f = "$env:RUNNER_TEMP\vksdk.exe"; $ok = $false
+            # 取ったものが本当にプログラム（先頭が MZ）かを確かめる。違えば、自動のダウンロード用の形でもう一度取る
+            foreach ($u in @("https://sdk.lunarg.com/sdk/download/$v/windows/VulkanSDK-$v-Installer.exe", "https://sdk.lunarg.com/sdk/download/$v/windows/VulkanSDK-$v-Installer.exe?Human=true")) {
+              curl.exe -sSL --retry 5 -D "$env:RUNNER_TEMP\vkhead.txt" -o $f $u
+              $b = [IO.File]::ReadAllBytes($f)
+              if ($b.Length -gt 1000000 -and $b[0] -eq 0x4D -and $b[1] -eq 0x5A) { $ok = $true; break }
+              Write-Host "::warning::Vulkan SDK を取れませんでした：$u（$($b.Length) バイト）"
+              Get-Content "$env:RUNNER_TEMP\vkhead.txt" | Select-Object -First 20 | Write-Host
+              Write-Host ([Text.Encoding]::UTF8.GetString($b, 0, [Math]::Min(400, $b.Length)))
+            }
+            if (!$ok) { throw "Vulkan SDK を取れませんでした" }
+            Start-Process -Wait -FilePath $f -ArgumentList "--root","C:\VulkanSDK\$v","--accept-licenses","--default-answer","--confirm-command","install"
+          }
           if (!(Test-Path "C:\VulkanSDK\$v\Bin\glslc.exe")) { throw "Vulkan SDK が入っていません" }
           "VULKAN_SDK=C:\VulkanSDK\$v" | Out-File -FilePath $env:GITHUB_ENV -Append
           "C:\VulkanSDK\$v\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
@@ -194,8 +214,18 @@ jobs:
         run: |
           v=1.3.296.0
           sudo apt-get install -y libvulkan-dev
-          curl -sSL --retry 5 -o "$RUNNER_TEMP/vksdk.tar.xz" "https://sdk.lunarg.com/sdk/download/$v/linux/vulkansdk-linux-x86_64-$v.tar.xz"
-          mkdir -p "$RUNNER_TEMP/vksdk" && tar -xJf "$RUNNER_TEMP/vksdk.tar.xz" -C "$RUNNER_TEMP/vksdk"
+          if [ "${{ steps.vk-cache.outputs.cache-hit }}" != "true" ]; then
+            f="$RUNNER_TEMP/vksdk.tar.xz"; ok=
+            # 取ったものが本当に xz（先頭が FD 37 7A 58 5A）かを確かめる。違えば、自動のダウンロード用の形でもう一度取る
+            for u in "https://sdk.lunarg.com/sdk/download/$v/linux/vulkansdk-linux-x86_64-$v.tar.xz" "https://sdk.lunarg.com/sdk/download/$v/linux/vulkansdk-linux-x86_64-$v.tar.xz?Human=true"; do
+              curl -sSL --retry 5 -D "$RUNNER_TEMP/vkhead.txt" -o "$f" "$u" || true
+              if [ "$(head -c 6 "$f" | od -An -tx1 | tr -d ' \n')" = "fd377a585a00" ]; then ok=1; break; fi
+              echo "::warning::Vulkan SDK を取れませんでした：$u（$(stat -c %s "$f" 2>/dev/null) バイト）"
+              head -n 20 "$RUNNER_TEMP/vkhead.txt"; head -c 400 "$f"; echo
+            done
+            [ -n "$ok" ] || { echo "Vulkan SDK を取れませんでした"; exit 1; }
+            mkdir -p "$RUNNER_TEMP/vksdk" && tar -xJf "$f" -C "$RUNNER_TEMP/vksdk"
+          fi
           echo "VULKAN_SDK=$RUNNER_TEMP/vksdk/$v/x86_64" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/vksdk/$v/x86_64/bin" >> "$GITHUB_PATH"
       # Windows：GPU 用のプログラムは、MSVC の環境で Ninja を使ってビルドする
