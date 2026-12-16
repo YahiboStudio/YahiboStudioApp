@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { PHONE, phoneHead, phoneLayout } from './phone';
+import { SITE } from '../core/site';
 import { applyProjectSettings } from './projectSettings';
 import { syncNativeMenu } from './menus';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
@@ -20,7 +21,7 @@ import { cloudBadge } from './onedrive';
    全体の描画
    ================================================================ */
 /* Web 版の Yahibo Studio Portal（ホームのアイコンの行き先。docs/web-suite-plan.md）。Yahibo Studio のサイトの /editor/ では、同じサイトの /app/ */
-export var PORTAL_URL=/\/editor\/(index\.html)?$/.test(location.pathname)?new URL('../app/',location.href).href:'https://yahibostudio.pages.dev/app/';
+export var PORTAL_URL=/\/editor\/(index\.html)?$/.test(location.pathname)?new URL('../app/',location.href).href:SITE+'/app/';
 export var lastPage;
 export function head(){var m=D.meta[S.page],top=document.getElementById('top');
   /* デスクトップ版は、この帯がタイトルバーを兼ねる（titlebar.js：ウインドウの移動・最小化・最大化・閉じる） */

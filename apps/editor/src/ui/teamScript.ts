@@ -6,6 +6,7 @@
    - 紐づけたプロジェクトは、プロジェクトの設定の script.team（id）と script.teamName に持つ
    - 監視：台本のページを開いているあいだ、1 分ごとに変わったか調べて、変わっていれば「取り込む」を目立たせる */
 import { S } from './state';
+import { SITE } from '../core/site';
 import { P } from './project';
 import { HOST } from './desktop';
 import { toast } from './menus';
@@ -13,7 +14,6 @@ import { draw } from './render';
 import { btn, h, A } from './util';
 import { importText, scriptSettings, setScriptSetting } from './scriptLink';
 
-const SITE = 'https://yahibostudio.pages.dev';
 const SECS = ['plan', 'scenes', 'rows', 'cards', 'memos', 'cast', 'link'];
 
 function who() {

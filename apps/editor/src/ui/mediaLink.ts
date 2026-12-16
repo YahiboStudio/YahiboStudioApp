@@ -8,6 +8,7 @@
    - 出力のページの「クレジット一覧」：使った素材のクレジットを、説明欄に貼る文と CSV で出す
    素材サイトの一覧は、Media Browser と同じ場所から読む（ログインしていればサイトの API、していなければこのブラウザの ymb.sites） */
 import { S } from './state';
+import { SITE } from '../core/site';
 import { P, M, isUsed } from './project';
 import { HOST, importPaths, onImported } from './desktop';
 import { saveP } from './store';
@@ -19,7 +20,6 @@ import { cleanCred, credFromDownload, creditCsv, creditRows, creditText, creditF
 import { dupKey } from '../core/library';
 import { scriptSettings } from './scriptLink';
 
-const SITE = 'https://yahibostudio.pages.dev';
 function who() {
   var t = null;
   try { t = JSON.parse(localStorage.getItem(HOST ? 'yahibo.acct' : 'ysw.team') || 'null'); } catch (e) { }

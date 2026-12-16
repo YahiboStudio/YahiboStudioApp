@@ -3,6 +3,7 @@
 // 形は Creative Cloud 風（docs/mockups/suite-design/portal.html）。アプリはデスクトップ版と Web 版に分ける
 import '@fontsource-variable/noto-sans-jp';
 import './portal.css';
+import { SITE as SITE0 } from '../core/site';
 // ログイン・アカウントの見た目は Web 版と同じ（web.css）
 import './web.css';
 // タイトルバーと上の帯を一体にする
@@ -61,7 +62,7 @@ const st = {
 };
 
 /* ---- Yahibo アカウント ---- */
-const SITE = 'https://yahibostudio.pages.dev/';
+const SITE = SITE0 + '/';
 const API = SITE + 'api/';
 const AKEY = 'yahibo.acct';
 interface Id { pid: string; tok: string; name?: string; email?: string; prov?: string }
@@ -340,9 +341,9 @@ const DESK: App[] = [
 ];
 /** Web 版（ブラウザーで開くもの。アドレスは src-tauri/src/apps.rs の WEB_APPS と同じ） */
 const WEB: App[] = [
-  { id: 'editor-web', name: 'Matsuko Editor', sub: '動画編集（Web 版）', mark: 'M', cls: 'me', url: 'https://yahibostudio.pages.dev/editor/' },
-  { id: 'scenario-web', name: 'Scenario Writer', sub: 'チームで共有（Web 版）', mark: 'S', cls: 'sw', url: 'https://yahibostudio.pages.dev/scenario/' },
-  { id: 'media-web', name: 'Media Browser', sub: '素材サイト（Web 版）', mark: 'B', cls: 'mb', url: 'https://yahibostudio.pages.dev/media/' },
+  { id: 'editor-web', name: 'Matsuko Editor', sub: '動画編集（Web 版）', mark: 'M', cls: 'me', url: SITE + 'editor/' },
+  { id: 'scenario-web', name: 'Scenario Writer', sub: 'チームで共有（Web 版）', mark: 'S', cls: 'sw', url: SITE + 'scenario/' },
+  { id: 'media-web', name: 'Media Browser', sub: '素材サイト（Web 版）', mark: 'B', cls: 'mb', url: SITE + 'media/' },
 ];
 
 const hit = (s: string) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());

@@ -13,11 +13,11 @@ use std::sync::Mutex;
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, Wry};
 
-const SITE_ORIGIN: &str = "https://yahibostudio.pages.dev";
+const SITE_ORIGIN: &str = site!();
 /// サイトの Scenario Writer
-pub const SW_URL: &str = "https://yahibostudio.pages.dev/scenario/";
+pub const SW_URL: &str = concat!(site!(), "/scenario/");
 /// サイトの画面から Rust に頼むときのアドレス（移動を止めて、ここで受ける）
-const HOOK: &str = "https://yahibostudio.pages.dev/__ysw/";
+const HOOK: &str = concat!(site!(), "/__ysw/");
 /// ログインの小さな窓を、アプリの中で開いてよいところ（クラウドのログイン）
 const AUTH_HOSTS: [&str; 3] = [
     "login.microsoftonline.com",

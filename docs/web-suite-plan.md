@@ -22,7 +22,7 @@
 
 ## サイトの形
 
-ドメインは `yahibo.〇〇`（〇〇は取るときに決める）。それまでは仮に `yahibostudio.pages.dev`（Pages のプロジェクト名 `yahibostudio`）を使う。
+ドメインは **`yahibostudio.com`**（2026-12-16 に決定。近日中に取る）。それまでは仮に `yahibostudio.pages.dev`（Pages のプロジェクト名 `yahibostudio`）を使う。
 
 サイトのリポジトリ：**YahiboStudio/YahiboStudio**（2026-12-08 に作成）。公開するものは `public/`。
 
@@ -63,7 +63,7 @@
 | 段階 | 内容 | 状態 |
 |---|---|---|
 | W1 | Portal の Web 版。Editor・Scenario Writer の Web 版に、Portal へのホームのアイコン | 済み（Portal はまだ公開していない） |
-| W2 | サービス名は Yahibo Studio に決まった。**ドメイン `yahibo.〇〇` を取る**。Cloudflare に足し、Pages のサイトにつなぐ。Microsoft Entra のアプリの登録は、このドメインで行う（それまでは `yahibostudio.pages.dev`） | 決めること |
+| W2 | ドメインは `yahibostudio.com` に決まった。**取って**、Cloudflare に足し、Pages のサイトにつなぐ。Microsoft Entra・Google のリダイレクト URI に足してから、住所を切り替える。手順はサイトのリポジトリの `docs/domain.md`。住所は 1 か所にまとめた（`apps/editor/src/core/site.ts`・`src-tauri/src/lib.rs` の `site!()`・サイトの `scripts/site.mjs`） | 準備済み（ドメインを取るのはまだ） |
 | W3 | サイトを並べ替える：`/app/`・`/scenario/`・`/editor/`・`/api/`。API の呼び出しを `/api/` に、ログインの戻り先を `/scenario/` の 1 つにそろえる。同期で 3 つのアプリを取ってくる | 済み（Yahibostudio。Pages のプロジェクトを作るのはまだ） |
 | W4 | トップとダウンロードのページ（イメージ図の形）。ダウンロードは最新のリリースから自動で作る | 済み（使い方・お知らせの欄は W5 で足す） |
 | W5 | 使い方とお知らせ：`docs/guide/` の Markdown から作る。最初のページ：はじめに・アカウントとログイン・インストール・Scenario Writer の各ページ・Matsuko Editor の各ページ・よくある質問 | |

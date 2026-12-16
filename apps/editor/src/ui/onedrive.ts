@@ -12,6 +12,7 @@
    ================================================================ */
 import { putThumbNow, thumbSoon } from './projThumb';
 import { S } from './state';
+import { SITE as SITE0 } from '../core/site';
 import { P } from './project';
 import { HOST, AFTER_UNPACK, importPaths, mediaUrl, queueJobs, projName, forDisk, saveNow, unpackProject } from './desktop';
 import { GA, gaSet, handCode, handKey, unseal } from '../core/gauth';
@@ -78,7 +79,7 @@ export function odUser() { var t = load(); return t && t.rt ? { name: t.name || 
 
 /* デスクトップ版（docs/cloud-sync-plan.md の段階 3）：Google ドライブだけ API で使う（OneDrive は同期フォルダー）。
    ログインはいつものブラウザーでして、暗号にした鍵をサイトの /api/handoff で受け取る */
-var SITE = 'https://yahibostudio.pages.dev/';
+var SITE = SITE0 + '/';
 function check() {
   if (OD.cfg !== undefined) return;
   OD.cfg = null;

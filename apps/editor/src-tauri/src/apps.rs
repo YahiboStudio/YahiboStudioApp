@@ -620,12 +620,9 @@ pub fn app_take_gd() -> Option<(String, String)> {
 }
 
 /// Web 版のアプリ（Yahibo Studio Portal の「Web 版」に出すもの）。ここにあるアドレスだけを開く
-pub const WEB_APPS: [&str; 2] = [
-    "https://yahibostudio.pages.dev/editor/",
-    "https://yahibostudio.pages.dev/scenario/",
-];
+pub const WEB_APPS: [&str; 2] = [concat!(site!(), "/editor/"), concat!(site!(), "/scenario/")];
 /// Yahibo Studio のサイト（ログイン・アカウントのページなど）
-pub const SITE: &str = "https://yahibostudio.pages.dev/";
+pub const SITE: &str = concat!(site!(), "/");
 
 /// ブラウザーで開いてよいアドレス：Web 版のアプリと、Yahibo Studio のサイト（前のアドレスも）
 fn web_ok(url: &str) -> bool {

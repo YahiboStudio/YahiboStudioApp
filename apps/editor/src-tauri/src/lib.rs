@@ -8,6 +8,14 @@
 //! M4：台本連携（script.rs）。M5：自動更新とログ（update.rs）。
 //! 計画は docs/tauri-plan.md。
 
+/// Yahibo Studio のサイトの住所（デスクトップ版はここ 1 か所で決める。最後の / はつけない）。
+/// 変えるときは src/core/site.ts も一緒に変える
+macro_rules! site {
+    () => {
+        "https://yahibostudio.pages.dev"
+    };
+}
+
 mod ai;
 mod aicache;
 mod apps;
