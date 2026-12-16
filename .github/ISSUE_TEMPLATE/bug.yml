@@ -13,7 +13,7 @@ body:
     id: app
     attributes:
       label: アプリ
-      options: [Matsuko Editor, Scenario Writer, Yahibo Studio Portal, Yahibo Media Browser, サイト]
+      options: [Matsuko Editor, Scenario Writer, Yahibo Studio, Yahibo Media Browser, サイト]
     validations:
       required: true
   - type: textarea

@@ -1,6 +1,6 @@
 # Matsuko Editor
 
-学生・初心者向けの動画編集ソフトです。[Yahibo Studio](https://yahibostudio.pages.dev/) のアプリの 1 つで、Yahibo Studio Portal・Scenario Writer・Yahibo Media Browser も、このリポジトリで作っています。
+学生・初心者向けの動画編集ソフトです。[Yahibo Studio](https://yahibostudio.pages.dev/) のアプリの 1 つで、入口のアプリ Yahibo Studio（前の名前は Yahibo Studio Portal）・Scenario Writer・Yahibo Media Browser も、このリポジトリで作っています。
 
 - Windows・Mac・Linux のデスクトップ版と、ブラウザで動く Web 版があります
 - カット編集・テロップ・音声の調整・文字起こし（Whisper）・ノイズの除去（DeepFilterNet）など

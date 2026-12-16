@@ -1,4 +1,4 @@
-// Yahibo Studio Portal の Web 版
+// Yahibo Studio の Web 版
 // - Yahibo Studio のサイト（YahiboStudio/YahiboStudio）の /app/ に置く。docs/web-suite-plan.md
 //   同じサイトの /scenario/・/editor/・/downloads/ と、ログイン（localStorage の ysw.team）・API（/api/）を共有する
 // - アプリ：Web 版を開く。デスクトップ版はダウンロード
@@ -96,7 +96,7 @@ const WEB: App[] = [
   { name: 'Media Browser', sub: '素材サイトと利用規約', mark: 'B', cls: 'mb', url: new URL('../media/', location.href).href, web: true },
 ];
 const DESK: App[] = [
-  { name: 'Matsuko Editor', sub: 'Windows・Mac・Linux（Scenario Writer・Yahibo Studio Portal つき）', mark: 'M', cls: 'me', url: DOWNLOAD, web: false },
+  { name: 'Matsuko Editor', sub: 'Windows・Mac・Linux（Scenario Writer・Yahibo Studio つき）', mark: 'M', cls: 'me', url: DOWNLOAD, web: false },
 ];
 
 const hit = (s: string) => !st.q || s.toLowerCase().includes(st.q.toLowerCase());
@@ -368,7 +368,7 @@ function dialog(): string {
   /* デスクトップ版の Portal にログインを渡す（?desk=コード。main.ts の desktopLogin） */
   if (st.dlg === 'desk') {
     const id = me(), nm = id.name || id.email || 'アカウント';
-    if (st.desk === 'done') return card('<h2 id="dlgT">ログインしました</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio Portal</p>' +
+    if (st.desk === 'done') return card('<h2 id="dlgT">ログインしました</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio</p>' +
       '<div class="lgn-who"><span class="lgn-av" aria-hidden="true">' + h(nm.slice(0, 1).toUpperCase()) + '</span><div class="grow"><b>' + h(nm) + '</b><span>' + h(id.email || '') + '</span></div></div>' +
       '<button type="button" class="b pri lgn-go" data-a="cancel">閉じる</button>');
     return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">デスクトップ版の Yahibo Studio</p>' +
@@ -434,7 +434,7 @@ function render(): void {
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + '<span>' + t + '</span></button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : projects();
   app.innerHTML =
-    '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio Portal</span></div><label class="srch">' + ICON.search +
+    '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio</span></div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="hib" data-a="install" title="インストール" aria-label="インストール"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 8.5l4 4 4-4M4 15.5h12"/></svg></button>' : '') + account() + HELP_BTN + '</div></header>' +
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +

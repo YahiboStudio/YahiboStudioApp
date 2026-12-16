@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mac：Scenario Writer・Yahibo Studio Portal・Yahibo Media Browser を別々のアプリにして、dmg と更新のファイルを作り直す
+# Mac：Scenario Writer・Yahibo Studio・Yahibo Media Browser を別々のアプリにして、dmg と更新のファイルを作り直す
 # （docs/suite-plan.md の段階 S2）。CI で tauri build のあとに動かす
 # 使い方：scripts/mac-suite.sh <ターゲット（aarch64-apple-darwin など）>
 set -euo pipefail
@@ -54,7 +54,11 @@ nested() { # 名前 引数 id
   codesign --force --sign "${APPLE_SIGNING_IDENTITY:--}" "$a"
 }
 nested "Scenario Writer" scenario jp.yahibo.scenario-writer
-nested "Yahibo Studio Portal" portal jp.yahibo.portal
+nested "Yahibo Studio" portal jp.yahibo.portal
+# 前の名前（Yahibo Studio Portal。2026-12-16 に改名）：アプリケーションのフォルダーに残っている前の起動用のアプリが、
+# 中の「Yahibo Studio Portal.app」を開きに来るので、新しいアプリへのリンクを置く
+rm -rf "$main/Contents/Apps/Yahibo Studio Portal.app"
+ln -s "Yahibo Studio.app" "$main/Contents/Apps/Yahibo Studio Portal.app"
 nested "Yahibo Media Browser" media jp.yahibo.media-browser
 
 # 2. 更新のファイル（.app.tar.gz）を作り直して、署名し直す
@@ -79,7 +83,7 @@ make_app() { # 名前 引数 id
   codesign --force --sign "${APPLE_SIGNING_IDENTITY:--}" "$a"
 }
 make_app "Scenario Writer" scenario jp.yahibo.scenario-writer
-make_app "Yahibo Studio Portal" portal jp.yahibo.portal
+make_app "Yahibo Studio" portal jp.yahibo.portal
 make_app "Yahibo Media Browser" media jp.yahibo.media-browser
 
 dmg="$(ls "$bundle"/dmg/*.dmg | head -n 1)"
@@ -92,11 +96,11 @@ create-dmg \
   --icon-size 80 \
   --icon "Matsuko Editor.app" 180 135 \
   --icon "Scenario Writer.app" 180 255 \
-  --icon "Yahibo Studio Portal.app" 180 375 \
+  --icon "Yahibo Studio.app" 180 375 \
   --icon "Yahibo Media Browser.app" 180 495 \
   --hide-extension "Matsuko Editor.app" \
   --hide-extension "Scenario Writer.app" \
-  --hide-extension "Yahibo Studio Portal.app" \
+  --hide-extension "Yahibo Studio.app" \
   --hide-extension "Yahibo Media Browser.app" \
   --app-drop-link 480 315 \
   "$dmg" "$src"

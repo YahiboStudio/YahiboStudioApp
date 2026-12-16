@@ -232,7 +232,7 @@ function tabs() {
     : loginBtn('btn sm');
   const tb = (id, label, x) => '<span class="tab' + (st.tab === id ? ' on' : '') + '"><button class="tl" data-a="tab" data-v="' + h(id) + '">' + h(label) + '</button>' + (x ? '<button class="tx" data-a="tabClose" data-v="' + h(id) + '" title="閉じる" aria-label="閉じる">' + svg('x') + '</button>' : '') + '</span>';
   const more = st.tabsList.map((t) => { if (t.web) return tb(t.id, (t.loading ? '… ' : '') + (t.title || hostOf(t.url) || '新しいタブ'), true); const s = siteIn(t.scope, t.site); return tb(t.id, (s ? s.name : '規約') + (t.a ? '：規約の比較' : '：規約の写し'), true); }).join('');
-  const portal = DESK ? ib('portal', null, 'house', 'Yahibo Studio Portal', 'hm') : '<a class="ib hm" href="' + PORTAL + '" title="Yahibo Studio Portal" aria-label="Yahibo Studio Portal">' + svg('house') + '</a>';
+  const portal = DESK ? ib('portal', null, 'house', 'Yahibo Studio', 'hm') : '<a class="ib hm" href="' + PORTAL + '" title="Yahibo Studio" aria-label="Yahibo Studio">' + svg('house') + '</a>';
   const q = '<label class="tsr hide-s">' + svg('srch') + '<input data-in="tq" type="search" placeholder="素材とサイトを検索" aria-label="素材とサイトを検索" value="' + h(st.q) + '"></label>';
   return '<header class="tabs" id="bar">' + portal + '<div class="tbs">' + tb('home', 'ホーム', false) + more + '</div>' + (DESK ? '<button class="btn sm nt" data-a="newTab">' + svg('plus') + '<span class="hide-s">新しいタブ</span></button>' : '') + '<span class="grow"></span>' + q + acct + '</header>';
 }
@@ -627,8 +627,8 @@ function dlg() {
   if (st.dlg === 'menu') {
     const t = me(), a = st.acct || {};
     return '<div class="shade clear" data-a="shade"><div class="menu" role="menu"><div class="mh"><b>' + h(a.name || (t && t.name) || '') + '</b><span class="mu">' + h(a.email || (t && t.email) || '') + '</span></div>' +
-      (DESK ? '<a role="menuitem" href="#" data-a="portal">Yahibo Studio Portal</a><a role="menuitem" href="#" data-a="portal">アカウント</a>'
-        : '<a role="menuitem" href="' + PORTAL + '">Yahibo Studio Portal</a><a role="menuitem" href="' + PORTAL + '?acct=1">アカウント</a>') + '</div></div>';
+      (DESK ? '<a role="menuitem" href="#" data-a="portal">Yahibo Studio</a><a role="menuitem" href="#" data-a="portal">アカウント</a>'
+        : '<a role="menuitem" href="' + PORTAL + '">Yahibo Studio</a><a role="menuitem" href="' + PORTAL + '?acct=1">アカウント</a>') + '</div></div>';
   }
   return '';
 }

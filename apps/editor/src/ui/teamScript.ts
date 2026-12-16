@@ -46,7 +46,7 @@ function dlg(body, btns) {
 }
 var LIST = [];
 export function teamPick() {
-  if (!teamOk()) return toast(HOST ? 'Yahibo Studio Portal でログインしてください' : 'Yahibo Studio にログインしてください');
+  if (!teamOk()) return toast(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください');
   dlg('<p class="mu">読み込んでいます…</p>', btn('閉じる', 'dlgNo', '', 'sec'));
   api('projects').then(function (j) {
     LIST = (j.projects || []).filter(function (p) { return p && p.id; });
@@ -87,7 +87,7 @@ function fetchSnap(id) {
 export function teamImport() {
   var st = scriptSettings();
   if (!st.team) return teamPick();
-  if (!teamOk()) return toast(HOST ? 'Yahibo Studio Portal でログインしてください' : 'Yahibo Studio にログインしてください');
+  if (!teamOk()) return toast(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください');
   toast('チームのプロジェクトを読み込んでいます…');
   fetchSnap(st.team).then(function (o) {
     S.scrNotice = false;

@@ -1,4 +1,4 @@
-// Yahibo Studio Portal（Web 版）のようこそ画面。イメージ図は docs/mockups/portal-welcome/
+// Yahibo Studio（Web 版）のようこそ画面。イメージ図は docs/mockups/portal-welcome/
 // - はじめて開いたときだけ出す（localStorage の ysp.welcome）。「スキップ」「×」「はじめる」のどれで閉じても、次からは出さない
 // - ログインを押したら、ログインのあとこの画面の続きから出す
 // - URL に ? がついて来たとき（ほかのページからのリンク）は出さない
@@ -105,7 +105,7 @@ function cloud(c: WCtx): string {
 }
 
 function install(c: WCtx): string {
-  const row = (right: string) => '<div class="wl-ins">' + logo('wl-pwa') + '<div class="grow"><b>Yahibo Studio Portal</b><span>' + h(location.host) + '</span></div>' + right + '</div>';
+  const row = (right: string) => '<div class="wl-ins">' + logo('wl-pwa') + '<div class="grow"><b>Yahibo Studio</b><span>' + h(location.host) + '</span></div>' + right + '</div>';
   let body: string;
   if (c.standalone) body = row('<span class="chip">インストールしています</span>');
   else if (c.ios) {

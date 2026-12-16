@@ -1,4 +1,4 @@
-// Yahibo Studio Portal：プロジェクトのカードの「…」ボタン（複製・削除）のメニューと確認の窓（デスクトップ版・Web 版で同じ）
+// Yahibo Studio：プロジェクトのカードの「…」ボタン（複製・削除）のメニューと確認の窓（デスクトップ版・Web 版で同じ）
 import { h } from './view';
 
 export const DOTS = '<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg>';

@@ -220,7 +220,7 @@ pub fn project_recent(app: AppHandle) -> Vec<Value> {
         .into_iter()
         .filter(|d| d.join(PROJECT_FILE).is_file())
         .map(|d| {
-            // mt：プロジェクトのファイルを最後に変えた時刻（ミリ秒。Yahibo Studio Portal の一覧に出す）
+            // mt：プロジェクトのファイルを最後に変えた時刻（ミリ秒。Yahibo Studio の一覧に出す）
             let mt = std::fs::metadata(d.join(PROJECT_FILE))
                 .and_then(|m| m.modified())
                 .ok()
@@ -432,7 +432,7 @@ pub fn open_at(app: &AppHandle, path: &Path) -> Result<Opened, String> {
     })
 }
 
-/* ---------- Yahibo Studio Portal：最近開いたプロジェクトを削除・複製する ---------- */
+/* ---------- Yahibo Studio：最近開いたプロジェクトを削除・複製する ---------- */
 
 fn recent_dir(app: &AppHandle, dir: &str) -> Result<PathBuf, String> {
     let d = PathBuf::from(dir);

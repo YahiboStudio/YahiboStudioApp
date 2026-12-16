@@ -1,4 +1,4 @@
-// Yahibo Studio Portal の「最近のプロジェクト」：Scenario Writer のデスクトップ版が保存したもの
+// Yahibo Studio の「最近のプロジェクト」：Scenario Writer のデスクトップ版が保存したもの
 // Scenario Writer（src/scenario/desktop.js）は、同じアプリの localStorage に 'yswd:' を頭に付けて保存する。
 // sections/plan（企画書）・sections/scenes（構成と進捗）の j に、JSON の文字列が入っている
 

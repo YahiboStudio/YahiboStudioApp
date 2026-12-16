@@ -585,7 +585,7 @@ export function shareOk() { return !!(teamBase() && teamWho()); }
 /* projThumb.ts からも使う */
 export function teamApi(path, body) { return tapi(path, body); }
 function tapi(path, body, keep) {
-  var t = teamWho(); if (!t || !teamBase()) return Promise.reject(new Error(HOST ? 'Yahibo Studio Portal でログインしてください' : 'Yahibo Studio にログインしてください'));
+  var t = teamWho(); if (!t || !teamBase()) return Promise.reject(new Error(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください'));
   var o = { method: body ? 'POST' : 'GET', headers: { 'x-pid': t.pid, 'x-tok': t.tok }, cache: 'no-store' };
   if (body) { o.headers['content-type'] = 'application/json'; o.body = JSON.stringify(body); }
   if (keep) o.keepalive = true;
@@ -646,7 +646,7 @@ function attachShare() {
 var SHL = [];
 function shareStart() {
   var c = cur();
-  if (!shareOk()) return toast(HOST ? 'Yahibo Studio Portal でログインしてください' : 'Yahibo Studio にログインしてください');
+  if (!shareOk()) return toast(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください');
   if (!c) return toast(HOST ? 'Google ドライブに保存してから共有してください' : 'OneDrive か Google ドライブに保存してから共有してください');
   if (c.sh && !c.sh.mine) return toast('ほかの人のファイルは共有できません');
   PV = c.pv;
@@ -692,7 +692,7 @@ function shareTo(i) {
 }
 function shareStop(i) {
   var p = SHL[+i], c = cur(); if (!p || !c || !c.sh) return;
-  dlg('共有をやめる', '<p>「' + h(p.name || '') + '」のメンバーの Portal に、このプロジェクトを出さないようにします。クラウドのファイルとその共有の設定は、そのまま残ります。</p>',
+  dlg('共有をやめる', '<p>「' + h(p.name || '') + '」のメンバーの Yahibo Studio に、このプロジェクトを出さないようにします。クラウドのファイルとその共有の設定は、そのまま残ります。</p>',
     btn('キャンセル', 'dlgNo', '', 'sec') + btn('共有をやめる', 'shareStopOk', String(i), 'pri'), 460);
 }
 function shareStopOk(i) {
@@ -729,7 +729,7 @@ export function openShare(pj, pv, fid) {
   early(pv);
   if (OD.cfg === undefined || (OD.cfg === null && HOST && !(openShare.n > 20))) { openShare.n = (openShare.n || 0) + 1; check(); setTimeout(function () { openShare(pj, pv, fid); }, 500); return; }
   if ((pv === 'od' && !odOn()) || (pv === 'gd' && !gdOn())) { stop('このクラウドは使えません'); return; }
-  if (!shareOk()) { progressHide(); toast(HOST ? 'Yahibo Studio Portal でログインしてください' : 'Yahibo Studio にログインしてください'); return; }
+  if (!shareOk()) { progressHide(); toast(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください'); return; }
   SHOPEN = [pj, pv, fid];
   PV = pv;
   tapi('p/' + encodeURIComponent(pj) + '/edshare').then(function (j) {

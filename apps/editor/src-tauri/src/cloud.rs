@@ -270,7 +270,7 @@ pub struct CloudList {
     pub projects: Vec<CloudProject>,
 }
 
-/// Yahibo Studio Portal：クラウドのフォルダーのプロジェクトファイルの一覧（新しい順）
+/// Yahibo Studio：クラウドのフォルダーのプロジェクトファイルの一覧（新しい順）
 #[tauri::command]
 pub fn cloud_projects(app: tauri::AppHandle) -> CloudList {
     let Some(root) = remembered(&app).filter(|p| p.is_dir()) else {
@@ -518,7 +518,7 @@ mod tests {
     }
 }
 
-/* ---------- Yahibo Studio Portal：クラウドのフォルダーのプロジェクトファイルを削除・複製する ---------- */
+/* ---------- Yahibo Studio：クラウドのフォルダーのプロジェクトファイルを削除・複製する ---------- */
 
 /// 保存先のフォルダーの中の .matsuko だけ
 fn pkg_in_folder(app: &tauri::AppHandle, path: &str) -> Result<PathBuf, String> {

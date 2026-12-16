@@ -85,7 +85,7 @@ export interface Host {
   envInfo(): Promise<EnvInfo>;
   /** PC に入っているフォント（テロップで使う） */
   systemFonts(): Promise<SysFont[]>;
-  /** ほかのアプリ（Yahibo Studio Portal・Scenario Writer）を開く */
+  /** ほかのアプリ（Yahibo Studio・Scenario Writer）を開く */
   openApp(name: string): Promise<void>;
   /** メインのウインドウ：閉じようとしたとき（fn が true を返したら閉じない）・閉じる */
   window: {
@@ -113,7 +113,7 @@ export interface Host {
     unpack(path: string | null): Promise<Opened | null>;
     /** OS から開くように頼まれた .matsuko（なければ null） */
     takePending(): Promise<string | null>;
-    /** Yahibo Studio Portal から開くように頼まれたプロジェクトのフォルダー（なければ null） */
+    /** Yahibo Studio から開くように頼まれたプロジェクトのフォルダー（なければ null） */
     takePortal(): Promise<string | null>;
     takeGd(): Promise<[string, string] | null>;
     /** OS から .matsuko を開くように頼まれたとき（アプリを開いている間） */

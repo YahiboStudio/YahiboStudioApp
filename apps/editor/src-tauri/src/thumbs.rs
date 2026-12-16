@@ -1,4 +1,4 @@
-//! プロジェクトのサムネイル：Matsuko Editor が保存したときに作り、Yahibo Studio Portal の一覧に出す。
+//! プロジェクトのサムネイル：Matsuko Editor が保存したときに作り、Yahibo Studio の一覧に出す。
 //! Windows では 2 つのアプリが別のプログラムで動くので、共有の場所（データ/Yahibo Studio/thumbs）に置く。
 //! 鍵：dir:作業フォルダー・pkg:.matsuko のパス・gd:/od:クラウドのファイルの ID
 

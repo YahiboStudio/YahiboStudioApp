@@ -1,13 +1,13 @@
 //! 1 つのプログラムで 3 つのアプリ（docs/suite-plan.md の段階 S1）
 //! - そのまま起動：Matsuko Editor（窓 "main"）
 //! - `--app=scenario`：Scenario Writer（窓 "scenario"、画面は scenario.html）
-//! - `--app=portal`：Yahibo Studio Portal（窓 "portal"、画面は portal.html）
+//! - `--app=portal`：Yahibo Studio（前の名前は Yahibo Studio Portal。窓 "portal"、画面は portal.html）
 //! - `--app=media`：Yahibo Media Browser（窓 "media"、画面は media.html。docs/media-browser-plan.md の MB3）
 //!
 //! 2 回目に起動したときは、動いているほうに引数を渡して、その窓を前に出す（tauri-plugin-single-instance）
 //!
 //! Windows では 3 つを別々のアプリにする：インストーラーが同じプログラムを「Scenario Writer.exe」
-//! 「Yahibo Studio Portal.exe」の名前でも置き（windows/hooks.nsh）、それぞれ別のプロセス・別のアイコンで動く。
+//! 「Yahibo Studio.exe」の名前でも置き（windows/hooks.nsh）、それぞれ別のプロセス・別のアイコンで動く。
 //! ファイルの名前から開くアプリを決め、ほかのアプリを開くときは、そのプログラムを起動する
 
 use std::ffi::OsString;
@@ -44,15 +44,16 @@ impl Kind {
         match self {
             Kind::Editor => "Matsuko Editor",
             Kind::Scenario => "Scenario Writer",
-            Kind::Portal => "Yahibo Studio Portal",
+            Kind::Portal => "Yahibo Studio",
             Kind::Media => "Yahibo Media Browser",
         }
     }
     /// 前の名前（改名する前の版で入れた Windows のプログラム・ショートカットの名前）
-    pub fn old_title(self) -> Option<&'static str> {
+    pub fn old_titles(self) -> &'static [&'static str] {
         match self {
-            Kind::Portal => Some("Yahibo Portal"),
-            _ => None,
+            // Yahibo Portal → Yahibo Studio Portal → Yahibo Studio（2026-12-16）
+            Kind::Portal => &["Yahibo Studio Portal", "Yahibo Portal"],
+            _ => &[],
         }
     }
     /// 引数 --app= で使う名前
@@ -125,7 +126,7 @@ pub fn restart_arg() -> Option<String> {
 }
 
 /// 起動したときに開くアプリ。Linux の AppImage は 1 つのファイルでショートカットがないので、
-/// 引数（--app・.matsuko）がなければ Yahibo Studio Portal を開き、そこからほかのアプリを開く
+/// 引数（--app・.matsuko）がなければ Yahibo Studio を開き、そこからほかのアプリを開く
 pub fn at_start() -> Kind {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let mut k = from_args(args.iter().cloned());
@@ -159,7 +160,7 @@ pub fn at_start() -> Kind {
     k
 }
 
-/// プログラムのファイルの名前から決まるアプリ（Scenario Writer.exe・Yahibo Studio Portal.exe。前の名前の Yahibo Portal.exe も）
+/// プログラムのファイルの名前から決まるアプリ（Scenario Writer.exe・Yahibo Studio.exe。前の名前の Yahibo Studio Portal.exe・Yahibo Portal.exe も）
 fn exe_kind() -> Option<Kind> {
     let p = std::env::current_exe().ok()?;
     let stem = p.file_stem()?.to_string_lossy().to_string();
@@ -171,7 +172,7 @@ fn kind_of_stem(stem: &str) -> Option<Kind> {
         .into_iter()
         .find(|k| {
             k.title().eq_ignore_ascii_case(stem)
-                || k.old_title().is_some_and(|o| o.eq_ignore_ascii_case(stem))
+                || k.old_titles().iter().any(|o| o.eq_ignore_ascii_case(stem))
         })
 }
 
@@ -206,6 +207,7 @@ pub fn separate() -> bool {
     #[cfg(not(unix))]
     exe_dir().is_some_and(|d| {
         d.join("Scenario Writer.exe").is_file()
+            || d.join("Yahibo Studio.exe").is_file()
             || d.join("Yahibo Studio Portal.exe").is_file()
             || d.join("Yahibo Portal.exe").is_file()
             || d.join("Yahibo Media Browser.exe").is_file()
@@ -226,8 +228,11 @@ fn exe_of(kind: Kind) -> Option<PathBuf> {
         if p.is_file() {
             return Some(p);
         }
-        let o = d.join(format!("{}.exe", kind.old_title()?));
-        return o.is_file().then_some(o);
+        return kind
+            .old_titles()
+            .iter()
+            .map(|o| d.join(format!("{o}.exe")))
+            .find(|o| o.is_file());
     }
     editor_exe_in(&d)
 }
@@ -240,8 +245,9 @@ fn editor_exe_in(d: &std::path::Path) -> Option<PathBuf> {
     if p.is_file() {
         return Some(p);
     }
-    const OTHER: [&str; 7] = [
+    const OTHER: [&str; 8] = [
         "scenario writer.exe",
+        "yahibo studio.exe",
         "yahibo studio portal.exe",
         "yahibo portal.exe",
         "yahibo media browser.exe",
@@ -359,7 +365,7 @@ pub fn already_running(kind: Kind) -> bool {
     #[cfg(windows)]
     {
         // Matsuko Editor.exe に --app=… が付いて起動したとき（更新のあとにインストーラーが起動し直したときなど）：
-        // そのアプリのプログラム（Yahibo Studio Portal.exe など）を起動し直して終わる。Matsuko Editor として見えないようにする
+        // そのアプリのプログラム（Yahibo Studio.exe など）を起動し直して終わる。Matsuko Editor として見えないようにする
         if exe_kind() != Some(kind) {
             let args: Vec<String> = std::env::args().skip(1).collect();
             match launch(kind, &without_app_args(&args)) {
@@ -512,7 +518,7 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
         Kind::Scenario => crate::swsite::builder(app, crate::swsite::take_pending())?,
         Kind::Portal => {
             WebviewWindowBuilder::new(app, "portal", WebviewUrl::App("portal.html".into()))
-                .title("Yahibo Studio Portal")
+                .title(Kind::Portal.title())
                 .inner_size(1100.0, 720.0)
                 .min_inner_size(800.0, 560.0)
                 .center()
@@ -619,7 +625,7 @@ pub fn app_take_gd() -> Option<(String, String)> {
     PENDING_GD.lock().unwrap().take()
 }
 
-/// Web 版のアプリ（Yahibo Studio Portal の「Web 版」に出すもの）。ここにあるアドレスだけを開く
+/// Web 版のアプリ（Yahibo Studio の「Web 版」に出すもの）。ここにあるアドレスだけを開く
 pub const WEB_APPS: [&str; 2] = [concat!(site!(), "/editor/"), concat!(site!(), "/scenario/")];
 /// Yahibo Studio のサイト（ログイン・アカウントのページなど）
 pub const SITE: &str = concat!(site!(), "/");
@@ -765,7 +771,7 @@ mod win {
     /// Windows の「アプリ」の一覧からの削除：ショートカット・一覧の項目・プログラムを削除し、
     /// 次の更新で作り直さないように印を残す
     pub fn remove_app(kind: Kind) {
-        for t in std::iter::once(kind.title()).chain(kind.old_title()) {
+        for t in std::iter::once(kind.title()).chain(kind.old_titles().iter().copied()) {
             if let Some(a) = std::env::var_os("APPDATA") {
                 let d = std::path::Path::new(&a).join(r"Microsoft\Windows\Start Menu\Programs");
                 let _ = std::fs::remove_file(d.join("Matsuko Editor").join(format!("{t}.lnk")));
@@ -826,6 +832,7 @@ mod tests {
             "ffprobe.exe",
             "matsuko-whisper.exe",
             "Scenario Writer.exe",
+            "Yahibo Studio.exe",
             "Yahibo Studio Portal.exe",
             "uninstall.exe",
         ] {
@@ -876,6 +883,7 @@ mod tests {
     }
     #[test]
     fn stem() {
+        assert_eq!(kind_of_stem("Yahibo Studio"), Some(Kind::Portal));
         assert_eq!(kind_of_stem("Yahibo Studio Portal"), Some(Kind::Portal));
         assert_eq!(kind_of_stem("Yahibo Portal"), Some(Kind::Portal));
         assert_eq!(kind_of_stem("scenario writer"), Some(Kind::Scenario));

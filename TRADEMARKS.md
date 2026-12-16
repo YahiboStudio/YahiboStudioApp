@@ -2,10 +2,9 @@
 
 ソースコードは [Apache License 2.0](LICENSE) で、自由に使い、変え、配ることができます。ただし、次の名前とロゴは、このライセンスの対象ではありません（Apache License 2.0 の第 6 条）。
 
-- Yahibo Studio
+- Yahibo Studio（サービスの名前と、入口のアプリの名前。前の名前は Yahibo Studio Portal）
 - Matsuko Editor
 - Scenario Writer（Yahibo Studio の Scenario Writer）
-- Yahibo Studio Portal
 - Yahibo Media Browser
 - 上のアプリのアイコンと、Yahibo Studio のロゴ
 

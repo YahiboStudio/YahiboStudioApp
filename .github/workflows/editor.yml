@@ -273,7 +273,7 @@ jobs:
           fi
           npx tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$RUNNER_TEMP/tauri-overlay.json"
 
-      # Mac：Scenario Writer.app・Yahibo Studio Portal.app を足して dmg を作り直す（docs/suite-plan.md の段階 S2）
+      # Mac：Scenario Writer.app・Yahibo Studio.app を足して dmg を作り直す（docs/suite-plan.md の段階 S2）
       - name: Mac：別々のアプリを入れて、dmg と更新のファイルを作り直す
         if: runner.os == 'macOS'
         working-directory: apps/editor

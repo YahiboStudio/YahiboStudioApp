@@ -1,4 +1,4 @@
-/* デスクトップ版：タイトルバーと画面の上の帯を一体にする（Matsuko Editor・Scenario Writer・Yahibo Studio Portal で共通）
+/* デスクトップ版：タイトルバーと画面の上の帯を一体にする（Matsuko Editor・Scenario Writer・Yahibo Studio で共通）
    - Mac：OS の信号（閉じる・しまう・拡大）は帯の左に重ねて出る（Rust の apps.rs）。帯の左をあける
    - Windows・Linux：OS の枠はない。帯の右に「最小化・最大化・閉じる」を出す
    - 帯のボタン・入力欄でないところをドラッグするとウインドウが動き、ダブルクリックで最大化する
