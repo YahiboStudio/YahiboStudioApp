@@ -31,7 +31,7 @@ import { draw } from './render';
 import { kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
 import { CL, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, token as mcToken } from '../media/cloud';
-import { IDB } from './store';
+import { IDB, syncUnsaved } from './store';
 
 var AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 var GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -389,7 +389,7 @@ export function odSave(asNew, force, nameIn) {
     }); });
     return job.then(function (it) {
       GDP = null; progressHide();
-      if (HOST) S.dirty = false;
+      if (HOST) { S.dirty = false; syncUnsaved(); }
       S.od = { pv: b.id, tm: b.id === 'tm' ? TM.pj : undefined, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null, diff: usedCm }; if (!HOST) webMark(srcOf(b, it.id)); putThumbNow();
       if (S.od.sh) shSaved(S.od); else { clearInterval(SHT); SHT = 0; }
       if (!byId) take(it.name);

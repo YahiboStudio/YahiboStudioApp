@@ -85,7 +85,7 @@ export function phoneHead(o) {
   var edit = S.page === 'edit';
   var left = edit ? '<a class="phi" href="' + o.portal + '" title="Yahibo Studio" aria-label="Yahibo Studio">' + phIc('home') + '</a>'
     : ib('go', 'edit', 'back', '編集に戻る');
-  var mid = edit ? '<button class="pjn" data-a="projRename" title="プロジェクト名を変更" aria-label="プロジェクト名を変更">' + h(o.name) + '</button>' + (o.bare ? '' : '<span class="t-ok" data-saved>● ' + h(o.saved) + '</span>')
+  var mid = edit ? '<button class="pjn" data-a="projRename" title="プロジェクト名を変更" aria-label="プロジェクト名を変更"><span class="t-wn" data-unsaved>' + (o.unsaved || '') + '</span>' + h(o.name) + '</button>' + (o.bare ? '' : '<span class="t-ok" data-saved>● ' + h(o.saved) + '</span>')
     : '<span class="phti">' + h(o.title) + '</span>';
   return left + mid + ib('phMenu', null, 'menu', 'メニュー') + (S.page === 'export' ? '' : '<button class="phx" data-a="go" data-v="export">書き出し</button>');
 }

@@ -8,7 +8,7 @@ import { C, M, P, emptyProject, migrate, setP, uid } from './project';
 import { S } from './state';
 import { queryLocalFontsIfGranted, setSystemFonts } from './titleStyles';
 import { btn, h, hm } from './util';
-import { saveP, saveTimer, setHIST, setREDO } from './store';
+import { saveP, saveTimer, setHIST, setREDO, syncUnsaved } from './store';
 import { IMP, nextCode } from './importWeb';
 import { E, clampProg, dropEl, redrawProg } from './engine';
 import { SRC, stopAll } from './source';
@@ -43,7 +43,7 @@ export function mediaUrl(m){if(!HOST||!m.file)return null;if(m.proxyPath)return 
 export function loadOpened(o){thumbSoon();stopAll();Object.keys(E.els).forEach(dropEl);E.imgs={};JOBS={};
   var np=migrate(o.project);np.saveFile=o.pkg||null;np.media.forEach(function(m){if(!m.file)return;m.px=m.np?(m.proxyPath?1:0):-1;m.url=mediaUrl(m);});
   setP(np);setHIST([]);setREDO([]);S.media=P.media[0]?P.media[0].id:null;S.src=(P.media.filter(function(m){return m.k==='映像';})[0]||{}).id||null;S.sel=[];S.t.edit=0;S.t.cut=0;S.bin='all';S.pps=null;S.tlx=S.tly=0;SRC.id=null;SRC.el=null;
-  clampProg();S.savedAt=null;S.dirty=false;refreshRecent();draw();historyReset();historyTick('open');checkPkg(true);
+  clampProg();S.savedAt=null;S.dirty=false;S.webPend=false;refreshRecent();draw();syncUnsaved();historyReset();historyTick('open');checkPkg(true);
   if(o.missing&&o.missing.length)toast(o.missing.length+'件の素材ファイルが見つかりません。メディアページで「再リンク」をクリックしてください');
   P.media.forEach(function(m){queueJobs(m);});
   /* ブラウザ版で保存したプロジェクトファイルの素材には、そのまま再生できるか（pl）・プロキシが要るか（np）の情報がない。調べて足す */
@@ -157,7 +157,7 @@ export function packProject(asNew,force,to){if(!HOST.project.current)return ensu
   if(to&&to!==P.saveFile)S.pkgRo=null;
   if(dest&&S.pkgRo&&!force){roDlg();return Promise.resolve(null);}
   PKG=1;progressShow('プロジェクトを保存しています');progressSet(null);return saveNow().then(function(){
-    return HOST.project.pack(forDisk(),dest,!!force).then(function(p){pkgEnd();if(!p)return null;if(P.saveFile!==p){P.saveFile=p;saveP();}S.dirty=false;S.pkgRo=null;toast('「'+p.split(/[\\/]/).pop()+'」に保存しました');checkPkg(false);head();return p;});})
+    return HOST.project.pack(forDisk(),dest,!!force).then(function(p){pkgEnd();if(!p)return null;if(P.saveFile!==p){P.saveFile=p;saveP();}S.dirty=false;S.pkgRo=null;syncUnsaved();toast('「'+p.split(/[\\/]/).pop()+'」に保存しました');checkPkg(false);head();return p;});})
     .catch(function(e){pkgEnd();e=String(e&&e.message||e);
       if(e==='CHANGED'){changedDlg();return null;}
       if(e==='LOCKED'){toast('ほかの人が使っているため、このファイルには保存できません');return null;}
