@@ -1,5 +1,7 @@
 # リポジトリを分ける計画（Yahibo Studio の組織へ）
 
+> 正式版の配り方（Microsoft Store・GitHub・Flathub・Snap Store、Creative Cloud の形）は `distribution-plan.md`。この計画は、それに合わせて進める。
+
 ## なぜ
 
 - Matsuko Editor は、Yahibo Studio のアプリの 1 つ。今は Portal・Scenario Writer・Media Browser も、MatsukoEditor のリポジトリと 1 つのインストーラーに入っている。
