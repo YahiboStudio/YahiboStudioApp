@@ -123,6 +123,7 @@ I={
   inPt:'<path d="M8 4h7v2h-5v12h5v2H8z"/>',outPt:'<path d="M16 4H9v2h5v12H9v2h7z"/>',
   loop:'<path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/>',
   full:'<path d="M5 5h5v2H7v3H5zm9 0h5v5h-2V7h-3zM5 14h2v3h3v2H5zm12 0h2v5h-5v-2h3z"/>',
+  shrink:'<path d="M8 5h2v5H5V8h3zm6 0h2v3h3v2h-5zM5 14h5v5H8v-3H5zm9 0h5v2h-3v3h-2z"/>',
   select:'<path d="M6 3l12 9-5 1 3 6-2.5 1-3-6-4 3z"/>',split:'<path d="M11 3h2v18h-2zM4 7l5 5-5 5zM20 7l-5 5 5 5z"/>',
   trash:'<path d="M8 4h8l1 2h4v2H3V6h4zM5 9h14l-1 12H6z"/>',
   hand:'<path d="M9 11V5.5a1.5 1.5 0 013 0V10h1V4.5a1.5 1.5 0 013 0V10h1V6.5a1.5 1.5 0 013 0V15c0 4-3 7-7 7-3 0-5-1.5-6-4l-2-4a1.5 1.5 0 012.5-1.5L9 14z"/>',

@@ -98,6 +98,8 @@ ACT={
   selAll:function(){S.sel=P.clips.filter(function(c){return !locked(c);}).map(function(c){return c.id;});draw();},
   lnk:function(){toggleLink();},
   snapT:function(){S.snap=!S.snap;draw();toast('スナップを'+(S.snap?'オンにしました':'オフにしました'));},
+  /* 編集ページのプレビューを、上の帯の下の全体に広げる／元に戻す（F キー・Esc） */
+  pvMax:function(on){if(on==null)on=!S.pvMax;if(on&&S.page!=='edit')return;S.pvMax=!!on;var pg=document.getElementById('page');if(pg)pg.classList.toggle('pvmaxp',S.pvMax);draw();},
   /* クリップの色：選んでいるクリップ（リンクしたものも）に。-1 で元の色 */
   clipClr:function(v){var n=+v,L=S.sel.map(C).filter(Boolean);if(!L.length)return;mark();L.forEach(function(c){if(n<0)delete c.clr;else c.clr=n;});changed();},
   thUp:function(){trackH(12);},thDn:function(){trackH(-12);},

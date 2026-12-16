@@ -639,6 +639,12 @@ input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:none;
 /* プレビューの拡大率（押すと全体表示に戻る） */
 .mon .pvz{position:absolute;right:8px;bottom:8px;z-index:5;height:22px;padding:0 8px;border:0;border-radius:11px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-variant-numeric:tabular-nums;cursor:pointer}
 .mon .pvz:hover{background:rgba(0,0,0,.8)}
+/* 編集ページのプレビューの最大化（ACT.pvMax）：上の帯の下の全体に広げる。下の再生の帯はそのまま使う */
+#page.pvmaxp{position:relative}
+#page .pvmax{position:absolute;inset:0;z-index:40;height:auto!important}
+#page .pvmax>.mon{flex:1!important;height:auto!important;background:#000}
+#page .pvmax>.mon>canvas[data-prog]{height:100%!important;width:auto;max-width:100%}
+#page .pvmax>.mon>.split.v{display:none}
 /* 端までスクロールしたときに、ブラウザの「戻る」や画面全体のバウンドを起こさない */
 html,body{overscroll-behavior:none}
 .scroll,[data-body],[data-heads]{overscroll-behavior:contain}
