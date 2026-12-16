@@ -1,0 +1,34 @@
+name: 不具合の報告
+description: うまく動かないところを知らせる
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 版と OS
+      description: 「ヘルプ → バージョン情報」の版と、使っている OS（例：0.44.9・Windows 11）
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: アプリ
+      options: [Matsuko Editor, Scenario Writer, Yahibo Studio Portal, Yahibo Media Browser, サイト]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 起きたときの手順
+      placeholder: "1. …を開く\n2. …を押す\n3. …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 思っていた動きと、実際の動き
+  - type: textarea
+    id: log
+    attributes:
+      label: ログ・画面の写真
+      description: 「ヘルプ → ログを保存…」で保存したファイルを貼り付けられます（名前やファイルの場所が入っていることがあるので、見てから貼ってください）

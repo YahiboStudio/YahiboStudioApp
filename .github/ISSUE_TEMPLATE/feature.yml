@@ -1,0 +1,16 @@
+name: 提案
+description: ほしい機能や、良くしたいところを知らせる
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: アプリ
+      options: [Matsuko Editor, Scenario Writer, Yahibo Studio Portal, Yahibo Media Browser, サイト]
+  - type: textarea
+    id: idea
+    attributes:
+      label: 提案
+      description: 何をしたいときに、どうなるとよいか
+    validations:
+      required: true
