@@ -46,7 +46,7 @@ export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;va
   if(S.page==='edit'||(S.page==='fx'||S.page==='audio')&&document.querySelector('[data-tlwrap]'))tlAfter();
   if(X&&X.run&&X.cv)[].forEach.call(pg.querySelectorAll('canvas[data-prog]'),function(c){c.getContext('2d').drawImage(X.cv,0,0,c.width,c.height);});else redrawProg();
   document.title='Matsuko Editor — '+D.pages.filter(function(p){return p[0]===S.page;})[0][1];syncNativeMenu();}
-export function go(p){if(!R[p])return;stopAll();closeMenu();if(S.pvMax&&p!==S.page){S.pvMax=false;var pg=document.getElementById('page');if(pg)pg.classList.remove('pvmaxp');}S.page=p;persist();draw();}
+export function go(p){if(!R[p])return;stopAll(true);closeMenu();if(S.pvMax&&p!==S.page){S.pvMax=false;var pg=document.getElementById('page');if(pg)pg.classList.remove('pvmaxp');}S.page=p;persist();draw();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
