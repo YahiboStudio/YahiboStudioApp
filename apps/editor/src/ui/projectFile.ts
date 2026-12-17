@@ -17,6 +17,7 @@ import { projName } from './desktop';
 import { D } from './data';
 import { IOS } from './engine';
 import { bytes, progressHide, progressSet, progressShow } from './progressDlg';
+import { typed } from '../core/mime';
 
 var FORMAT = 1;
 
@@ -280,7 +281,7 @@ function apply(o, z) {
     /* デスクトップ版で保存したファイル：素材は PC のファイル（path）なので、ブラウザ版の素材（file）として入れ直す */
     if (x && !m.file) { m.file = 1; ['path', 'rel', 'proxyPath', 'missing', 'job'].forEach(function (k) { delete m[k]; }); }
     if (!m.file || !x) return;
-    var b = z.blob(x), file = new File([b], m.f || m.n || 'media', { type: b.type || '' });
+    var b = z.blob(x), file = typed(new File([b], m.f || m.n || 'media', { type: b.type || '' }), m.f || m.n || 'media');
     m.url = URL.createObjectURL(file); put.push([m.id, file]);
   });
   /* ファイルが見つからなかった素材は外す（タイムラインのクリップも） */

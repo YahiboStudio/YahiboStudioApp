@@ -17,6 +17,7 @@ import { historyReset, historyTick } from './history';
 import { nameDlg } from './myTemplates';
 import { fileDlg } from './fileDialog';
 import { grabThumb, putThumb } from './projThumb';
+import { typed } from '../core/mime';
 
 export var WEB_KEY = 'matsuko.web.projects';
 export var LIB = null;
@@ -30,7 +31,7 @@ function newId() { var c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Arra
 export function loadWeb() {
   return IDB.get('kv', 'project').then(function (o) {
     if (!o || !o.media) { draw(); historyReset(); return; }
-    return Promise.all(o.media.map(function (m) { if (!m.file) return null; return IDB.get('files', m.id).then(function (b) { if (b) m.url = URL.createObjectURL(b); }); })).then(function () {
+    return Promise.all(o.media.map(function (m) { if (!m.file) return null; return IDB.get('files', m.id).then(function (b) { if (b) m.url = URL.createObjectURL(typed(b, m.f || '')); }); })).then(function () {
       o.media = o.media.filter(function (m) { return !m.file || m.url; }); setP(migrate(o));
       var ids = {}; P.media.forEach(function (m) { ids[m.id] = 1; }); P.clips = P.clips.filter(function (c) { return !c.m || ids[c.m]; });
       if (!M(S.media)) S.media = P.media[0] ? P.media[0].id : null;
