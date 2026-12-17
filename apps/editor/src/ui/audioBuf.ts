@@ -5,11 +5,13 @@
    audio 要素で鳴らすと、iPad の Safari などで位置合わせのたびに音が途切れるため。
    - デコードは素材ごとに 1 回、1 つずつ順番に（メモリを一度に使いすぎない）
    - 大きすぎる素材（iPad・iPhone は 150MB・20 分まで、ほかは 400MB・60 分まで）や、デコードできない素材は、これまでどおり audio 要素で鳴らす
+   - 動画は、ファイルの中から音の部分だけを取り出してデコードする（core/movAudio.ts。大きな動画でも音は小さいので、大きさの上限は音だけで見る）
    - デスクトップ版は使わない（音声はアプリ側で鳴らすため）
    ================================================================ */
 import { E, IOS } from './engine';
 import { HOST } from './desktop';
 import { trackIn } from './webMix';
+import { adtsFromVideo } from '../core/movAudio';
 
 var BUF = {};          // 素材 id|url → { st: 'wait' | 'ok' | 'fail', ab }
 var Q = [], busy = false;
@@ -20,7 +22,8 @@ export function bufFor(m) {
   if (!bufOn() || !m || !m.url || m.loading) return null;
   var k = m.id + '|' + m.url, b = BUF[k];
   if (b) return b.st === 'ok' ? b.ab : null;
-  if ((m.size || 0) > (IOS ? 150e6 : 400e6) || (m.d || 0) > (IOS ? 20 * 60 : 60 * 60) || (m.k === '映像' && m.noAudio)) { BUF[k] = { st: 'fail' }; return null; }
+  var vid = m.k === '映像';
+  if ((!vid && (m.size || 0) > (IOS ? 150e6 : 400e6)) || (m.d || 0) > (IOS ? 20 * 60 : 60 * 60) || (vid && m.noAudio)) { BUF[k] = { st: 'fail' }; return null; }
   BUF[k] = { st: 'wait' }; Q.push([k, m]); pump();
   return null;
 }
@@ -28,23 +31,39 @@ function pump() {
   if (busy || !Q.length) return;
   busy = true;
   var q = Q.shift(), k = q[0], m = q[1];
-  decodeNow(q[2] || m.url).then(function (ab) { BUF[k] = { st: 'ok', ab: ab }; if (q[3]) q[3](ab); })
+  decodeNow(q[2] || m.url, m).then(function (ab) { BUF[k] = { st: 'ok', ab: ab }; if (q[3]) q[3](ab); })
     .catch(function (e) { BUF[k] = { st: 'fail' }; if (q[4]) q[4](e); })
     .then(function () { busy = false; pump(); });
 }
 /** ファイル（Blob）か URL の音声を、再生する速さ（音の時計と同じ）の 2ch にデコードする */
-function decodeNow(src) {
+function decodeNow(src, m) {
   var AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!AC) return Promise.reject(new Error('skip'));
-  return (typeof src === 'string' ? fetch(src).then(function (r) { return r.arrayBuffer(); }) : src.arrayBuffer()).then(function (buf) {
-    var ac = new AC(2, 1, E.ctx ? E.ctx.sampleRate : 48000);
-    return new Promise(function (res, rej) { var p = ac.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+  var ac = new AC(2, 1, E.ctx ? E.ctx.sampleRate : 48000);
+  function dec(buf) { return new Promise(function (res, rej) { var p = ac.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); }); }
+  var blob = typeof src === 'string' ? fetch(src).then(function (r) { return r.blob(); }) : Promise.resolve(src);
+  return blob.then(function (b) {
+    /* 動画：音の部分だけを取り出してデコードする。取り出せなければ、小さい動画だけファイルごとデコードする */
+    var whole = function () { if ((b.size || 0) > (IOS ? 150e6 : 400e6)) throw new Error('skip'); return b.arrayBuffer().then(dec); };
+    if (!m || m.k !== '映像') return whole();
+    return adtsFromVideo(b).then(function (a) {
+      if (!a) return whole();
+      return dec(a.data.buffer).then(function (ab) { return trim(ab, a.skip); }, whole);
+    });
   });
+  /* 頭の前置き（エンコーダーの分）を捨てる */
+  function trim(ab, sec) {
+    var n = Math.round((sec || 0) * ab.sampleRate);
+    if (n <= 0 || n >= ab.length) return ab;
+    var o = ac.createBuffer(ab.numberOfChannels, ab.length - n, ab.sampleRate);
+    for (var c = 0; c < ab.numberOfChannels; c++) o.copyToChannel(ab.getChannelData(c).subarray(n), c);
+    return o;
+  }
 }
 /** 素材を読み込んだとき：デコードを 1 回だけにする（波形もここから作り、再生にもそのまま使う）。ほかのデコードと順番に 1 つずつ */
 export function decodeForImport(m, file) {
   return new Promise(function (res, rej) {
-    if ((file.size || 0) > (IOS ? 150e6 : 400e6)) return rej(new Error('skip'));
+    if (m.k !== '映像' && (file.size || 0) > (IOS ? 150e6 : 400e6)) return rej(new Error('skip'));
     var k = m.id + '|' + m.url;
     BUF[k] = { st: 'wait' };
     Q.unshift([k, m, file, res, rej]);
