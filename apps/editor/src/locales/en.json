@@ -14,6 +14,7 @@
  "：環境設定でインストール": ": Install in Preferences",
  ".swdx の中に project.json がありません": "No project.json inside the .swdx",
  "。gstreamer1.0-libav をインストールしてください": ". Please install gstreamer1.0-libav",
+ "。iPhone・iPad では MP4・MOV・M4A・MP3・WAV のファイルを使用してください": ". On iPhone and iPad, please use MP4, MOV, M4A, MP3 or WAV files",
  "。反映しなかった変更": ". Unapplied changes",
  "（この PC にありません）": " (Not on this PC)",
  "（この形式を再生する機能がありません": " (No codec/support to play this format",
