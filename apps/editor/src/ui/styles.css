@@ -1130,7 +1130,8 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
   .ov.mkin>*{animation:mkPop .32s var(--ease)}
   .dd:not([hidden]){animation:mkDrop .2s var(--ease);transform-origin:top left}
   #toast:not([hidden]){animation:mkToast .3s var(--ease)}
-  #page.pgin{animation:mkFade .24s var(--ease)}
+  /* ページの切り替え：前のページから新しいページへ重ねて変える（透明から出すと、一瞬背景が見えてちらつくため） */
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.14s;animation-timing-function:ease-out}
 }
 @keyframes mkFade{from{opacity:0}to{opacity:1}}
 @keyframes mkPop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}

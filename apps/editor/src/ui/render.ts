@@ -39,14 +39,16 @@ export function nav(){document.getElementById('pages').innerHTML=D.pages.map(fun
 export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,pos=f&&f.selectionStart;
   var sc=[].map.call(pg.querySelectorAll('.scroll'),function(e){return e.scrollTop;});
   pg.innerHTML=R[S.page]();phoneLayout();head();nav();
-  if(lastPage!==S.page){if(lastPage){pg.classList.remove('pgin');void pg.offsetWidth;pg.classList.add('pgin');}lastPage=S.page;}
+  if(lastPage!==S.page)lastPage=S.page;
   else [].forEach.call(pg.querySelectorAll('.scroll'),function(e,i){if(sc[i])e.scrollTop=sc[i];});
   if(fk){var n=pg.querySelector('[data-in="'+fk+'"]');if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}}
   var box=pg.querySelector('[data-srcbox]');if(box){var m=M(S.src);var el=m&&srcEl(m);if(el)box.appendChild(el);}
   if(S.page==='edit'||(S.page==='fx'||S.page==='audio')&&document.querySelector('[data-tlwrap]'))tlAfter();
   if(X&&X.run&&X.cv)[].forEach.call(pg.querySelectorAll('canvas[data-prog]'),function(c){c.getContext('2d').drawImage(X.cv,0,0,c.width,c.height);});else redrawProg();
   document.title='Matsuko Editor — '+D.pages.filter(function(p){return p[0]===S.page;})[0][1];syncNativeMenu();}
-export function go(p){if(!R[p])return;stopAll(true);closeMenu();if(S.pvMax&&p!==S.page){S.pvMax=false;var pg=document.getElementById('page');if(pg)pg.classList.remove('pvmaxp');}S.page=p;persist();draw();}
+export function go(p){if(!R[p])return;stopAll(true);closeMenu();if(S.pvMax&&p!==S.page){S.pvMax=false;var pg=document.getElementById('page');if(pg)pg.classList.remove('pvmaxp');}S.page=p;persist();
+  /* 対応する環境では、前の画面から新しい画面へ重ねて切り替える（ちらつかないように） */
+  var vt=document.startViewTransition&&p!==lastPage&&!matchMedia('(prefers-reduced-motion: reduce)').matches;if(vt){try{document.startViewTransition(function(){draw();});return;}catch(e){}}draw();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
