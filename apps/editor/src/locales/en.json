@@ -15,6 +15,7 @@
  ".swdx の中に project.json がありません": "No project.json inside the .swdx",
  "。gstreamer1.0-libav をインストールしてください": ". Please install gstreamer1.0-libav",
  "。iPhone・iPad では MP4・MOV・M4A・MP3・WAV のファイルを使用してください": ". On iPhone and iPad, please use MP4, MOV, M4A, MP3 or WAV files",
+ "。iPhone・iPad では、HDR ではない動画か、「互換性優先」で撮った動画を使用してください": ". On iPhone and iPad, please use videos that are not HDR, or that were recorded with \"Most Compatible\"",
  "。反映しなかった変更": ". Unapplied changes",
  "（この PC にありません）": " (Not on this PC)",
  "（この形式を再生する機能がありません": " (No codec/support to play this format",

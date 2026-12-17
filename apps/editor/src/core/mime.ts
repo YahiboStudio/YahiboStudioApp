@@ -22,3 +22,37 @@ export function typed(b: Blob, name: string): Blob {
   if (!g) return b;
   return new File([b], name || 'media', { type: g });
 }
+
+/* 動画の中の形式を見分ける（MP4・MOV の moov の中の stsd を読む）。
+   'dv'：Dolby Vision の HDR（iPhone 12 から、カメラが最初から HDR で撮る）。'hev1'：Safari が再生しない作りの HEVC。
+   'hevc'：ふつうの HEVC。'avc'：H.264。分からなければ ''。
+   iPhone・iPad の Safari は、ブラウザの中から Dolby Vision・hev1 の動画を再生できないことがあるので、案内に使う */
+export function codecIn(bytes: Uint8Array): string {
+  const has = (s: string) => {
+    const a = s.charCodeAt(0), b = s.charCodeAt(1), c = s.charCodeAt(2), d = s.charCodeAt(3);
+    for (let i = 0; i + 3 < bytes.length; i++) if (bytes[i] === a && bytes[i + 1] === b && bytes[i + 2] === c && bytes[i + 3] === d) return true;
+    return false;
+  };
+  if (has('dvh1') || has('dvhe') || has('dvcC') || has('dvvC')) return 'dv';
+  if (has('hev1')) return 'hev1';
+  if (has('hvc1')) return 'hevc';
+  if (has('avc1')) return 'avc';
+  return '';
+}
+export async function videoCodec(b: Blob): Promise<string> {
+  try {
+    /* 一番上の箱を順に見て moov を探す（MOV は moov がファイルの最後にあることが多い） */
+    let at = 0;
+    for (let n = 0; n < 64 && at + 8 <= b.size; n++) {
+      const h = new DataView(await b.slice(at, at + 16).arrayBuffer());
+      let size = h.getUint32(0);
+      const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
+      if (size === 1 && h.byteLength >= 16) size = Number(h.getBigUint64(8));
+      else if (size === 0) size = b.size - at;
+      if (size < 8) break;
+      if (type === 'moov') return codecIn(new Uint8Array(await b.slice(at, at + Math.min(size, 32 * 1024 * 1024)).arrayBuffer()));
+      at += size;
+    }
+  } catch (e) { /* 読めなければ分からない */ }
+  return '';
+}

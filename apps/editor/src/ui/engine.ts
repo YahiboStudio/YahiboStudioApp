@@ -26,6 +26,8 @@ import { fxEval } from './fxkf';
 import { activeOrder, applyUnit, baseOf, paramsOf, shadowPad, borderPad, rsScale } from './deco';
 import { CHAR_KINDS, animAt, blockAnim, boxAlpha, charAnim } from './titleAnim';
 import { drawShape, shapeRect } from './shapes';
+import { videoCodec } from '../core/mime';
+import { IDB } from './store';
 
 /* ================================================================
    再生エンジン：映像トラックを下から重ねて canvas に描き、音声トラックの音を Web Audio に通す。
@@ -56,7 +58,10 @@ export function elFor(c,m,audio){var e=E.els[c.id];if(e&&e._src===m.url&&!!e._au
 /* 再生できなかった素材は、1回だけ知らせる（デスクトップ版の Linux で GStreamer のプラグインが足りないときなど） */
 export var PLAYERR;
 export function playErr(m,e){if(!m||!e.error||PLAYERR[m.id+'|'+m.url])return;PLAYERR[m.id+'|'+m.url]=1;var c=e.error.code;
-  toast('「'+m.n+'」を再生できませんでした'+(c===4?'（この形式を再生する機能がありません'+(HOST&&/Linux/.test(navigator.userAgent)?'。gstreamer1.0-libav をインストールしてください':IOS?'。iPhone・iPad では MP4・MOV・M4A・MP3・WAV のファイルを使用してください':'')+'）':c===2?'（ファイルを読めませんでした）':'（'+(e.error.message||'コード '+c)+'）'));}
+  /* iPhone・iPad で動画が再生できないとき：HDR（Dolby Vision）や hev1 の HEVC かを見分けて、撮り方を案内する */
+  if(c===4&&IOS&&!HOST&&m.k==='映像'&&m.file&&IDB){IDB.get('files',m.id).then(function(b){return b?videoCodec(b):'';}).then(function(v){say(v==='dv'||v==='hev1'||v==='hevc');},function(){say(false);});return;}
+  say(false);
+  function say(hv){toast('「'+m.n+'」を再生できませんでした'+(c===4?'（この形式を再生する機能がありません'+(HOST&&/Linux/.test(navigator.userAgent)?'。gstreamer1.0-libav をインストールしてください':IOS?(hv?'。iPhone・iPad では、HDR ではない動画か、「互換性優先」で撮った動画を使用してください':'。iPhone・iPad では MP4・MOV・M4A・MP3・WAV のファイルを使用してください'):'')+'）':c===2?'（ファイルを読めませんでした）':'（'+(e.error.message||'コード '+c)+'）'));}}
 /* 止まっているときの位置合わせ（トラックバーを動かしているとき）。
    位置を変えるたびに読み込みをやり直すと、いつまでも絵が出ないので、前の位置合わせが終わるまで待ち、
    終わったら（seeked）、その間に来た最後の位置へ合わせる */
