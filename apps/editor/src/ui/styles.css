@@ -1150,6 +1150,7 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .npc{transition:background .15s,transform .15s,box-shadow .15s}
 .npc:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.25)}
 .npc:active{transform:translateY(0) scale(.98)}
+.npc .npw{font-size:11px;color:var(--tx3,var(--tx2));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .npc .npth img{transition:transform .25s}.npc:hover .npth img{transform:scale(1.04)}
 .npd.npan .npc{animation:npCard .28s cubic-bezier(.2,.8,.2,1) backwards}
 .npd.npan .npc:nth-child(2){animation-delay:.03s}.npd.npan .npc:nth-child(3){animation-delay:.06s}.npd.npan .npc:nth-child(4){animation-delay:.09s}.npd.npan .npc:nth-child(5){animation-delay:.12s}.npd.npan .npc:nth-child(n+6){animation-delay:.15s}
