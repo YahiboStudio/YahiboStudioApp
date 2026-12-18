@@ -57,6 +57,15 @@ export function teamPick() {
     }).join('') + '</div>' : '<p class="mu">チームのプロジェクトがありません</p>', btn('閉じる', 'dlgNo', '', LIST.length ? 'sec' : 'pri'));
   }).catch(function (e) { dlg('<p class="t-er">' + h(e.message) + '</p>', btn('閉じる', 'dlgNo', '', 'pri')); });
 }
+/** チームのプロジェクトの一覧（新規プロジェクトの画面で使う） */
+export function teamList() { return api('projects').then(function (j) { return (j.projects || []).filter(function (p) { return p && p.id; }); }); }
+/** チームのプロジェクトを、今のプロジェクトに紐づけて台本を取り込む */
+export function teamUse(p) {
+  setScriptSetting('team', p.id);
+  setScriptSetting('teamName', p.name || '');
+  setScriptSetting('path'); setScriptSetting('name', p.name || '');
+  teamImport();
+}
 export function teamGet(i) {
   var p = LIST[+i]; if (!p) return;
   document.getElementById('dlg').hidden = true;

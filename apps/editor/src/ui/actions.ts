@@ -48,6 +48,7 @@ import { ASR, asrCancel, asrRange, asrStart, closeAsr, openAsr } from './asr';
 import { faceCancel, facePick, faceRemask, faceStart, segCancel, segStart } from './segment';
 import { faceStamp, followTrack, hideTrack, pathCancel, pathStart, trShape, trackCancel, trackClear, trackFind, trackStart } from './tracking';
 import { RC, adopt, delTake, placeTake, playTake, recStop, recToggle, recTop as recToTop } from './recorder';
+import { npCat, npCreate, npFile, npNoSrc, npOri, npPreset, npTeam, openNewProject } from './newProject';
 
 /* エフェクトページ：同じトラックの前・次のクリップへ（再生ヘッドもその頭へ） */
 function fxCut(d){var c=fxClip();if(!c)return;var L=P.clips.filter(function(x){return x.tr===c.tr;}).sort(function(a,b){return a.start-b.start;}),i=L.indexOf(c),n=L[i+d];if(!n)return;S.sel=[n.id];setProg(n.start);draw();}
@@ -175,10 +176,10 @@ ACT={
   open:function(){fileDlg('open');},
   /* ブラウザ版：このブラウザに保存したプロジェクト（webProjects.ts） */
   phPane:function(v){setPhonePane(v);draw();},
-  webOpen:function(v){webOpen(v);},webDel:function(v){webDelete(v);},webFile:function(){document.getElementById('dlg').hidden=true;openProjectFile();},webNew:function(){webNewDlg();},
+  webOpen:function(v){webOpen(v);},webDel:function(v){webDelete(v);},webFile:function(){document.getElementById('dlg').hidden=true;openProjectFile();},webNew:function(){openNewProject();},
 
-  npOk:function(){createProject();},closeSave:function(){closeSave();},closeNoSave:function(){closeNoSave();},relink:function(v){var m=M(v);if(m&&HOST)relink(m);},
-  new:function(){if(HOST)return newProjectDlg();webNewDlg();},
+  npOk:function(){npCreate();},closeSave:function(){closeSave();},closeNoSave:function(){closeNoSave();},relink:function(v){var m=M(v);if(m&&HOST)relink(m);},
+  new:function(){openNewProject();},npCat:function(v){npCat(v);},npPreset:function(v){npPreset(v);},npOri:function(v){npOri(v);},npFile:function(){npFile();},npTeam:function(v){npTeam(v);},npNoSrc:function(){npNoSrc();},
   /* サンプル：デスクトップ版は今のプロジェクトと置き換える。ブラウザ版は新しいプロジェクトとして開く（今のプロジェクトは一覧に残る） */
   sample:function(){if(!HOST)return webCreate(D.title,sampleProject()).then(function(){toast('サンプルプロジェクトを開きました');});ask('サンプルプロジェクトを開く','現在のプロジェクトを破棄して、サンプルプロジェクトに戻します。','開く',function(){resetProject(sampleProject());});},
   about:function(){var host=window.MatsukoHost;

@@ -1137,3 +1137,32 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 @keyframes mkPop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes mkDrop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes mkToast{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+/* 新規プロジェクト（newProject.ts）：左にプリセットのカード、右に詳しい設定 */
+.dlg.npd{width:min(960px,96vw);height:min(600px,92vh);padding:0;display:flex;overflow:hidden}
+.npl{flex:1;min-width:0;display:flex;flex-direction:column;padding:20px 20px 0}
+.npl h2{margin:0 0 10px}
+.nptab{display:flex;gap:4px;border-bottom:1px solid var(--dv);margin-bottom:14px}
+.nptab button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;color:var(--tx2);font-weight:500}
+.nptab button[aria-selected="true"]{color:var(--tx);border-bottom-color:var(--ac);font-weight:700}
+.npg{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;align-content:start;padding-bottom:20px}
+.npc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px 14px;border:2px solid transparent;border-radius:8px;background:var(--bg3);white-space:normal;height:auto;color:var(--tx);text-align:center;cursor:pointer;min-width:0}
+.npc:hover{background:var(--bg4)}
+.npc.on{border-color:var(--ac);background:var(--bg4)}
+.npc .npp{display:flex;align-items:center;justify-content:center;height:64px;color:var(--tx2)}
+.npc.on .npp{color:var(--ac)}
+.npc b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.npc .npz{font-size:12px;color:var(--tx2);font-variant-numeric:tabular-nums}
+.npc .mu{font-size:11px;line-height:1.4;white-space:normal}
+.npnote{grid-column:1/-1;margin:4px 0}
+.npr{width:300px;flex:none;background:var(--bg1);border-left:1px solid var(--dv);padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.npr h3{margin:0;font-size:12px;color:var(--tx2);font-weight:600;letter-spacing:.04em}
+.npf{display:flex;flex-direction:column;gap:4px;min-width:0}
+.npf>span:first-child{font-size:12px;color:var(--tx2)}
+.npf2{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.npo{display:flex;gap:4px}
+.npo button{width:34px;height:30px;padding:0;border:0;border-radius:4px;background:var(--bg2);color:var(--tx2);display:flex;align-items:center;justify-content:center}
+.npo button.on{background:var(--ac);color:#fff}
+.npsrc{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px}
+.npsrc b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.npnote2{font-size:12px;margin:0}
+@media (max-width:700px){.dlg.npd{flex-direction:column;height:92vh}.npr{width:auto;border-left:0;border-top:1px solid var(--dv)}}

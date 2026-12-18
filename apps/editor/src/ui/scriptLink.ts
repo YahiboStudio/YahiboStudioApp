@@ -39,6 +39,20 @@ export function excerpt(s, n) { s = String(s || '').replace(/\s+/g, ' '); return
 export function nums() { return rowNumbers(P.script); }
 
 /* ---------- 連携ファイルを選ぶ・読む ---------- */
+/** 台本のファイルを選ぶだけ（取り込まない）。デスクトップ版は { path, name }、ブラウザ版は { text, name } を返す（新規プロジェクトの画面で使う） */
+export function chooseScript(cb) {
+  if (HOST) { HOST.script.pick().then(function (p) { if (p) cb({ path: p, name: p.split(/[\\/]/).pop() }); }).catch(function (e) { toast(String(e)); }); return; }
+  var i = document.createElement('input'); i.type = 'file'; i.accept = '.json,.swdx,.zip,application/json'; i.hidden = true; document.body.appendChild(i);
+  i.addEventListener('change', function () { var f = i.files && i.files[0]; i.remove(); if (!f) return;
+    f.arrayBuffer().then(function (buf) { var u = new Uint8Array(buf); return looksZip(u) ? unzipSwdx(u, inflateRaw) : new TextDecoder().decode(u); })
+      .then(function (t) { cb({ text: t, name: f.name }); }).catch(function (e) { toast(String(e && e.message || e)); }); });
+  i.click();
+}
+/** chooseScript で選んだ台本を、今のプロジェクトに紐づけて取り込む */
+export function useScript(x) {
+  if (x.path) { setScriptSetting('path', x.path); setScriptSetting('name', x.name); syncScriptWatch(true); importScript(); return; }
+  setScriptSetting('name', x.name); importText(x.text, x.name);
+}
 export function pickScriptFile() {
   if (HOST) {
     HOST.script.pick().then(function (p) {
