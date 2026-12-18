@@ -1190,3 +1190,8 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .cpkpop{animation:mzPop .16s cubic-bezier(.2,.8,.2,1)}
 .spki,.dd .it,#cx .it{transition:background .12s,color .12s}
 @media (prefers-reduced-motion:reduce){.spkpop,#cx,.cpkpop{animation:none}}
+
+/* ===== 入力欄・選ぶ欄（ドロップダウン）の角 =====
+   角丸をなくしている。元に戻すときは --rIn を 4px にする（またはこの段落を削除する） */
+:root{--rIn:0}
+.inp,.spk,.spkpop,.cpk,.cpkpop,.cpkin,.fd-find,.stp button{border-radius:var(--rIn)!important}

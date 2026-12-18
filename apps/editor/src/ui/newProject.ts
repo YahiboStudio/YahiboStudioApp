@@ -134,7 +134,7 @@ function render() {
     L.sort(function (a, b) { return (b.cur ? 1 : 0) - (a.cur ? 1 : 0) || (b.at || 0) - (a.at || 0); });
     grid = '<button class="npc"' + A('npOpenFile', '') + '><span class="npp">' + SV(PIC.folder, 56) + '</span><b>開く…</b><span class="npz">ファイル・クラウドから</span></button>' +
       L.map(function (r) {
-        return '<button class="npc npr2' + (r.cur ? ' on' : '') + '"' + A('npOpenItem', r.key) + ' title="' + h(r.name) + '"><span class="npth">' + (r.th ? '<img src="' + h(r.th) + '" alt="">' : SV(r.pl === 'team' ? PIC.team : PIC.proj, 40)) + '</span><span class="npw">' + h(r.where) + '</span><b>' + h(r.name || '無題のプロジェクト') + '</b><span class="npz">' + (r.cur ? '開いています' : r.by ? h(r.by) + ' が編集中' : h(when(r.at))) + '</span></button>';
+        return '<button class="npc npr2' + (r.cur ? ' on' : '') + '"' + A('npOpenItem', r.key) + ' title="' + h(r.name) + '"><span class="npth">' + (r.th ? '<img src="' + h(r.th) + '" alt="">' : SV(r.pl === 'team' ? PIC.team : PIC.proj, 40)) + '</span><b>' + h(r.name || '無題のプロジェクト') + '</b><span class="npz">' + [r.cur ? '開いています' : r.by ? h(r.by) + ' が編集中' : h(when(r.at)), h(r.where)].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(' / ') + '</span></button>';
       }).join('') +
       need.map(function (x) { return '<button class="npc"' + A('npLogin', x.id) + '><span class="npp">' + SV(x.id === 'team' ? PIC.team : PIC.folder, 56) + '</span><b>' + h(x.n) + '</b><span class="npz">' + (x.st === 'expired' ? 'つなぎ直す' : 'ログインして表示') + '</span></button>'; }).join('') +
       (wait ? '<p class="mu npnote">クラウドのプロジェクトを読み込んでいます…</p>' : '');
