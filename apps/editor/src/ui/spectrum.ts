@@ -57,6 +57,9 @@ function open(sel) {
     var add = function (o) { var i = [].indexOf.call(sel.options, o), on = i === sel.selectedIndex; html += '<div class="spki' + (on ? ' on' : '') + (o.disabled ? ' dis' : '') + '" role="option" aria-selected="' + on + '" data-i="' + i + '"><span>' + o.text.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>' + (on ? CHECK : '') + '</div>'; };
     if (n.tagName === 'OPTGROUP') { html += '<div class="spkg">' + n.label + '</div>'; [].forEach.call(n.children, add); } else add(n);
   });
+  /* 一覧の文字の大きさと行の高さを、選ぶ欄に合わせる（小さい欄から大きい一覧が出ないように） */
+  var bl = b.querySelector('.spkl') || b, bh = b.offsetHeight;
+  pop.style.fontSize = getComputedStyle(bl).fontSize; pop.style.setProperty('--spkh', Math.max(22, Math.min(30, Math.round(bh * 0.8))) + 'px');
   pop.innerHTML = html; document.body.appendChild(pop);
   var place = function () {
     var r = b.getBoundingClientRect(), w = Math.max(r.width, pop.scrollWidth > 0 ? Math.min(360, pop.scrollWidth + 2) : r.width), h = Math.min(pop.scrollHeight, 320);
