@@ -1195,3 +1195,6 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
    角丸をなくしている。元に戻すときは --rIn を 4px にする（またはこの段落を削除する） */
 :root{--rIn:0}
 .inp,.spk,.spkpop,.cpk,.cpkpop,.cpkin,.fd-find,.stp button{border-radius:var(--rIn)!important}
+
+/* テロップの項目の中の区切り（文字の設定と、位置・大きさの設定の間） */
+.fsub{height:1px;background:var(--dv);margin:6px -12px}
