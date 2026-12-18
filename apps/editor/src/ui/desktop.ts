@@ -36,7 +36,7 @@ export function ensureProject(){if(!HOST)return Promise.resolve();if(HOST.projec
   return HOST.project.create('無題のプロジェクト',null,forDisk()).then(function(o){historyReset();historyTick('open');S.savedAt=hm();head();refreshRecent();toast('プロジェクト「'+o.name+'」を作成しました');return o;});}
 export function saveNow(){if(!HOST||!HOST.project.current)return Promise.resolve(false);clearTimeout(saveTimer);
   return HOST.project.save(forDisk()).then(function(){putThumb();S.savedAt=hm();syncUnsaved();return true;}).catch(function(e){toast('保存できませんでした：'+e);return false;});}
-export function refreshRecent(){if(HOST)HOST.project.recent().then(function(r){RECENT=r||[];syncNativeMenu();}).catch(function(){});}
+export function refreshRecent(){if(HOST)return HOST.project.recent().then(function(r){RECENT=r||[];syncNativeMenu();}).catch(function(){});}
 /* 素材のファイルを画面で読める URL にする：プロキシ → 元のファイル（そのまま再生できるとき） */
 export function mediaUrl(m){if(!HOST||!m.file)return null;if(m.proxyPath)return HOST.media.url(m.proxyPath);if(!m.missing&&m.path&&m.pl!==0)return HOST.media.url(m.path);return null;}
 /* 開いたプロジェクトを画面に入れる */

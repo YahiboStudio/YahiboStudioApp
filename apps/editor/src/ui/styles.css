@@ -1147,6 +1147,15 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .npg{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;align-content:start;padding-bottom:20px}
 .npc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px 14px;border:2px solid transparent;border-radius:8px;background:var(--bg3);white-space:normal;height:auto;color:var(--tx);text-align:center;cursor:pointer;min-width:0}
 .npc:hover{background:var(--bg4)}
+.npc{transition:background .15s,transform .15s,box-shadow .15s}
+.npc:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.npc:active{transform:translateY(0) scale(.98)}
+.npc .npth img{transition:transform .25s}.npc:hover .npth img{transform:scale(1.04)}
+.npd.npan .npc{animation:npCard .28s cubic-bezier(.2,.8,.2,1) backwards}
+.npd.npan .npc:nth-child(2){animation-delay:.03s}.npd.npan .npc:nth-child(3){animation-delay:.06s}.npd.npan .npc:nth-child(4){animation-delay:.09s}.npd.npan .npc:nth-child(5){animation-delay:.12s}.npd.npan .npc:nth-child(n+6){animation-delay:.15s}
+@keyframes npCard{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.nptab{transition:color .15s,box-shadow .2s}
+@media (prefers-reduced-motion:reduce){.npd.npan .npc{animation:none}.npc,.npc:hover,.npc .npth img{transition:none;transform:none}}
 .npc.on{border-color:var(--ac);background:var(--bg4)}
 .npc .npp{display:flex;align-items:center;justify-content:center;height:64px;color:var(--tx2)}
 .npc.on .npp{color:var(--ac)}
@@ -1154,6 +1163,9 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .npc .npz{font-size:12px;color:var(--tx2);font-variant-numeric:tabular-nums}
 .npc .mu{font-size:11px;line-height:1.4;white-space:normal}
 .npnote{grid-column:1/-1;margin:4px 0}
+.npc .npth{width:100%;aspect-ratio:16/9;border-radius:4px;background:var(--bg1);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--tx3,var(--mu));margin-bottom:4px}
+.npc .npth img{width:100%;height:100%;object-fit:cover}
+.npc.npr2{padding:8px 8px 10px}
 .npr{width:300px;flex:none;background:var(--bg1);border-left:1px solid var(--dv);padding:20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
 .npr h3{margin:0;font-size:12px;color:var(--tx2);font-weight:600;letter-spacing:.04em}
 .npf{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -1166,3 +1178,14 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .npsrc b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .npnote2{font-size:12px;margin:0}
 @media (max-width:700px){.dlg.npd{flex-direction:column;height:92vh}.npr{width:auto;border-left:0;border-top:1px solid var(--dv)}}
+
+/* ===== 動き（選ぶ欄の一覧・右クリックのメニュー・色を選ぶ欄）。ダイアログ・メニュー・知らせは上の「なめらかな動き」。「動きを減らす」の設定では動かさない ===== */
+@keyframes mzDrop{from{opacity:0;transform:translateY(-6px) scaleY(.96)}to{opacity:1;transform:none}}
+@keyframes mzRise{from{opacity:0;transform:translateY(6px) scaleY(.96)}to{opacity:1;transform:none}}
+@keyframes mzPop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.spkpop{transform-origin:top center;animation:mzDrop .16s cubic-bezier(.2,.8,.2,1)}
+.spkpop.up{transform-origin:bottom center;animation-name:mzRise}
+#cx{transform-origin:top left;animation:mzPop .14s cubic-bezier(.2,.8,.2,1)}
+.cpkpop{animation:mzPop .16s cubic-bezier(.2,.8,.2,1)}
+.spki,.dd .it,#cx .it{transition:background .12s,color .12s}
+@media (prefers-reduced-motion:reduce){.spkpop,#cx,.cpkpop{animation:none}}

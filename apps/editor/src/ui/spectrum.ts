@@ -62,6 +62,7 @@ function open(sel) {
     var r = b.getBoundingClientRect(), w = Math.max(r.width, pop.scrollWidth > 0 ? Math.min(360, pop.scrollWidth + 2) : r.width), h = Math.min(pop.scrollHeight, 320);
     pop.style.minWidth = r.width + 'px'; pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
     var below = innerHeight - r.bottom - 8, top = below >= h || below >= r.top ? r.bottom + 4 : Math.max(8, r.top - h - 4);
+    pop.classList.toggle('up', top < r.top); /* 上に開くときは、動きも上向き */
     pop.style.top = top + 'px'; pop.style.maxHeight = Math.max(120, top > r.top ? below - 4 : r.top - 12) + 'px';
   };
   place();

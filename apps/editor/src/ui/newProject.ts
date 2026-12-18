@@ -5,8 +5,9 @@
    （名前・幅と高さ・向き・フレームレート・台本）。Scenario Writer のプロジェクト（台本）から作ることもできる
    ================================================================ */
 import { emptyProject } from './project';
-import { HOST, loadOpened, saveNow } from './desktop';
-import { webCreate } from './webProjects';
+import { HOST, RECENT, loadOpened, openProject, saveNow } from './desktop';
+import { webCreate, webList, webOpen } from './webProjects';
+import { fileDlg } from './fileDialog';
 import { toast } from './menus';
 import { go } from './render';
 import { A, btn, h } from './util';
@@ -26,11 +27,13 @@ var PIC = {
   square: '<rect x="8" y="8" width="32" height="32" rx="3"/><circle cx="18" cy="18" r="3"/><path d="M10 36l10-10 6 6 5-5 9 9"/>',
   file: '<path d="M14 5h14l9 9v29H14z"/><path d="M28 5v9h9M19 24h13M19 30h13M19 36h8"/>',
   script: '<rect x="10" y="6" width="28" height="36" rx="2"/><path d="M16 14h16M16 20h16M16 26h10"/><circle cx="33" cy="35" r="6" fill="var(--bg1)"/><path d="M30.5 35h5M33 32.5v5"/>',
+  folder: '<path d="M5 13a3 3 0 0 1 3-3h10l4 4h18a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M5 20h38"/>',
+  proj: '<rect x="5" y="10" width="38" height="28" rx="3"/><path d="M5 31h38M12 35h4M20 35h10"/><path d="M21 17l7 4-7 4z" fill="currentColor"/>',
   team: '<circle cx="18" cy="17" r="5"/><circle cx="32" cy="19" r="4"/><path d="M8 38c1-6 5-9 10-9s9 3 10 9M28 30c4 0 8 3 9 8"/>',
   land: '<rect x="6" y="14" width="36" height="20" rx="2"/>',
   port: '<rect x="14" y="6" width="20" height="36" rx="2"/>',
 };
-var CATS = [['video', '動画'], ['sns', 'SNS・スマホ'], ['script', '台本から']];
+var CATS = [['recent', '最近'], ['video', '動画'], ['sns', 'SNS・スマホ'], ['script', '台本から']];
 var PRESETS = {
   video: [
     { id: 'fhd', pic: 'tv', n: 'フル HD', w: 1920, h: 1080, fps: '29.97', d: 'YouTube・テレビなど、ふつうの動画' },
@@ -46,10 +49,13 @@ var PRESETS = {
 };
 var NP = null;
 
-export function openNewProject() {
+/** 新規プロジェクトの画面を開く。cat：最初に出すタブ（起動したときは 'recent'：最近使ったプロジェクト） */
+export function openNewProject(cat) {
   var p = PRESETS.video[0];
-  NP = { cat: 'video', preset: p.id, name: '', named: false, w: p.w, h: p.h, fps: p.fps, src: null, list: null };
+  NP = { cat: cat || 'video', preset: p.id, name: '', named: false, w: p.w, h: p.h, fps: p.fps, src: null, list: null, th: {}, anim: true };
+  if (NP.cat === 'recent' && !recents().length) NP.cat = 'video';
   render();
+  loadThumbs();
   var i = document.getElementById('npName'); if (i) i.focus();
   loadTeam();
 }
@@ -58,6 +64,22 @@ function loadTeam() {
   if (!teamOk() || NP.list !== null) return;
   teamList().then(function (L) { if (!NP) return; NP.list = L; render(); }, function (e) { if (!NP) return; NP.list = e.message || String(e); render(); });
 }
+/* 最近使ったプロジェクト：デスクトップ版は最近開いたもの、ブラウザ版はこのブラウザに保存したもの（新しい順） */
+function recents() {
+  if (HOST) return (RECENT || []).map(function (r, i) { return { k: 'dir:' + r.dir, i: i, name: r.name, cur: !!(HOST.project.current && HOST.project.current.dir === r.dir) }; });
+  return webList().map(function (e) { return { k: e.id, id: e.id, name: e.name, at: e.at, thumb: e.thumb, cur: e.cur }; });
+}
+function when(t) {
+  if (!t) return '';
+  var d = new Date(t), n = new Date(), p = function (x) { return ('0' + x).slice(-2); };
+  return (d.toDateString() === n.toDateString() ? '今日 ' : (d.getMonth() + 1) + '月' + d.getDate() + '日 ') + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+/* デスクトップ版のサムネイル（thumbs.rs） */
+function loadThumbs() {
+  if (!HOST || !HOST.sys || !HOST.sys.thumbGet) return;
+  var keys = recents().map(function (r) { return r.k; }); if (!keys.length) return;
+  HOST.sys.thumbGet(keys).then(function (m) { if (!NP || !m) return; NP.th = m; if (NP.cat === 'recent') render(); }).catch(function () { });
+}
 function stem(n) { return String(n || '').replace(/\.[^.]+$/, ''); }
 function nameFrom(n) { if (!NP.named && n) NP.name = stem(n); }
 function card(act, v, on, pic, title, sub, desc) {
@@ -65,7 +87,13 @@ function card(act, v, on, pic, title, sub, desc) {
 }
 function render() {
   var d = document.getElementById('dlg'), grid = '';
-  if (NP.cat === 'script') {
+  if (NP.cat === 'recent') {
+    grid = '<button class="npc"' + A('npOpenFile', '') + '><span class="npp">' + SV(PIC.folder, 56) + '</span><b>開く…</b><span class="npz">ファイル・クラウドから</span></button>' +
+      recents().map(function (r) {
+        var th = r.thumb || NP.th[r.k];
+        return '<button class="npc npr2' + (r.cur ? ' on' : '') + '"' + A('npOpenRecent', String(HOST ? r.i : r.id)) + ' title="' + h(r.name) + '"><span class="npth">' + (th ? '<img src="' + h(th) + '" alt="">' : SV(PIC.proj, 40)) + '</span><b>' + h(r.name || '無題のプロジェクト') + '</b><span class="npz">' + (r.cur ? '開いています' : h(when(r.at))) + '</span></button>';
+      }).join('');
+  } else if (NP.cat === 'script') {
     grid = card('npFile', '', NP.src && NP.src.file, 'file', NP.src && NP.src.file ? NP.src.file.name : 'ファイルから選ぶ', '.swdx・連携ファイル');
     if (!teamOk()) grid += '<p class="mu npnote">Yahibo Studio にログインすると、チームのプロジェクトからも作れます</p>';
     else if (NP.list === null) grid += '<p class="mu npnote">チームのプロジェクトを読み込んでいます…</p>';
@@ -73,7 +101,7 @@ function render() {
     else NP.list.forEach(function (p, i) { grid += card('npTeam', String(i), !!(NP.src && NP.src.team === p), 'team', p.name || '無題のプロジェクト', 'チーム' + ((p.roles || []).length ? '・' + p.roles.join('・') : '')); });
   } else grid = PRESETS[NP.cat].map(function (p) { return card('npPreset', p.id, NP.preset === p.id, p.pic, p.n, p.w + ' × ' + p.h); }).join('');
   var land = NP.w >= NP.h;
-  d.innerHTML = '<div class="dlg npd" role="dialog" aria-modal="true" aria-labelledby="dlgT">' +
+  d.innerHTML = '<div class="dlg npd' + (NP.anim ? ' npan' : '') + '" role="dialog" aria-modal="true" aria-labelledby="dlgT">' +
     '<div class="npl"><h2 id="dlgT">新規プロジェクト</h2><nav class="nptab" role="tablist" aria-label="用途">' +
     CATS.map(function (c) { return '<button role="tab" aria-selected="' + (NP.cat === c[0]) + '"' + A('npCat', c[0]) + '>' + c[1] + '</button>'; }).join('') + '</nav>' +
     '<div class="npg">' + grid + '</div></div>' +
@@ -93,6 +121,7 @@ function render() {
     '<p class="mu npnote2">設定はあとから「プロジェクト設定」で変えられます。</p>' +
     '<div class="row" style="gap:8px;justify-content:flex-end;margin-top:auto">' + btn('キャンセル', 'dlgNo', '', 'sec') + btn('作成', 'npOk', '', 'pri') + '</div></div></div>';
   d.hidden = false;
+  NP.anim = false; /* 開いたとき・タブを変えたときだけ動かす */
   var i = d.querySelector('#npName');
   i.addEventListener('input', function () { NP.name = i.value; NP.named = !!i.value.trim(); });
   i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); npCreate(); } });
@@ -101,7 +130,15 @@ function render() {
   ss.addEventListener('change', function () { var v = ss.value; if (v === 'none') npNoSrc(); else if (v === 'file') { render(); npFile(); } else npTeam(v.slice(1)); });
   [].forEach.call(d.querySelectorAll('[data-npn]'), function (el) { el.addEventListener('change', function () { var v = Math.round((+el.value || 0) / 2) * 2; if (v < 16 || v > 7680) { el.value = NP[el.dataset.npn]; return; } NP[el.dataset.npn] = v; NP.preset = null; render(); }); });
 }
-export function npCat(v) { NP.cat = v; render(); loadTeam(); }
+export function npOpenFile() { document.getElementById('dlg').hidden = true; NP = null; fileDlg('open'); }
+export function npOpenRecent(v) {
+  var cur = recents().filter(function (r) { return String(HOST ? r.i : r.id) === v; })[0];
+  document.getElementById('dlg').hidden = true; NP = null;
+  if (!cur || cur.cur) return;
+  if (HOST) { var r = RECENT[+v]; if (r) openProject(function () { return HOST.project.openRecent(r.dir); }); return; }
+  webOpen(v);
+}
+export function npCat(v) { NP.cat = v; NP.anim = true; render(); loadTeam(); }
 export function npPreset(id) { var p = null; Object.keys(PRESETS).forEach(function (k) { PRESETS[k].forEach(function (x) { if (x.id === id) p = x; }); }); if (!p) return; NP.preset = id; NP.w = p.w; NP.h = p.h; NP.fps = p.fps; render(); }
 export function npOri(v) { var land = NP.w >= NP.h; if ((v === 'land') !== land) { var t = NP.w; NP.w = NP.h; NP.h = t; NP.preset = null; } render(); }
 export function npFile() { chooseScript(function (x) { if (!NP) return; NP.src = { file: x }; nameFrom(x.name); render(); }); }
