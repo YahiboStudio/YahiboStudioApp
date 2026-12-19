@@ -342,9 +342,10 @@ function controls(c) {
   /* インスペクタの項目（クリップ・テロップの文字・図形・音量・台本行・クリップの色など）。ここで別に出すもの（モーション・アニメーション・背景・範囲・色補正・開始トランジション）は除く */
   var skip = { motion: 1, tanim: 1, tbg: 1, mask: 1, color: 1 }, ins = inspectorSecs(c), insTop = '', insEnd = '';
   if (c.type !== 'trans') skip.trans = 1;
-  ins.forEach(function (q) { if (skip[q.key]) return; if (q.key === 'clip' || q.key === 'shape' || q.key === 'trans') insTop += q.html; else insEnd += q.html; });
+  var insClr = '';
+  ins.forEach(function (q) { if (skip[q.key]) return; if (q.key === 'clip' || q.key === 'shape' || q.key === 'trans') insTop += q.html; else if (q.key === 'clipclr') insClr += q.html; else insEnd += q.html; });
   /* 複数を選んでいるとき（テロップ以外）は、インスペクタと同じまとめだけ */
-  if (S.sel.length > 1 && !multiTitles() && !(S.sel.length === 2 && C(S.sel[0]) && C(S.sel[0]).link && C(S.sel[0]).link === (C(S.sel[1]) || {}).link)) return insTop + insEnd;
+  if (S.sel.length > 1 && !multiTitles() && !(S.sel.length === 2 && C(S.sel[0]) && C(S.sel[0]).link && C(S.sel[0]).link === (C(S.sel[1]) || {}).link)) return insTop + insEnd + insClr;
   out += insTop;
   /* トラッキング：左の一覧から付けたもの（trM）か、追跡の結果があるときだけ。× で外す（結果も消す） */
   if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを削除" title="削除"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
@@ -352,16 +353,17 @@ function controls(c) {
   if (c.type === 'title' && c.st !== 'credit') out += fsec('tanim', 'アニメーション', null, titleAnimForm(c), 2);
   /* テロップの背景・位置などは、インスペクタと同じく「テロップ」の項目（insTop）に入っている */
   if (c.type !== 'adj' && canKf(c) && !(c.type === 'title' && !isShape(c))) out += fsec('fxmotion', 'モーション', null, motionForm(c), 1);
-  var tit = c.type === 'title' && c.st !== 'credit';
+  var tit = c.type === 'title' && c.st !== 'credit', fxs = '';
   if (pic || tit || c.type === 'adj') {
     /* 付けているエフェクトだけ、掛ける順に出す（見出しをドラッグして順を変える。× で外す） */
     if (c.type === 'adj') out += fsec('color', '色補正', null, colorForm(c), 1);
-    else activeOrder(c, hasColor(c)).forEach(function (u) { out += unitSec(c, u, true); });
+    else activeOrder(c, hasColor(c)).forEach(function (u) { fxs += unitSec(c, u, true); });
   }
   var tq = c.type === 'media' && trPairs().filter(function (q) { return q.b === c; })[0];
   if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn('削除', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
   /* 色補正を付けていない映像・画像も、インスペクタと同じく色補正を変えられるように */
-  out += insEnd;
+  /* 足したエフェクトは、音量・台本行の下（クリップの色の上）に出す */
+  out += insEnd + fxs + insClr;
   return out;
 }
 
