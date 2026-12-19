@@ -406,7 +406,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || (na
 const ios = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const canLogin = () => provs().length > 0 || !!me().ms;
 const steps = () => wlSteps(canLogin(), false, cloudOn('od') || cloudOn('gd'));
-const CN: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
+const CN: Record<string, string> = { od: 'Microsoft OneDrive', gd: 'Google ドライブ' };
 function wlClouds() {
   return (['od', 'gd'] as const).filter((pv) => cloudOn(pv)).map((pv) => {
     const u = cloudUser(pv) as { name: string; email: string } | null;

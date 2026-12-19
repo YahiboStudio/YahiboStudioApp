@@ -150,7 +150,7 @@ const wlStepsNow = () => wlSteps(provs().length > 0 || !!me(), true, cloudOn('gd
 function wlClouds() {
   const gs = gaState(), gu = gaUser(), out: NonNullable<Parameters<typeof welcome>[0]['clouds']> = [];
   if (cloudOn('gd')) out.push({ pv: 'gd:', name: 'Google ドライブ', state: st.gdc ? 'none' : gs === 'ok' ? (st.croot === 'gd:' ? 'ok' : 'use') : gs === 'expired' ? 'expired' : 'none', sub: st.gdc ? '確認コード ' + deskCode(st.gdc) : gs === 'ok' ? (gu && gu.email) || '' : 'アプリなしで使えます' });
-  if (cloudOn('od')) { const ou = cloudUser('od') as { email?: string } | null; out.unshift({ pv: 'od:', name: 'OneDrive', state: st.odc ? 'none' : ou ? (st.croot === 'od:' ? 'ok' : 'use') : 'none', sub: st.odc ? '確認コード ' + deskCode(st.odc) : ou ? ou.email || '' : 'アプリなしで使えます' }); }
+  if (cloudOn('od')) { const ou = cloudUser('od') as { email?: string } | null; out.unshift({ pv: 'od:', name: 'Microsoft OneDrive', state: st.odc ? 'none' : ou ? (st.croot === 'od:' ? 'ok' : 'use') : 'none', sub: st.odc ? '確認コード ' + deskCode(st.odc) : ou ? ou.email || '' : 'アプリなしで使えます' }); }
   (st.cfold || []).filter((f) => !(f.service === 'onedrive' && cloudOn('od'))).forEach((f) => out.push({ pv: f.path, name: SVC[f.service] || f.name, state: st.croot === f.path ? 'ok' : 'use', sub: f.path }));
   return out;
 }
