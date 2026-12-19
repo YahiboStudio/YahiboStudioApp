@@ -3017,3 +3017,107 @@ fn selection_limits_effects_to_area() {
     assert!((40..=215).contains(&v), "範囲の中はモザイク：{v}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 選択範囲の自動選択（色の範囲）：白に近い所だけにモザイクが掛かる（黒い縞はそのまま、白い縞は灰色になる）
+#[test]
+fn selection_color_range() {
+    use matsuko_core::export::Deco;
+    let Some(ffmpeg) = tool("ffmpeg") else { return };
+    let dir = std::env::temp_dir().join(format!("matsuko-export-{}-selc", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = |f: &str| dir.join(f).to_string_lossy().into_owned();
+    ff(
+        &ffmpeg,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=640x360,format=gray,geq=lum='if(mod(floor(X/16),2),255,0)',format=rgb24",
+            "-frames:v",
+            "1",
+            &p("stripes.png"),
+        ],
+    );
+    let project = Project {
+        v: 2,
+        media: vec![Media {
+            id: "s".into(),
+            n: "s".into(),
+            k: "画像".into(),
+            file: 1,
+            path: Some(p("stripes.png")),
+            ..Default::default()
+        }],
+        tracks: vec![Track {
+            id: "V1".into(),
+            kind: TrackKind::Video,
+            h: 40.0,
+            ..Default::default()
+        }],
+        clips: vec![Clip {
+            id: "c".into(),
+            tr: "V1".into(),
+            kind: ClipType::Media,
+            m: Some("s".into()),
+            start: 0.0,
+            src_in: 0.0,
+            src_out: 1.0,
+            fx_mosaic: Some(120.0),
+            sl_s: Some("auto".into()),
+            sl_a: Some("color".into()),
+            sl_c: Some("#ffffff".into()),
+            sl_t: Some(15.0),
+            sl_f: Some(0.0),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let mut st = settings(0.0, 1.0);
+    st.decos.insert(
+        "c".into(),
+        Deco {
+            order: vec!["sel".into(), "fxmosaic".into()],
+            ..Default::default()
+        },
+    );
+    let out = dir.join("selc.mp4");
+    let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
+    export(
+        &ffmpeg,
+        &project,
+        &[],
+        &st,
+        &dir.join("w"),
+        &out,
+        &encs,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let px = |x: u32, y: u32| -> u8 {
+        let o = Command::new(&ffmpeg)
+            .args(["-v", "error", "-i"])
+            .arg(&out)
+            .args([
+                "-frames:v",
+                "1",
+                "-vf",
+                &format!("crop=4:4:{x}:{y},scale=1:1"),
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ])
+            .output()
+            .unwrap();
+        o.stdout[0]
+    };
+    // 黒い縞（範囲の外）：黒のまま
+    assert!(px(6, 180) < 50, "黒い縞：{}", px(6, 180));
+    // 白い縞（範囲の中）：モザイクで灰色
+    let v = px(22, 180);
+    assert!((40..=215).contains(&v), "白い縞はモザイク：{v}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

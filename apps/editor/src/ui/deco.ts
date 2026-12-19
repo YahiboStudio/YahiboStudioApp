@@ -38,7 +38,7 @@ export function addInstance(c, u, init) {
 
 /** 既定の値 */
 export var DECO_DEF = {
-  slS: '', slX: 0, slY: 0, slW: 30, slH: 30, slR: 0, slF: 8, slE: 0, slInv: 0,
+  slS: '', slX: 0, slY: 0, slW: 30, slH: 30, slR: 0, slF: 8, slE: 0, slInv: 0, slA: 'color', slC: '#3c8c3c', slT: 15,
   fxBlurAsp: 100, fxMosAsp: 100, fxMosT: 'sq', fxMosG: 2, fxMosGo: 50,
   bdW: 0, bdC: '#ffffff', bdT: 'color', bdC2: '#ff8a00', bdAng: 90, bdImg: '',
   shOp: 0, shX: 12, shY: 12, shB: 16, shC: '#000000',
@@ -424,7 +424,7 @@ export function decoImages(c, w, h, k, colorOn) {
     if (OVER_UNITS[u]) files[key] = overCanvas(p, u, w, h, k).toDataURL('image/png');
     if (u === 'stBorder') pads[key] = borderPad(p, k);
     else if (MASK_UNITS[u]) files[key] = maskCanvas(p, u, w, h, k, true).toDataURL('image/png');
-    else if (u === 'sel') files[key] = selCanvas(p, w, h, k, true).toDataURL('image/png');
+    else if (u === 'sel' && dv(p, 'slS') !== 'auto') files[key] = selCanvas(p, w, h, k, true).toDataURL('image/png');
   });
   return { order: order, files: files, extra: extra, pads: pads };
 }

@@ -177,28 +177,36 @@ function kfTitleTools(c) {
 }
 
 /* 人物の切り抜き（映像・画像のクリップ）：マスクを作り、掛け方を選ぶ */
-function segForm(c) {
-  var run = SEG.job && SEG.job.cid === c.id, has = !!(c.sg && c.sg.f), mode = dv(c, 'sgM') || 'blur', ok = aiHas('hseg');
+function segRow(c) {
+  var run = SEG.job && SEG.job.cid === c.id, has = !!(c.sg && c.sg.f), ok = aiHas('hseg');
   return '<div class="fg"><span>マスク</span><span class="row" style="gap:8px;min-width:0">' +
       (run ? '<span class="prog" style="flex:1"><i data-segbar style="width:' + Math.round(SEG.job.p * 100) + '%"></i></span>' + btn('中止', 'segStop', '', 's') :
        !ok ? '<span class="mu">未インストール</span>' + btn('環境設定', 'segPrefs', '', 's') :
        (has ? '<span class="t-ok">作成済み</span>' : '<span class="mu">なし</span>') + btn(has ? '再作成' : '人物を探す', 'segGo', '', 's')) + '</span></div>' +
-    (has && !run ? aiRecord(c.sg.ai) : '') +
+    (has && !run ? aiRecord(c.sg.ai) : '');
+}
+function segForm(c) {
+  var mode = dv(c, 'sgM') || 'blur';
+  return segRow(c) +
     '<div class="fg"><span>適用方法</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="sgM" aria-label="人物の切り抜きの適用方法">' + SEG_MODES.map(function (x) { return '<option value="' + x[0] + '"' + (mode === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
     (mode === 'blur' || mode === 'dark' ? numRow('強さ', c, 'sgA') : '') +
     '<div class="fg"><span>反転</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="sgI"' + (+c.sgI ? ' checked' : '') + ' aria-label="人物側に適用">人物側に適用</label></div>';
 }
 
 /* 顔を隠す：顔を探し、全員か選んだ顔に掛ける。顔の番号はプレビューの枠と同じ */
-function faceForm(c) {
-  var run = FACE.job && FACE.job.cid === c.id, has = !!(c.fc && c.fc.j), mode = dv(c, 'fcM') || 'mosaic', ok = aiHas('yunet'), L = has ? c.fc.faces || [] : [], sel = c.fcSel || [], ft = c.fcT === 'sel' ? 'sel' : 'all';
+function faceRows(c) {
+  var run = FACE.job && FACE.job.cid === c.id, has = !!(c.fc && c.fc.j), ok = aiHas('yunet'), L = has ? c.fc.faces || [] : [], sel = c.fcSel || [], ft = c.fcT === 'sel' ? 'sel' : 'all';
   return '<div class="fg"><span>顔</span><span class="row" style="gap:8px;min-width:0">' +
       (run ? '<span class="prog" style="flex:1"><i data-facebar style="width:' + Math.round(FACE.job.p * 100) + '%"></i></span>' + btn('中止', 'faceStop', '', 's') :
        !ok ? '<span class="mu">未インストール</span>' + btn('環境設定', 'segPrefs', '', 's') :
        (has ? '<span class="t-ok">' + L.length + ' 人</span>' : '<span class="mu">なし</span>') + btn(has ? '探し直す' : '顔を探す', 'faceGo', '', 's')) + '</span></div>' +
     (has && !run ? aiRecord(c.fc.ai) : '') +
     (has && L.length ? '<div class="fg"><span>対象</span><span class="seg">' + [['all', '全員'], ['sel', '選んだ顔']].map(function (x) { return btn(x[1], 'faceT', x[0], 's' + (ft === x[0] ? ' on' : '')); }).join('') + '</span></div>' +
-      (ft === 'sel' ? '<div class="fg"><span>選んだ顔</span><span class="row" style="gap:4px;flex-wrap:wrap">' + L.map(function (q) { return btn(String(q.id), 'facePick', String(q.id), 's' + (sel.indexOf(q.id) >= 0 ? ' on' : ''), '顔 ' + q.id); }).join('') + '</span></div>' : '') : '') +
+      (ft === 'sel' ? '<div class="fg"><span>選んだ顔</span><span class="row" style="gap:4px;flex-wrap:wrap">' + L.map(function (q) { return btn(String(q.id), 'facePick', String(q.id), 's' + (sel.indexOf(q.id) >= 0 ? ' on' : ''), '顔 ' + q.id); }).join('') + '</span></div>' : '') : '');
+}
+function faceForm(c) {
+  var has = !!(c.fc && c.fc.j), mode = dv(c, 'fcM') || 'mosaic', L = has ? c.fc.faces || [] : [];
+  return faceRows(c) +
     '<div class="fg"><span>隠し方</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="fcM" aria-label="顔の隠し方">' + FACE_MODES.map(function (x) { return '<option value="' + x[0] + '"' + (mode === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
     (mode === 'fill' ? colorRow('色', c, 'fcC') : numRow('強さ', c, 'fcA')) +
     (has && L.length ? stampRows() : '');
@@ -277,7 +285,7 @@ function lowerArea(c) {
 
 /* エフェクトの欄（見出しに ×。drag なら見出しをドラッグして順を変えられる） */
 var UNIT_TITLE = { sel: '選択範囲', glow: '発光', flash: '閃光', dclip: '斜めクリッピング', sharp: 'シャープ', mono: '単色化', icomp: '画像・動画合成', seg: '人物の切り抜き', face: '顔を隠す', fade: 'フェード', chroma: 'クロマキー', rsz: 'リサイズ', flip: '左右反転', loop: '画像ループ', color: '色補正', fxblur: 'ぼかし', fxmosaic: 'モザイク', rblur: '放射ブラー', lblur: 'レンズブラー', mblur: 'モーションブラー', vig: '周辺を暗く', stBorder: '縁取り', stGrad: 'グラデーション', stBevel: '凸エッジ', stCrop: 'クリッピング', stMask: 'マスク', stShadow: 'シャドー' };
-var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP'], glow: ['glS', 'glR'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
+var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP', 'slA', 'slC', 'slT'], glow: ['glS', 'glR'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
   stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'], stShadow: ['shOp', 'shX', 'shY', 'shB', 'shC'] };
 function unitBody(c, u) {
   switch (u) {
@@ -328,6 +336,17 @@ function unitBody(c, u) {
 /* 選択範囲の欄：形（アイコンのボタン）・位置・大きさ・回転・境界のぼかし・広げる／狭める・反転 */
 var SEL_SHAPES = [['rect', '四角形', '<rect x="3" y="3" width="14" height="10" fill="none" stroke="currentColor" stroke-width="1.6"/>'], ['ellipse', '楕円', '<ellipse cx="10" cy="8" rx="7.5" ry="5" fill="none" stroke="currentColor" stroke-width="1.6"/>'],
   ['path', 'パス', '<path d="M3 13 6 3 15 5 17 13z" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor"><rect x="1.6" y="11.6" width="2.8" height="2.8"/><rect x="4.6" y="1.6" width="2.8" height="2.8"/><rect x="13.6" y="3.6" width="2.8" height="2.8"/><rect x="15.6" y="11.6" width="2.8" height="2.8"/></g>']];
+SEL_SHAPES.push(['auto', '自動選択', '<path d="M3 15 12 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14 1.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7zM6 2l.5 1.2 1.2.5-1.2.5L6 5.4l-.5-1.2-1.2-.5 1.2-.5zM17.5 8l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z" fill="currentColor"/>']);
+var SEL_AUTO = [['color', '色の範囲'], ['person', '人物'], ['face', '顔']];
+/* 自動選択の欄：選ぶもの（色の範囲・人物・顔）と、それぞれの設定。人物・顔のマスクはクリップに 1 つで、エフェクトと共用 */
+function selAutoRows(c) {
+  var a = dv(c, 'slA') || 'color', clip = C(String(c.id).split('::')[0]) || c, pick = S.selPick === c.id, col = dv(c, 'slC');
+  return '<div class="fg"><span>選ぶもの</span><span class="seg">' + SEL_AUTO.map(function (q) { return '<button class="b s' + (a === q[0] ? ' on' : '') + '" aria-pressed="' + (a === q[0]) + '"' + A('fxSet', c.id + '|slA|' + q[0]) + '>' + q[1] + '</button>'; }).join('') + '</span></div>' +
+    (a === 'color' ? '<div class="fg"><span>色</span><span class="row" style="gap:6px"><button class="cpk" data-cpk data-cid="' + c.id + '" data-k="slC" data-v="' + h(col) + '" aria-label="色" title="色" style="background:' + h(col) + '"></button>' +
+        '<button class="b s' + (pick ? ' on' : '') + '" aria-pressed="' + pick + '"' + A('selPick', c.id) + '>' + ic('pipette', 12) + ' スポイト</button></span></div>' +
+        (pick ? '<div class="seldrop" style="padding-left:12px">プレビューをクリックして色を選びます（Esc でやめる）</div>' : '') + numRow('許容量', c, 'slT')
+     : a === 'person' ? segRow(clip) : faceRows(clip));
+}
 function selForm(c) {
   var sh = dv(c, 'slS') || 'rect';
   return '<div class="fg"><span>形</span><div class="sgx">' + SEL_SHAPES.map(function (q) {
@@ -336,7 +355,7 @@ function selForm(c) {
   }).join('') + '</div></div>' +
     (S.selDraw && S.selDraw.id === c.id ? '<div class="seldrop" style="padding-left:12px">プレビュー上で頂点を配置し、最初の点をクリックすると閉じます（Esc でやめる）</div>' :
      sh === 'path' ? '<div class="fg"><span></span><button class="b s"' + A('selRedraw', c.id) + '>パスを描き直す</button></div><div class="seldrop" style="padding-left:12px">点をドラッグで移動・辺をダブルクリックで点を追加・Alt＋クリックで点を削除</div>' : '') +
-    numRow('位置 X', c, 'slX') + numRow('位置 Y', c, 'slY') + numRow('幅', c, 'slW') + numRow('高さ', c, 'slH') + numRow('回転', c, 'slR') +
+    (sh === 'auto' ? selAutoRows(c) : numRow('位置 X', c, 'slX') + numRow('位置 Y', c, 'slY') + numRow('幅', c, 'slW') + numRow('高さ', c, 'slH') + numRow('回転', c, 'slR')) +
     numRow('境界のぼかし', c, 'slF') + numRow('広げる・狭める', c, 'slE') +
     '<div class="fg"><span>反転</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="slInv"' + (+dv(c, 'slInv') ? ' checked' : '') + ' aria-label="範囲の外にかける">範囲の外にかける</label></div>';
 }

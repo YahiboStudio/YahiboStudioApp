@@ -7,7 +7,7 @@
    値は数値の欄と同じ setProp で入れる（キーフレームがあれば、その時刻のキーフレームになる）。
    重ねる canvas（data-trov）はポインターを受けないので、ドキュメントで先に受けて、枠に当たったときだけ扱う
    ================================================================ */
-import { C } from './project';
+import { C, M } from './project';
 import { hostById } from './deco';
 import { fromCanvas } from './tracking';
 import { draw } from './render';
@@ -19,7 +19,7 @@ import { dv } from './deco';
 import { toCanvas } from './tracking';
 import { valueAt } from '../core/keyframes';
 import { setProp } from './pages/edit';
-import { redrawProg } from './engine';
+import { redrawProg, E, imgFor } from './engine';
 
 var BLUE = '#3b8eea';
 
@@ -37,7 +37,7 @@ export function selList(c) {
 function geoOf(c, q, t, W, H) {
   var e = fxEval(c, t), p = q.key === 'sel' ? e : (e.fxx && e.fxx[q.key]) || {};
   var u = 0.5 + dv(p, 'slX') / 100, v = 0.5 + dv(p, 'slY') / 100, a = toCanvas(c, t, u, v, W, H);
-  return { cx: a[0], cy: a[1], hw: Math.max(1, dv(p, 'slW') / 200 * a[2]), hh: Math.max(1, dv(p, 'slH') / 200 * a[3]), r: (dv(p, 'slR') + valueAt(c, 'rot', t)) * Math.PI / 180, ell: dv(p, 'slS') === 'ellipse', path: dv(p, 'slS') === 'path' && Array.isArray(p.slP) && p.slP.length >= 3 ? p.slP : null, dw: a[2], dh: a[3] };
+  return { cx: a[0], cy: a[1], hw: Math.max(1, dv(p, 'slW') / 200 * a[2]), hh: Math.max(1, dv(p, 'slH') / 200 * a[3]), r: (dv(p, 'slR') + valueAt(c, 'rot', t)) * Math.PI / 180, auto: dv(p, 'slS') === 'auto', ell: dv(p, 'slS') === 'ellipse', path: dv(p, 'slS') === 'path' && Array.isArray(p.slP) && p.slP.length >= 3 ? p.slP : null, dw: a[2], dh: a[3] };
 }
 /** つまみ：[名前, 横（-1〜1）, 縦（-1〜1）] */
 var HANDLES = [['nw', -1, -1], ['n', 0, -1], ['ne', 1, -1], ['w', -1, 0], ['e', 1, 0], ['sw', -1, 1], ['s', 0, 1], ['se', 1, 1]];
@@ -49,6 +49,8 @@ export function drawSel(x, c, W, H, t) {
   x.save(); x.font = Math.max(11, Math.round(W / 64)) + 'px sans-serif'; x.textBaseline = 'middle';
   L.forEach(function (q) {
     var g = geoOf(c, q, t, W, H);
+    /* 自動選択は枠がない */
+    if (g.auto) return;
     x.save(); x.translate(g.cx, g.cy); x.rotate(g.r);
     x.lineWidth = lw; x.strokeStyle = 'rgba(0,0,0,.45)'; x.beginPath();
     if (g.path) { g.path.forEach(function (q, n) { if (n) x.lineTo(q[0] * g.hw, q[1] * g.hh); else x.moveTo(q[0] * g.hw, q[1] * g.hh); }); x.closePath(); }
@@ -114,7 +116,8 @@ function drawDown(e, ov) {
 function hitAt(c, px, py, W, H, t) {
   var L = selList(c), hs = Math.max(4, W / 160) * 1.8;
   for (var i = L.length - 1; i >= 0; i--) {
-    var g = geoOf(c, L[i], t, W, H), dx = px - g.cx, dy = py - g.cy, ca = Math.cos(-g.r), sa = Math.sin(-g.r), lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
+    var g = geoOf(c, L[i], t, W, H); if (g.auto) continue;
+    var dx = px - g.cx, dy = py - g.cy, ca = Math.cos(-g.r), sa = Math.sin(-g.r), lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
     if (g.path) for (var pi = 0; pi < g.path.length; pi++) if (Math.hypot(lx - g.path[pi][0] * g.hw, ly - g.path[pi][1] * g.hh) < hs) return { q: L[i], what: 'pt', pi: pi, g: g };
     if (Math.hypot(lx, ly - (-g.hh - Math.max(4, W / 160) * 4)) < hs) return { q: L[i], what: 'rot', g: g };
     for (var j = 0; j < HANDLES.length; j++) { var hd = HANDLES[j]; if (Math.abs(lx - hd[1] * g.hw) < hs && Math.abs(ly - hd[2] * g.hh) < hs) return { q: L[i], what: hd[0], g: g }; }
@@ -129,6 +132,7 @@ function onDown(e) {
   var c = C(ov.dataset.trov); if (!c) return;
   var r = ov.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
   if (S.selDraw && S.selDraw.cid === c.id) return drawDown(e, ov);
+  if (S.selPick && String(S.selPick).split('::')[0] === c.id) return pickDown(e, ov, c);
   if (!selList(c).length) return;
   var k = ov.width / Math.max(1, r.width), W = ov.width, H = ov.height, t = S.t.edit, at = function (ev) { return [(ev.clientX - r.left) * k, (ev.clientY - r.top) * k]; };
   var p0 = at(e), hit = hitAt(c, p0[0], p0[1], W, H, t); if (!hit) return;
@@ -176,6 +180,7 @@ function onDown(e) {
 function onHover(e) {
   if (S.page !== 'fx' || e.buttons) return;
   var ov = document.querySelector('canvas[data-trov]'), mon = ov && ov.parentElement; if (!ov || !mon) return;
+  if (S.selPick) { mon.querySelectorAll('canvas').forEach(function (cv) { cv.style.cursor = 'crosshair'; }); return; }
   if (S.selDraw) {
     var rr = ov.getBoundingClientRect(), kk = ov.width / Math.max(1, rr.width); S.selDraw.hov = [(e.clientX - rr.left) * kk, (e.clientY - rr.top) * kk];
     mon.querySelectorAll('canvas').forEach(function (cv) { cv.style.cursor = 'crosshair'; }); redrawProg(); return;
@@ -209,7 +214,29 @@ function onDbl(e) {
     return true;
   });
 }
+/* スポイト：押した所の、エフェクトを掛ける前の素材の色（5×5 の平均）を、自動選択の色にする */
+function pickDown(e, ov, c) {
+  e.preventDefault(); e.stopPropagation();
+  var r = ov.getBoundingClientRect(), k = ov.width / Math.max(1, r.width), id = S.selPick;
+  var uv = fromCanvas(c, S.t.edit, (e.clientX - r.left) * k, (e.clientY - r.top) * k, ov.width, ov.height);
+  /* 素材の絵：画像・映像のフレーム。映像がまだ出ないときは、最後に描けた絵かサムネイル（画面に出ているものと同じ） */
+  var m = M(c.m), el = m && m.k === '画像' ? imgFor(m) : E.els[c.id];
+  if (m && m.k === '映像' && !(el && el.readyState >= 2)) el = E.last[c.id] || E.thumbs[m.id];
+  var w = el && (el.videoWidth || el.naturalWidth || el.width), h = el && (el.videoHeight || el.naturalHeight || el.height);
+  S.selPick = null;
+  if (!w || uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) { draw(); return; }
+  try {
+    var cv = document.createElement('canvas'); cv.width = cv.height = 5; var x = cv.getContext('2d', { willReadFrequently: true });
+    x.drawImage(el, Math.max(0, Math.min(w - 5, uv[0] * w - 2.5)), Math.max(0, Math.min(h - 5, uv[1] * h - 2.5)), 5, 5, 0, 0, 5, 5);
+    var d = x.getImageData(0, 0, 5, 5).data, s3 = [0, 0, 0];
+    for (var i = 0; i < d.length; i += 4) { s3[0] += d[i]; s3[1] += d[i + 1]; s3[2] += d[i + 2]; }
+    var hex = '#' + s3.map(function (v) { return ('0' + Math.round(v / 25).toString(16)).slice(-2); }).join('');
+    var host = hostById(id); if (host) { mark(); host.slC = hex; changed(); return; }
+  } catch (er) {}
+  draw();
+}
 function onKey(e) {
+  if (S.selPick && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); S.selPick = null; draw(); return; }
   if (!S.selDraw) return;
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); S.selDraw = null; draw(); }
   else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); selPathFinish(); }

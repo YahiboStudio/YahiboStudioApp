@@ -188,6 +188,10 @@ export interface Clip {
   slF?: number;
   slE?: number;
   slInv?: number;
+  /** 選択範囲の自動選択：slA 選ぶもの（color 色の範囲・person 人物・face 顔）、slC 色、slT 許容量（%） */
+  slA?: string;
+  slC?: string;
+  slT?: number;
   /** パスの点（中心からの位置を、幅・高さの半分に対する割合で） */
   slP?: number[][];
   fxMosAsp?: number;

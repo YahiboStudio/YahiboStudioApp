@@ -24,6 +24,7 @@ import { blendOp } from '../core/blend';
 import { fadeOp } from './fxExtra';
 import { fxEval } from './fxkf';
 import { activeOrder, applyUnit, baseOf, paramsOf, shadowPad, borderPad, rsScale, selCanvas } from './deco';
+import { selAutoMask } from './selAuto';
 import { CHAR_KINDS, animAt, blockAnim, boxAlpha, charAnim } from './titleAnim';
 import { drawShape, shapeRect } from './shapes';
 import { videoCodec } from '../core/mime';
@@ -364,7 +365,7 @@ function runUnits(src,fw,fh,c,ord,cp,H,title){var w0=Math.max(1,Math.round(fw)),
   var gl=function(p,fx){var z=process(UBUF,w,h,w,h,p,fx,H);if(z){x.clearRect(0,0,w,h);x.drawImage(z,0,0);}};
   /* 選択範囲：その下に並んだエフェクトは、範囲の中だけに掛ける（掛ける前の絵を取っておき、範囲の形で重ねる） */
   var grp=null,cvs=function(n){var v=SELBUF[n]=SELBUF[n]||document.createElement('canvas');if(v.width!==w||v.height!==h){v.width=w;v.height=h;}return v;};
-  var close=function(){if(!grp)return;var t=cvs(1),tx=t.getContext('2d');tx.globalCompositeOperation='copy';tx.drawImage(UBUF,0,0);tx.globalCompositeOperation='destination-in';tx.drawImage(selCanvas(grp,w0,h0,k,false),m,m);tx.globalCompositeOperation='source-over';
+  var close=function(){if(!grp)return;var t=cvs(1),tx=t.getContext('2d');tx.globalCompositeOperation='copy';tx.drawImage(UBUF,0,0);var mk=grp.slS==='auto'?selAutoMask(grp,c,cvs(0),m,w0,h0,k):selCanvas(grp,w0,h0,k,false);if(!mk){x.globalCompositeOperation='copy';x.drawImage(cvs(0),0,0);x.globalCompositeOperation='source-over';grp=null;return;}tx.globalCompositeOperation='destination-in';tx.drawImage(mk,m,m);tx.globalCompositeOperation='source-over';
     x.globalCompositeOperation='copy';x.drawImage(cvs(0),0,0);x.globalCompositeOperation='source-over';x.drawImage(t,0,0);grp=null;};
   ord.forEach(function(key){var u=baseOf(key),q=paramsOf(c,key);
     if(u==='sel'){close();var b=cvs(0).getContext('2d');b.globalCompositeOperation='copy';b.drawImage(UBUF,0,0);b.globalCompositeOperation='source-over';grp=q;return;}

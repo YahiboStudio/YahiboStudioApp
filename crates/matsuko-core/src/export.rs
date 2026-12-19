@@ -1108,17 +1108,48 @@ fn units_chain(
     // シャドーで広げた余白（px）。あとの重ねる絵・見える範囲は、その内側に合わせる
     let mut pad: i64 = 0;
     // 選択範囲：開いている範囲（鎖の名前の頭と、範囲の PNG の入力の番号）
-    let mut sel: Option<(String, usize)> = None;
+    let mut sel: Option<(String, SelMask)> = None;
     for (j, key) in order.iter().enumerate() {
         let t = format!("u{n}x{j}");
         // 2 つ目からのエフェクトは、その値を持つもの（extra）から読む
         let u = key.split('~').next().unwrap_or(key);
+        // c0：クリップそのもの（人物・顔のマスク、素材の時刻はクリップに 1 つ）
+        let c0 = c;
         let c = deco.and_then(|d| d.extra.get(key)).unwrap_or(c);
         // 選択範囲：ここで絵を 2 つに分け、片方にだけ下のエフェクトを掛けて、範囲の形（PNG の明るさ）で元の絵に重ねる
         if u == "sel" {
-            if let Some((g, i)) = sel.take() {
-                f.push_str(&sel_close(&g, i));
+            if let Some((g, m)) = sel.take() {
+                f.push_str(&sel_close(&g, &m));
                 alpha = true;
+            }
+            // 自動選択：範囲は、色（元の絵から colorkey）か、人物・顔のマスク（クリップに 1 つ）から作る
+            if c.sl_s.as_deref() == Some("auto") {
+                let post = sel_post(c, k);
+                match c.sl_a.as_deref().unwrap_or("color") {
+                    "person" | "face" => {
+                        let sg = if c.sl_a.as_deref() == Some("face") {
+                            c0.fc.as_ref()
+                        } else {
+                            c0.sg.as_ref()
+                        };
+                        let Some(sg) = sg else { continue };
+                        let Some(mk) = mask_input(st, c0, sg, n + used + 1, len, t0, args) else {
+                            continue;
+                        };
+                        used += 1;
+                        f.push_str(&format!(",split[{t}B][{t}W];{mk}[{t}m0];[{t}W]null"));
+                    }
+                    _ => {
+                        let (r, g, b) = hex3(c.sl_c.as_deref(), (0x3c, 0x8c, 0x3c));
+                        let sim = (c.sl_t.unwrap_or(15.0) / 100.0).clamp(0.01, 1.0);
+                        // colorkey は近い色を透明にするので、不透明度を取り出して反転すると「近い色ほど白」になる。元の絵の透明な所は範囲にしない
+                        f.push_str(&format!(
+                            ",format=rgba,split=3[{t}B][{t}W][{t}K];[{t}K]split[{t}K1][{t}K2];[{t}K1]colorkey=0x{r:02x}{g:02x}{b:02x}:{sim:.4}:0.05,alphaextract,negate[{t}K3];[{t}K2]alphaextract[{t}K4];[{t}K3][{t}K4]blend=all_mode=multiply[{t}m0];[{t}W]null"
+                        ));
+                    }
+                }
+                sel = Some((t, SelMask::Made(post)));
+                continue;
             }
             let Some(p) = deco.and_then(|d| d.files.get(key)) else {
                 continue;
@@ -1131,7 +1162,7 @@ fn units_chain(
             args.push(p.to_string_lossy().into_owned());
             used += 1;
             f.push_str(&format!(",split[{t}B][{t}W];[{t}W]null"));
-            sel = Some((t, n + used));
+            sel = Some((t, SelMask::Input(n + used)));
             continue;
         }
         let pixel = |flt: &str, alpha: bool| -> String {
@@ -1318,34 +1349,11 @@ fn units_chain(
                     )
                 };
                 let Some(sg) = sg else { continue };
-                let file = st.mask_dir.join(&sg.f);
-                if sg.f.is_empty() || sg.w == 0 || sg.h == 0 || !file.is_file() {
+                let Some(mk) = mask_input(st, c, sg, n + used + 1, len, t0, args) else {
                     continue;
-                }
-                let mfps = sg.fps.max(1.0);
-                let last = (sg.n.max(1) - 1) as f64 / mfps;
-                // この区間の最初のフレームの、マスクの中の秒
-                let at = c.media_at(c.src_in + t0) - sg.t0;
-                let ss = at.clamp(0.0, last);
-                args.extend(["-f", "rawvideo", "-pix_fmt", "gray", "-video_size"].map(s));
-                args.push(format!("{}x{}", sg.w, sg.h));
-                args.push("-framerate".into());
-                args.push(format!("{mfps:.6}"));
-                args.push("-ss".into());
-                args.push(f3(ss));
-                args.push("-i".into());
-                args.push(file.to_string_lossy().into_owned());
+                };
                 used += 1;
-                let i = n + used;
-                let inv = if inv { ",negate" } else { "" };
-                // マスクの前後（作った範囲の外）は、端のフレームで止める
-                let mk = format!(
-                    "[{i}:v]{},fps={},tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={},format=gray{inv}",
-                    setpts(c.rate()),
-                    st.fps.arg(),
-                    f3((ss - at).max(0.0) / c.rate()),
-                    f3(len + 1.0)
-                );
+                let mk = if inv { format!("{mk},negate") } else { mk };
                 // シャドーの余白があれば、内側の大きさに合わせてから余白（消える側）を付ける
                 let (sz, padm) = if pad > 0 {
                     (
@@ -1462,8 +1470,8 @@ fn units_chain(
             }
         }
     }
-    if let Some((g, i)) = sel.take() {
-        f.push_str(&sel_close(&g, i));
+    if let Some((g, m)) = sel.take() {
+        f.push_str(&sel_close(&g, &m));
     }
     // リサイズ（付いていれば）：エフェクトのあと、拡大率の前に、横・縦の倍率で大きさを変える（画面のプレビューと同じ）
     let main = deco
@@ -1483,9 +1491,78 @@ fn units_chain(
     (f, used)
 }
 
+/// 選択範囲の形：画面が作った PNG（入力の番号）か、鎖の中で作ったもの（[{g}m0]。あとに掛ける広げる・ぼかし・反転）
+enum SelMask {
+    Input(usize),
+    Made(String),
+}
+
 /// 選択範囲を閉じる：エフェクトを掛けた絵（W）を、範囲の形（明るいほど範囲の中）の不透明度にして、元の絵（B）に重ねる
-fn sel_close(g: &str, i: usize) -> String {
-    format!("[{g}E];[{i}:v]format=gray[{g}m0];[{g}m0][{g}E]scale2ref[{g}m][{g}E2];[{g}E2]format=rgba[{g}E3];[{g}E3][{g}m]alphamerge[{g}A];[{g}B]format=rgba[{g}B2];[{g}B2][{g}A]overlay=format=auto")
+fn sel_close(g: &str, m: &SelMask) -> String {
+    let (pre, post) = match m {
+        SelMask::Input(i) => (format!("[{i}:v]format=gray[{g}m0];"), String::new()),
+        SelMask::Made(p) => (String::new(), p.clone()),
+    };
+    format!("[{g}E];{pre}[{g}m0][{g}E]scale2ref[{g}m1][{g}E2];[{g}m1]format=gray{post}[{g}m];[{g}E2]format=rgba[{g}E3];[{g}E3][{g}m]alphamerge[{g}A];[{g}B]format=rgba[{g}B2];[{g}B2][{g}A]overlay=format=auto")
+}
+
+/// 自動選択の範囲に掛けるもの（画面の selAuto.ts と同じ順）：広げる・狭める（ぼかして濃く・薄く）→ 境界のぼかし → 反転
+fn sel_post(c: &Clip, k: f64) -> String {
+    let mut o = String::new();
+    let e = c.sl_e.unwrap_or(0.0) * k;
+    if e.abs() >= 0.3 {
+        o.push_str(&format!(",gblur=sigma={:.3}", e.abs() / 2.0));
+        o.push_str(if e > 0.0 {
+            ",lut=y='min(255,val*2)'"
+        } else {
+            ",lut=y='max(0,val*2-255)'"
+        });
+    }
+    let f = c.sl_f.unwrap_or(8.0) * k / 3.0;
+    if f >= 0.3 {
+        o.push_str(&format!(",gblur=sigma={f:.3}"));
+    }
+    if c.sl_inv.unwrap_or(0.0) >= 0.5 {
+        o.push_str(",negate");
+    }
+    o
+}
+
+/// 人物・顔のマスク（rawvideo の白黒）を入力に足し、この区間の時刻に合わせた鎖を返す（名前は付けない）。i はその入力の番号
+fn mask_input(
+    st: &Settings,
+    c: &Clip,
+    sg: &crate::model::SegRef,
+    i: usize,
+    len: f64,
+    t0: f64,
+    args: &mut Vec<String>,
+) -> Option<String> {
+    let file = st.mask_dir.join(&sg.f);
+    if sg.f.is_empty() || sg.w == 0 || sg.h == 0 || !file.is_file() {
+        return None;
+    }
+    let mfps = sg.fps.max(1.0);
+    let last = (sg.n.max(1) - 1) as f64 / mfps;
+    // この区間の最初のフレームの、マスクの中の秒
+    let at = c.media_at(c.src_in + t0) - sg.t0;
+    let ss = at.clamp(0.0, last);
+    args.extend(["-f", "rawvideo", "-pix_fmt", "gray", "-video_size"].map(s));
+    args.push(format!("{}x{}", sg.w, sg.h));
+    args.push("-framerate".into());
+    args.push(format!("{mfps:.6}"));
+    args.push("-ss".into());
+    args.push(f3(ss));
+    args.push("-i".into());
+    args.push(file.to_string_lossy().into_owned());
+    // マスクの前後（作った範囲の外）は、端のフレームで止める
+    Some(format!(
+        "[{i}:v]{},fps={},tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={},format=gray",
+        setpts(c.rate()),
+        st.fps.arg(),
+        f3((ss - at).max(0.0) / c.rate()),
+        f3(len + 1.0)
+    ))
 }
 
 /// 画像ループ：絵を 1/枚数 に縮めて（枚数＋1）×（枚数＋1）に敷き詰め、ずらしの分だけ回した位置から元の大きさに切り出す。

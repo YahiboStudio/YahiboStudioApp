@@ -440,6 +440,23 @@ pub struct Clip {
     pub fx_mos_g: Option<f64>,
     #[serde(rename = "fxMosGo", skip_serializing_if = "Option::is_none")]
     pub fx_mos_go: Option<f64>,
+    /// 選択範囲（書き出しは、形の PNG を画面が作る。自動選択 "auto" のときだけ、ここの値で範囲を作る）
+    #[serde(rename = "slS", skip_serializing_if = "Option::is_none")]
+    pub sl_s: Option<String>,
+    /// 自動選択の選ぶもの（color 色の範囲・person 人物・face 顔）・色・許容量（%）
+    #[serde(rename = "slA", skip_serializing_if = "Option::is_none")]
+    pub sl_a: Option<String>,
+    #[serde(rename = "slC", skip_serializing_if = "Option::is_none")]
+    pub sl_c: Option<String>,
+    #[serde(rename = "slT", skip_serializing_if = "Option::is_none")]
+    pub sl_t: Option<f64>,
+    /// 境界のぼかし・広げる／狭める（1080p の px）・反転
+    #[serde(rename = "slF", skip_serializing_if = "Option::is_none")]
+    pub sl_f: Option<f64>,
+    #[serde(rename = "slE", skip_serializing_if = "Option::is_none")]
+    pub sl_e: Option<f64>,
+    #[serde(rename = "slInv", skip_serializing_if = "Option::is_none")]
+    pub sl_inv: Option<f64>,
     /// 調整レイヤーの範囲（M6）：画面の幅・高さに対する %（どちらも 100 か、なければ画面全体）。中心は x・y
     #[serde(rename = "maskW", skip_serializing_if = "Option::is_none")]
     pub mask_w: Option<f64>,

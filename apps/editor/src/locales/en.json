@@ -1869,5 +1869,11 @@
  "点をドラッグで移動・辺をダブルクリックで点を追加・Alt＋クリックで点を削除": "Drag a point to move it · Double-click an edge to add a point · Alt+click a point to delete it",
  "プレビュー上で頂点を配置し、最初の点をクリックすると閉じます（Esc でやめる）": "Place points on the preview, then click the first point to close the path (Esc to cancel)",
  "点は 3 つ以上必要です": "A path needs at least 3 points",
- "点は 64 個までです": "A path can have up to 64 points"
+ "点は 64 個までです": "A path can have up to 64 points",
+ "自動選択": "Auto select",
+ "選ぶもの": "Select by",
+ "色の範囲": "Color range",
+ "人物": "Person",
+ "プレビューをクリックして色を選びます（Esc でやめる）": "Click the preview to pick a color (Esc to cancel)",
+ "選択範囲の許容量": "Selection tolerance"
 }
