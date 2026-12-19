@@ -1887,5 +1887,9 @@
  "波紋の中心 X": "Ripple center X",
  "波紋の中心 Y": "Ripple center Y",
  "色ずれの量": "Chromatic aberration amount",
- "色ずれの角度": "Chromatic aberration angle"
+ "色ずれの角度": "Chromatic aberration angle",
+ "画像ファイルを読み込み": "Import image file",
+ "画像・動画ファイルを読み込み": "Import image or video file",
+ "画像ファイルを選んでください": "Choose an image file",
+ "画像か動画のファイルを選んでください": "Choose an image or video file"
 }

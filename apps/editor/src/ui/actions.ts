@@ -23,8 +23,8 @@ import { C, M, P, T, cEnd, cLen, emptyProject, isUsed, progDur, sampleProject } 
 import { S } from './state';
 import { btn, h, mmss, tc } from './util';
 import { IDB, changed, mark, redo, saveP, undo } from './store';
-import { openPicker } from './importWeb';
-import { HOST, JOBS, createProject, ensureProject, newProjectDlg, openProject, packProject, projName, relink, saveNow, unpackProject, closeSave, closeNoSave, PKG_ACT } from './desktop';
+import { importFiles, openPicker } from './importWeb';
+import { HOST, JOBS, importPaths, createProject, ensureProject, newProjectDlg, openProject, packProject, projName, relink, saveNow, unpackProject, closeSave, closeNoSave, PKG_ACT } from './desktop';
 import { E, heads, progPlay, progStop, setProg } from './engine';
 import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
 import { addTitle, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
@@ -146,6 +146,12 @@ ACT={
   trSel:function(){var c=fxClip();if(S.pDraw){pathCancel();return;}S.trSel=!S.trSel;if(S.trSel&&c&&trShape(c)==='path'){pathStart(c,'tr');return;}draw();},pathDraw:function(v){var c=C(v)||fxClip();if(!c)return;if(S.pDraw&&S.pDraw.cid===c.id){pathCancel();return;}if(S.page!=='fx'){S.sel=[c.id];ACT.go('fx');}pathStart(c,'adj');},trShape:function(v){S.trShape=v;var c=fxClip();if(c&&c.track){mark();c.track.shape=v;changed();}else draw();},trGo:function(v){var c=fxClip();if(c)trackStart(c,v==='back');},trStop:function(){trackCancel();},
   selGo:function(v){var a=String(v).split('|'),id=a[0],c=C(id.split('::')[0]);if(c)selTrackStart(c,id.split('::')[1]||'sel',a[1]==='back');},
   selDet:function(v){var a=String(v).split('|'),id=a[0],c=C(id.split('::')[0]);if(c)selDetail(c,id.split('::')[1]||'sel',a[1]);},
+  /* 画像・動画合成とスタンプ：外のファイルを読み込み、素材に追加して、そのまま選ぶ（v：'icM|クリップ' か 'stamp'） */
+  fxPick:function(v){var a=String(v).split('|'),img=a[0]==='stamp',ok=function(m){return m&&(m.k==='画像'||(!img&&m.k==='映像'));};
+    var use=function(m){if(!ok(m))return toast(img?'画像ファイルを選んでください':'画像か動画のファイルを選んでください');
+      if(img){S.stampM=m.id;draw();return;}var c=hostById(a[1]);if(!c)return;mark();c.icM=m.id;changed();};
+    if(HOST){HOST.media.pick(false).then(function(p){if(!p||!p.length)return;var have=P.media.find(function(m){return m.path===p[0];});if(have)return use(have);importPaths(p,null,function(added){if(added[0])use(added[0]);});}).catch(function(e){toast(String(e));});return;}
+    var i=document.createElement('input');i.type='file';i.accept=img?'image/*':'image/*,video/*';i.onchange=function(){if(i.files&&i.files.length)importFiles([i.files[0]],null,function(added){if(added[0])use(added[0]);else if(i.files[0])toast(img?'画像ファイルを選んでください':'画像か動画のファイルを選んでください');});};i.click();},
   selTkClear:function(v){var id=String(v),c=C(id.split('::')[0]);if(c)selTrackClear(c,id.split('::')[1]||'sel');},trOff:function(v){var c=C(v);if(!c)return;mark();delete c.trM;if(c.track)trackClear(c);else changed();},segGo:function(){var c=fxClip();if(c)segStart(c);},segStop:function(){segCancel();},segPrefs:function(){openPrefs('ai');},asrOpen:function(v){openAsr(v);},asrGo:function(){asrStart();},asrStop:function(){asrCancel();},asrClose:function(){closeAsr();},asrMode:function(v){asrRange('mode',v);},asrHead:function(v){asrRange(v,'head');},asrPrefs:function(){closeAsr();openPrefs('ai');},faceGo:function(){var c=fxClip();if(c)faceStart(c);},faceStop:function(){faceCancel();},faceT:function(v){var c=fxClip();if(!c||!c.fc)return;mark();c.fcT=v;changed();faceRemask(c);},facePick:function(v){facePick(fxClip(),+v);},stampP:function(v){S.stampP=v;draw();},stampGo:function(v){var c=fxClip();if(c)faceStamp(c,v,S.stampP||'eyes');},
   trFollow:function(){var c=fxClip();if(c)followTrack(c,S.trTarget);},trHide:function(v){var c=fxClip();if(c)hideTrack(c,v||S.trFx||'mosaic',!!S.trOut);},trClear:function(){trackClear(fxClip());},
   /* 図形を再生ヘッドの位置に置く（テロップと同じ置き方） */

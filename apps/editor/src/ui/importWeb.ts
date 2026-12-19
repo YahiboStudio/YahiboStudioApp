@@ -8,7 +8,7 @@ import { IDB, saveP } from './store';
 import { HOST, importPaths } from './desktop';
 import { draw, go } from './render';
 import { toast } from './menus';
-import { IOS } from './engine';
+import { IOS, clearFxCache, redrawProg } from './engine';
 import { decodeForImport } from './audioBuf';
 import { typed } from '../core/mime';
 
@@ -25,7 +25,9 @@ export function importFiles(list,each,done){var files=[].slice.call(list||[]),ba
   if(bad)toast(bad+'件は対応していない形式のため読み込みませんでした');
   if(added.length){S.media=added[0].id;S.bin='all';toast(added.length+'件を読み込んでいます');saveP();draw();}
   if(done)done(added);}
-export function probeDone(m,ok){m.loading=0;delete m.viaEl;IMP.done++;if(IMP.done>=IMP.total){IMP.total=IMP.done=0;}if(!ok){P.media=P.media.filter(function(x){return x!==m;});IDB.del('files',m.id);toast('「'+m.f+'」はこのブラウザで再生できない形式のため、読み込めませんでした');}saveP();draw();}
+export function probeDone(m,ok){m.loading=0;delete m.viaEl;IMP.done++;if(IMP.done>=IMP.total){IMP.total=IMP.done=0;}if(!ok){P.media=P.media.filter(function(x){return x!==m;});IDB.del('files',m.id);toast('「'+m.f+'」はこのブラウザで再生できない形式のため、読み込めませんでした');}saveP();draw();
+  /* 読み込み中の素材を使うエフェクト（画像・動画合成など）があれば、プレビューを描き直す */
+  if(ok){clearFxCache();redrawProg();}}
 export function grabColor(src,w,hh){try{var c=document.createElement('canvas');c.width=8;c.height=8;var x=c.getContext('2d');x.drawImage(src,0,0,8,8);var d=x.getImageData(0,0,8,8).data,r=0,g=0,b=0;for(var i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}r=Math.round(r/64);g=Math.round(g/64);b=Math.round(b/64);
   function hx(v){return ('0'+Math.max(0,Math.min(255,v)).toString(16)).slice(-2);}return ['#'+hx(r)+hx(g)+hx(b),'#'+hx(r*.72|0)+hx(g*.72|0)+hx(b*.72|0)];}catch(e){return null;}}
 export function thumbOf(src,w,hh){try{var c=document.createElement('canvas'),tw=160,th=90;c.width=tw;c.height=th;var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,tw,th);var s=Math.min(tw/w,th/hh);x.drawImage(src,(tw-w*s)/2,(th-hh*s)/2,w*s,hh*s);return c.toDataURL('image/jpeg',.72);}catch(e){return null;}}
