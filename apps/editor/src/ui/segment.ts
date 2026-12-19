@@ -47,7 +47,7 @@ function onJob(e) {
   SEG.job = null;
   if (e.state === 'error') { toast(String(e.data && e.data.message || '人物を探せませんでした')); draw(); return; }
   var c = C(j.cid); if (!c) { draw(); return; }
-  var cached = e.data.cached; mark(); c.sg = e.data; delete c.sg.cached; if (!c.sgM) c.sgM = 'blur';
+  var cached = e.data.cached; mark(); c.sg = e.data; delete c.sg.cached; /* 人物の切り抜きのエフェクトは、足したときに有効にする（colorUI.ts）。選択範囲の自動選択から作ったときは足さない */
   clearFxCache(); toast(cached ? '前回作成したマスクを適用しました' : '人物のマスクを作りました'); changed();
 }
 
@@ -139,7 +139,7 @@ function onFace(e) {
   FACE.job = null;
   if (e.state === 'error') { toast(String(e.data && e.data.message || '顔を探せませんでした')); draw(); return; }
   var c = C(j.cid); if (!c) { draw(); return; }
-  var cached = e.data.cached; mark(); c.fc = Object.assign({}, e.data, { all: e.data.f }); delete c.fc.cached; if (!c.fcM) c.fcM = 'mosaic';
+  var cached = e.data.cached; mark(); c.fc = Object.assign({}, e.data, { all: e.data.f }); delete c.fc.cached; /* 顔を隠すのエフェクトも、足したときに有効にする（選択範囲の自動選択から探したときは足さない） */
   var n = (e.data.faces || []).length;
   /* 選んだ顔だけのときは、前に選んだ番号のうち、今回も見つかったものだけ残す */
   if (c.fcT === 'sel') { c.fcSel = (c.fcSel || []).filter(function (x) { return (e.data.faces || []).some(function (q) { return q.id === x; }); }); }
