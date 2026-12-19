@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { armTrack } from '../recorder';
-import { refreshKfSplit } from './fx';
+import { addedFx, refreshKfSplit } from './fx';
 import { myGallery } from '../myTemplates';
 import { SYS_PREFIX, TITLE_FONTS, TITLE_PRESETS, canQueryLocalFonts, fontById, isSystemFont, presetById, presetThumb, systemFonts, systemFontsState } from '../titleStyles';
 import { HOST } from '../desktop';
@@ -263,9 +263,13 @@ export function tlPanel(compact){var tools=[['select','選択',keyOf('tSel')],['
       (compact?'':tlFoot())+'</div></div>';}
 /* タイムラインの拡大率の段（エフェクトページの両方の表示では、いちばん下に置く） */
 export function tlFoot(){return '<div class="tlfoot"><button aria-label="縮小" title="縮小（'+keyOf('zout')+'）"'+A('zout')+'>−</button><input type="range" min="0" max="100" value="'+zoomVal()+'" data-in="zoom" aria-label="タイムラインの拡大率"><button aria-label="拡大" title="拡大（'+keyOf('zin')+'）"'+A('zin')+'>＋</button></div>';}
-export function inspectorSecs(c){var keep=S.sel;if(c&&primary()!==c)S.sel=[c.id];var r;try{r=inspector();}finally{S.sel=keep;}
+var NOFX=0;
+export function inspectorSecs(c){var keep=S.sel;if(c&&primary()!==c)S.sel=[c.id];var r;NOFX=1;try{r=inspector();}finally{S.sel=keep;NOFX=0;}
   return r.html.split('<div class="fs">').slice(1).map(function(x){var m=/data-a="sec" data-v="([^"]*)"/.exec(x);return {key:m?m[1]:'',html:'<div class="fs">'+x};});}
-export function inspector(){var r=inspector0(),c=primary();if(c)r.html+=fsec('clipclr','クリップの色',null,colorChips(c),1);return r;}
+export function inspector(){var r=inspector0(),c=primary();
+  /* エフェクトのページで足したエフェクトも、ここで変えられるように（エフェクトのページは自分で出すので除く） */
+  if(c&&!NOFX){var vc=S.sel.map(C).filter(function(x){return x&&T(x.tr).kind==='v';});if(vc.length===1||multiTitles())r.html+=addedFx(vc[0]||c);}
+  if(c)r.html+=fsec('clipclr','クリップの色',null,colorChips(c),1);return r;}
 function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(!c)return {name:'',html:fsec('clip','クリップ',null,'')};
   var mt=multiTitles();
@@ -285,7 +289,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
   if(v&&v.type==='adj')h2+=fsec('mask','範囲',null,maskForm(v),1);
-  if(v&&(v.type==='adj'||m&&(m.k==='映像'||m.k==='画像')))h2+=fsec('color','色補正',null,colorForm(v),1);
+  if(v&&v.type==='adj')h2+=fsec('color','色補正',null,colorForm(v),1);
   var tq=v&&trPairs().filter(function(q){return q.b===v;})[0];
   if(tq)h2+=fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===tq.k?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+numRow('長さ',v,'xd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('削除','trDel',v.id,'s')+'</div>');
   if(a)h2+=fsec('audio','音量',null,numRow('音量',a,'vol')+numRow('フェードイン',a,'fin')+numRow('フェードアウト',a,'fout'));

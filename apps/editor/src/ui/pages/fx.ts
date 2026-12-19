@@ -327,6 +327,14 @@ function unitSec(c, key, drag) {
   return html.replace('<div class="fs">', '<div class="fs" data-fxu="' + key + '"' + (drag ? ' data-fxdrag' : '') + '>');
 }
 
+/** 編集のページのインスペクタに出す、足したエフェクトの項目（エフェクトのページと同じ欄。並べ替えはここではしない） */
+export function addedFx(c) {
+  if (!c || c.type === 'adj' || c.type === 'trans') return '';
+  var m = c.m && M(c.m), pic = c.type === 'media' && m && (m.k === '映像' || m.k === '画像');
+  if (!pic && !(c.type === 'title' && c.st !== 'credit')) return '';
+  return activeOrder(c, hasColor(c)).map(function (u) { return unitSec(c, u, false); }).join('');
+}
+
 /* 右：エフェクトコントロール */
 function controls(c) {
   if (!c) return '<div class="mu" style="padding:16px">再生ヘッドの位置にクリップがありません</div>';
@@ -353,7 +361,6 @@ function controls(c) {
   var tq = c.type === 'media' && trPairs().filter(function (q) { return q.b === c; })[0];
   if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn('削除', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
   /* 色補正を付けていない映像・画像も、インスペクタと同じく色補正を変えられるように */
-  if (pic && !hasColor(c)) out += fsec('color', '色補正', null, colorForm(c), 1);
   out += insEnd;
   return out;
 }
