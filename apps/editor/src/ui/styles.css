@@ -1495,3 +1495,11 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="mac"] .fd-top [data-a="fdNo"]:focus-visible,:root[data-skin="mac"] .dlg>.ph2 [data-a="dlgNo"]:focus-visible,:root[data-skin="mac"] .dlg>.ph2 [data-a="impNo"]:focus-visible{background-color:#ff5f57;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.4 3.4l5.2 5.2M8.6 3.4l-5.2 5.2' stroke='%238c1a10' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E")}
 :root[data-skin="mac"] .fd-top [data-a="fdNo"]:active,:root[data-skin="mac"] .dlg>.ph2 [data-a="dlgNo"]:active,:root[data-skin="mac"] .dlg>.ph2 [data-a="impNo"]:active{filter:brightness(.82)}
 :root[data-skin="mac"] .fd-top{padding-left:20px}
+/* ページの切り替えの下地（render.ts の nav）。テーマ「ガラス」だけ表示し、ばねのように滑らせる */
+.pgind{display:none}
+:root[data-skin="mac"] #pages{position:relative}
+:root[data-skin="mac"] #pages .pgind{display:block;position:absolute;left:0;top:4px;bottom:4px;border-radius:999px;background:var(--glSel);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .42s cubic-bezier(.3,1.25,.45,1),width .42s cubic-bezier(.3,1.25,.45,1);pointer-events:none;z-index:0}
+:root[data-skin="mac"] #pages button{position:relative;z-index:1}
+:root[data-skin="mac"] #pages button[aria-current=page]{background:transparent!important;box-shadow:none!important}
+:root[data-skin="mac"] #pages button:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){:root[data-skin="mac"] #pages .pgind{transition:none}}

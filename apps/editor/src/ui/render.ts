@@ -35,7 +35,15 @@ export function head(){var m=D.meta[S.page],top=document.getElementById('top');
     (m.people&&P.sample?'<span class="av" aria-label="作業中のメンバー">'+D.people.map(function(p){return '<span style="background:'+p[1]+';color:'+p[2]+'">'+p[0]+'</span>';}).join('')+'</span>':''));
   if(mb)top.insertBefore(mb,top.querySelector('.logo').nextSibling);
   if(HOST&&window.MTB){top.hidden=false;window.MTB.init(top);}}
-export function nav(){document.getElementById('pages').innerHTML=D.pages.map(function(p){return '<button'+A('go',p[0])+(S.page===p[0]?' aria-current="page"':'')+'>'+p[1]+'</button>';}).join('');}
+/* ページの切り替え：選んでいるページの下地（テーマ「ガラス」で表示）を、前のページの位置から滑らせる */
+var navLast=null;
+export function nav(){var el=document.getElementById('pages');
+  el.innerHTML='<span class="pgind" aria-hidden="true"></span>'+D.pages.map(function(p){return '<button'+A('go',p[0])+(S.page===p[0]?' aria-current="page"':'')+'>'+p[1]+'</button>';}).join('');
+  var ind=el.querySelector('.pgind'),cur=el.querySelector('[aria-current=page]');if(!ind||!cur)return;
+  var to={x:cur.offsetLeft,w:cur.offsetWidth},put=function(o){ind.style.transform='translateX('+o.x+'px)';ind.style.width=o.w+'px';};
+  if(navLast&&(navLast.x!==to.x||navLast.w!==to.w)&&to.w){ind.style.transition='none';put(navLast);void ind.offsetWidth;ind.style.transition='';}
+  put(to);if(to.w)navLast=to;}
+addEventListener('resize',function(){var el=document.getElementById('pages'),ind=el&&el.querySelector('.pgind'),cur=el&&el.querySelector('[aria-current=page]');if(ind&&cur){ind.style.transition='none';ind.style.transform='translateX('+cur.offsetLeft+'px)';ind.style.width=cur.offsetWidth+'px';navLast={x:cur.offsetLeft,w:cur.offsetWidth};void ind.offsetWidth;ind.style.transition='';}});
 export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,pos=f&&f.selectionStart;
   var sc=[].map.call(pg.querySelectorAll('.scroll'),function(e){return e.scrollTop;});
   pg.innerHTML=R[S.page]();phoneLayout();head();nav();
