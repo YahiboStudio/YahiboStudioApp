@@ -277,7 +277,7 @@ function lowerArea(c) {
 
 /* エフェクトの欄（見出しに ×。drag なら見出しをドラッグして順を変えられる） */
 var UNIT_TITLE = { sel: '選択範囲', glow: '発光', flash: '閃光', dclip: '斜めクリッピング', sharp: 'シャープ', mono: '単色化', icomp: '画像・動画合成', seg: '人物の切り抜き', face: '顔を隠す', fade: 'フェード', chroma: 'クロマキー', rsz: 'リサイズ', flip: '左右反転', loop: '画像ループ', color: '色補正', fxblur: 'ぼかし', fxmosaic: 'モザイク', rblur: '放射ブラー', lblur: 'レンズブラー', mblur: 'モーションブラー', vig: '周辺を暗く', stBorder: '縁取り', stGrad: 'グラデーション', stBevel: '凸エッジ', stCrop: 'クリッピング', stMask: 'マスク', stShadow: 'シャドー' };
-var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv'], glow: ['glS', 'glR'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
+var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP'], glow: ['glS', 'glR'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
   stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'], stShadow: ['shOp', 'shX', 'shY', 'shB', 'shC'] };
 function unitBody(c, u) {
   switch (u) {
@@ -326,12 +326,16 @@ function unitBody(c, u) {
   return '';
 }
 /* 選択範囲の欄：形（アイコンのボタン）・位置・大きさ・回転・境界のぼかし・広げる／狭める・反転 */
-var SEL_SHAPES = [['rect', '四角形', '<rect x="3" y="3" width="14" height="10" fill="none" stroke="currentColor" stroke-width="1.6"/>'], ['ellipse', '楕円', '<ellipse cx="10" cy="8" rx="7.5" ry="5" fill="none" stroke="currentColor" stroke-width="1.6"/>']];
+var SEL_SHAPES = [['rect', '四角形', '<rect x="3" y="3" width="14" height="10" fill="none" stroke="currentColor" stroke-width="1.6"/>'], ['ellipse', '楕円', '<ellipse cx="10" cy="8" rx="7.5" ry="5" fill="none" stroke="currentColor" stroke-width="1.6"/>'],
+  ['path', 'パス', '<path d="M3 13 6 3 15 5 17 13z" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor"><rect x="1.6" y="11.6" width="2.8" height="2.8"/><rect x="4.6" y="1.6" width="2.8" height="2.8"/><rect x="13.6" y="3.6" width="2.8" height="2.8"/><rect x="15.6" y="11.6" width="2.8" height="2.8"/></g>']];
 function selForm(c) {
   var sh = dv(c, 'slS') || 'rect';
   return '<div class="fg"><span>形</span><div class="sgx">' + SEL_SHAPES.map(function (q) {
-    return '<button class="' + (sh === q[0] ? 'on' : '') + '" aria-pressed="' + (sh === q[0]) + '"' + A('fxSet', c.id + '|slS|' + q[0]) + '><svg viewBox="0 0 20 16" aria-hidden="true">' + q[2] + '</svg>' + q[1] + '</button>';
+    var drawing = q[0] === 'path' && S.selDraw && S.selDraw.id === c.id;
+    return '<button class="' + (sh === q[0] || drawing ? 'on' : '') + '" aria-pressed="' + (sh === q[0]) + '"' + (q[0] === 'path' ? A('selPath', c.id) : A('fxSet', c.id + '|slS|' + q[0])) + '><svg viewBox="0 0 20 16" aria-hidden="true">' + q[2] + '</svg>' + q[1] + '</button>';
   }).join('') + '</div></div>' +
+    (S.selDraw && S.selDraw.id === c.id ? '<div class="seldrop" style="padding-left:12px">プレビュー上で頂点を配置し、最初の点をクリックすると閉じます（Esc でやめる）</div>' :
+     sh === 'path' ? '<div class="fg"><span></span><button class="b s"' + A('selRedraw', c.id) + '>パスを描き直す</button></div><div class="seldrop" style="padding-left:12px">点をドラッグで移動・辺をダブルクリックで点を追加・Alt＋クリックで点を削除</div>' : '') +
     numRow('位置 X', c, 'slX') + numRow('位置 Y', c, 'slY') + numRow('幅', c, 'slW') + numRow('高さ', c, 'slH') + numRow('回転', c, 'slR') +
     numRow('境界のぼかし', c, 'slF') + numRow('広げる・狭める', c, 'slE') +
     '<div class="fg"><span>反転</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="slInv"' + (+dv(c, 'slInv') ? ' checked' : '') + ' aria-label="範囲の外にかける">範囲の外にかける</label></div>';

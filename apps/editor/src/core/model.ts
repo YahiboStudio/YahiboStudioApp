@@ -188,6 +188,8 @@ export interface Clip {
   slF?: number;
   slE?: number;
   slInv?: number;
+  /** パスの点（中心からの位置を、幅・高さの半分に対する割合で） */
+  slP?: number[][];
   fxMosAsp?: number;
   fxMosT?: string;
   fxMosG?: number;

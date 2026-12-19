@@ -201,7 +201,7 @@ export function maskCanvas(c, u, w, h, k, gray) {
    その下に並んだエフェクト（次の選択範囲の前まで）を、範囲の中だけに掛ける。
    slS：rect・ellipse、slX・slY：中心のずれ（絵に対する %）、slW・slH：幅・高さ（%）、slR：回転（度）、
    slF：境界のぼかし（1080p の px）、slE：広げる・狭める（px）、slInv：範囲の外に掛ける */
-var SEL_KEYS = ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv'];
+var SEL_KEYS = ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP'];
 /** 選択範囲の形（w×h）。alpha：プレビュー用（白、範囲の中ほど不透明）、gray：書き出し用（明るいほど範囲の中） */
 export function selCanvas(c, w, h, k, gray) {
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
@@ -213,7 +213,21 @@ export function selCanvas(c, w, h, k, gray) {
     var f = Math.max(0.5, dv(c, 'slF') * k), inv = !!+dv(c, 'slInv'), ell = dv(c, 'slS') === 'ellipse';
     var an = -dv(c, 'slR') * Math.PI / 180, ca = Math.cos(an), sa = Math.sin(an);
     var sstep = function (t) { return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); };
+    /* パス：点（中心からの位置を、幅・高さの半分に対する割合で）を塗り、境界はぼかしで柔らかく、広げる・狭めるは縁の太さで */
+    var P = dv(c, 'slS') === 'path' && Array.isArray(c.slP) && c.slP.length >= 3 ? c.slP : null, pa = null;
+    if (P) {
+      var hw0 = Math.max(0.5, dv(c, 'slW') / 200 * w), hh0 = Math.max(0.5, dv(c, 'slH') / 200 * h);
+      var pc = document.createElement('canvas'); pc.width = mw; pc.height = mh; var px2 = pc.getContext('2d');
+      px2.filter = f > 0.6 ? 'blur(' + (f * s / 3).toFixed(2) + 'px)' : 'none';
+      px2.translate(cx * s, cy * s); px2.rotate(dv(c, 'slR') * Math.PI / 180); px2.scale(s, s);
+      px2.beginPath(); P.forEach(function (q, n) { var X = q[0] * hw0, Y = q[1] * hh0; if (n) px2.lineTo(X, Y); else px2.moveTo(X, Y); }); px2.closePath();
+      px2.fillStyle = '#fff'; px2.fill(); px2.lineJoin = 'round';
+      if (e > 0) { px2.lineWidth = 2 * e; px2.strokeStyle = '#fff'; px2.stroke(); }
+      else if (e < 0) { px2.globalCompositeOperation = 'destination-out'; px2.lineWidth = -2 * e; px2.strokeStyle = '#000'; px2.stroke(); }
+      pa = px2.getImageData(0, 0, mw, mh).data;
+    }
     for (var j = 0; j < mh; j++) for (var i = 0; i < mw; i++) {
+      if (pa) { var a0 = pa[(j * mw + i) * 4 + 3] / 255; if (inv) a0 = 1 - a0; var o0 = (j * mw + i) * 4, g0 = Math.round(a0 * 255); if (gray) { d[o0] = d[o0 + 1] = d[o0 + 2] = g0; d[o0 + 3] = 255; } else { d[o0] = d[o0 + 1] = d[o0 + 2] = 255; d[o0 + 3] = g0; } continue; }
       var px = (i + 0.5) / s - cx, py = (j + 0.5) / s - cy, qx = px * ca - py * sa, qy = px * sa + py * ca, dist;
       if (ell) { var ex = qx / rx, ey = qy / ry; dist = (Math.sqrt(ex * ex + ey * ey) - 1) * Math.min(rx, ry); }
       else { var ax = Math.abs(qx) - rx, ay = Math.abs(qy) - ry; dist = ax > 0 || ay > 0 ? Math.hypot(Math.max(ax, 0), Math.max(ay, 0)) : Math.max(ax, ay); }
