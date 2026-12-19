@@ -4,7 +4,8 @@
 // - URL に ? がついて来たとき（ほかのページからのリンク）は出さない
 // - 上の帯の「？」で、もう一度開ける
 import { h, logo } from './view';
-/* Google ドライブの公式ロゴ（Google の「Use the Google Drive brand」のページからリンクされている画像。手を加えずに大きさだけ変えて使う） */
+/* Microsoft OneDrive は、第三者のアプリで使えるロゴが公式に配られていないので、アイコンを出さない（名前の位置はそろえる）。
+   Google ドライブの公式ロゴ（Google の「Use the Google Drive brand」のページからリンクされている画像。手を加えずに大きさだけ変えて使う） */
 import GDRIVE from './brand/google-drive.png';
 
 export type WStep = 'intro' | 'guide' | 'login' | 'cloud' | 'install';
@@ -99,7 +100,7 @@ function login(c: WCtx): string {
 const CLOUD = SV('<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.3 9.2 4.5 4.5 0 0 0 7 18z"/>');
 function cloud(c: WCtx): string {
   const L = c.clouds || [];
-  const row = (x: NonNullable<WCtx['clouds']>[number]) => '<div class="wl-ins">' + (/^gd/.test(x.pv) || x.name === 'Google ドライブ' ? '<span class="lg wl-ic wl-brand"><img src="' + GDRIVE + '" alt="" width="28" height="28"></span>' : '<span class="lg wl-ic wl-tm">' + CLOUD + '</span>') + '<div class="grow"><b>' + h(x.name) + '</b><span>' + h(x.sub || '') + '</span></div>' +
+  const row = (x: NonNullable<WCtx['clouds']>[number]) => '<div class="wl-ins">' + (/^gd/.test(x.pv) || x.name === 'Google ドライブ' ? '<span class="lg wl-ic wl-brand"><img src="' + GDRIVE + '" alt="" width="28" height="28"></span>' : /^od/.test(x.pv) ? '<span class="lg wl-ic wl-brand" aria-hidden="true"></span>' : '<span class="lg wl-ic wl-tm">' + CLOUD + '</span>') + '<div class="grow"><b>' + h(x.name) + '</b><span>' + h(x.sub || '') + '</span></div>' +
     (x.state === 'ok' ? '<span class="chip">接続しています</span>' : '<button class="b pri" data-a="wl-cloud" data-v="' + h(x.pv) + '">' + (x.state === 'expired' ? '再接続' : x.state === 'use' ? '使う' : '接続') + '</button>') + '</div>';
   return '<h3 id="wlT">クラウドに接続</h3><p class="wl-lead">' + (c.desk ? 'プロジェクトをクラウドに保存し、ほかのパソコンやブラウザ版から開けます' : 'プロジェクトをクラウドに保存し、ほかのパソコンやデスクトップ版から開けます') + '</p>' +
     '<ul class="wl-bl"><li>Matsuko Editor のプロジェクトを OneDrive・Google ドライブに保存できます</li><li>チームのメンバーとプロジェクトを共有できます</li></ul>' +
