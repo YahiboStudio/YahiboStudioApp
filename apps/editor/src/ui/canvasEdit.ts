@@ -96,7 +96,7 @@ function geomOf(c, ar, cw, ch) {
 function toPx(q, o) { return [q[0] * o.width, q[1] * o.height]; }
 function drawSel() {
   GEO = null;
-  if (!onPage() || E.playing) return;
+  if (!onPage() || E.playing || S.selDraw) return; /* 選択範囲のパスを描いている間は、モーションのつまみも出さない */
   /* スポイトでプレビューの色を取っている間は、選択の枠を描かない（枠の色を取らないように） */
   if (document.body.classList.contains('cpkpicking')) return;
   var c = selClip(); if (!c) return;
