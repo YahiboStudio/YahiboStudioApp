@@ -1503,3 +1503,4 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="mac"] #pages button[aria-current=page]{background:transparent!important;box-shadow:none!important}
 :root[data-skin="mac"] #pages button:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){:root[data-skin="mac"] #pages .pgind{transition:none}}
+.lictm{margin:14px 0 0;font-size:12px;line-height:1.7}

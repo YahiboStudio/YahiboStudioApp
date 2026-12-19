@@ -1905,5 +1905,10 @@
  "レトロ": "Retro",
  "ガラス": "Glass",
  "ハイコントラスト": "High contrast",
- "カラーモード": "Color mode"
+ "カラーモード": "Color mode",
+ "Microsoft、OneDrive は、米国 Microsoft Corporation の米国およびその他の国における登録商標または商標です。": "Microsoft and OneDrive are trademarks or registered trademarks of Microsoft Corporation in the United States and/or other countries.",
+ "Google ドライブ は、Google LLC の商標です。": "Google Drive is a trademark of Google LLC.",
+ "Apple、iCloud、iCloud Drive、Mac は、米国およびその他の国で登録された Apple Inc. の商標です。": "Apple, iCloud, iCloud Drive, and Mac are trademarks of Apple Inc., registered in the U.S. and other countries.",
+ "Dropbox は、Dropbox, Inc. の商標または登録商標です。": "Dropbox is a trademark or registered trademark of Dropbox, Inc.",
+ "その他、記載されている会社名・製品名は、各社の商標または登録商標です。": "Other company and product names mentioned are trademarks or registered trademarks of their respective owners."
 }

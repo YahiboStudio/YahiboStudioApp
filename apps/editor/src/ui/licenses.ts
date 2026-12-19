@@ -29,11 +29,21 @@ export var LICENSES = [
 ].concat(FONTS.map(function (f) { return [f[0], 'SIL Open Font License 1.1', ['fonts/' + f[1] + '-OFL.txt']]; }))
   .concat([['ライブラリ（Rust・npm）', '一覧', ['libraries.md']]]);
 
+/** 商標の表記（ライセンスの画面の下に表示する） */
+const TRADEMARKS = [
+  'Microsoft、OneDrive は、米国 Microsoft Corporation の米国およびその他の国における登録商標または商標です。',
+  'Google ドライブ は、Google LLC の商標です。',
+  'Apple、iCloud、iCloud Drive、Mac は、米国およびその他の国で登録された Apple Inc. の商標です。',
+  'Dropbox は、Dropbox, Inc. の商標または登録商標です。',
+  'その他、記載されている会社名・製品名は、各社の商標または登録商標です。',
+];
+
 export function openLicenses() {
   infoDlg('ライセンス', '<p class="mu" style="margin:0 0 10px">Matsuko Editor は、次のソフトウェア・モデル・フォントを使用しています。</p>' +
     LICENSES.map(function (x, i) {
       return '<div class="kv lic" style="padding:0"><span>' + h(x[0]) + '</span><span class="licr"><span>' + h(x[1]) + '</span>' + btn('全文', 'licShow', String(i), 'sec') + '</span></div>';
-    }).join(''));
+    }).join('') +
+    '<p class="mu lictm">' + TRADEMARKS.map(h).join('<br>') + '</p>');
 }
 
 export function showLicense(i) {

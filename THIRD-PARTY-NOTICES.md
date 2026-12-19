@@ -51,6 +51,14 @@ FFmpeg は、アプリとは別のプログラム（`ffmpeg`・`ffprobe`）と�
 | JSZip | Scenario Writer（Word の台本の取り込み） | MIT または GPL v3 から MIT を選んで使用（Copyright (c) 2009-2016 Stuart Knightley ほか） | cdnjs |
 | Google Fonts（Noto Sans JP ほか） | ブラウザ版のフォント | SIL Open Font License 1.1 | fonts.googleapis.com |
 
+## 商標
+
+- Microsoft、OneDrive は、米国 Microsoft Corporation の米国およびその他の国における登録商標または商標です。
+- Google ドライブ は、Google LLC の商標です。
+- Apple、iCloud、iCloud Drive、Mac は、米国およびその他の国で登録された Apple Inc. の商標です。
+- Dropbox は、Dropbox, Inc. の商標または登録商標です。
+- その他、記載されている会社名・製品名は、各社の商標または登録商標です。
+
 ## ライブラリ
 
 Rust のクレートと npm のパッケージのライセンスの一覧は [`apps/editor/licenses/libraries.md`](apps/editor/licenses/libraries.md) です。`apps/editor/scripts/thirdParty.mjs` で `Cargo.lock` と `package-lock.json` から自動で作っています。ライブラリを追加・更新したときは、このスクリプトを動かして一覧を作り直します。
