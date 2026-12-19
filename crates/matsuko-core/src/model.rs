@@ -617,6 +617,22 @@ pub struct Clip {
     /// シャープ：量（%）
     #[serde(rename = "srA", skip_serializing_if = "Option::is_none")]
     pub sr_a: Option<f64>,
+    /// 波紋：振幅・波長（1080p の px）、速さ（1 秒に進む波の数）、中心（%）
+    #[serde(rename = "rpA", skip_serializing_if = "Option::is_none")]
+    pub rp_a: Option<f64>,
+    #[serde(rename = "rpL", skip_serializing_if = "Option::is_none")]
+    pub rp_l: Option<f64>,
+    #[serde(rename = "rpS", skip_serializing_if = "Option::is_none")]
+    pub rp_s: Option<f64>,
+    #[serde(rename = "rpX", skip_serializing_if = "Option::is_none")]
+    pub rp_x: Option<f64>,
+    #[serde(rename = "rpY", skip_serializing_if = "Option::is_none")]
+    pub rp_y: Option<f64>,
+    /// 色ずれ：量（1080p の px）・角度（度）
+    #[serde(rename = "caA", skip_serializing_if = "Option::is_none")]
+    pub ca_a: Option<f64>,
+    #[serde(rename = "caD", skip_serializing_if = "Option::is_none")]
+    pub ca_d: Option<f64>,
     /// フェード：イン・アウトの長さ（秒）
     #[serde(rename = "fdI", skip_serializing_if = "Option::is_none")]
     pub fd_i: Option<f64>,

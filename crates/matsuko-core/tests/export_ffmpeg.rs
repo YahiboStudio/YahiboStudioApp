@@ -3262,3 +3262,161 @@ fn selection_moves_with_keyframes() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 波紋・色ずれ：1 枚の絵に 1 つのエフェクトを掛けて書き出し、指定の時刻・場所の色（RGB）を返す
+fn warp_px(
+    name: &str,
+    unit: &str,
+    set: impl Fn(&mut Clip),
+    at: &[(&str, u32, u32)],
+) -> Option<Vec<[u8; 3]>> {
+    use matsuko_core::export::Deco;
+    let ffmpeg = tool("ffmpeg")?;
+    let dir = std::env::temp_dir().join(format!("matsuko-export-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = |f: &str| dir.join(f).to_string_lossy().into_owned();
+    // 縦の縞（白・黒が 32px ごと）
+    ff(
+        &ffmpeg,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=640x360,format=gray,geq=lum='if(mod(floor(X/32),2),255,0)',format=rgb24",
+            "-frames:v",
+            "1",
+            &p("stripes.png"),
+        ],
+    );
+    let mut clip = Clip {
+        id: "c".into(),
+        tr: "V1".into(),
+        kind: ClipType::Media,
+        m: Some("s".into()),
+        start: 0.0,
+        src_in: 0.0,
+        src_out: 2.0,
+        ..Default::default()
+    };
+    set(&mut clip);
+    let project = Project {
+        v: 2,
+        media: vec![Media {
+            id: "s".into(),
+            n: "s".into(),
+            k: "画像".into(),
+            file: 1,
+            path: Some(p("stripes.png")),
+            ..Default::default()
+        }],
+        tracks: vec![Track {
+            id: "V1".into(),
+            kind: TrackKind::Video,
+            h: 40.0,
+            ..Default::default()
+        }],
+        clips: vec![clip],
+        ..Default::default()
+    };
+    let mut st = settings(0.0, 2.0);
+    st.decos.insert(
+        "c".into(),
+        Deco {
+            order: vec![unit.into()],
+            ..Default::default()
+        },
+    );
+    let out = dir.join("o.mp4");
+    let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
+    export(
+        &ffmpeg,
+        &project,
+        &[],
+        &st,
+        &dir.join("w"),
+        &out,
+        &encs,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let r = at
+        .iter()
+        .map(|(t, x, y)| {
+            let o = Command::new(&ffmpeg)
+                .args(["-v", "error", "-ss", t, "-i"])
+                .arg(&out)
+                .args([
+                    "-frames:v",
+                    "1",
+                    "-vf",
+                    &format!("crop=2:2:{x}:{y},scale=1:1"),
+                    "-f",
+                    "rawvideo",
+                    "-pix_fmt",
+                    "rgb24",
+                    "-",
+                ])
+                .output()
+                .unwrap();
+            [o.stdout[0], o.stdout[1], o.stdout[2]]
+        })
+        .collect();
+    let _ = std::fs::remove_dir_all(&dir);
+    Some(r)
+}
+
+/// 色ずれ：角度 0 なら、白い縞の右の端の外に赤、左の端の外に青が出る
+#[test]
+fn rgbs_shifts_red_and_blue() {
+    let Some(v) = warp_px(
+        "rgbs",
+        "rgbs",
+        |c| {
+            c.ca_a = Some(24.0);
+            c.ca_d = Some(0.0);
+        },
+        &[("0.5", 66, 180), ("0.5", 26, 180), ("0.5", 48, 180)],
+    ) else {
+        return;
+    };
+    eprintln!("{v:?}");
+    // 白い縞は 32..64。右の外（66）：赤だけ残る
+    assert!(v[0][0] > 150 && v[0][2] < 100, "右の外：{:?}", v[0]);
+    // 左の外（26）：青だけ残る
+    assert!(v[1][2] > 150 && v[1][0] < 100, "左の外：{:?}", v[1]);
+    // 縞の中ほどは白のまま
+    assert!(v[2].iter().all(|&c| c > 200), "中：{:?}", v[2]);
+}
+
+/// 波紋：縞がゆがみ、時間で動く（同じ場所でも時刻によって色が変わる）
+#[test]
+fn ripple_warps_and_moves() {
+    let pts: Vec<(&str, u32, u32)> = (0..8)
+        .flat_map(|i| {
+            [
+                ("0.2", 200 + i * 9, 60 + i * 30),
+                ("0.7", 200 + i * 9, 60 + i * 30),
+            ]
+        })
+        .collect();
+    let Some(v) = warp_px(
+        "ripple",
+        "ripple",
+        |c| {
+            c.rp_a = Some(40.0);
+            c.rp_l = Some(120.0);
+            c.rp_s = Some(1.0);
+        },
+        &pts,
+    ) else {
+        return;
+    };
+    eprintln!("{v:?}");
+    let changed = v
+        .chunks(2)
+        .filter(|p| (p[0][1] as i32 - p[1][1] as i32).abs() > 60)
+        .count();
+    assert!(changed >= 2, "時刻で変わった場所：{changed} {v:?}");
+}

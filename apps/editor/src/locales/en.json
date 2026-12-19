@@ -1875,5 +1875,17 @@
  "色の範囲": "Color range",
  "人物": "Person",
  "プレビューをクリックして色を選びます（Esc でやめる）": "Click the preview to pick a color (Esc to cancel)",
- "選択範囲の許容量": "Selection tolerance"
+ "選択範囲の許容量": "Selection tolerance",
+ "波紋": "Ripple",
+ "色ずれ": "Chromatic aberration",
+ "振幅": "Amplitude",
+ "波長": "Wavelength",
+ "速さ": "Speed",
+ "波紋の振幅": "Ripple amplitude",
+ "波紋の波長": "Ripple wavelength",
+ "波紋の速さ": "Ripple speed",
+ "波紋の中心 X": "Ripple center X",
+ "波紋の中心 Y": "Ripple center Y",
+ "色ずれの量": "Chromatic aberration amount",
+ "色ずれの角度": "Chromatic aberration angle"
 }

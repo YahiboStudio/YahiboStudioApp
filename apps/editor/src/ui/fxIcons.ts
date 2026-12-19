@@ -33,6 +33,8 @@ var I = {
   glow: f('M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z') + '<circle cx="12" cy="12" r="5.6" stroke-width="1.2"/><circle cx="12" cy="12" r="8.4" stroke-width=".6"/>',
   flash: f('M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2z'),
   mono: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/>' + f('M12 3.5S6 9.9 6 14a6 6 0 0 0 6 6z'),
+  ripple: '<circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="9.5" stroke-width=".8"/>',
+  rgbs: '<circle cx="10" cy="12" r="5.5" stroke="#f55"/><circle cx="14" cy="12" r="5.5" stroke="#58f"/>',
   sharp: F + '<path d="M5.5 15.5 9 9l3 6 3-6 3.5 6.5"/>',
   chroma: F + '<path d="M3.5 9 9 3.5M3.5 14.5 14.5 3.5M3.5 20 20 3.5M9 20.5 20.5 9M14.5 20.5l6-6" stroke-width=".6"/>' + '<path d="M9.5 11a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0zM7.5 19a4.5 4.5 0 0 1 9 0"/>',
   icomp: '<rect x="3" y="3" width="13" height="11" rx="2"/>' + f('M10 10h9a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z'),

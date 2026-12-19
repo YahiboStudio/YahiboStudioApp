@@ -50,9 +50,9 @@ export function fxLib() {
   return [
     ['色補正', COLOR_PRESETS.map(function (p) { return ['cc:' + p.id, p.name, { warm: 'linear-gradient(135deg,#f6c27a,#e07b39)', cool: 'linear-gradient(135deg,#9fd3f5,#3b7bd1)', vivid: 'linear-gradient(135deg,#ff5f6d,#ffc371)', soft: 'linear-gradient(135deg,#c9bfb2,#8e8a84)', bright: 'linear-gradient(135deg,#fff3c4,#f5c542)', night: 'linear-gradient(135deg,#3a4a7a,#141a33)', mono: 'linear-gradient(135deg,#eee,#333)' }[p.id]]; })],
     ['ブラー', [['rblur', '放射ブラー', 'repeating-conic-gradient(#9ab 0 6deg,#cde 6deg 12deg)'], ['lblur', 'レンズブラー', 'radial-gradient(circle at 30% 40%,#fff8 0 12%,transparent 13%),radial-gradient(circle at 65% 60%,#fff6 0 16%,transparent 17%),#7a8a9a'], ['mb', 'モーションブラー', 'linear-gradient(90deg,transparent,var(--ac) 45%,var(--ac) 55%,transparent),var(--bg4)']]],
-    ['変形', [['rsz', 'リサイズ', 'linear-gradient(#8ab,#8ab) center/80% 45% no-repeat,#2a3a4a'], ['flip', '左右反転', 'linear-gradient(90deg,#8ab 0 50%,#456 50%)'], ['loop', '画像ループ', 'repeating-linear-gradient(90deg,#8ab 0 30%,#456 30% 50%) 0 0/50% 50%']]],
+    ['変形', [['rsz', 'リサイズ', 'linear-gradient(#8ab,#8ab) center/80% 45% no-repeat,#2a3a4a'], ['flip', '左右反転', 'linear-gradient(90deg,#8ab 0 50%,#456 50%)'], ['ripple', '波紋', 'repeating-radial-gradient(circle,#8ab 0 3px,#345 3px 7px)'], ['loop', '画像ループ', 'repeating-linear-gradient(90deg,#8ab 0 30%,#456 30% 50%) 0 0/50% 50%']]],
     ['光', [['glow', '発光', 'radial-gradient(circle,#fff 0,#9cf 30%,#234 70%)'], ['flash', '閃光', 'radial-gradient(circle,#fff 0 40%,#ddd 70%,#888)']]],
-    ['色・質感', [['mono', '単色化', 'linear-gradient(90deg,#3a2a1a,#d8b48a)'], ['sharp', 'シャープ', 'repeating-linear-gradient(90deg,#222 0 3px,#ddd 3px 6px)']]],
+    ['色・質感', [['mono', '単色化', 'linear-gradient(90deg,#3a2a1a,#d8b48a)'], ['rgbs', '色ずれ', 'linear-gradient(90deg,#f44 0 30%,#ddd 30% 70%,#48f 70%)'], ['sharp', 'シャープ', 'repeating-linear-gradient(90deg,#222 0 3px,#ddd 3px 6px)']]],
     ['合成', [['chroma', 'クロマキー', 'linear-gradient(90deg,#3c4 0 50%,#456 50%)'], ['icomp', '画像・動画合成', 'linear-gradient(135deg,#f6c27a 0 50%,#3b7bd1 50%)'], ['seg', '人物の切り抜き', 'radial-gradient(ellipse 22% 38% at 50% 62%,#f0d9c4 0 96%,transparent 100%),radial-gradient(circle at 50% 26%,#f0d9c4 0 13%,transparent 14%),linear-gradient(135deg,#6b8aa8,#2a3a4a)'], ['fade', 'フェード', 'linear-gradient(90deg,#000,#8ab 50%,#000)']]],
     /* トラッキング（デスクトップ版）：追い方ごとに付ける */
   ].concat([['トラッキング', [['tr:std', '標準トラッカー', 'radial-gradient(circle,transparent 0 30%,var(--ac) 31% 36%,transparent 37%),linear-gradient(90deg,transparent 49%,var(--ac) 49% 51%,transparent 51%),#2a3a4a'], ['tr:vit', 'AI トラッカー（ViT）', 'linear-gradient(#0000,#0000) padding-box,radial-gradient(circle,#9cf 0 18%,transparent 20%),repeating-linear-gradient(90deg,#3a4a6a 0 4px,#2a3a5a 4px 8px)'], ['tr:det', 'AI トラッカー（物体検出）', 'linear-gradient(var(--ac),var(--ac)) 30% 30%/40% 2px no-repeat,linear-gradient(var(--ac),var(--ac)) 30% 70%/40% 2px no-repeat,linear-gradient(var(--ac),var(--ac)) 30% 30%/2px 40% no-repeat,linear-gradient(var(--ac),var(--ac)) 70% 30%/2px 40% no-repeat,#3a4a3a'], ['sel', '選択範囲', 'linear-gradient(#0000,#0000) padding-box,#2a3a4a']]]]).concat([
@@ -92,7 +92,7 @@ export function canFx(c, id) {
   if (id === 'seg') { var sm = c.type === 'media' && M(c.m); return segReady() && !!sm && (sm.k === '映像' || sm.k === '画像') && aiSrcOk(sm); }
   if (id === 'face') { var fm = c.type === 'media' && M(c.m); return faceReady() && !!fm && (fm.k === '映像' || fm.k === '画像') && aiSrcOk(fm); }
   if (id.indexOf('tr:') === 0) return !!(HOST && HOST.track) && isVideoClip(c);
-  if (id === 'glow' || id === 'flash' || id === 'dclip' || id === 'sharp' || id === 'mono' || id === 'fade') return pic || tit;
+  if (id === 'glow' || id === 'flash' || id === 'dclip' || id === 'sharp' || id === 'ripple' || id === 'rgbs' || id === 'mono' || id === 'fade') return pic || tit;
   if (id === 'rblur' || id === 'lblur' || id === 'rsz' || id === 'flip' || id === 'loop') return pic || tit;
   return pic || c.type === 'adj' || tit;
 }
@@ -285,8 +285,8 @@ function lowerArea(c) {
 }
 
 /* エフェクトの欄（見出しに ×。drag なら見出しをドラッグして順を変えられる） */
-var UNIT_TITLE = { sel: '選択範囲', glow: '発光', flash: '閃光', dclip: '斜めクリッピング', sharp: 'シャープ', mono: '単色化', icomp: '画像・動画合成', seg: '人物の切り抜き', face: '顔を隠す', fade: 'フェード', chroma: 'クロマキー', rsz: 'リサイズ', flip: '左右反転', loop: '画像ループ', color: '色補正', fxblur: 'ぼかし', fxmosaic: 'モザイク', rblur: '放射ブラー', lblur: 'レンズブラー', mblur: 'モーションブラー', vig: '周辺を暗く', stBorder: '縁取り', stGrad: 'グラデーション', stBevel: '凸エッジ', stCrop: 'クリッピング', stMask: 'マスク', stShadow: 'シャドー' };
-var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP', 'slA', 'slC', 'slT'], glow: ['glS', 'glR'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
+var UNIT_TITLE = { sel: '選択範囲', glow: '発光', flash: '閃光', dclip: '斜めクリッピング', sharp: 'シャープ', ripple: '波紋', rgbs: '色ずれ', mono: '単色化', icomp: '画像・動画合成', seg: '人物の切り抜き', face: '顔を隠す', fade: 'フェード', chroma: 'クロマキー', rsz: 'リサイズ', flip: '左右反転', loop: '画像ループ', color: '色補正', fxblur: 'ぼかし', fxmosaic: 'モザイク', rblur: '放射ブラー', lblur: 'レンズブラー', mblur: 'モーションブラー', vig: '周辺を暗く', stBorder: '縁取り', stGrad: 'グラデーション', stBevel: '凸エッジ', stCrop: 'クリッピング', stMask: 'マスク', stShadow: 'シャドー' };
+var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP', 'slA', 'slC', 'slT'], glow: ['glS', 'glR'], ripple: ['rpA', 'rpL', 'rpS', 'rpX', 'rpY'], rgbs: ['caA', 'caD'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
   stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'], stShadow: ['shOp', 'shX', 'shY', 'shB', 'shC'] };
 function unitBody(c, u) {
   switch (u) {
@@ -308,6 +308,8 @@ function unitBody(c, u) {
     case 'flash': return numRow('量', c, 'flA') + colorRow('色', c, 'flC');
     case 'dclip': return numRow('角度', c, 'dcA') + numRow('位置', c, 'dcP') + numRow('境界のぼかし', c, 'dcF');
     case 'sharp': return numRow('量', c, 'srA');
+    case 'ripple': return numRow('振幅', c, 'rpA') + numRow('波長', c, 'rpL') + numRow('速さ', c, 'rpS') + numRow('中心 X', c, 'rpX') + numRow('中心 Y', c, 'rpY');
+    case 'rgbs': return numRow('量', c, 'caA') + numRow('角度', c, 'caD');
     case 'mono': return numRow('強さ', c, 'moS') + colorRow('色', c, 'moC');
     case 'fade': return numRow('イン', c, 'fdI') + numRow('アウト', c, 'fdO');
     case 'icomp': var ms = P.media.filter(function (m) { return (m.k === '画像' || m.k === '映像') && (m.url || m.file); });

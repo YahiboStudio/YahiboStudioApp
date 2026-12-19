@@ -1288,6 +1288,39 @@ fn units_chain(
                     ));
                 }
             }
+            "ripple" => {
+                // 波紋：中心からの距離で波を作り、中心の向きに絵（不透明度も）をずらす
+                let a = c.rp_a.unwrap_or(0.0).clamp(0.0, 100.0) * k;
+                if a > 0.0 {
+                    let l = c.rp_l.unwrap_or(80.0).clamp(10.0, 400.0) * k;
+                    let s = c.rp_s.unwrap_or(1.0).clamp(-5.0, 5.0);
+                    let px = c.rp_x.unwrap_or(0.0).clamp(-50.0, 50.0);
+                    let py = c.rp_y.unwrap_or(0.0).clamp(-50.0, 50.0);
+                    let pre = format!(
+                        "st(0,X-(W/2+{px:.3}*W/100));st(1,Y-(H/2+{py:.3}*H/100));st(2,max(1e-6,hypot(ld(0),ld(1))));st(3,{a:.3}*sin(2*PI*(ld(2)/{l:.3}-{s:.3}*(T+{t0:.4}))));"
+                    );
+                    let at = "(X-ld(0)/ld(2)*ld(3),Y-ld(1)/ld(2)*ld(3))";
+                    f.push_str(&format!(
+                        ",format=gbrap,geq=r='{pre}r{at}':g='{pre}g{at}':b='{pre}b{at}':a='{pre}alpha{at}'"
+                    ));
+                    alpha = true;
+                }
+            }
+            "rgbs" => {
+                // 色ずれ：赤を角度の向きに、青を反対の向きにずらす（はみ出す所は端の色）
+                let a = c.ca_a.unwrap_or(0.0).clamp(0.0, 100.0) * k;
+                if a > 0.0 {
+                    let d = c.ca_d.unwrap_or(0.0).to_radians();
+                    let (sx, sy) = ((d.cos() * a).round() as i64, (d.sin() * a).round() as i64);
+                    if sx != 0 || sy != 0 {
+                        f.push_str(&format!(
+                            ",format=gbrap,rgbashift=rh={sx}:rv={sy}:bh={}:bv={}:edge=smear",
+                            -sx, -sy
+                        ));
+                        alpha = true;
+                    }
+                }
+            }
             "dclip" => {
                 if c.dc_on.unwrap_or(0.0) >= 0.5 {
                     let a = c.dc_a.unwrap_or(0.0).to_radians();

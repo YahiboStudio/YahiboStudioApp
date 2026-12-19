@@ -8,6 +8,8 @@
    - 画像・動画合成 icomp：素材 icM を絵いっぱいに重ねる。icO 不透明度 %、icB 合成のしかた。元の絵の透明な所には出さない
    - シャープ sharp：3×3 のぼかしとの差を足す（アンシャープ）。srA 量 %
    - 単色化 mono：明るさ × 色（moC）に寄せる。moS 強さ %
+   - 波紋 ripple：中心（rpX・rpY %）から広がる波で、絵を中心の向きにずらす。rpA 振幅・rpL 波長（1080p の px）、rpS 速さ（1 秒に進む波の数）
+   - 色ずれ rgbs：赤を角度 caD の向きに、青を反対の向きに caA（1080p の px）ずらす（はみ出す所は端の色）
    ================================================================ */
 import { mediaAt } from '../core/speed';
 import { dv } from './deco';
@@ -68,6 +70,29 @@ export function extraUnit(buf, x, c, u, k, r, clip) {
       }
     }
     x.putImageData(im2, 0, 0); return true;
+  }
+  if (u === 'ripple') {
+    var A = dv(c, 'rpA') * k; if (!(A > 0)) return true;
+    var L = Math.max(1, dv(c, 'rpL') * k), sp = +dv(c, 'rpS') || 0, tt = S.t.edit - ((clip || c).start || 0), ph = sp * tt;
+    var cxr = w / 2 + dv(c, 'rpX') / 100 * w, cyr = h / 2 + dv(c, 'rpY') / 100 * h;
+    var imr = x.getImageData(0, 0, w, h), sr = new Uint8ClampedArray(imr.data), orr = imr.data;
+    for (var ry = 0; ry < h; ry++) for (var rx = 0; rx < w; rx++) {
+      var ddx = rx + 0.5 - cxr, ddy = ry + 0.5 - cyr, dd = Math.max(1e-6, Math.hypot(ddx, ddy)), dsp = A * Math.sin(2 * Math.PI * (dd / L - ph));
+      var qx = Math.round(rx - ddx / dd * dsp), qy = Math.round(ry - ddy / dd * dsp); qx = qx < 0 ? 0 : qx >= w ? w - 1 : qx; qy = qy < 0 ? 0 : qy >= h ? h - 1 : qy;
+      var po = (ry * w + rx) * 4, pq = (qy * w + qx) * 4; orr[po] = sr[pq]; orr[po + 1] = sr[pq + 1]; orr[po + 2] = sr[pq + 2]; orr[po + 3] = sr[pq + 3];
+    }
+    x.putImageData(imr, 0, 0); return true;
+  }
+  if (u === 'rgbs') {
+    var amt2 = dv(c, 'caA') * k; if (!(amt2 > 0)) return true;
+    var an = dv(c, 'caD') * Math.PI / 180, sx = Math.round(Math.cos(an) * amt2), sy = Math.round(Math.sin(an) * amt2); if (!sx && !sy) return true;
+    var imc = x.getImageData(0, 0, w, h), sc = new Uint8ClampedArray(imc.data), oc = imc.data, cw = function (v, n) { return v < 0 ? 0 : v >= n ? n - 1 : v; };
+    for (var cy2 = 0; cy2 < h; cy2++) for (var cx2 = 0; cx2 < w; cx2++) {
+      var o2 = (cy2 * w + cx2) * 4;
+      oc[o2] = sc[(cw(cy2 - sy, h) * w + cw(cx2 - sx, w)) * 4];
+      oc[o2 + 2] = sc[(cw(cy2 + sy, h) * w + cw(cx2 + sx, w)) * 4 + 2];
+    }
+    x.putImageData(imc, 0, 0); return true;
   }
   if (u === 'glow') {
     var st = Math.max(0, dv(c, 'glS') / 100), rr = Math.max(1, dv(c, 'glR') * k); if (!st) return true;
