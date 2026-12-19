@@ -1853,5 +1853,16 @@
  "正方形": "Square",
  "設定はあとから「プロジェクト設定」で変えられます。": "You can change these later in \"Project Settings\".",
  "プロジェクトがありません": "No projects",
- "Google ドライブ": "Google Drive"
+ "Google ドライブ": "Google Drive",
+ "選択範囲 {0}": "Selection {0}",
+ "広げる・狭める": "Expand / contract",
+ "範囲の外にかける": "Apply outside the area",
+ "この枠の中のエフェクトが、選択範囲にかかります（見出しをドラッグして出し入れ）": "Effects in this box apply to the selection (drag headers to move them in or out)",
+ "選択範囲の位置 X": "Selection position X",
+ "選択範囲の位置 Y": "Selection position Y",
+ "選択範囲の幅": "Selection width",
+ "選択範囲の高さ": "Selection height",
+ "選択範囲の回転": "Selection rotation",
+ "選択範囲の境界のぼかし": "Selection feather",
+ "選択範囲の広げる・狭める": "Selection expand / contract"
 }

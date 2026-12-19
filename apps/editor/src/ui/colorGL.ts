@@ -80,11 +80,11 @@ function setup() {
     /* 1 つのプログラムで 4 つの処理：0 LUT、1 ぼかし（片方向のガウス）、2 モザイク（ブロックの平均）、3 周辺を暗く（FFmpeg の vignette と同じ式）。
        flip：前の処理の結果（フレームバッファ）を読むときは上下が逆になる */
     var fs = '#version 300 es\nprecision highp float;precision highp sampler3D;uniform sampler2D img;uniform sampler3D lut;uniform float n;uniform int mode;uniform int useLut;uniform int flip;' +
-      'uniform vec2 size;uniform vec2 dir;uniform float sigma;uniform float block;uniform float angle;in vec2 uv;out vec4 o;' +
+      'uniform vec2 size;uniform vec2 dir;uniform float sigma;uniform vec2 blk;uniform float grout;uniform float gdark;uniform float angle;in vec2 uv;out vec4 o;' +
       'vec4 at(vec2 p){return texture(img,flip==1?vec2(p.x,1.-p.y):p);}' +
       'void main(){if(mode==0){vec4 c=at(uv);if(useLut==1){vec3 q=(clamp(c.rgb,0.,1.)*(n-1.)+.5)/n;c.rgb=texture(lut,q).rgb;}o=c;return;}' +
       'if(mode==1){vec4 a=vec4(0.);float ws=0.;float r=ceil(sigma*3.);float st=max(1.,ceil(r/48.));for(int i=-48;i<=48;i++){float x=float(i)*st;if(abs(x)>r)continue;float w=exp(-x*x/(2.*sigma*sigma));a+=at(uv+dir*x/size)*w;ws+=w;}o=vec4(a.rgb/ws,at(uv).a);return;}' +
-      'if(mode==2){vec2 px=uv*size;vec2 b0=floor(px/block)*block;vec2 b1=min(b0+block,size);vec4 a=vec4(0.);for(int j=0;j<8;j++)for(int i=0;i<8;i++){vec2 p=b0+(vec2(float(i),float(j))+.5)/8.*(b1-b0);a+=at(p/size);}o=vec4(a.rgb/64.,at(uv).a);return;}' +
+      'if(mode==2){vec2 px=uv*size;vec2 b0=floor(px/blk)*blk;vec2 b1=min(b0+blk,size);vec4 a=vec4(0.);for(int j=0;j<8;j++)for(int i=0;i<8;i++){vec2 p=b0+(vec2(float(i),float(j))+.5)/8.*(b1-b0);a+=at(p/size);}vec3 c=a.rgb/64.;vec2 d=px-b0;if(grout>0.&&(d.x<grout||d.y<grout))c*=1.-gdark;o=vec4(c,at(uv).a);return;}' +
       'vec4 c=at(uv);float dn=length((uv-.5)*size)/length(size*.5);float f=dn>1.?0.:pow(cos(angle*dn),4.);o=vec4(c.rgb*f,c.a);}';
     var sh = function (t, src) { var s = GL.createShader(t); GL.shaderSource(s, src); GL.compileShader(s); if (!GL.getShaderParameter(s, GL.COMPILE_STATUS)) throw new Error(GL.getShaderInfoLog(s)); return s; };
     PROG = GL.createProgram(); GL.attachShader(PROG, sh(GL.VERTEX_SHADER, vs)); GL.attachShader(PROG, sh(GL.FRAGMENT_SHADER, fs)); GL.linkProgram(PROG);
@@ -93,7 +93,7 @@ function setup() {
     var buf = GL.createBuffer(); GL.bindBuffer(GL.ARRAY_BUFFER, buf); GL.bufferData(GL.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), GL.STATIC_DRAW);
     var loc = GL.getAttribLocation(PROG, 'p'); GL.enableVertexAttribArray(loc); GL.vertexAttribPointer(loc, 2, GL.FLOAT, false, 0, 0);
     GL.uniform1i(GL.getUniformLocation(PROG, 'img'), 0); GL.uniform1i(GL.getUniformLocation(PROG, 'lut'), 1); GL.uniform1f(GL.getUniformLocation(PROG, 'n'), LUT_SIZE);
-    U = {}; ['mode', 'useLut', 'flip', 'size', 'dir', 'sigma', 'block', 'angle'].forEach(function (k) { U[k] = GL.getUniformLocation(PROG, k); });
+    U = {}; ['mode', 'useLut', 'flip', 'size', 'dir', 'sigma', 'blk', 'grout', 'gdark', 'angle'].forEach(function (k) { U[k] = GL.getUniformLocation(PROG, k); });
     IMG = GL.createTexture(); GL.activeTexture(GL.TEXTURE0); GL.bindTexture(GL.TEXTURE_2D, IMG);
     [GL.TEXTURE_WRAP_S, GL.TEXTURE_WRAP_T].forEach(function (k) { GL.texParameteri(GL.TEXTURE_2D, k, GL.CLAMP_TO_EDGE); });
     GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, GL.LINEAR); GL.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, GL.LINEAR);
@@ -147,9 +147,14 @@ export function glReady() { return !!setup(); }
    大きさは 1080p の画面での px なので、描く画面の高さ H に合わせる */
 export function fxOf(c) {
   if (!c) return null;
-  var b = +c.fxBlur || 0, m = +c.fxMosaic || 0, v = +c.fxVig || 0;
-  return b >= 0.05 || m >= 1 || v >= 0.5 ? { blur: b, mosaic: m, vig: v } : null;
+  var b = blurFx(c), m = mosaicFx(c), v = +c.fxVig || 0;
+  return b.blur >= 0.05 || m.mosaic >= 1 || v >= 0.5 ? Object.assign({}, b, m, { vig: v }) : null;
 }
+function nv(c, k, d) { var v = c[k]; return v == null || v === '' || isNaN(+v) ? d : +v; }
+/** ぼかし：強さと、横・縦の強さ（%） */
+export function blurFx(c) { return { blur: +c.fxBlur || 0, bx: Math.min(1, nv(c, 'fxBlurAsp', 100) / 100), by: Math.min(1, 100 / Math.max(1, nv(c, 'fxBlurAsp', 100))), mosaic: 0, vig: 0 }; }
+/** モザイク：大きさ（縦）・横の長さ（%）・形（tile なら溝を描く）・溝の太さ・濃さ */
+export function mosaicFx(c) { return { blur: 0, mosaic: +c.fxMosaic || 0, masp: nv(c, 'fxMosAsp', 100) / 100, tile: c.fxMosT === 'tile', mg: nv(c, 'fxMosG', 2), mgo: nv(c, 'fxMosGo', 50) / 100, vig: 0 }; }
 function fbo(i, w, h) {
   var f = FB[i];
   if (!f) { f = FB[i] = { tex: GL.createTexture(), fb: GL.createFramebuffer(), w: 0, h: 0 }; }
@@ -179,8 +184,12 @@ export function process(src, w, h, dw, dh, p, fx, H) {
     GL.pixelStorei(GL.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); GL.pixelStorei(GL.UNPACK_FLIP_Y_WEBGL, false);
     GL.texImage2D(GL.TEXTURE_2D, 0, GL.RGBA, GL.RGBA, GL.UNSIGNED_BYTE, src);
     var steps = [];
-    if (fx.blur * k >= 0.1) { steps.push({ mode: 1, dir: [1, 0] }); steps.push({ mode: 1, dir: [0, 1] }); }
-    if (Math.round(fx.mosaic * k) >= 2) steps.push({ mode: 2 });
+    var bx = fx.blur * k * (fx.bx != null ? fx.bx : 1), by = fx.blur * k * (fx.by != null ? fx.by : 1);
+    if (bx >= 0.1) steps.push({ mode: 1, dir: [1, 0], s: bx });
+    if (by >= 0.1) steps.push({ mode: 1, dir: [0, 1], s: by });
+    /* モザイク：書き出し（export.rs の mosaic_filters）と同じ。タイルは、ます目の左と上に溝 */
+    var mh = Math.round(fx.mosaic * k), mw = Math.max(2, Math.round(mh * (fx.masp || 1)));
+    if (mh >= 2) steps.push({ mode: 2, w: mw, h: mh, g: fx.tile && fx.mgo > 0 ? Math.max(1, Math.min(Math.max(1, Math.floor(Math.min(mw, mh) / 2)), Math.round(fx.mg * k))) : 0, a: fx.mgo || 0 });
     if (fx.vig >= 0.5) steps.push({ mode: 3 });
     var cur = -1, inTex = IMG, pass = function (mode, last, set) {
       var out = last ? null : fbo(cur === 0 ? 1 : 0, cw, ch);
@@ -194,8 +203,8 @@ export function process(src, w, h, dw, dh, p, fx, H) {
     pass(0, !steps.length);
     steps.forEach(function (st, i) {
       pass(st.mode, i === steps.length - 1, function () {
-        if (st.mode === 1) { GL.uniform2f(U.dir, st.dir[0], st.dir[1]); GL.uniform1f(U.sigma, fx.blur * k); }
-        else if (st.mode === 2) GL.uniform1f(U.block, Math.round(fx.mosaic * k));
+        if (st.mode === 1) { GL.uniform2f(U.dir, st.dir[0], st.dir[1]); GL.uniform1f(U.sigma, st.s); }
+        else if (st.mode === 2) { GL.uniform2f(U.blk, st.w, st.h); GL.uniform1f(U.grout, st.g); GL.uniform1f(U.gdark, st.a); }
         else GL.uniform1f(U.angle, Math.min(100, fx.vig) / 100 * Math.PI / 2);
       });
     });

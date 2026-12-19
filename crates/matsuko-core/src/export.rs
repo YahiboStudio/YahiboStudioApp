@@ -1097,7 +1097,9 @@ fn units_chain(
     args: &mut Vec<String>,
 ) -> (String, usize) {
     let deco = st.decos.get(&c.id);
-    let default: Vec<String> = ["color", "fxblur", "vig"].map(String::from).to_vec();
+    let default: Vec<String> = ["color", "fxblur", "fxmosaic", "vig"]
+        .map(String::from)
+        .to_vec();
     let order = deco.map(|d| d.order.clone()).unwrap_or(default);
     let k = st.height as f64 / 1080.0;
     let mut f = String::new();
@@ -1105,11 +1107,33 @@ fn units_chain(
     let mut alpha = false;
     // シャドーで広げた余白（px）。あとの重ねる絵・見える範囲は、その内側に合わせる
     let mut pad: i64 = 0;
+    // 選択範囲：開いている範囲（鎖の名前の頭と、範囲の PNG の入力の番号）
+    let mut sel: Option<(String, usize)> = None;
     for (j, key) in order.iter().enumerate() {
         let t = format!("u{n}x{j}");
         // 2 つ目からのエフェクトは、その値を持つもの（extra）から読む
         let u = key.split('~').next().unwrap_or(key);
         let c = deco.and_then(|d| d.extra.get(key)).unwrap_or(c);
+        // 選択範囲：ここで絵を 2 つに分け、片方にだけ下のエフェクトを掛けて、範囲の形（PNG の明るさ）で元の絵に重ねる
+        if u == "sel" {
+            if let Some((g, i)) = sel.take() {
+                f.push_str(&sel_close(&g, i));
+                alpha = true;
+            }
+            let Some(p) = deco.and_then(|d| d.files.get(key)) else {
+                continue;
+            };
+            args.extend(["-loop", "1", "-framerate"].map(s));
+            args.push(st.fps.arg());
+            args.push("-t".into());
+            args.push(f3(len));
+            args.push("-i".into());
+            args.push(p.to_string_lossy().into_owned());
+            used += 1;
+            f.push_str(&format!(",split[{t}B][{t}W];[{t}W]null"));
+            sel = Some((t, n + used));
+            continue;
+        }
         let pixel = |flt: &str, alpha: bool| -> String {
             if alpha {
                 format!(",format=rgba,split[{t}a][{t}b];[{t}b]alphaextract[{t}l];[{t}a]{flt}[{t}e];[{t}e][{t}l]alphamerge")
@@ -1123,16 +1147,22 @@ fn units_chain(
                     f.push_str(&pixel(&lut_filter(file), alpha));
                 }
             }
+            // ぼかし。前の版のプロジェクトは、ぼかしとモザイクを 1 つ（fxblur）に持っていたので、
+            // モザイクの欄（fxmosaic）が並んでいないときは、ここでモザイクも掛ける
             "fxblur" => {
-                let mut v: Vec<String> = vec![];
-                let blur = c.fx_blur.unwrap_or(0.0) * k;
-                if blur >= 0.1 {
-                    v.push(format!("gblur=sigma={blur:.3}:steps=3"));
+                let mut v: Vec<String> = blur_filters(c, k);
+                if !order
+                    .iter()
+                    .any(|x| x.split('~').next() == Some("fxmosaic"))
+                {
+                    v.extend(mosaic_filters(c, k));
                 }
-                let mosaic = (c.fx_mosaic.unwrap_or(0.0) * k).round();
-                if mosaic >= 2.0 {
-                    v.push(format!("pixelize=width={mosaic}:height={mosaic}:mode=avg"));
+                if !v.is_empty() {
+                    f.push_str(&pixel(&v.join(","), alpha));
                 }
+            }
+            "fxmosaic" => {
+                let v = mosaic_filters(c, k);
                 if !v.is_empty() {
                     f.push_str(&pixel(&v.join(","), alpha));
                 }
@@ -1432,6 +1462,9 @@ fn units_chain(
             }
         }
     }
+    if let Some((g, i)) = sel.take() {
+        f.push_str(&sel_close(&g, i));
+    }
     // リサイズ（付いていれば）：エフェクトのあと、拡大率の前に、横・縦の倍率で大きさを変える（画面のプレビューと同じ）
     let main = deco
         .map(|d| d.order.iter().any(|k| k == "rsz"))
@@ -1448,6 +1481,11 @@ fn units_chain(
         }
     }
     (f, used)
+}
+
+/// 選択範囲を閉じる：エフェクトを掛けた絵（W）を、範囲の形（明るいほど範囲の中）の不透明度にして、元の絵（B）に重ねる
+fn sel_close(g: &str, i: usize) -> String {
+    format!("[{g}E];[{i}:v]format=gray[{g}m0];[{g}m0][{g}E]scale2ref[{g}m][{g}E2];[{g}E2]format=rgba[{g}E3];[{g}E3][{g}m]alphamerge[{g}A];[{g}B]format=rgba[{g}B2];[{g}B2][{g}A]overlay=format=auto")
 }
 
 /// 画像ループ：絵を 1/枚数 に縮めて（枚数＋1）×（枚数＋1）に敷き詰め、ずらしの分だけ回した位置から元の大きさに切り出す。
@@ -1747,6 +1785,42 @@ fn shadow_chain(c: &Clip, st: &Settings, tag: &str) -> (String, i64) {
 }
 
 /// 色補正とエフェクト（ぼかし・モザイク・周辺を暗く）のフィルター（先頭に `,`）。画面の大きさ 100% の絵に掛ける。
+/// ぼかし：横・縦の強さを別々に（gblur の sigma・sigmaV）。k は書き出す高さ / 1080
+fn blur_filters(c: &Clip, k: f64) -> Vec<String> {
+    let blur = c.fx_blur.unwrap_or(0.0) * k;
+    // 縦横比：100 で同じ。大きいほど横に、小さいほど縦に流れる（強いほうの向きが「強さ」）
+    let asp = c.fx_blur_asp.unwrap_or(100.0).clamp(25.0, 400.0) / 100.0;
+    let sx = blur * asp.min(1.0);
+    let sy = blur * (1.0 / asp).min(1.0);
+    if sx < 0.1 && sy < 0.1 {
+        return vec![];
+    }
+    vec![format!("gblur=sigma={sx:.3}:sigmaV={sy:.3}:steps=3")]
+}
+/// モザイク：横の長さ（縦に対する %）。タイルのときは、ます目の左と上に溝を描く（drawgrid）
+fn mosaic_filters(c: &Clip, k: f64) -> Vec<String> {
+    let bh = (c.fx_mosaic.unwrap_or(0.0) * k).round();
+    if bh < 2.0 {
+        return vec![];
+    }
+    let bw = (bh * c.fx_mos_asp.unwrap_or(100.0).clamp(10.0, 1000.0) / 100.0)
+        .round()
+        .max(2.0);
+    let mut v = vec![format!("pixelize=width={bw}:height={bh}:mode=avg")];
+    if c.fx_mos_t.as_deref() == Some("tile") {
+        let g = (c.fx_mos_g.unwrap_or(2.0) * k)
+            .round()
+            .clamp(1.0, (bw.min(bh) / 2.0).floor().max(1.0));
+        let a = c.fx_mos_go.unwrap_or(50.0).clamp(0.0, 100.0) / 100.0;
+        if a > 0.0 {
+            v.push(format!(
+                "drawgrid=width={bw}:height={bh}:thickness={g}:color=black@{a:.3}"
+            ));
+        }
+    }
+    v
+}
+
 /// 大きさは 1080p の画面での px なので、書き出す高さに合わせる。どれも LGPL のフィルター
 fn effects(c: &Clip, st: &Settings) -> String {
     let mut f = String::new();
@@ -1755,15 +1829,9 @@ fn effects(c: &Clip, st: &Settings) -> String {
         f.push_str(&lut_filter(file));
     }
     let k = st.height as f64 / 1080.0;
-    let blur = c.fx_blur.unwrap_or(0.0) * k;
-    if blur >= 0.1 {
-        f.push_str(&format!(",gblur=sigma={blur:.3}:steps=3"));
-    }
-    let mosaic = (c.fx_mosaic.unwrap_or(0.0) * k).round();
-    if mosaic >= 2.0 {
-        f.push_str(&format!(
-            ",pixelize=width={mosaic}:height={mosaic}:mode=avg"
-        ));
+    for v in blur_filters(c, k).into_iter().chain(mosaic_filters(c, k)) {
+        f.push(',');
+        f.push_str(&v);
     }
     let vig = c.fx_vig.unwrap_or(0.0).clamp(0.0, 100.0);
     if vig >= 0.5 {
@@ -2671,7 +2739,7 @@ mod tests {
         let j = &vids[0];
         // エフェクトは 100% の大きさで掛けてから縮める（720p なので 1080p の値の 2/3）
         assert!(
-            j.contains("setsar=1,gblur=sigma=2.000:steps=3,pixelize=width=13:height=13:mode=avg,format=gbrp,vignette=angle=0.785398:dither=0,format=yuv420p,scale=w='max(2,trunc(iw*0.500000/2)*2)'"),
+            j.contains("setsar=1,gblur=sigma=2.000:sigmaV=2.000:steps=3,pixelize=width=13:height=13:mode=avg,format=gbrp,vignette=angle=0.785398:dither=0,format=yuv420p,scale=w='max(2,trunc(iw*0.500000/2)*2)'"),
             "{j}"
         );
         // テロップの不透明度は、フレームごとに変わる（0〜1 秒は 30 通り、そのあとは 1 つ）

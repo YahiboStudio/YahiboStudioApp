@@ -23,6 +23,7 @@ import { freeTrack } from './editOps';
 import { aiHas } from './aiParts';
 import { faceBoxes, faceDoc, facePick } from './segment';
 import { rsScale } from './deco';
+import { drawSel, selList } from './selEdit';
 
 /** 動いている追跡：{id, cid, p, back} */
 export var TRK = { job: null };
@@ -349,6 +350,7 @@ export function drawOverlay() {
         var lab = String(q[0]), tw = x.measureText(lab).width + 8, th = Math.max(14, Math.round(W / 45)); x.fillStyle = on ? '#ffb454' : 'rgba(0,0,0,.6)'; x.fillRect(a[0], a[1] - th, tw, th); x.fillStyle = on ? '#000' : '#5ad1ff'; x.fillText(lab, a[0] + 4, a[1] - 2); });
       x.restore(); }
   }
+  drawSel(x, c, W, H, t);
   if (S.trDrag) { x.setLineDash([6, 4]); x.strokeRect(S.trDrag[0], S.trDrag[1], S.trDrag[2] - S.trDrag[0], S.trDrag[3] - S.trDrag[1]); x.setLineDash([]); }
 }
 /* ---------- パスを描く：プレビューを押して点を置き、最初の点を押す（またはダブルクリック・Enter）と閉じる。Esc でやめる、Backspace で 1 つ戻す ---------- */

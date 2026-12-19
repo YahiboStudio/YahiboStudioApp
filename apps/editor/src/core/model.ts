@@ -176,6 +176,22 @@ export interface Clip {
   /** エフェクト（M6）：ぼかし（1080p の画面での px）、モザイクの大きさ（同）、周辺を暗く（0〜100） */
   fxBlur?: number;
   fxMosaic?: number;
+  /** ぼかしの横・縦の強さ（%）、モザイクの横の長さ（%）・形（sq・tile）・溝の太さ（px）・濃さ（%） */
+  fxBlurAsp?: number;
+  /* 選択範囲（その下のエフェクトを範囲の中だけに掛ける） */
+  slS?: string;
+  slX?: number;
+  slY?: number;
+  slW?: number;
+  slH?: number;
+  slR?: number;
+  slF?: number;
+  slE?: number;
+  slInv?: number;
+  fxMosAsp?: number;
+  fxMosT?: string;
+  fxMosG?: number;
+  fxMosGo?: number;
   fxVig?: number;
   /** 調整レイヤーの範囲（M6）：幅・高さ（画面に対する %）、形（rect・ellipse・path）、境界のぼかし、外側に掛ける（1） */
   maskW?: number;

@@ -1195,3 +1195,13 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
    角丸をなくしている。元に戻すときは --rIn を 4px にする（またはこの段落を削除する） */
 :root{--rIn:0}
 .inp,.spk,.spkpop,.cpk,.cpkpop,.cpkin,.fd-find,.stp button{border-radius:var(--rIn)!important}
+
+/* ===== 選択範囲（エフェクトコントロール） =====
+   形のボタン（アイコン付き）と、範囲にかかるエフェクトの枠（字下げ・左に青い線） */
+.sgx{display:flex;gap:2px;flex:1;min-width:0}
+.sgx button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;background:var(--bg3);color:var(--tx2);border:0;font:inherit;font-size:11px;cursor:pointer;transition:background .12s,color .12s}
+.sgx button:hover{background:var(--bg4)}
+.sgx button.on{background:var(--ac);color:#fff}
+.sgx svg{width:20px;height:16px}
+.selin{margin-left:12px;border-left:2px solid var(--ac)}
+.seldrop{padding:6px 12px 10px 14px;font-size:11px;color:var(--mu)}

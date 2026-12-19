@@ -42,6 +42,7 @@ var I = {
   'tr:vit': brk + f('M12 6.5l1.4 4.1 4.1 1.4-4.1 1.4-1.4 4.1-1.4-4.1-4.1-1.4 4.1-1.4z'),
   'tr:det': brk + '<rect x="8" y="8" width="8" height="8" rx="1"/>' + f('M8 6h5v2H8z'),
   blur: F + '<path d="M6 8.5c2-1.5 4 1.5 6 0s4 1.5 6 0M6 12c2-1.5 4 1.5 6 0s4 1.5 6 0M6 15.5c2-1.5 4 1.5 6 0s4 1.5 6 0"/>',
+  sel: '<rect x="4" y="5" width="16" height="14" stroke-dasharray="2.6 2"/>' + f('M2.8 3.8h2.4v2.4H2.8zM18.8 3.8h2.4v2.4h-2.4zM2.8 17.8h2.4v2.4H2.8zM18.8 17.8h2.4v2.4h-2.4z'),
   mosaic: F + f('M4 4h5.3v5.3H4zM14.7 4H20v5.3h-5.3zM9.3 9.3h5.4v5.4H9.3zM4 14.7h5.3V20H4zM14.7 14.7H20V20h-5.3z'),
   face: '<circle cx="12" cy="12" r="8.5"/>' + f('M6 9h12v4H6z') + '<path d="M9 16.2a4 4 0 0 0 6 0"/>',
   vig: '<rect x="3" y="3" width="18" height="18" rx="3" stroke-width="3"/><ellipse cx="12" cy="12" rx="5" ry="4" stroke-width=".8"/>',

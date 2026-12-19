@@ -16,14 +16,14 @@ import { toast } from './menus';
 import { PREF } from './prefs';
 import { frameSec } from './projectSettings';
 import { colorOf } from '../core/color';
-import { colorize, fxOf, process, setCubeLoaded } from './colorGL';
+import { blurFx, colorize, fxOf, mosaicFx, process, setCubeLoaded } from './colorGL';
 import { valueAt } from '../core/keyframes';
 import { hasSpeed, mediaAt, rateAt } from '../core/speed';
 import { transView } from '../core/transObj';
 import { blendOp } from '../core/blend';
 import { fadeOp } from './fxExtra';
 import { fxEval } from './fxkf';
-import { activeOrder, applyUnit, baseOf, paramsOf, shadowPad, borderPad, rsScale } from './deco';
+import { activeOrder, applyUnit, baseOf, paramsOf, shadowPad, borderPad, rsScale, selCanvas } from './deco';
 import { CHAR_KINDS, animAt, blockAnim, boxAlpha, charAnim } from './titleAnim';
 import { drawShape, shapeRect } from './shapes';
 import { videoCodec } from '../core/mime';
@@ -362,12 +362,20 @@ function runUnits(src,fw,fh,c,ord,cp,H,title){var w0=Math.max(1,Math.round(fw)),
   UBUF=UBUF||document.createElement('canvas');if(UBUF.width!==w||UBUF.height!==h){UBUF.width=w;UBUF.height=h;}UBUF.m=m;
   var x=UBUF.getContext('2d');x.clearRect(0,0,w,h);x.drawImage(src,m,m,w0,h0);
   var gl=function(p,fx){var z=process(UBUF,w,h,w,h,p,fx,H);if(z){x.clearRect(0,0,w,h);x.drawImage(z,0,0);}};
+  /* 選択範囲：その下に並んだエフェクトは、範囲の中だけに掛ける（掛ける前の絵を取っておき、範囲の形で重ねる） */
+  var grp=null,cvs=function(n){var v=SELBUF[n]=SELBUF[n]||document.createElement('canvas');if(v.width!==w||v.height!==h){v.width=w;v.height=h;}return v;};
+  var close=function(){if(!grp)return;var t=cvs(1),tx=t.getContext('2d');tx.globalCompositeOperation='copy';tx.drawImage(UBUF,0,0);tx.globalCompositeOperation='destination-in';tx.drawImage(selCanvas(grp,w0,h0,k,false),m,m);tx.globalCompositeOperation='source-over';
+    x.globalCompositeOperation='copy';x.drawImage(cvs(0),0,0);x.globalCompositeOperation='source-over';x.drawImage(t,0,0);grp=null;};
   ord.forEach(function(key){var u=baseOf(key),q=paramsOf(c,key);
+    if(u==='sel'){close();var b=cvs(0).getContext('2d');b.globalCompositeOperation='copy';b.drawImage(UBUF,0,0);b.globalCompositeOperation='source-over';grp=q;return;}
     if(u==='color')gl(cp,null);
-    else if(u==='fxblur')gl(null,{blur:+q.fxBlur||0,mosaic:+q.fxMosaic||0,vig:0});
+    else if(u==='fxblur')gl(null,blurFx(q));
+    else if(u==='fxmosaic')gl(null,mosaicFx(q));
     else if(u==='vig')gl(null,{blur:0,mosaic:0,vig:+q.fxVig||0});
     else applyUnit(UBUF,c,key,k,title,rect);});
+  close();
   return UBUF;}
+var SELBUF=[];
 /* 止まっているときだけ描き直す（再生中は毎フレーム描くので、素材の読み込みのたびに描くと重くなる） */
 export function idleRedraw(){if(!E.playing)redrawProg();}
 /* AFTER：描いたあとに呼ぶもの（エフェクトページのトラッキングの四角など） */
