@@ -5,6 +5,10 @@
 //! - 最初：四角の √(幅×高さ)×2 の正方形を切り出して 128×128 にしたもの（template）
 //! - 次から：前の四角の √(幅×高さ)×4 の正方形を 256×256 にしたもの（search）。出力の 16×16 の確からしさ（ハン窓を掛ける）の
 //!   いちばん高い所と、そこの位置のずれ・大きさから、新しい四角を出す
+//!
+//! 出典とライセンス：この計算は OpenCV の modules/video/src/tracking/tracker_vit.cpp（Author: PengyuLiu）を Rust に移したものです。
+//! OpenCV は Apache License 2.0（https://opencv.org/license.html）。著作権表示は apps/editor/licenses/opencv-COPYRIGHT.txt。
+//! 変更点：C++ から Rust に書き換え、OpenCV の関数（resize・hann 窓など）を同じ計算の自前の関数にした。
 
 /// 確からしさがこれより低ければ見失ったとする（OpenCV と同じ）
 pub const SCORE_MIN: f32 = 0.20;

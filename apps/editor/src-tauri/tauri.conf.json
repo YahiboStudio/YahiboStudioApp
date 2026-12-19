@@ -134,7 +134,10 @@
       "icons/scenario/document.icns": "scenario-document.icns",
       "icons/scenario/icon.ico": "icons/scenario.ico",
       "icons/portal/icon.ico": "icons/portal.ico",
-      "icons/media/icon.ico": "icons/media.ico"
+      "icons/media/icon.ico": "icons/media.ico",
+      "../licenses/": "licenses/",
+      "../../../THIRD-PARTY-NOTICES.md": "licenses/THIRD-PARTY-NOTICES.md",
+      "../../../LICENSE": "licenses/LICENSE.txt"
     }
   },
   "plugins": {

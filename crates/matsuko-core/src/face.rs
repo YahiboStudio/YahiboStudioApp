@@ -4,6 +4,9 @@
 //! - 入力：BGR の絵を 640×640 の左上に（縦横比を保って）置いたもの。値は 0〜255 のまま、[1, 3, 640, 640]
 //! - 出力：ストライド 8・16・32 ごとの cls・obj（確からしさ）、bbox（中心のずれ・大きさの対数）、kps（目・鼻・口の両端）
 //! - 特徴点 kps：右目・左目（写っている絵の左・右）、鼻、口の右端・左端の横・縦（割合）
+//!
+//! 出典とライセンス：前後の計算は、OpenCV Zoo の YuNet のデモ（Apache License 2.0）を参考に書いたもの。
+//! YuNet のモデルは MIT（Copyright (c) 2020 Shiqi Yu。apps/editor/licenses/yunet-LICENSE.txt）。
 
 use crate::yolox::{iou, Det};
 

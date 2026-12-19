@@ -11,6 +11,9 @@
 //! - 出力は 2 フレーム遅れているので、2 フレーム前にずらす
 //!
 //! 長い素材は 30 秒ずつモデルに渡す（前の 3 秒を重ねて、中の状態を温める）。
+//!
+//! 出典とライセンス：計算の手順は DeepFilterNet（libDF。Copyright (c) 2021 Hendrik Schröter。MIT または Apache License 2.0）の
+//! enhance を参考に、Rust で書き直したもの。ライセンスの全文は apps/editor/licenses/deepfilternet-LICENSE-MIT.txt。
 
 #![allow(clippy::needless_range_loop)]
 
