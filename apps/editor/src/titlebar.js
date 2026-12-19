@@ -1,6 +1,7 @@
 /* デスクトップ版：タイトルバーと画面の上の帯を一体にする（Matsuko Editor・Scenario Writer・Yahibo Studio で共通）
    - Mac：OS の信号（閉じる・しまう・拡大）は帯の左に重ねて出る（Rust の apps.rs）。帯の左をあける
-   - Windows・Linux：OS の枠はない。帯の右に「最小化・最大化・閉じる」を出す
+   - Windows・Linux：OS の枠はない。帯の右に「最小化・最大化・閉じる」を出す。
+     見た目はテーマ（html の data-skin）に合わせる。テーマ「ガラス」では、macOS と同じく左に丸い信号を出す
    - 帯のボタン・入力欄でないところをドラッグするとウインドウが動き、ダブルクリックで最大化する
    ブラウザ版では何もしない。使い方：MTB.init(帯の要素) を、帯を描き直すたびに呼ぶ（何度呼んでもよい） */
 (function () {
@@ -19,7 +20,31 @@
     '.mtb-ctl{display:flex;align-self:stretch;margin-left:8px;flex:none}' +
     '.mtb-ctl button{width:calc(46px / var(--mtbz,1));height:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center;cursor:default}.mtb-ctl svg{width:calc(10px / var(--mtbz,1));height:calc(10px / var(--mtbz,1))}' +
     '.mtb-ctl button:hover{background:rgba(128,128,128,.22)}.mtb-ctl button.mtb-x:hover{background:#c42b1c;color:#fff}' +
-    '.mtb-bar{-webkit-user-select:none;user-select:none}.mtb-has{padding-right:0!important;flex-wrap:nowrap!important}';
+    '.mtb-bar{-webkit-user-select:none;user-select:none}.mtb-has{padding-right:0!important;flex-wrap:nowrap!important}' +
+    /* テーマ（Matsuko Editor の環境設定。html の data-skin）に合わせた見た目。Windows・Linux だけ（Mac は OS の信号） */
+    /* ガラス：macOS と同じく左に、閉じる・最小化・最大化の丸い信号 */
+    ':root[data-skin="mac"] .mtb-has{padding-right:20px!important}' +
+    ':root[data-skin="mac"] .mtb-ctl{order:-1;margin:0 6px 0 -6px!important;align-self:center;gap:8px;padding:0 2px}' +
+    ':root[data-skin="mac"] .mtb-ctl button{width:12px;height:12px;border-radius:50%;color:transparent;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}' +
+    ':root[data-skin="mac"] .mtb-ctl svg{width:6px;height:6px}' +
+    ':root[data-skin="mac"] .mtb-ctl [data-mtb="close"]{order:0;background:#ff5f57}:root[data-skin="mac"] .mtb-ctl [data-mtb="min"]{order:1;background:#febc2e}:root[data-skin="mac"] .mtb-ctl [data-mtb="max"]{order:2;background:#28c840}' +
+    ':root[data-skin="mac"] .mtb-ctl:hover button{color:rgba(0,0,0,.6)}:root[data-skin="mac"] .mtb-ctl button:hover,:root[data-skin="mac"] .mtb-ctl button.mtb-x:hover{filter:none;color:rgba(0,0,0,.6)}' +
+    ':root[data-skin="mac"] .mtb-ctl button.mtb-x:hover{background:#ff5f57}' +
+    ':root[data-skin="mac"] .mtb-ctl button:active{filter:brightness(.85)}' +
+    /* レトロ：98.css のタイトルバーと同じ、立体の小さなボタン（閉じるだけ少し離す） */
+    ':root[data-skin="win95"] .mtb-ctl{align-self:center;gap:0;margin:0 3px 0 8px!important}' +
+    ':root[data-skin="win95"] .mtb-ctl button{width:16px;height:14px;background:silver;color:#000;box-shadow:var(--w98raised)}' +
+    ':root[data-skin="win95"] .mtb-ctl button:active{box-shadow:var(--w98sunken)}' +
+    ':root[data-skin="win95"] .mtb-ctl button:hover{background:silver}:root[data-skin="win95"] .mtb-ctl button.mtb-x:hover{background:silver;color:#000}' +
+    ':root[data-skin="win95"] .mtb-ctl button.mtb-x{margin-left:2px}:root[data-skin="win95"] .mtb-ctl svg{width:8px;height:7px}' +
+    ':root[data-skin="win95"] .mtb-ctl svg path,:root[data-skin="win95"] .mtb-ctl svg rect{stroke-width:2}' +
+    /* モダン：Spectrum のように、角の丸いボタンを少し内側に（閉じるは赤） */
+    ':root[data-skin="adobe"] .mtb-ctl{align-self:center;gap:4px;margin:0 8px 0 8px!important}' +
+    ':root[data-skin="adobe"] .mtb-ctl button{width:32px;height:28px;border-radius:8px}' +
+    ':root[data-skin="adobe"] .mtb-ctl button:hover{background:var(--bg3,rgba(128,128,128,.22))}:root[data-skin="adobe"] .mtb-ctl button.mtb-x:hover{background:#d31510;color:#fff}' +
+    /* ハイコントラスト：白い線で囲み、上に乗せたら黄色 */
+    ':root[data-skin="hc"] .mtb-ctl button:hover{background:#ff0;color:#000}:root[data-skin="hc"] .mtb-ctl button.mtb-x:hover{background:#ff0;color:#000}' +
+    ':root[data-skin="hc"] .mtb-ctl button:focus-visible{outline:2px solid #0ff;outline-offset:-2px}';
   var maxed = false, bars = [], fs = false;
   function sync() {
     win('is_maximized').then(function (m) { maxed = !!m; bars.forEach(paint); }).catch(function () {});
