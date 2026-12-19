@@ -236,7 +236,7 @@ export function maskRows(c,none){
     numRow('境界のぼかし',c,'mkF')+'<div class="fg"><span>反転</span><input type="checkbox" data-in="fxChk" data-cid="'+c.id+'" data-k="mkInv"'+(+dv(c,'mkInv')?' checked':'')+' aria-label="マスクを反転" style="justify-self:start"></div>';
 }
 export function styleOn(c,key){return key==='stBorder'?dv(c,'bdW')>0:key==='stShadow'?dv(c,'shOp')>0:key==='stCrop'?(dv(c,'cpL')>0||dv(c,'cpR')>0||dv(c,'cpT')>0||dv(c,'cpB')>0):key==='stMask'?!!dv(c,'mkS'):key==='stGrad'?dv(c,'grOp')>0:dv(c,'bvW')>0;}
-export function styleForms(c){var sec=function(key,title,body){return styleOn(c,key)?fsec(key,title,null,body+offBtn(c,ST_KEYS[key]),1):'';};
+export function styleForms(c){var sec=function(key,title,body){return styleOn(c,key)?fsec(key,title,null,body+offBtn(c,ST_KEYS[key]),2):'';};
   return sec('stBorder','縁取り',numRow('太さ',c,'bdW')+colorRow('色',c,'bdC'))+
     sec('stShadow','シャドー',numRow('不透明度',c,'shOp')+numRow('ずれ X',c,'shX')+numRow('ずれ Y',c,'shY')+numRow('ぼかし',c,'shB')+colorRow('色',c,'shC'))+
     sec('stCrop','クリッピング',numRow('左',c,'cpL')+numRow('右',c,'cpR')+numRow('上',c,'cpT')+numRow('下',c,'cpB'))+
@@ -269,15 +269,15 @@ export function inspector(){var r=inspector0(),c=primary();if(c)r.html+=fsec('cl
 function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(!c)return {name:'',html:fsec('clip','クリップ',null,'')};
   var mt=multiTitles();
-  if(mt&&mt.indexOf(c)>=0)return {name:'テロップ（'+mt.length+' 個）',html:fsec('clip','テロップ（'+mt.length+' 個）',null,titleForm(c,1,titleMotion(c)),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),1):'')};
+  if(mt&&mt.indexOf(c)>=0)return {name:'テロップ（'+mt.length+' 個）',html:fsec('clip','テロップ（'+mt.length+' 個）',null,titleForm(c,1,titleMotion(c)),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),2):'')};
   var pair=L.length===2&&L[0].link&&L[0].link===L[1].link;
   if(L.length>1&&!pair){var tot=L.reduce(function(a,x){return a+cLen(x);},0);
     return {name:L.length+' 個を選択',html:fsec('clip','選んだクリップ',null,kv('数',L.length+' 個')+kv('合計の長さ',mmss(tot))+'<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+btn(L.some(function(x){return x.link;})?'リンク解除':'リンク','lnk','','s')+btn('コピー','copy','','s')+'</div>')};}
-  if(isShape(c))return {name:'図形',html:fsec('shape','図形',null,shapeForm(c),1)+fsec('motion','モーション・不透明度',null,motionForm(c),1)+fsec('tanim','アニメーション',null,titleAnimForm(c),1)+fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')};
+  if(isShape(c))return {name:'図形',html:fsec('shape','図形',null,shapeForm(c),1)+fsec('motion','モーション・不透明度',null,motionForm(c),1)+fsec('tanim','アニメーション',null,titleAnimForm(c),2)+fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')};
   if(c.type==='trans')return {name:'トランジション',html:fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.tk?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+
     '<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(2)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.1" data-in="tdur" value="'+cLen(c).toFixed(2)+'" aria-label="長さ（秒）"></div>'+
     '<div class="row" style="gap:8px;padding-top:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')};
-  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),1):'')};
+  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),2):'')};
   var m=c.m?M(c.m):null,a=pair?L.filter(function(x){return T(x.tr).kind==='a';})[0]:T(c.tr).kind==='a'?c:null,v=T(c.tr).kind==='v'?c:null;
   var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'?kv('イン',tc(mediaAt(c,c.in)),'cinf-in')+kv('アウト',tc(mediaAt(c,c.out)),'cinf-out'):'')+kv('長さ',mmss(cLen(c)),'cinf-len')+
     '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('再生ヘッドで分割','split','','s')+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+(c.link||pair?btn('リンク解除','lnk','','s'):'')+'</div>';

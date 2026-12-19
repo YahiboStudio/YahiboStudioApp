@@ -99,7 +99,8 @@ export function kv(k,v,cls){return '<div class="kv"><span>'+k+'</span><span'+(cl
 export function sel(label,opts,cur,style,key){if(opts.indexOf(cur)<0)opts=[cur].concat(opts);return '<select class="inp" aria-label="'+h(label)+'"'+(key?' data-in="'+key+'"':'')+(style?' style="'+style+'"':'')+'>'+opts.map(function(o){return '<option'+(o===cur?' selected':'')+'>'+h(o)+'</option>';}).join('')+'</select>';}
 export function prop(p){return '<div class="pr"><button class="kf" aria-label="'+h(p[0])+'のキーフレーム" aria-pressed="'+!!p[3]+'">'+diamond(p[3])+'</button><span class="t2">'+h(p[0])+'</span>'+
   '<div class="slr" style="--p:'+p[1]+'%"><i style="left:'+p[1]+'%"></i></div><span class="stp"><button aria-label="減らす '+h(p[0])+'">'+TRI.l+'</button><button aria-label="増やす '+h(p[0])+'">'+TRI.r+'</button></span><span class="v">'+h(p[2])+'</span></div>';}
-export function fsec(key,title,on,body,fx){var o=S.open[key]!==0&&!!body;return '<div class="fs"><div class="h"><button class="tg" aria-expanded="'+o+'"'+A('sec',key)+'>'+(o?TRI.d:TRI.rr)+(fx?'<span class="fxb">fx</span>':'')+h(title)+'</button>'+
+/* fx：2 のとき見出しに fx の印（エフェクトのページで足したエフェクト・アニメーションだけ） */
+export function fsec(key,title,on,body,fx){var o=S.open[key]!==0&&!!body;return '<div class="fs"><div class="h"><button class="tg" aria-expanded="'+o+'"'+A('sec',key)+'>'+(o?TRI.d:TRI.rr)+(fx===2?'<span class="fxb">fx</span>':'')+h(title)+'</button>'+
   (on!==null?'<input type="checkbox"'+(on?' checked':'')+' aria-label="'+h(title)+'を有効">':'')+'</div>'+(o?'<div class="bd">'+body+'</div>':'')+'</div>';}
 export function transport(key,btns,end){return '<div class="tp"><span class="tc" data-time="'+key+'">'+tc(S.t[key])+'</span><span class="mid">'+btns+'</span><span class="end">'+(end||'')+'</span></div>';}
 export function playBtn(on){return '<button class="ib play'+(on?' on':'')+'" aria-label="'+(on?'一時停止':'再生')+'" title="再生／一時停止（スペース）"'+A('play')+'>'+ic(on?'pause':'play')+'</button>';}
