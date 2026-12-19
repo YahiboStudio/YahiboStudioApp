@@ -63,13 +63,13 @@ function chips(all) {
 }
 
 function canUse(m) { return (m.url && !m.loading) || (m.sample && m.k !== '音声' && m.k !== 'テイク'); }
-function bg(m) { return m.thumb ? '#000 url(' + m.thumb + ') center / cover' : m.k === '音声' ? '#2f6b45' : m.k === 'テイク' ? '#5a4a8a' : (m.col || ['#555'])[0]; }
+function bg(m) { return m.thumb ? '#000 url(' + m.thumb + ') center / cover' : m.k === '音声' ? '#2f5f66' : m.k === 'テイク' ? '#5a4a8a' : (m.col || ['#555'])[0]; }
 function code(m) { return m.c && (!m.file || m.cSet) ? m.c : ''; }
 function rdot(m) { var r = D.rights[m.r] || ['—', '']; return '<span class="apdot ' + (m.r === 'wn' ? 'wn' : m.r === 'free' ? 'fr' : 'ok') + '" title="' + h(r[0]) + '"></span>'; }
 function dur(m) { return m.k === '画像' ? '' : mmss(m.d); }
 
 function card(m, cols) {
-  var can = canUse(m), on = S.asel === m.id, wv = !m.thumb && (m.k === '音声' || m.k === 'テイク') && m.d ? '<span class="tbw">' + waveOf(m, 0, m.d, cols === 1 ? 260 : 120, m.k === 'テイク' ? '#c9b8f2' : '#9fe0b4') + '</span>' : '';
+  var can = canUse(m), on = S.asel === m.id, wv = !m.thumb && (m.k === '音声' || m.k === 'テイク') && m.d ? '<span class="tbw">' + waveOf(m, 0, m.d, cols === 1 ? 260 : 120, m.k === 'テイク' ? '#c9b8f2' : '#b9dde2') + '</span>' : '';
   var cd = code(m), d = dur(m);
   return '<div class="apc' + (on ? ' on' : '') + '"' + (can ? ' data-am="' + m.id + '"' : '') + A('asel', m.id) + ' title="' + h(m.n) + '">' +
     '<div class="apth" style="background:' + bg(m) + '"' + (m.k === '映像' && m.url ? ' data-scv="' + m.id + '"' : '') + '>' + wv +
@@ -80,7 +80,7 @@ function card(m, cols) {
 }
 function row(m) {
   var can = canUse(m), on = S.asel === m.id, r = D.rights[m.r] || ['—', ''];
-  var wv = !m.thumb && (m.k === '音声' || m.k === 'テイク') && m.d ? '<span class="tbw">' + waveOf(m, 0, m.d, 52, m.k === 'テイク' ? '#c9b8f2' : '#9fe0b4') + '</span>' : '';
+  var wv = !m.thumb && (m.k === '音声' || m.k === 'テイク') && m.d ? '<span class="tbw">' + waveOf(m, 0, m.d, 52, m.k === 'テイク' ? '#c9b8f2' : '#b9dde2') + '</span>' : '';
   return '<div class="apr' + (on ? ' on' : '') + '"' + (can ? ' data-am="' + m.id + '"' : '') + A('asel', m.id) + '>' +
     '<span class="apth" style="background:' + bg(m) + '">' + wv + '</span>' +
     '<span class="aprn"><b>' + h(m.n) + '</b><span class="' + (m.r === 'wn' ? 't-wn' : 'mu') + '">' + rdot(m) + h(r[0]) + '</span></span>' +

@@ -224,7 +224,7 @@ export function atlOnHead(t, follow) {
 }
 
 /* ---- レーン：波形（canvas）・クリップの箱・クロスフェード・オートメーション・録音中の帯 ---- */
-var KIND_COL = { wave: '#cfe9ff', bgm: '#c4f5e4', na: '#e4dafc' }, KIND_COL_LT = { wave: '#2f6fb5', bgm: '#1d8762', na: '#6a4fc2' };
+var KIND_COL = { wave: '#d8ecef', bgm: '#cfe4e7', na: '#e4dafc' }, KIND_COL_LT = { wave: '#2f6670', bgm: '#2f6f78', na: '#6a4fc2' };
 /** ライトのテーマか（波形の色を濃くする） */
 function lightUi() { try { return getComputedStyle(document.documentElement).colorScheme === 'light'; } catch (e) { return false; } }
 function kindOf(m) { return m && m.k === '音声' ? 'bgm' : m && m.k === 'テイク' ? 'na' : 'wave'; }

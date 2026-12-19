@@ -64,7 +64,7 @@ export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=
     if(c.type==='trans'){var tdef=transitionById(c.tk);return '<div class="ci trans'+cls+'" data-c="'+c.id+'" title="'+h(tdef?tdef.name:'トランジション')+'　'+tc(c.start)+'〜'+tc(cEnd(c))+'" style="'+st+cst+'line-height:'+(r.h-2)+'px">'+h(tdef?tdef.name:'トランジション')+tm+'</div>';}
     if(c.type==='adj')return '<div class="ci adj'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'line-height:'+(r.h-2)+'px">'+nm+tm+'</div>';
     return '<div class="ci video'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+(cc?'border-color:'+cc+';':'')+'"><div class="chd"'+(cc?' style="background:'+cc+';color:#1a1a1a"':'')+'>'+fx+nm+spdTag(c)+(c.link?'<span class="lnk" aria-hidden="true">⛓</span>':'')+'</div>'+(r.h>=40?'<div class="fm" style="'+filmStyle(m)+'"></div>':'')+tm+'</div>';}
-  var k=m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave',fill={wave:'#cfe9ff',bgm:'#c4f5e4',na:'#e4dafc'}[k];
+  var k=m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave',fill={wave:'#d8ecef',bgm:'#cfe4e7',na:'#e4dafc'}[k];
   return '<div class="ci '+k+' snd'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'">'+(m&&m.k!=='画像'?waveOf(m,mediaAt(c,c.in),mediaAt(c,c.out),Math.max(4,Math.round(w)),fill,waveOpt(c)):'')+'<span class="cl">'+nm+spdTag(c)+(c.vol?'　'+(c.vol>0?'+':'')+(+c.vol).toFixed(1)+' dB':'')+'</span>'+gainHtml(c,w,r.h-2,pps,tr.lock)+tm+'</div>';}
 /* 波形に、音の編集（音量・エンベロープ・フェード・無音化・クロスフェード・チャンネル・逆再生）を映す */
 export function waveOpt(c){var L=cLen(c),x=xfMap()[c.id];return {gf:function(u){return clipLin(c,u*L);},gk:JSON.stringify([c.vol,c.fin,c.fout,c.fic,c.foc,c.env,c.sil,x,L]),ch:c.ch,rev:c.rev};}
@@ -360,12 +360,12 @@ R.edit=function(){
 function spdTag(c){if(c.type!=='media'||!hasSpeed(c))return '';return '<span class="spdt">'+(c.kf&&c.kf.spd&&c.kf.spd.length?'速度 可変':(+c.spd).toFixed(0)+'%')+'</span>';}
 /* アセットタブの素材：リスト（1 行ずつ）・グリッド・大きいグリッド。ドラッグでタイムラインへ、＋で追加 */
 function assetItem(m,av){var r=D.rights[m.r]||['—',''],can=(m.url&&!m.loading)||(m.sample&&m.k!=='音声'&&m.k!=='テイク');
-  var bg=m.thumb?'#000 url('+m.thumb+') center / cover':m.k==='音声'?'#2f6b45':m.k==='テイク'?'#5a4a8a':(m.col||['#555'])[0];
+  var bg=m.thumb?'#000 url('+m.thumb+') center / cover':m.k==='音声'?'#2f5f66':m.k==='テイク'?'#5a4a8a':(m.col||['#555'])[0];
   var add=can?'<button class="b s" aria-label="「'+h(m.n)+'」をタイムラインに追加" title="タイムラインに追加"'+A('addtl',m.id)+' style="'+(av==='list'?'':'position:absolute;right:4px;top:4px;')+'width:24px;height:24px;padding:0;border-radius:50%;flex:none">'+ic('plus',14)+'</button>':'';
   /* 記号は、メディアページで設定したもの（見本の素材の記号を含む）だけ名前の前に出す。読み込んだときに自動で付けた記号は出さない */
   var nm=(m.c&&(!m.file||m.cSet)?h(m.c)+' ':'')+h(m.n);
   /* 音声・テイクは、見本の絵の代わりに音声波形を出す（背景の色に合わせた薄い色：音声は緑、テイクは紫） */
-  var wv=!m.thumb&&(m.k==='音声'||m.k==='テイク')&&m.d?'<span class="tbw">'+waveOf(m,0,m.d,av==='list'?64:120,m.k==='テイク'?'#c9b8f2':'#9fe0b4')+'</span>':'';
+  var wv=!m.thumb&&(m.k==='音声'||m.k==='テイク')&&m.d?'<span class="tbw">'+waveOf(m,0,m.d,av==='list'?64:120,m.k==='テイク'?'#c9b8f2':'#b9dde2')+'</span>':'';
   if(av==='list')return '<div class="ali"'+(can?' data-am="'+m.id+'" style="cursor:grab"':'')+'><div class="tb" style="background:'+bg+'">'+wv+'</div><div class="grow" style="min-width:0"><div class="nm">'+nm+'</div><div class="mu">'+h(m.k)+(m.k==='画像'?'':'　'+mmss(m.d))+'　<span class="'+(m.r==='wn'?'t-wn':'t-ok')+'">'+r[0]+'</span></div></div>'+add+'</div>';
   return '<div style="position:relative"'+(can?' data-am="'+m.id+'"':'')+'><div class="tb" style="cursor:'+(can?'grab':'default')+';background:'+bg+'">'+wv+'<span>'+m.k+'</span><span>'+(m.k==='画像'?'':mmss(m.d))+'</span></div>'+add+
     '<div style="margin-top:4px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+nm+'</div><div class="'+(m.r==='wn'?'t-wn':'t-ok')+'">'+r[0]+'</div></div>';}
