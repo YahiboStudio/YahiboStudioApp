@@ -1268,7 +1268,8 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="hc"] :focus-visible{outline:3px solid #00ffff!important;outline-offset:1px}
 :root[data-skin="hc"] a{color:#00ffff}
 /* 環境設定：テーマの見本 */
-.skg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.skg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.prow.skrow{grid-template-columns:1fr;gap:8px}
 .skc{display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid transparent;border-radius:8px;background:none;color:var(--tx);cursor:pointer;text-align:left}
 .skc:hover{background:var(--bg3)}.skc.on{border-color:var(--ac)}
 .skm{display:flex;flex-direction:column;gap:1px;height:84px;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(128,128,128,.35)}

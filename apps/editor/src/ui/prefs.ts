@@ -33,7 +33,7 @@ export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body
   var dv=devTab(t);
   if(dv!=null)body=dv;
   else if(t==='general')body='<h3>一般</h3>'+langRow()+
-    prefRow('テーマ',skinCards())+
+    '<div class="prow skrow"><div><div>テーマ</div></div><div>'+skinCards()+'</div></div>'+
     prefRow('カラーモード','<span class="seg">'+[['light','ライト'],['dark','ダーク'],['system','システムに合わせる']].map(function(x){return btn(x[1],'pTheme',x[0],'s'+(S.theme===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('表示サイズ','<span class="seg">'+[[0.9,'大'],[0.75,'デフォルト'],[0.65,'小']].map(function(x){return btn(x[1],'pUi',x[0],'s'+(PREF.ui===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('アクセントカラー','<span class="row" style="gap:8px">'+[['blue','青','#378ef0'],['green','緑','#2d9d78'],['orange','オレンジ','#e68619'],['purple','紫','#9256d9']].map(function(x){return '<button class="sw'+(S.accent===x[0]?' on':'')+'" aria-label="'+x[1]+'" aria-pressed="'+(S.accent===x[0])+'" title="'+x[1]+'"'+A('pAcc',x[0])+' style="background:'+x[2]+'"></button>';}).join('')+'</span>')+
