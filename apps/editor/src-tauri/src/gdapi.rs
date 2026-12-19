@@ -156,7 +156,7 @@ pub async fn gd_upload(
         .body(meta.to_string())
         .send()
         .await
-        .map_err(|e| format!("送れませんでした：{e}"))?;
+        .map_err(|e| format!("送信できませんでした：{e}"))?;
     if !r.status().is_success() {
         return Err(fail(r).await);
     }
@@ -188,7 +188,7 @@ pub async fn gd_upload(
             .body(buf)
             .send()
             .await
-            .map_err(|e| format!("送るのが途切れました：{e}"))?;
+            .map_err(|e| format!("送信が中断されました：{e}"))?;
         let st = r.status().as_u16();
         if st == 308 {
             off = r
@@ -348,14 +348,14 @@ impl Src {
         while let Some(ch) = r
             .chunk()
             .await
-            .map_err(|e| format!("受け取るのが途切れました：{e}"))?
+            .map_err(|e| format!("受信が中断されました：{e}"))?
         {
             f.write_all(&ch).map_err(|e| e.to_string())?;
             got += ch.len() as u64;
             p.add(ch.len() as u64);
         }
         if got != b - a {
-            return Err("受け取るのが途切れました".into());
+            return Err("受信が中断されました".into());
         }
         Ok(())
     }
@@ -370,7 +370,7 @@ async fn whole(src: &Src, part: &Path, p: &mut Prog<'_>) -> Result<(), String> {
     while let Some(ch) = r
         .chunk()
         .await
-        .map_err(|e| format!("受け取るのが途切れました：{e}"))?
+        .map_err(|e| format!("受信が中断されました：{e}"))?
     {
         f.write_all(&ch).map_err(|e| e.to_string())?;
         p.add(ch.len() as u64);
@@ -678,7 +678,7 @@ async fn delta(src: &Src, old: &Path, part: &Path, p: &mut Prog<'_>) -> Result<b
     src.copy_to(cur, total, &mut f, p).await?;
     f.flush().map_err(|e| e.to_string())?;
     if f.metadata().map_err(|e| e.to_string())?.len() != total {
-        return Err("受け取るのが途切れました".into());
+        return Err("受信が中断されました".into());
     }
     if let Some(a) = p.app {
         progress(a, total, total);
@@ -722,7 +722,7 @@ pub async fn od_upload(app: AppHandle, url: String, path: String) -> Result<Valu
             .body(buf)
             .send()
             .await
-            .map_err(|e| format!("送るのが途切れました：{e}"))?;
+            .map_err(|e| format!("送信が中断されました：{e}"))?;
         let st = r.status().as_u16();
         if st == 202 {
             off = end;

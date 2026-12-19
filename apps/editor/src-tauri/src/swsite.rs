@@ -232,7 +232,7 @@ pub fn acct_get(app: AppHandle) -> Option<String> {
 pub fn acct_set(app: AppHandle, v: Option<String>) -> Result<(), String> {
     match v {
         Some(s) => {
-            let a = clean_acct(&s).ok_or("ログインの形が違います")?;
+            let a = clean_acct(&s).ok_or("ログイン情報の形式が正しくありません")?;
             acct_write(&app, Some(&a))?;
             inject(&app);
             Ok(())

@@ -267,13 +267,14 @@ fn pick_config(dev: &cpal::Device) -> Result<cpal::SupportedStreamConfig, String
         }
     }
     dev.default_output_config()
-        .map_err(|e| format!("音を出せません：{e}"))
+        .map_err(|e| format!("音声を出力できません：{e}"))
 }
 
 fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
     let r = (|| -> Result<cpal::Stream, String> {
         let host = cpal::default_host();
-        let dev = crate::settings::output_device(&host).ok_or("音を出す機器が見つかりません")?;
+        let dev = crate::settings::output_device(&host)
+            .ok_or("オーディオ出力デバイスが見つかりません")?;
         let cfg = pick_config(&dev)?;
         let ch = cfg.channels() as usize;
         let rate = cfg.sample_rate().0;
@@ -348,7 +349,7 @@ fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
                 | cpal::SampleFormat::U16
                 | cpal::SampleFormat::I32
         ) {
-            return Err(format!("この形式の音は出せません（{fmt}）"));
+            return Err(format!("この形式の音声は出力できません（{fmt}）"));
         }
         // バッファの大きさ（環境設定）。機器が受け付けなければ、機器に任せる
         let buf = crate::settings::opts().buffer;
@@ -359,8 +360,8 @@ fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
         } else {
             build(&sc)
         }
-        .map_err(|e| format!("音を出せません：{e}"))?;
-        s.play().map_err(|e| format!("音を出せません：{e}"))?;
+        .map_err(|e| format!("音声を出力できません：{e}"))?;
+        s.play().map_err(|e| format!("音声を出力できません：{e}"))?;
         Ok(s)
     })();
     match r {
@@ -406,7 +407,7 @@ impl AudioEngine {
             .spawn(move || run_output(s2, tx))
             .map_err(|e| e.to_string())?;
         rx.recv_timeout(Duration::from_secs(5))
-            .map_err(|_| "音を出す機器が応答しません".to_string())??;
+            .map_err(|_| "オーディオ出力デバイスが応答しません".to_string())??;
         *g = Some(sh.clone());
         Ok(sh)
     }

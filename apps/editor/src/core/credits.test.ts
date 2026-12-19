@@ -32,7 +32,7 @@ describe('クレジット一覧', () => {
   });
   it('CSV：BOM・見出し・区切りの入った値は引用符で囲む', () => {
     const csv = creditCsv(creditRows([{ id: 'x', n: 'a,b', cred: { name: 'S', credit: '"音"' } }], { x: 1 }));
-    expect(csv.startsWith('﻿クレジット,素材サイト,アドレス,使った素材,利用規約の写し\r\n')).toBe(true);
+    expect(csv.startsWith('﻿クレジット,素材サイト,URL,使った素材,利用規約の写し\r\n')).toBe(true);
     expect(csv).toContain('"""音""",S,,"a,b",\r\n');
   });
 });

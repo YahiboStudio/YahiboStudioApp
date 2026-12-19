@@ -41,7 +41,7 @@ export function naPlay(t) {
   if (!naOn()) return Promise.resolve(false);
   naSync(); NA.ema = null; NA.from = performance.now();
   return HOST.audio.play(t).then(function () { return true; }).catch(function (e) {
-    NA.failed = true; toast('音声エンジンで音を出せませんでした（' + e + '）'); return false;
+    NA.failed = true; toast('音声エンジンで音声を出力できませんでした（' + e + '）'); return false;
   });
 }
 /** メーター（peaks：id と master → [左, 右]、m・s・i：ラウドネス）。鳴らしていなければ null */

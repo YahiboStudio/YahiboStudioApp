@@ -100,7 +100,7 @@ function csvCell(v: string): string {
 
 /** CSV（Excel で開けるように、先頭に BOM を付ける）。規約の写しの日付も入れる */
 export function creditCsv(rows: CreditRow[]): string {
-  const head = ['クレジット', '素材サイト', 'アドレス', '使った素材', '利用規約の写し'];
+  const head = ['クレジット', '素材サイト', 'URL', '使った素材', '利用規約の写し'];
   const body = rows.map((r) => [r.credit, r.site, r.su, r.items.join(' / '), ymd(r.tat)].map(csvCell).join(','));
   return '﻿' + [head.join(',')].concat(body).join('\r\n') + '\r\n';
 }
@@ -147,7 +147,7 @@ export function creditFormat(rows: CreditRow[], fmt: CreditFmt, title = ''): str
     const body = rows.map((r, i) => [
       (i + 1) + '. ' + r.site,
       '   クレジット：' + r.credit,
-      r.su ? '   アドレス：' + r.su : '',
+      r.su ? '   URL：' + r.su : '',
       '   使った素材：' + r.items.join('、'),
       '   利用規約の写し：' + (r.tat ? ymd(r.tat) : 'なし'),
     ].filter(Boolean).join('\n'));

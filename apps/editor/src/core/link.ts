@@ -177,7 +177,7 @@ export function diffLink(prev: ScriptState | null | undefined, next: LinkFile): 
     d.missing = prev.rows.filter((r) => !ids.has(r.id)).map((r) => r.id);
     if (d.missing.length) {
       d.block = 'missing';
-      d.messages.push('前回あった行が ' + d.missing.length + ' 件、ファイルにありません。ファイルが壊れているおそれがあるため、取り込みを止めました');
+      d.messages.push('前回あった行が ' + d.missing.length + ' 件、ファイルにありません。ファイルが破損しているおそれがあるため、取り込みを中止しました');
     }
     const ps = new Map(prev.scenes.map((s) => [s.id, s]));
     for (const s of next.scenes) {

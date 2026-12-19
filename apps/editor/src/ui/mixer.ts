@@ -227,7 +227,7 @@ function plugInspector(sid, f) {
   var o = row('名前', '<span>' + h(f.n || '—') + '</span>') + row('作った人', '<span>' + h(f.v || '—') + '</span>') + row('形式', '<span>' + h(String(f.fmt || '').toUpperCase()) + '</span>');
   o += row('場所', '<span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="' + h(f.path || '') + '">' + h(String(f.path || '').split(/[\\/]/).pop()) + '</span>');
   if (!HOST) return o + '<div class="mxnote t-wn">ブラウザ版では鳴りません</div>';
-  if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">落ちたことがあるため止めています</span>' + btn('解除', 'plugUnblock', f.path, 's') + '</div>';
+  if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">クラッシュしたことがあるため無効にしています</span>' + btn('解除', 'plugUnblock', f.path, 's') + '</div>';
   var e = PLST.failed[f.path + '#' + f.pid];
   if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + '</span>' + btn('もう一度試す', 'plugUnblock', f.path, 's') + '</div>';
   if (PLP.key === sid + '/' + f.id && PLP.lat > 0) o += row('遅れ', '<span>' + PLP.lat + ' サンプル（' + (PLP.lat / 48).toFixed(1) + ' ms）</span>');

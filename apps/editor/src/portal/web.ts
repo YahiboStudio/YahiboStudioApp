@@ -121,7 +121,7 @@ function projActs(): string {
 
 function files(max: number): string {
   if (st.srv === 'checking' || st.loading && !st.list.length) return '<div class="empty">読み込み中…</div>';
-  if (st.srv === 'none') return '<div class="empty">サーバーにつながりません</div>';
+  if (st.srv === 'none') return '<div class="empty">サーバーに接続できません</div>';
   const xs = filterProjects(st.list, st.q);
   if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
   return '<div class="files">' + xs.slice(0, max).map((p) => {
@@ -257,7 +257,7 @@ function home(): string {
 }
 
 function apps(): string {
-  return '<h1>アプリ</h1>' + appSection('Web 版', 'ブラウザーで開く', WEB) + appSection('デスクトップ版', 'ダウンロード', DESK);
+  return '<h1>アプリ</h1>' + appSection('Web 版', 'ブラウザで開く', WEB) + appSection('デスクトップ版', 'ダウンロード', DESK);
 }
 
 function projects(): string {

@@ -454,7 +454,7 @@ function openTeamFile(pj, id) {
   progressShow('チームの保存先から読み込んでいます'); progressSet(null);
   tmList(true).then(function () {
     setPv('tm:' + pj);
-    if (!TM.ready()) { stop('チームの保存先がつながっていません'); return; }
+    if (!TM.ready()) { stop('チームの保存先が接続されていません'); return; }
     return TM.list().then(function (L) {
       L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, TM); });
       OD.files = L;
@@ -549,17 +549,17 @@ function deskLogin(pv) {
   DESK = c;
   deskOpen = function () { window.__TAURI_INTERNALS__.invoke('app_open_web', { url: url }).catch(function (e) { toast(String(e)); }); };
   deskOpen();
-  dlg((pv === 'od' ? 'OneDrive' : 'Google ドライブ') + 'にログイン', '<p class="mu" role="status">ブラウザーでログインしています…</p>' +
+  dlg((pv === 'od' ? 'OneDrive' : 'Google ドライブ') + 'にログイン', '<p class="mu" role="status">ブラウザでログインしています…</p>' +
     '<div class="odcode"><span class="mu">確認コード</span><b>' + h(deskCode(c)) + '</b></div><p class="t-er" id="odDeskErr" role="alert"></p>',
-    btn('ブラウザーをもう一度開く', 'gdDeskOpen', '', 'sec') + btn('キャンセル', 'dlgNo', '', 'sec'), 420);
+    btn('ブラウザをもう一度開く', 'gdDeskOpen', '', 'sec') + btn('キャンセル', 'dlgNo', '', 'sec'), 420);
   return new Promise(function (ok, ng) {
     function stop(e) { if (DESK === c) DESK = null; ng(e); }
     function tick() {
       if (DESK !== c || document.getElementById('dlg').hidden) return stop(new Error('cancel'));
-      if (Date.now() > end) { close(); return stop(new Error('時間が過ぎました。もう一度ログインしてください')); }
+      if (Date.now() > end) { close(); return stop(new Error('有効期限が切れました。もう一度ログインしてください')); }
       fetch(SITE + 'api/handoff?c=' + c, { cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { st: r.status, ok: r.ok, j: j }; }); }).then(function (x) {
         if (DESK !== c) return stop(new Error('cancel'));
-        if (x.st === 410) { close(); return stop(new Error(x.j.error || '時間が過ぎました')); }
+        if (x.st === 410) { close(); return stop(new Error(x.j.error || '有効期限が切れました')); }
         if (!x.ok || !x.j.d) { setTimeout(tick, 2000); return; }
         return unseal(k, x.j.d).then(function (v) {
           if (pv === 'od') { if (!v || typeof v.at !== 'string' || !v.rt) throw new Error('受け取れませんでした'); store({ at: v.at, rt: v.rt, exp: +v.exp || 0, name: v.name || '', email: v.email || '' }); }
@@ -622,7 +622,7 @@ function shTick() {
     if (x.ver > c.sh.ver && x.ver > SHSEEN) {
       SHSEEN = x.ver;
       PV = c.pv;
-      dlg('新しい版が保存されました', '<p>「' + h(c.name.replace(/\.matsuko$/i, '')) + '」が' + (x.sbyName ? ' ' + h(x.sbyName) + ' さんによって' : '') + '保存されました。</p>', btn('あとで', 'dlgNo', '', 'sec') + btn('読み込み直す', 'shReload', '', 'pri'), 420);
+      dlg('新しいバージョンが保存されました', '<p>「' + h(c.name.replace(/\.matsuko$/i, '')) + '」が' + (x.sbyName ? ' ' + h(x.sbyName) + ' さんによって' : '') + '保存されました。</p>', btn('あとで', 'dlgNo', '', 'sec') + btn('読み込み直す', 'shReload', '', 'pri'), 420);
     }
   }).catch(function () { });
 }
@@ -738,7 +738,7 @@ export function openShare(pj, pv, fid) {
     var go = function () { shOpen(pj, x); };
     if (!B().ready() || (pv === 'od' && !x.mine && !odAll())) progressHide();
     if (!B().ready()) { again = go; dlg(J(NM()) + 'にログイン', '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odRelogin', pv, 'pri'), 420); return; }
-    if (pv === 'od' && !x.mine && !odAll()) { again = go; dlg('OneDrive の権限を広げる', '<p>ほかの人の OneDrive のファイルを開くために、もう一度ログインしてください。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odLoginAll', '', 'pri'), 440); return; }
+    if (pv === 'od' && !x.mine && !odAll()) { again = go; dlg('OneDrive のアクセス権限を更新', '<p>ほかの人の OneDrive のファイルを開くために、もう一度ログインしてください。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odLoginAll', '', 'pri'), 440); return; }
     go();
   }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });
 }
@@ -781,8 +781,8 @@ var PICKX = null;
 function gdNeedPick(pj, x) {
   PICKX = [pj, x];
   if (HOST) {
-    dlg('「' + h(x.name.replace(/\.matsuko$/i, '')) + '」を使えるようにする', '<p>ブラウザー版で、このファイルを一度選んでください。選んだあと、もう一度開いてください。</p>',
-      btn('キャンセル', 'dlgNo', '', 'sec') + btn('ブラウザーで開く', 'shPickWeb', '', 'sec') + btn('もう一度開く', 'shPickAgain', '', 'pri'), 460);
+    dlg('「' + h(x.name.replace(/\.matsuko$/i, '')) + '」を使えるようにする', '<p>ブラウザ版で、このファイルを一度選んでください。選んだあと、もう一度開いてください。</p>',
+      btn('キャンセル', 'dlgNo', '', 'sec') + btn('ブラウザで開く', 'shPickWeb', '', 'sec') + btn('もう一度開く', 'shPickAgain', '', 'pri'), 460);
     return;
   }
   dlg('「' + h(x.name.replace(/\.matsuko$/i, '')) + '」を使えるようにする', '<p>' + h(x.ownerName || 'メンバー') + ' さんの Google ドライブのファイルです。一度だけ、ファイルを選んでください。</p>',
@@ -804,7 +804,7 @@ function shTake() {
     if (S.od !== c) return;
     if (r.status === 409) { toast('編集を引き継げませんでした'); return; }
     /* 引き継ぐ前に保存された版があれば、読み込み直す */
-    if (r.share && r.share.ver > c.sh.ver) { toast('新しい版を読み込んでから編集します'); shReload(); return; }
+    if (r.share && r.share.ver > c.sh.ver) { toast('新しいバージョンを読み込んでから編集します'); shReload(); return; }
     c.ro = null; toast('編集を引き継ぎました'); shStart(); afterCfg();
   }).catch(function (e) { toast(e.status === 403 ? '閲覧者は編集できません' : '編集を引き継げませんでした：' + (e.message || e)); });
 }

@@ -114,7 +114,7 @@ function desktopLogin(p: Prov): void {
   clearTimeout(POLL);
   const tick = () => {
     if (st.dlg !== 'wait' || st.code !== code) return;
-    if (Date.now() > end) { st.dlg = 'login'; st.err = '時間が過ぎました。もう一度ログインしてください'; render(); return; }
+    if (Date.now() > end) { st.dlg = 'login'; st.err = '有効期限が切れました。もう一度ログインしてください'; render(); return; }
     api<{ wait?: boolean; pid?: string; tok?: string; name?: string; email?: string; prov?: string }>('desk?c=' + code).then((j) => {
       if (st.dlg !== 'wait' || st.code !== code) return;
       if (j.wait || !j.pid || !j.tok) { POLL = window.setTimeout(tick, 2000); return; }
@@ -219,12 +219,12 @@ function saveSec(): string {
     (path === cur ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="' + h(path) + '">使う</button>') + '</div>';
   const gs = gaState(), gu = gaUser();
   const gd = cloudOn('gd') ? '<div class="arow"><b>Google ドライブ</b><span class="grow mu">' +
-    (st.gdc ? '確認コード ' + h(deskCode(st.gdc)) + '・ブラウザーで接続しています…' : gs === 'ok' ? h((gu && gu.email) || '') + ' › Matsuko Editor' : gs === 'expired' ? '接続が解除されています' : 'アプリなしで使えます') + '</span>' +
+    (st.gdc ? '確認コード ' + h(deskCode(st.gdc)) + '・ブラウザで接続しています…' : gs === 'ok' ? h((gu && gu.email) || '') + ' › Matsuko Editor' : gs === 'expired' ? '接続が解除されています' : 'アプリなしで使えます') + '</span>' +
     (st.gdc ? '<button class="b" data-a="gdcx">キャンセル</button>' : gs !== 'ok' ? '<button class="b' + (cur === 'gd:' ? ' pri' : '') + '" data-a="gdcon">' + (gs === 'expired' ? '再接続' : '接続') + '</button>' :
       cur === 'gd:' ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="gd:">使う</button>') + '</div>' : '';
   const os = odGet() && (odGet() as { rt?: string }).rt ? 'ok' : 'none', ou = cloudUser('od') as { email?: string } | null;
   const od = cloudOn('od') ? '<div class="arow"><b>OneDrive</b><span class="grow mu">' +
-    (st.odc ? '確認コード ' + h(deskCode(st.odc)) + '・ブラウザーで接続しています…' : os === 'ok' ? h((ou && ou.email) || '') + ' › Matsuko Editor' : 'アプリなしで使えます') + '</span>' +
+    (st.odc ? '確認コード ' + h(deskCode(st.odc)) + '・ブラウザで接続しています…' : os === 'ok' ? h((ou && ou.email) || '') + ' › Matsuko Editor' : 'アプリなしで使えます') + '</span>' +
     (st.odc ? '<button class="b" data-a="odcx">キャンセル</button>' : os !== 'ok' ? '<button class="b' + (cur === 'od:' ? ' pri' : '') + '" data-a="odcon">接続</button>' :
       cur === 'od:' ? '<span class="cbadge on">使用中</span>' : '<button class="b" data-a="croot" data-v="od:">使う</button>') + '</div>' : '';
   const rows = od + gd + L.filter((f) => !(f.service === 'onedrive' && cloudOn('od'))).map((f) => row(SVC[f.service] || f.name, f.path)).join('') + (cur && cur !== 'gd:' && cur !== 'od:' && !L.some((f) => f.path === cur) ? row(cur.split(/[\\/]/).filter(Boolean).pop() || cur, cur) : '');
@@ -238,11 +238,11 @@ function gdConnect(): void {
   invoke('app_open_web', { url: SITE + 'app/?gdesk=' + c + '#k=' + k }).catch((x) => note(String(x)));
   const tick = () => {
     if (st.gdc !== c) return;
-    if (Date.now() > end) { st.gdc = ''; render(); note('時間が過ぎました。もう一度接続してください'); return; }
+    if (Date.now() > end) { st.gdc = ''; render(); note('有効期限が切れました。もう一度接続してください'); return; }
     fetch(SITE + 'api/handoff?c=' + c, { cache: 'no-store' }).then(async (r) => {
       const j = await r.json().catch(() => ({})) as { d?: string; error?: string };
       if (st.gdc !== c) return;
-      if (r.status === 410) { st.gdc = ''; render(); note(j.error || '時間が過ぎました'); return; }
+      if (r.status === 410) { st.gdc = ''; render(); note(j.error || '有効期限が切れました'); return; }
       if (!r.ok || !j.d) { setTimeout(tick, 2000); return; }
       const v = await unseal(k, j.d).catch(() => null);
       st.gdc = '';
@@ -261,11 +261,11 @@ function odConnect(): void {
   invoke('app_open_web', { url: SITE + 'app/?gdesk=' + c + '&p=od#k=' + k }).catch((x) => note(String(x)));
   const tick = () => {
     if (st.odc !== c) return;
-    if (Date.now() > end) { st.odc = ''; render(); note('時間が過ぎました。もう一度接続してください'); return; }
+    if (Date.now() > end) { st.odc = ''; render(); note('有効期限が切れました。もう一度接続してください'); return; }
     fetch(SITE + 'api/handoff?c=' + c, { cache: 'no-store' }).then(async (r) => {
       const j = await r.json().catch(() => ({})) as { d?: string; error?: string };
       if (st.odc !== c) return;
-      if (r.status === 410) { st.odc = ''; render(); note(j.error || '時間が過ぎました'); return; }
+      if (r.status === 410) { st.odc = ''; render(); note(j.error || '有効期限が切れました'); return; }
       if (!r.ok || !j.d) { setTimeout(tick, 2000); return; }
       const v = await unseal(k, j.d).catch(() => null) as { rt?: string } | null;
       st.odc = '';
@@ -312,16 +312,16 @@ function loginDlg(): string {
     '<button type="button" class="lgn-x" data-a="lcancel" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
     '<div class="lgn-hd">' + logo('lgn-lg') + '<span>Yahibo Studio</span></div>' + inner + '</div></div>';
   if (st.dlg === 'wait') {
-    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub" role="status">ブラウザーでログインしています…</p>' +
+    return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub" role="status">ブラウザでログインしています…</p>' +
       '<div class="lgn-code"><span>確認コード</span><b>' + h(deskCode(st.code)) + '</b></div>' +
       '<p class="er" role="alert">' + h(st.err) + '</p>' +
-      '<button type="button" class="b lgn-go" data-a="reopen">ブラウザーをもう一度開く</button>' +
+      '<button type="button" class="b lgn-go" data-a="reopen">ブラウザをもう一度開く</button>' +
       '<div class="lgn-ft"><button type="button" class="lk" data-a="lcancel">キャンセル</button></div>');
   }
   const ps = provs();
   return card('<h2 id="dlgT">ログイン</h2><p class="lgn-sub">Yahibo アカウントでログイン</p>' +
     '<div class="lgn-or"><span>アカウントを選ぶ</span></div>' +
-    '<div class="lgn-btns">' + (ps.length ? provBtns(ps, 'auth', ' でログイン') : '<div class="empty">' + (st.srv === 'checking' ? '読み込み中…' : 'サーバーにつながりません') + '</div>') + '</div>' +
+    '<div class="lgn-btns">' + (ps.length ? provBtns(ps, 'auth', ' でログイン') : '<div class="empty">' + (st.srv === 'checking' ? '読み込み中…' : 'サーバーに接続できません') + '</div>') + '</div>' +
     '<p class="er" role="alert">' + h(st.err) + '</p>' +
     '<div class="lgn-ft"><button type="button" class="lk" data-a="help">ログインのヘルプ</button>　<button type="button" class="lk" data-a="signup">アカウントを作成</button></div>' +
     '<div class="lgn-lg2"><button type="button" class="lk" data-a="site" data-v="privacy/">プライバシーポリシー</button><button type="button" class="lk" data-a="site" data-v="terms/">利用規約</button><button type="button" class="lk" data-a="site" data-v="admin/">管理者の方へ</button></div>');
@@ -360,7 +360,7 @@ function appCard(a: App): string {
 
 function updNote(): string {
   if (!found()) return '';
-  return '<div class="app note"><span class="lg po">↑</span><div><div style="font-weight:500">新しい版があります</div><div class="mu" style="font-size:12px">' + h(st.upd.found?.version || '') + '</div></div><button class="b" data-go="update" style="margin-left:12px">更新</button></div>';
+  return '<div class="app note"><span class="lg po">↑</span><div><div style="font-weight:500">新しいバージョンがあります</div><div class="mu" style="font-size:12px">' + h(st.upd.found?.version || '') + '</div></div><button class="b" data-go="update" style="margin-left:12px">更新</button></div>';
 }
 
 function appSection(title: string, cat: string, list: App[], extra = ''): string {
@@ -491,12 +491,12 @@ function seg(): string {
 function home(): string {
   return '<h1>ホーム</h1>' +
     appSection('アプリ', 'デスクトップ版', DESK, updNote()) +
-    appSection('Web 版', 'ブラウザーで開く', WEB) +
+    appSection('Web 版', 'ブラウザで開く', WEB) +
     '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + team(8) + shareSec(10) + cloud(10) + pvSec(10);
 }
 
 function apps(): string {
-  return '<h1>アプリ</h1>' + appSection('デスクトップ版', 'このパソコンに入っているアプリ', DESK, updNote()) + appSection('Web 版', 'ブラウザーで開く', WEB);
+  return '<h1>アプリ</h1>' + appSection('デスクトップ版', 'このパソコンに入っているアプリ', DESK, updNote()) + appSection('Web 版', 'ブラウザで開く', WEB);
 }
 
 function projects(): string {
@@ -505,10 +505,10 @@ function projects(): string {
 
 function update(): string {
   const u = st.upd;
-  let t = '', ds = '今の版：' + h(st.ver), btn = '';
+  let t = '', ds = '現在のバージョン：' + h(st.ver), btn = '';
   if (!u.enabled) t = '更新の確認はできません';
   else if (u.state === 'checking') t = '確認中…';
-  else if (u.state === 'none') { t = '最新の版です'; btn = '<button class="b" data-a="check">もう一度確認</button>'; }
+  else if (u.state === 'none') { t = '最新バージョンです'; btn = '<button class="b" data-a="check">もう一度確認</button>'; }
   else if (u.state === 'error') { t = '確認できませんでした'; ds = h(u.err); btn = '<button class="b" data-a="check">もう一度確認</button>'; }
   else if (u.state === 'found' && u.found) { t = 'Alpha ' + h(u.found.version) + ' があります'; ds = '3 つのアプリがまとめて新しくなります'; btn = '<button class="b pri" data-a="install">すべて更新</button>'; }
   else if (u.state === 'installing') {
@@ -536,11 +536,11 @@ function render(): void {
   const app = document.getElementById('app') as HTMLElement;
   const had = document.activeElement?.id === 'q';
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + t +
-    (id === 'update' && found() ? '<span class="n" aria-label="新しい版があります">1</span>' : '') + '</button>';
+    (id === 'update' && found() ? '<span class="n" aria-label="新しいバージョンがあります">1</span>' : '') + '</button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : st.page === 'account' ? accountPage() : update();
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + 'Yahibo Studio</div><label class="srch">' + ICON.search +
-    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc"><span>版 ' + h(st.ver) + '</span>' + account() + HELP_BTN + '</div></header>' +
+    '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc"><span>バージョン ' + h(st.ver) + '</span>' + account() + HELP_BTN + '</div></header>' +
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') + nav('account', 'アカウント') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();

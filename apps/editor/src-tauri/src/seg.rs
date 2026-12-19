@@ -196,7 +196,7 @@ fn run(
                 .map_err(|e| e.to_string())?;
             let r = sess
                 .run(ort::inputs!["x" => t])
-                .map_err(|e| format!("切り抜きの計算に失敗しました：{e}"))?;
+                .map_err(|e| format!("切り抜き処理に失敗しました：{e}"))?;
             let (_, o) = r[0]
                 .try_extract_tensor::<f32>()
                 .map_err(|e| e.to_string())?;

@@ -46,7 +46,7 @@ pub fn valid(data: &str) -> bool {
 #[tauri::command]
 pub fn thumb_put(app: AppHandle, keys: Vec<String>, data: String) -> Result<(), String> {
     if !valid(&data) {
-        return Err("画像の形が違います".into());
+        return Err("画像の形式が正しくありません".into());
     }
     let mut ks: Vec<String> = keys
         .into_iter()

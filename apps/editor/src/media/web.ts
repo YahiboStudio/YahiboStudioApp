@@ -405,7 +405,7 @@ function homeView() {
   const sites = st.mine.slice(0, 8), M = HASMAT() ? mats() : [], nc = M.filter(needsCheck).length;
   const why = [['クレジット未設定', M.filter(noCred).length], ['期限', M.filter((x) => x.exp.st).length], ['規約', M.filter((x) => chgOf(x) || x.old).length], ['重複', M.filter((x) => x.dup > 1).length]].filter((y) => y[1]).map((y) => y[0] + ' ' + y[1]).join('・');
   const hero = '<div class="hero"><div class="hcard"><div class="hct"><b>素材サイトを<span>探して開く</span></b>' +
-    (DESK ? btn('newTab', null, svg('plus') + 'サイトを開く', 'pri') : '') + '</div>' + (DESK ? '' : '<div class="wsrch">' + searchBox('wq', 'Web を検索、またはアドレスを入力') + '</div>') + '</div>' +
+    (DESK ? btn('newTab', null, svg('plus') + 'サイトを開く', 'pri') : '') + '</div>' + (DESK ? '' : '<div class="wsrch">' + searchBox('wq', 'Web を検索、または URL を入力') + '</div>') + '</div>' +
     (M.length && nc ? '<div class="hcard hwn"><b>確認が必要な素材が ' + nc + ' 件</b><span class="mu">' + h(why) + '</span><div>' + btn('view', 'm:nc', '素材を見る') + '</div></div>' : '') + '</div>';
   const cards = sites.length ? '<div class="scards">' + sites.map((x) => {
     const l = (st.latest.me || {})[x.id], chg = st.chg[tkey('me', x.id)], n = M.filter((m) => m.ctx.site === x.id).length;
@@ -442,7 +442,7 @@ function matPanel() {
     '<div class="kvg">' + kv('素材の元', x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
     kv('クレジット', h(x.ctx.credit || (s && s.credit) || '')) + kv('規約の写し', (l ? h(fmtDay(l)) : '—') + (chg ? '・<span class="t-wn">変更あり</span>' : '')) +
     kv('保存先', h(x.where.filter(Boolean).join('・'))) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
-    (x.old ? kv('規約', '<span class="t-wn">写しが 90 日より前</span>') : '') +
+    (x.old ? kv('規約', '<span class="t-wn">写しが 90 日以上前</span>') : '') +
     (dups.length ? kv('重複', h(dups.map((m) => m.name + '（' + m.where.filter(Boolean).join('・') + '）').join('、'))) : '') + '</div>' +
     '<div class="fld"><label class="k mu" for="mtg">タグ</label><input id="mtg" class="pin" data-ch="mtags" value="' + h((x.meta.tags || []).join('、')) + '"></div>' +
     '<div class="fld"><label class="k mu" for="mcl">コレクション</label><input id="mcl" class="pin" data-ch="mcol" list="mcols" value="' + h(x.meta.col || '') + '"><datalist id="mcols">' + cols().map((c) => '<option value="' + h(c[0]) + '">').join('') + '</datalist></div>' +
@@ -499,7 +499,7 @@ function main() {
   const title = !p ? '登録したサイト' : p.name || 'プロジェクト';
   const flt = '<div class="flt" role="group" aria-label="種類で絞り込む">' + [{ id: 'all', label: 'すべて' }].concat(KINDS).map((k) => '<button class="fl' + (st.kind === k.id ? ' on' : '') + '" data-a="kind" data-v="' + k.id + '">' + k.label + '</button>').join('') +
     '<span class="grow"></span><label class="srch">' + svg('srch') + '<input data-in="q" type="search" placeholder="検索" aria-label="検索" value="' + h(st.q) + '"></label></div>';
-  const web = DESK ? '' : '<div class="wsrch">' + searchBox('wq', 'Web を検索、またはアドレスを入力') + '</div>';
+  const web = DESK ? '' : '<div class="wsrch">' + searchBox('wq', 'Web を検索、または URL を入力') + '</div>';
   return '<main class="main">' + web + '<div class="hd"><h1>' + h(title) + '</h1>' + (p ? '<span class="mu">プロジェクトの素材サイト</span>' : '') + '<span class="grow"></span>' +
     (ed ? btn('rec', null, 'おすすめから追加', 'hide-s') + btn('add', null, svg('plus') + '<span>サイトを追加</span>', 'pri') : '') + '</div>' +
     flt + (st.err ? '<p class="er">' + h(st.err) + '</p>' : '') + (st.loading ? '<div class="empty">読み込んでいます…</div>' : table()) + (p ? allowView(p, ed) : '') + '</main>';
@@ -518,7 +518,7 @@ function panel() {
   const ed = canEdit();
   return '<aside class="rp" aria-label="サイトの情報"><div class="rph">' + ib('sel', '', 'back', '戻る', 'only-s') + '<b>' + h(s.name) + '</b><span class="grow"></span>' + ib('sel', '', 'x', '閉じる', 'hide-s') + '</div><div class="rpb">' +
     '<div class="row">' + openLink(s.url, 'サイトを開く', 'pri', s.id) + (s.terms ? openLink(s.terms, '規約のページ', '', s.id) : '') + '</div>' +
-    '<div class="fld"><label>アドレス</label><div class="val">' + h(s.url) + '</div></div>' +
+    '<div class="fld"><label>URL</label><div class="val">' + h(s.url) + '</div></div>' +
     (s.kinds.length ? '<div class="fld"><label>種類</label><div>' + s.kinds.map((k) => '<span class="tag">' + kindLabel(k) + '</span>').join('') + '</div></div>' : '') +
     (s.credit ? '<div class="fld"><label>クレジットの書き方</label><div class="val">' + h(s.credit) + '</div></div>' : '') +
     (s.memo ? '<div class="fld"><label>メモ</label><div class="val pre">' + h(s.memo) + '</div></div>' : '') +
@@ -545,7 +545,7 @@ function compareView(t) {
   const ca = L.find((c) => c.id === t.a), cb = L.find((c) => c.id === t.b);
   const ta = t.a ? st.texts[t.a] : '', tbx = st.texts[t.b];
   const head = '<div class="hd"><h1>' + h(s ? s.name : '') + (t.a ? '：規約の比較' : '：規約の写し') + '</h1><span class="grow"></span>' +
-    (DESK && t.a && shotOf(t.a) ? btn('shot', t.a, '前の画面の画像') : '') + (DESK && shotOf(t.b) ? btn('shot', t.b, '画面の画像') : '') +
+    (DESK && t.a && shotOf(t.a) ? btn('shot', t.a, '以前のスクリーンショット') : '') + (DESK && shotOf(t.b) ? btn('shot', t.b, 'スクリーンショット') : '') +
     (cb ? openLink(cb.url, '規約のページ', '', t.site) : '') + '</div>';
   if (tbx == null || (t.a && ta == null)) return '<main class="main cmpw">' + head + '<div class="empty">読み込んでいます…</div></main>';
   const d = diffLines(splitLines(ta || ''), splitLines(tbx)), n = diffCount(d);
@@ -576,7 +576,7 @@ function dlg() {
     const kinds = KINDS.map((k) => '<label class="ck"><input type="checkbox" data-in="fk" value="' + k.id + '"' + (f.kinds.includes(k.id) ? ' checked' : '') + '>' + k.label + '</label>').join('');
     return sheet(st.dlg === 'add' ? 'サイトを追加' : 'サイトを編集',
       '<form id="sf" class="form" autocomplete="off">' +
-      '<label class="fld"><span>アドレス</span><input data-in="f" name="url" value="' + h(f.url) + '" placeholder="https://" required></label>' +
+      '<label class="fld"><span>URL</span><input data-in="f" name="url" value="' + h(f.url) + '" placeholder="https://" required></label>' +
       '<label class="fld"><span>名前</span><input data-in="f" name="name" value="' + h(f.name) + '" maxlength="80"></label>' +
       '<label class="fld"><span>利用規約のページ</span><input data-in="f" name="terms" value="' + h(f.terms || '') + '" placeholder="https://"></label>' +
       '<div class="fld"><span>種類</span><div class="cks">' + kinds + '</div></div>' +
@@ -613,7 +613,7 @@ function dlg() {
   }
   if (st.dlg === 'hand' && st.hand) {
     const c = st.hand.c.slice(0, 6).toUpperCase();
-    return sheet(NAMES[st.hand.pv] + 'に接続', '<p class="mu" role="status">ブラウザーでログインしています…</p><p class="hcode"><span class="mu">確認コード</span><b>' + h(c.slice(0, 3) + '-' + c.slice(3)) + '</b></p>', btn('handOpen', null, 'ブラウザーをもう一度開く') + btn('handNo', null, 'キャンセル'));
+    return sheet(NAMES[st.hand.pv] + 'に接続', '<p class="mu" role="status">ブラウザでログインしています…</p><p class="hcode"><span class="mu">確認コード</span><b>' + h(c.slice(0, 3) + '-' + c.slice(3)) + '</b></p>', btn('handOpen', null, 'ブラウザをもう一度開く') + btn('handNo', null, 'キャンセル'));
   }
   if (st.dlg === 'relog') {
     const pv = st.relog, u = cloudUser(pv) || {};
@@ -668,7 +668,7 @@ function searchBox(id, ph, val) {
 function startPage(t) {
   const L = st.mine.concat(st.projects.reduce((a, p) => a.concat((st.team[p.id] || []).map((x) => Object.assign({ scope: p.id }, x))), []));
   const seen = {}, tiles = L.filter((s) => (seen[s.url] ? false : (seen[s.url] = 1))).slice(0, 24);
-  return '<div class="start"><div class="stw"><div class="stlogo" aria-hidden="true"></div>' + searchBox('ntq', 'Web を検索、またはアドレスを入力') +
+  return '<div class="start"><div class="stw"><div class="stlogo" aria-hidden="true"></div>' + searchBox('ntq', 'Web を検索、または URL を入力') +
     (tiles.length ? '<div class="tiles">' + tiles.map((s) => '<button class="tile" data-a="tileGo" data-v="' + h(s.id) + '" data-scope="' + h(s.scope || 'me') + '" title="' + h(s.name) + '">' + fv(s) + '<span>' + h(s.name) + '</span></button>').join('') + '</div>' : '') +
     '</div></div>';
 }
@@ -711,7 +711,7 @@ function webView(t) {
   const s = t.site ? siteIn(t.scope, t.site) : null;
   const canTerms = s && s.terms && logged() && canEditScope(t.scope);
   const bar = '<div class="wbar">' + ib('go', 'back', 'back', '戻る') + ib('go', 'forward', 'fwd', '進む') + (t.loading ? ib('go', 'stop', 'x', '止める') : ib('go', 'reload', 'reload', '再読み込み')) +
-    '<form id="af" class="addr"><input data-in="addr" value="' + h(t.url) + '" placeholder="アドレス" aria-label="アドレス" spellcheck="false" autocomplete="off"></form>' +
+    '<form id="af" class="addr"><input data-in="addr" value="' + h(t.url) + '" placeholder="URL" aria-label="URL" spellcheck="false" autocomplete="off"></form>' +
     (canTerms ? btn('webTerms', t.id, st.saving === t.id ? '保存しています…' : '規約を保存', 'sm') : '') +
     ib('pane', null, 'pane', st.pane ? 'パネルを閉じる' : 'パネルを開く', st.pane ? 'on' : '') + '</div>';
   return '<main class="web">' + bar + '<div class="wvw">' + (t.url ? '<div class="wv" id="wv"></div>' : startPage(t)) + (st.pane && t.url ? webPane(t, s) : '') + '</div></main>';
@@ -746,11 +746,11 @@ function login(pv) {
     const stop = (e) => { if (live()) { st.hand = null; if (st.dlg === 'hand') st.dlg = ''; draw(); } ng(e); };
     const tick = () => {
       if (!live()) return ng(new Error('cancel'));
-      if (Date.now() > end) return stop(new Error('時間が過ぎました。もう一度ログインしてください'));
+      if (Date.now() > end) return stop(new Error('有効期限が切れました。もう一度ログインしてください'));
       fetch(SITE + 'api/handoff?c=' + c, { cache: 'no-store' }).then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!live()) return ng(new Error('cancel'));
-        if (r.status === 410) return stop(new Error(j.error || '時間が過ぎました'));
+        if (r.status === 410) return stop(new Error(j.error || '有効期限が切れました'));
         if (!r.ok || !j.d) { setTimeout(tick, 2000); return; }
         const v = await unseal(k, j.d).catch(() => null);
         if (!v || !(pv === 'od' ? odSet(v) : gaSet(v))) return stop(new Error('受け取れませんでした'));
@@ -845,7 +845,7 @@ async function capture(t) {
     if (c.shot && cid && (j.saved || !shotOf(cid))) setShot(cid, c.shot);
     delete st.chg[tkey(t.scope, s.id)]; saveChg();
     await Promise.all([loadCopies(t.scope, s.id), loadLatest(t.scope)]);
-    const sh = c.shot ? '' : '（画面の画像は取れませんでした）';
+    const sh = c.shot ? '' : '（スクリーンショットを取得できませんでした）';
     if (!j.saved) toast('前の写しと同じです' + sh);
     else if (j.changed && j.last) { toast('規約が変わっていました' + sh); openCompare(t.scope, s.id, j.last.id, j.copy.id); }
     else toast('規約の写しを保存しました' + sh);
@@ -877,7 +877,7 @@ function DESK_ACT() {
     dirReset: async () => { st.conf = await call('mb_set_dir', { dir: '' }); draw(); },
     destAdd: async () => {
       const p = await call('sys_pick_folder', { title: 'ほかの保存先' }); if (!p) return;
-      const L = (st.conf.dests || []).slice(); if (L.some((d) => d.path === p)) return toast('もう追加してあります');
+      const L = (st.conf.dests || []).slice(); if (L.some((d) => d.path === p)) return toast('すでに追加されています');
       L.push({ id: 'f' + newId(), name: String(p).split(/[\\/]/).filter(Boolean).pop() || p, path: p, kind: 'folder', pid: '', on: true }); saveDests(L);
     },
     destTeam: () => { st.dlg = 'destTeam'; draw(); },
@@ -885,7 +885,7 @@ function DESK_ACT() {
       const pr = st.projects.find((x) => x.id === v); if (!pr) return;
       st.dlg = ''; draw();
       const p = await call('sys_pick_folder', { title: 'チームの共有フォルダー：' + pr.name }); if (!p) return;
-      const L = (st.conf.dests || []).slice(); if (L.some((d) => d.path === p)) return toast('もう追加してあります');
+      const L = (st.conf.dests || []).slice(); if (L.some((d) => d.path === p)) return toast('すでに追加されています');
       L.push({ id: 't' + newId(), name: 'チーム：' + pr.name, path: p, kind: 'team', pid: pr.id, on: true }); saveDests(L);
     },
     destDel: (v) => saveDests((st.conf.dests || []).filter((d) => d.id !== v)),
@@ -928,7 +928,7 @@ function deskStart() {
     if (i >= 0) st.dls[i] = r; else st.dls.unshift(r);
     st.tabsList.forEach((t) => { if (t.web && t.loading && t.url && sameUrl(t.url, r.url)) t.loading = false; });
     const o = r.state === 'done' ? sameAs(r, st.dls.filter((x) => x.state === 'done' && x.id !== r.id)) : null;
-    if (o) toast('同じ素材をもう持っています：' + o.name);
+    if (o) toast('同じ素材がすでに存在します：' + o.name);
     else if (r.state === 'done') toast('ダウンロードしました：' + r.name);
     if (r.state === 'done' && (!st.apiUp[r.id])) apiSend(r);
     else if (r.state === 'fail') toast('ダウンロードできませんでした：' + r.name);
@@ -1064,8 +1064,8 @@ const ACT = {
 async function submit() {
   const f = st.form, isNew = st.dlg === 'add';
   const s = cleanSite(Object.assign({}, f, { created: isNew ? Date.now() : f.created }), isNew ? newSiteId() : f.id);
-  if (!s) { st.err = 'アドレスが正しくありません'; draw(); return; }
-  if (isNew && hasSite(list(), s.url)) { st.err = 'このサイトはもう登録してあります'; draw(); return; }
+  if (!s) { st.err = 'URL が正しくありません'; draw(); return; }
+  if (isNew && hasSite(list(), s.url)) { st.err = 'このサイトはすでに登録されています'; draw(); return; }
   await run(async () => { await saveSite(s); toast(isNew ? '追加しました' : '保存しました'); });
   if (!st.err) ACT.sel(s.id);
 }

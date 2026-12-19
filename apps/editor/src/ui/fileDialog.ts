@@ -95,7 +95,7 @@ function cloudState(pv) { var x = cloudBack(pv); return x.ready() ? 'ok' : x.use
 function dot(p) {
   if (!p.pv) return '';
   var st = cloudState(p.pv);
-  return st === 'ok' ? '<span class="fd-dot" title="接続しています"></span>' : st === 'expired' ? '<span class="fd-dot wn" title="接続が解除されています"></span>' : '<span class="fd-dot off" title="' + (/^tm:/.test(p.pv) ? 'つながっていません' : 'ログインしていません') + '"></span>';
+  return st === 'ok' ? '<span class="fd-dot" title="接続しています"></span>' : st === 'expired' ? '<span class="fd-dot wn" title="接続が解除されています"></span>' : '<span class="fd-dot off" title="' + (/^tm:/.test(p.pv) ? '接続されていません' : 'ログインしていません') + '"></span>';
 }
 function defPlace() {
   if (S.od && S.od.p === P && placeOf(odPlace())) return { id: odPlace() };
@@ -192,7 +192,7 @@ function listHtml() {
   if (st === 'load') return '<div class="fd-empty"><span class="mu">読み込み中…</span></div>';
   if (st === 'expired' || st === 'login') {
     var p = placeOf(FD.id) || {};
-    if (k === 'tm') return '<div class="fd-empty"><div class="fd-login">' + (p.icon || '').replace(/width="16" height="16"/, 'width="44" height="44"') + '<b>チームの保存先がつながっていません</b>' + b('Google ドライブをつなぐ', 'fdLogin', null, 'pri') + '</div></div>';
+    if (k === 'tm') return '<div class="fd-empty"><div class="fd-login">' + (p.icon || '').replace(/width="16" height="16"/, 'width="44" height="44"') + '<b>チームの保存先が接続されていません</b>' + b('Google ドライブをつなぐ', 'fdLogin', null, 'pri') + '</div></div>';
     return '<div class="fd-empty"><div class="fd-login">' + (p.icon || '').replace(/width="16" height="16"/, 'width="44" height="44"') + '<b>' + (st === 'expired' ? '接続が解除されています' : h(p.name) + 'にログインしていません') + '</b>' + b(st === 'expired' ? '再ログイン' : 'ログイン', 'fdLogin', null, 'pri') + '</div></div>';
   }
   if (st === 'err') return '<div class="fd-empty"><span class="t-er">' + h(FD.err) + '</span></div>';
@@ -343,7 +343,7 @@ export function init() {
     fdSel: function (v) { if (FD) select(+v); },
     fdOk: function (v) { ok(v === '1'); },
     fdOwNo: function () { if (FD) { FD.ow = null; draw(); } },
-    fdLogin: function () { if (!FD) return; var pv = FD.id; cloudLogin(pv).then(function () { if (FD && FD.id === pv) load(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast((/^tm:/.test(pv) ? 'つなげませんでした：' : 'ログインできませんでした：') + e.message); }); },
+    fdLogin: function () { if (!FD) return; var pv = FD.id; cloudLogin(pv).then(function () { if (FD && FD.id === pv) load(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast((/^tm:/.test(pv) ? '接続できませんでした：' : 'ログインできませんでした：') + e.message); }); },
     fdDel: function (v) { webDelete(v); },
     fdExport: function () { close(); saveProjectFile(true); },
     fdFile: function () { close(); openProjectFile(); },

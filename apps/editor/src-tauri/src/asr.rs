@@ -237,7 +237,7 @@ fn run(
                 }
                 Err(_) if cancel.load(Ordering::Relaxed) => return Err("中止しました".into()),
                 Err(e) => {
-                    log::warn!("文字起こし（GPU）に失敗したので CPU で行う：{e}");
+                    log::warn!("文字起こし（GPU）に失敗したため、CPU で実行します：{e}");
                     GPU_FAILED.store(true, Ordering::Relaxed);
                 }
             }

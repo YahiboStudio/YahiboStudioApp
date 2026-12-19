@@ -210,8 +210,8 @@ function roDlg(){dlg('読み取り専用で開いています','<p>「'+h(fname(
 function changedDlg(){dlg('ほかの PC で保存されています','<p>「'+h(fname(P.saveFile))+'」は、開いたあとにほかの PC で保存されています。上書きすると、その変更は消えます。</p>',
   btn('キャンセル','dlgNo','','sec')+btn('上書きする','pkgForce','','sec')+btn('名前を付けて保存','pkgSaveAs','','pri'));}
 /** 開いた作業用のフォルダーより新しい版が、ほかの PC で保存されている */
-function newerDlg(){dlg('新しい版があります','<p>「'+h(fname(P.saveFile))+'」は、ほかの PC で保存された新しい版があります。</p>',
-  btn('このまま使う','dlgNo','','sec')+btn('新しい版を開く','pkgReopen','','pri'));}
+function newerDlg(){dlg('新しいバージョンがあります','<p>「'+h(fname(P.saveFile))+'」は、ほかの PC で保存された新しいバージョンがあります。</p>',
+  btn('このまま使う','dlgNo','','sec')+btn('新しいバージョンを開く','pkgReopen','','pri'));}
 /** 同期のアプリが作った「競合したコピー」（消さない。開いて見比べられる） */
 function conflictDlg(L){dlg('競合したコピーがあります','<p>同期のときに、同じプロジェクトのコピーが作られています。</p><div class="pkgcf">'+
   L.map(function(p){return '<div class="row" style="gap:8px;justify-content:space-between"><span class="pdpath" title="'+h(p)+'">'+h(fname(p))+'</span>'+btn('開く','pkgOpenCopy',p,'s')+'</div>';}).join('')+'</div>',

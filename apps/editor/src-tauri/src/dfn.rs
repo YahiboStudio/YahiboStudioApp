@@ -36,7 +36,7 @@ fn tensor(o: &Out) -> Result<Tensor<f32>, String> {
 
 impl Model for Dfn {
     fn run(&mut self, erb: &[f32], spec: &[f32], s: usize) -> Result<(Vec<f32>, Vec<f32>), String> {
-        let err = |e: ort::Error| format!("ノイズ除去の計算に失敗しました：{e}");
+        let err = |e: ort::Error| format!("ノイズ除去の処理に失敗しました：{e}");
         let fe =
             Tensor::from_array(([1usize, 1, s, NE], erb.to_vec())).map_err(|e| e.to_string())?;
         let fs =

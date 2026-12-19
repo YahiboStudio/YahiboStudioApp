@@ -92,7 +92,7 @@ function outOpts() {
 }
 function testTone() {
   if (HOST) { HOST.sys.testTone().catch(function (e) { toast(String(e && e.message || e)); }); return; }
-  audioInit(); var c = E.ctx; if (!c) { toast('音を出せません'); return; }
+  audioInit(); var c = E.ctx; if (!c) { toast('音声を出力できません'); return; }
   if (c.state === 'suspended') c.resume();
   applySink();
   var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + 0.02;

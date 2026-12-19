@@ -134,10 +134,10 @@ pub async fn sys_devices() -> Devices {
 pub async fn audio_test_tone() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| -> Result<(), String> {
         let host = cpal::default_host();
-        let dev = output_device(&host).ok_or("音を出す機器が見つかりません")?;
+        let dev = output_device(&host).ok_or("オーディオ出力デバイスが見つかりません")?;
         let cfg = dev
             .default_output_config()
-            .map_err(|e| format!("音を出せません：{e}"))?;
+            .map_err(|e| format!("音声を出力できません：{e}"))?;
         let ch = cfg.channels() as usize;
         let rate = cfg.sample_rate().0 as f32;
         let fmt = cfg.sample_format();
@@ -172,10 +172,10 @@ pub async fn audio_test_tone() -> Result<(), String> {
                 err,
                 None,
             ),
-            f => return Err(format!("この形式の音は出せません（{f}）")),
+            f => return Err(format!("この形式の音声は出力できません（{f}）")),
         }
-        .map_err(|e| format!("音を出せません：{e}"))?;
-        s.play().map_err(|e| format!("音を出せません：{e}"))?;
+        .map_err(|e| format!("音声を出力できません：{e}"))?;
+        s.play().map_err(|e| format!("音声を出力できません：{e}"))?;
         std::thread::sleep(Duration::from_millis(750));
         Ok(())
     })

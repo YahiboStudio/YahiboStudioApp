@@ -56,7 +56,7 @@ pub fn init(app: &AppHandle) {
     let _ = std::fs::create_dir_all(&d);
     let _ = DIR.set(d);
     if let Some(p) = marker().and_then(|m| matsuko_plug::fx::take_crashed(&m)) {
-        log::warn!("前に開く途中で落ちたプラグインを止めます：{p}");
+        log::warn!("前回の読み込み中にクラッシュしたプラグインを無効にします：{p}");
         let mut b = blocked();
         if !b.contains(&p) {
             b.push(p);
@@ -89,7 +89,7 @@ fn fail_key(r: &PlugRef) -> String {
 
 fn open(r: &PlugRef) -> Result<(ExtHandle, Arc<Ctl>), String> {
     if blocked().contains(&r.path) {
-        return Err("落ちたことがあるため止めています".into());
+        return Err("クラッシュしたことがあるため無効にしています".into());
     }
     matsuko_plug::fx::open_fx(r, SR as f64, marker().as_deref())
 }

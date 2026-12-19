@@ -87,7 +87,7 @@ pub unsafe fn capture_mac(webview: *mut std::ffi::c_void, done: Done) {
 
     let once = Once::new(done);
     let Some(v) = (webview as *const WKWebView).as_ref() else {
-        once.call(Err("ページの部品がありません".into()));
+        once.call(Err("ページの要素が見つかりません".into()));
         return;
     };
     let o2 = once.clone();
@@ -101,7 +101,7 @@ pub unsafe fn capture_mac(webview: *mut std::ffi::c_void, done: Done) {
             )?;
             Some(png.to_vec())
         });
-        o2.call(png.ok_or_else(|| "画面の画像を取れませんでした".to_string()));
+        o2.call(png.ok_or_else(|| "スクリーンショットを取得できませんでした".to_string()));
     });
     v.takeSnapshotWithConfiguration_completionHandler(None, &block);
 }
@@ -117,7 +117,7 @@ pub fn capture_gtk(view: &webkit2gtk::WebView, done: Done) {
         move |r| {
             let out = r.map_err(|e| e.to_string()).and_then(|surf| {
                 let img = cairo::ImageSurface::try_from(surf)
-                    .map_err(|_| "画面の画像の形が違います".to_string())?;
+                    .map_err(|_| "スクリーンショットの形式が正しくありません".to_string())?;
                 let mut v = Vec::new();
                 img.write_to_png(&mut v).map_err(|e| e.to_string())?;
                 Ok(v)

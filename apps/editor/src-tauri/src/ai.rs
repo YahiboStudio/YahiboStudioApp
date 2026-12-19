@@ -167,7 +167,7 @@ fn catalog() -> Vec<Component> {
         Component {
             id: "yolox_tiny",
             name: "YOLOX-Tiny",
-            desc: "対応：CPU　負荷：ふつう",
+            desc: "対応：CPU　負荷：普通",
             needs: &["ort"],
             src: Some(Source {
                 url: "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx",
@@ -215,7 +215,7 @@ fn catalog() -> Vec<Component> {
         Component {
             id: "w_small",
             name: "Whisper small",
-            desc: concat!(w_on!(), "　負荷：ふつう"),
+            desc: concat!(w_on!(), "　負荷：普通"),
             needs: &[],
             src: Some(Source {
                 url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
@@ -343,7 +343,7 @@ pub fn ai_install(app: AppHandle, id: String) -> Result<(), String> {
     let c = catalog()
         .into_iter()
         .find(|c| c.id == id)
-        .ok_or("その部品はありません")?;
+        .ok_or("該当する要素がありません")?;
     if c.src.is_none() {
         return Err("この PC では使えません".into());
     }
@@ -377,12 +377,10 @@ pub fn ai_cancel(id: String) {
 #[tauri::command]
 pub fn ai_remove(app: AppHandle, id: String) -> Result<(), String> {
     if !catalog().iter().any(|c| c.id == id) {
-        return Err("その部品はありません".into());
+        return Err("該当する要素がありません".into());
     }
     if id == "ort" && ENV.get().is_some() {
-        return Err(
-            "使っている最中なので削除できません。アプリを起動し直してから削除してください".into(),
-        );
+        return Err("使用中のため削除できません。アプリを再起動してから削除してください".into());
     }
     let dir = ai_root(&app).join(&id);
     if dir.exists() {
@@ -576,7 +574,7 @@ pub fn track_vit(
         let s = Tensor::from_array((sshape, srch)).map_err(|e| e.to_string())?;
         let res = sess
             .run(ort::inputs!["template" => t, "search" => s])
-            .map_err(|e| format!("追跡の計算に失敗しました：{e}"))?;
+            .map_err(|e| format!("トラッキング処理に失敗しました：{e}"))?;
         let get = |n: &str| -> Result<Vec<f32>, String> {
             Ok(res[n]
                 .try_extract_tensor::<f32>()
@@ -831,7 +829,7 @@ pub fn detect(
     let t = Tensor::from_array(([1usize, 3, size, size], x)).map_err(|e| e.to_string())?;
     let res = sess
         .run(ort::inputs!["images" => t])
-        .map_err(|e| format!("見つける計算に失敗しました：{e}"))?;
+        .map_err(|e| format!("検出処理に失敗しました：{e}"))?;
     let (_, out) = res["output"]
         .try_extract_tensor::<f32>()
         .map_err(|e| e.to_string())?;
@@ -946,7 +944,7 @@ pub async fn ai_detect(
             .output()
             .map_err(|e| format!("FFmpeg を起動できませんでした：{e}"))?;
         if o.stdout.len() < w * h * 3 {
-            return Err("その時刻の絵を読めませんでした".into());
+            return Err("その時刻のフレームを読み込めませんでした".into());
         }
         let mut sess = session(&app, &model)?;
         let ds = detect(&mut sess, &model, &o.stdout[..w * h * 3], w, h, 0.35)?;

@@ -164,7 +164,7 @@ fn build(
         }
         // 「ヘルプ」の前に、Mac の標準の「ウインドウ」メニューを入れる
         if n + 2 == menus.len() {
-            let w = Submenu::new(app, "ウインドウ", true)?;
+            let w = Submenu::new(app, "ウィンドウ", true)?;
             w.append(&PredefinedMenuItem::minimize(app, Some("しまう"))?)?;
             w.append(&PredefinedMenuItem::maximize(app, Some("拡大／縮小"))?)?;
             w.append(&PredefinedMenuItem::fullscreen(
@@ -174,7 +174,7 @@ fn build(
             w.append(&PredefinedMenuItem::separator(app)?)?;
             w.append(&PredefinedMenuItem::close_window(
                 app,
-                Some("ウインドウを閉じる"),
+                Some("ウィンドウを閉じる"),
             )?)?;
             menu.append(&s)?;
             menu.append(&w)?;

@@ -230,7 +230,7 @@ fn run(
                 .map_err(|e| e.to_string())?;
             let r = sess
                 .run(ort::inputs!["input" => t])
-                .map_err(|e| format!("顔を探す計算に失敗しました：{e}"))?;
+                .map_err(|e| format!("顔検出の処理に失敗しました：{e}"))?;
             let get = |n: String| -> Result<Vec<f32>, String> {
                 Ok(r[n.as_str()]
                     .try_extract_tensor::<f32>()

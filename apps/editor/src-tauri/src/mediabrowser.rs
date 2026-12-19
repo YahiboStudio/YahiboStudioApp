@@ -642,9 +642,9 @@ pub async fn mb_tab_open(
     if !ok_id(&id) {
         return Err("タブの名前が違います".into());
     }
-    let u: Url = url.parse().map_err(|_| "アドレスが正しくありません")?;
+    let u: Url = url.parse().map_err(|_| "URL が正しくありません")?;
     if !ok_url(&u) {
-        return Err("http か https のアドレスだけを開けます".into());
+        return Err("http または https の URL のみ開けます".into());
     }
     CTX.lock()
         .unwrap()
@@ -657,7 +657,7 @@ pub async fn mb_tab_open(
     }
     let win = app
         .get_window(WIN)
-        .ok_or("Media Browser の窓がありません")?;
+        .ok_or("Media Browser のウィンドウがありません")?;
     let (a1, a2, a3, a4) = (app.clone(), app.clone(), app.clone(), app.clone());
     let (i1, i2, i3, i4) = (id.clone(), id.clone(), id.clone(), id.clone());
     #[allow(unused_mut)]
@@ -807,10 +807,10 @@ pub async fn mb_tab_capture(app: AppHandle, id: String) -> Result<Capture, Strin
     let raw = tokio::time::timeout(std::time::Duration::from_secs(10), rx)
         .await
         .map_err(|_| "ページの応答がありませんでした")?
-        .map_err(|_| "ページの文を取れませんでした")?;
+        .map_err(|_| "ページのテキストを取得できませんでした")?;
     let html: String = serde_json::from_str(&raw).unwrap_or_default();
     if html.is_empty() {
-        return Err("ページの文を取れませんでした".into());
+        return Err("ページのテキストを取得できませんでした".into());
     }
     // 画面の画像
     let (shot, shot_err) = match shot_png(&v).await {
@@ -884,12 +884,12 @@ async fn shot_png(v: &tauri::Webview) -> Result<Vec<u8>, String> {
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = v;
-        done(Err("この OS では画面の画像を取れません".into()));
+        done(Err("この OS ではスクリーンショットを取得できません".into()));
     }
     tokio::time::timeout(std::time::Duration::from_secs(15), rx)
         .await
-        .map_err(|_| "画面の画像を取れませんでした（時間切れ）".to_string())?
-        .map_err(|_| "画面の画像を取れませんでした".to_string())?
+        .map_err(|_| "スクリーンショットを取得できませんでした（タイムアウト）".to_string())?
+        .map_err(|_| "スクリーンショットを取得できませんでした".to_string())?
 }
 
 /// 画面から：ダウンロードの記録（新しい順）

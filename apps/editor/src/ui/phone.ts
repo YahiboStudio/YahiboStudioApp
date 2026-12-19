@@ -123,7 +123,7 @@ function editLayout(pg, ps) {
   /* 再生の列に「元に戻す・やり直し」を足す */
   var mid = c && c.querySelector('.tp .mid');
   if (mid) mid.insertAdjacentHTML('afterbegin', ib('undo', null, 'undo', '元に戻す') + ib('redo', null, 'redo', 'やり直し') + '<span class="vsep"></span>');
-  var tb = document.createElement('div'); tb.id = 'phtb'; tb.setAttribute('role', 'toolbar'); tb.setAttribute('aria-label', '道具');
+  var tb = document.createElement('div'); tb.id = 'phtb'; tb.setAttribute('role', 'toolbar'); tb.setAttribute('aria-label', 'ツール');
   tb.innerHTML = toolbar();
   pg.appendChild(tb);
 }

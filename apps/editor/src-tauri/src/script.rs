@@ -68,7 +68,7 @@ pub async fn script_read(app: AppHandle, path: String) -> Result<String, String>
         return swdx_json(&bytes);
     }
     String::from_utf8(bytes)
-        .map_err(|_| "台本の連携ファイルを読めませんでした（文字が壊れています）".into())
+        .map_err(|_| "台本の連携ファイルを読めませんでした（文字化けしています）".into())
 }
 
 /// .swdx（ZIP）の mimetype を確かめ、project.json の中身を返す

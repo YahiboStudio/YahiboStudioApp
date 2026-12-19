@@ -511,7 +511,7 @@ pub fn open(app: &AppHandle, kind: Kind) -> Result<(), String> {
                 .windows
                 .iter()
                 .find(|w| w.label == "main")
-                .ok_or("Matsuko Editor の窓の設定がありません")?
+                .ok_or("Matsuko Editor のウィンドウの設定がありません")?
                 .clone();
             WebviewWindowBuilder::from_config(app, &cfg).map_err(|e| e.to_string())?
         }
@@ -562,7 +562,7 @@ pub fn second_launch(app: &AppHandle, args: Vec<String>) {
         let _ = app.emit_to("main", "open-package", ());
     }
     if let Err(e) = open(app, kind) {
-        log::error!("窓を開けませんでした：{e}");
+        log::error!("ウィンドウを開けませんでした：{e}");
     }
 }
 
@@ -643,7 +643,7 @@ fn web_ok(url: &str) -> bool {
 #[tauri::command]
 pub fn app_open_web(url: String) -> Result<(), String> {
     if !web_ok(&url) {
-        return Err("開けないアドレスです".into());
+        return Err("開けない URL です".into());
     }
     open_in_browser(&url)
 }
@@ -659,7 +659,7 @@ pub fn app_open_scenario(app: AppHandle, url: String) -> Result<(), String> {
         return open(&app, Kind::Scenario);
     }
     if !crate::swsite::url_ok(&url) {
-        return Err("開けないアドレスです".into());
+        return Err("開けない URL です".into());
     }
     if separate() && ME.get().is_some_and(|m| *m != Kind::Scenario) {
         return launch(Kind::Scenario, &["--sw-url".into(), url]);
@@ -680,7 +680,7 @@ pub fn open_in_browser(url: &str) -> Result<(), String> {
         std::process::Command::new("xdg-open").arg(url).spawn()
     };
     r.map(|_| ())
-        .map_err(|e| format!("ブラウザーを開けませんでした：{e}"))
+        .map_err(|e| format!("ブラウザを開けませんでした：{e}"))
 }
 
 /// 画面から：版の番号

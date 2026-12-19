@@ -136,7 +136,7 @@ function render() {
       L.map(function (r) {
         return '<button class="npc npr2' + (r.cur ? ' on' : '') + '"' + A('npOpenItem', r.key) + ' title="' + h(r.name) + '"><span class="npth">' + (r.th ? '<img src="' + h(r.th) + '" alt="">' : SV(r.pl === 'team' ? PIC.team : PIC.proj, 40)) + '</span><b>' + h(r.name || '無題のプロジェクト') + '</b><span class="npz">' + [r.cur ? '開いています' : r.by ? h(r.by) + ' が編集中' : h(when(r.at)), h(r.where)].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(' / ') + '</span></button>';
       }).join('') +
-      need.map(function (x) { return '<button class="npc"' + A('npLogin', x.id) + '><span class="npp">' + SV(x.id === 'team' ? PIC.team : PIC.folder, 56) + '</span><b>' + h(x.n) + '</b><span class="npz">' + (x.st === 'expired' ? 'つなぎ直す' : 'ログインして表示') + '</span></button>'; }).join('') +
+      need.map(function (x) { return '<button class="npc"' + A('npLogin', x.id) + '><span class="npp">' + SV(x.id === 'team' ? PIC.team : PIC.folder, 56) + '</span><b>' + h(x.n) + '</b><span class="npz">' + (x.st === 'expired' ? '再接続' : 'ログインして表示') + '</span></button>'; }).join('') +
       (wait ? '<p class="mu npnote">クラウドのプロジェクトを読み込んでいます…</p>' : '');
   } else if (NP.cat === 'script') {
     grid = card('npFile', '', NP.src && NP.src.file, 'file', NP.src && NP.src.file ? NP.src.file.name : 'ファイルから選ぶ', '.swdx・連携ファイル');
