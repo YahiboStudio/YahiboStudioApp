@@ -173,6 +173,8 @@ export function titleForm(c,multi,motion){return '<div style="display:flex;flex-
   /* スタイル：プレビューで文字の一部を選んでいれば、その部分だけに付ける（canvasEdit.ts） */
   '<div class="fg"><span>スタイル</span><select class="inp" data-in="tlook" aria-label="スタイル" style="height:28px;min-width:0;width:100%"><option value="">なし</option>'+(c.look&&!presetById(c.lookId)?'<option value="custom" selected>カスタム</option>':'')+TITLE_PRESETS.map(function(p){return '<option value="'+p.id+'"'+(c.look&&c.lookId===p.id?' selected':'')+'>'+h(p.name)+'</option>';}).join('')+'</select></div>'+
   ringRows(c)+
+  /* 背景（文字の後ろの四角）も、スタイルの下に入れる */
+  (c.st!=='credit'&&c.st!=='shape'?titleBgForm(c):'')+
   (multi?'':'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div>')+
   '<div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div>'+
   '<div class="row" style="gap:8px;flex-wrap:wrap">'+(multi?'':btn('再生ヘッドへ移動','tToHead','','s'))+btn('削除','delSel','','s')+'</div></div>';}
@@ -193,8 +195,7 @@ function fontRow(c){var cur=c.font||'gothic',sys=systemFonts(),st=systemFontsSta
 export function styleGallery(){var t=selTitle(),cur=t&&t.lookId;
   return '<div class="tsg" role="list">'+TITLE_PRESETS.map(function(p){return '<button class="tsl'+(cur===p.id?' on':'')+'" role="listitem" title="'+h(p.name)+'" aria-label="'+h(p.name)+'"'+(cur===p.id?' aria-pressed="true"':'')+A('tLook',p.id)+'><span class="tsb"><img src="'+presetThumb(p,t&&t.font,t&&t.weight)+'" alt=""></span><span class="tsn">'+h(p.name)+'</span></button>';}).join('')+'</div>';}
 /* テロップの位置・文字サイズ・拡大率など（動画のクリップと同じ形） */
-export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+numRow('回転',c,'rot')+numRow('不透明度',c,'op')+blendRow(c)+
-  '<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','mreset',c.id,'s')+'</div>';}
+export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+numRow('回転',c,'rot')+numRow('不透明度',c,'op')+blendRow(c);}
 /* 色補正（M6）：プリセット・明るさなど・LUT。映像・画像のクリップと調整レイヤー */
 export function colorForm(c){var ls=cubeState(c),L=c.ccLut;
   return '<div class="fg"><span>プリセット</span><select class="inp" data-in="ccPreset" data-cid="'+c.id+'" aria-label="色補正のプリセット"><option value="">選ぶ…</option>'+COLOR_PRESETS.map(function(p){return '<option value="'+p.id+'">'+h(p.name)+'</option>';}).join('')+'</select></div>'+
@@ -268,7 +269,7 @@ export function inspector(){var r=inspector0(),c=primary();if(c)r.html+=fsec('cl
 function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(!c)return {name:'',html:fsec('clip','クリップ',null,'')};
   var mt=multiTitles();
-  if(mt&&mt.indexOf(c)>=0)return {name:'テロップ（'+mt.length+' 個）',html:fsec('clip','テロップ（'+mt.length+' 個）',null,titleForm(c,1,titleMotion(c)),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),1):'')+(c.st!=='credit'&&c.st!=='shape'?fsec('tbg','背景',null,titleBgForm(c),1):'')};
+  if(mt&&mt.indexOf(c)>=0)return {name:'テロップ（'+mt.length+' 個）',html:fsec('clip','テロップ（'+mt.length+' 個）',null,titleForm(c,1,titleMotion(c)),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),1):'')};
   var pair=L.length===2&&L[0].link&&L[0].link===L[1].link;
   if(L.length>1&&!pair){var tot=L.reduce(function(a,x){return a+cLen(x);},0);
     return {name:L.length+' 個を選択',html:fsec('clip','選んだクリップ',null,kv('数',L.length+' 個')+kv('合計の長さ',mmss(tot))+'<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+btn(L.some(function(x){return x.link;})?'リンク解除':'リンク','lnk','','s')+btn('コピー','copy','','s')+'</div>')};}
@@ -276,7 +277,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(c.type==='trans')return {name:'トランジション',html:fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.tk?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+
     '<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(2)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.1" data-in="tdur" value="'+cLen(c).toFixed(2)+'" aria-label="長さ（秒）"></div>'+
     '<div class="row" style="gap:8px;padding-top:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')};
-  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),1):'')+(c.st!=='credit'&&c.st!=='shape'?fsec('tbg','背景',null,titleBgForm(c),1):'')};
+  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('tanim','アニメーション',null,titleAnimForm(c),1):'')};
   var m=c.m?M(c.m):null,a=pair?L.filter(function(x){return T(x.tr).kind==='a';})[0]:T(c.tr).kind==='a'?c:null,v=T(c.tr).kind==='v'?c:null;
   var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'?kv('イン',tc(mediaAt(c,c.in)),'cinf-in')+kv('アウト',tc(mediaAt(c,c.out)),'cinf-out'):'')+kv('長さ',mmss(cLen(c)),'cinf-len')+
     '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('再生ヘッドで分割','split','','s')+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+(c.link||pair?btn('リンク解除','lnk','','s'):'')+'</div>';
