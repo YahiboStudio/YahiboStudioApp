@@ -123,8 +123,13 @@ function thumb(k) {
   drawShape(cv.getContext('2d'), 96, 96, { spK: k, spW: 680, spH: LINES[k] ? 60 : /^ar/.test(k) && k !== 'arU' ? 420 : 680, spFill: '#9aa4b2', spFillOn: 1 });
   return (THUMB[k] = cv.toDataURL());
 }
+var CATS = [['基本図形', ['rect', 'rrect', 'circle', 'tri', 'diamond', 'star']], ['多角形', ['pent', 'hex', 'oct', 'poly']],
+  ['矢印', ['arR', 'arLR', 'arU', 'arChev', 'arPent']], ['線', ['ln', 'lnA', 'lnAA', 'lnD', 'lnDD', 'lnDA']]];
 export function shapeGallery() {
-  return '<div class="tsg" role="list">' + SHAPES.map(function (x) {
+  return CATS.map(function (g) { return '<h4 class="tsh">' + h(g[0]) + '</h4>' + oneGallery(g[1].map(function (k) { return SHAPES.filter(function (x) { return x[0] === k; })[0]; })); }).join('');
+}
+function oneGallery(L) {
+  return '<div class="tsg" role="list">' + L.map(function (x) {
     return '<button class="tsl" role="listitem" title="' + h(x[1]) + 'を追加" aria-label="' + h(x[1]) + 'を追加"' + A('shapeAdd', x[0]) + '><span class="tsb"><img src="' + thumb(x[0]) + '" alt=""></span><span class="tsn">' + h(x[1]) + '</span></button>';
   }).join('') + '</div>';
 }

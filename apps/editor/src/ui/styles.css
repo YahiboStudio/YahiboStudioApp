@@ -1505,3 +1505,4 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 @media (prefers-reduced-motion:reduce){:root[data-skin="mac"] #pages .pgind{transition:none}}
 .lictm{margin:14px 0 0;font-size:12px;line-height:1.7}
 .pnav button{display:flex;align-items:center;gap:8px}.pnav button svg{width:16px;height:16px;flex:none;opacity:.85}.pnav button[aria-current=true] svg{opacity:1}
+.tsh{font-size:12px;font-weight:600;color:var(--tx2);margin:14px 0 8px}.tsh:first-child{margin-top:0}
