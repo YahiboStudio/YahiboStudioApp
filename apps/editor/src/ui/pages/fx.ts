@@ -342,8 +342,8 @@ function controls(c) {
   if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを削除" title="削除"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
   if (c.type === 'adj') out += fsec('mask', '範囲', null, maskForm(c), 1);
   if (c.type === 'title' && c.st !== 'credit') out += fsec('tanim', 'アニメーション', null, titleAnimForm(c), 1);
-  if (c.type === 'title' && c.st !== 'credit' && c.st !== 'shape') out += fsec('tbg', '背景', null, titleBgForm(c), 1);
-  if (c.type !== 'adj' && canKf(c)) out += fsec('fxmotion', 'モーション', null, c.type === 'title' && !isShape(c) ? titleMotion(c) : motionForm(c), 1);
+  /* テロップの背景・位置などは、インスペクタと同じく「テロップ」の項目（insTop）に入っている */
+  if (c.type !== 'adj' && canKf(c) && !(c.type === 'title' && !isShape(c))) out += fsec('fxmotion', 'モーション', null, motionForm(c), 1);
   var tit = c.type === 'title' && c.st !== 'credit';
   if (pic || tit || c.type === 'adj') {
     /* 付けているエフェクトだけ、掛ける順に出す（見出しをドラッグして順を変える。× で外す） */
