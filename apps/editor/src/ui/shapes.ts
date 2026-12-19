@@ -78,14 +78,16 @@ function strokePaint(cx, c, w, hh, sw) {
 }
 /** 線の道筋（塗りつぶす形）：太さ th の線と、両端の矢じり（太さの 3 倍）・丸（太さの 2.4 倍） */
 function linePath(p, ends, w, th) {
-  var X = w / 2, t = th / 2, A = th * 3, D = th * 1.2;
-  var x0 = ends[0] === 'a' ? -X + A * 0.9 : ends[0] === 'd' ? -X + D : -X, x1 = ends[1] === 'a' ? X - A * 0.9 : ends[1] === 'd' ? X - D : X;
-  p.rect(x0, -t, Math.max(0, x1 - x0), th);
-  [[ends[0], -X, 1], [ends[1], X, -1]].forEach(function (q) {
-    var e = q[0], x = q[1], dir = q[2];
-    if (e === 'a') { p.moveTo(x, 0); p.lineTo(x + dir * A, -A / 2); p.lineTo(x + dir * A, A / 2); p.closePath(); }
-    else if (e === 'd') { p.moveTo(x + dir * D * 2, 0); p.arc(x + dir * D, 0, D, 0, Math.PI * 2); }
-  });
+  /* 矢じりは線の太さの 3 倍。ただし線の長さの 35% まで（太い線でも矢じりが線を食わない）。
+     軸と矢じりは 1 つの輪郭で描く（重なりの向きが逆になって、つなぎ目に隙間が出ないように） */
+  var X = w / 2, t = th / 2, A = Math.min(th * 3, w * 0.35), H2 = Math.max(A / 2, t * 1.6), D = Math.min(th * 1.2, w * 0.2);
+  var L = ends[0], R = ends[1], x0 = L === 'd' ? -X + D : -X, x1 = R === 'd' ? X - D : X;
+  if (L === 'a') { p.moveTo(-X, 0); p.lineTo(-X + A, -H2); p.lineTo(-X + A, -t); } else p.moveTo(x0, -t);
+  if (R === 'a') { p.lineTo(X - A, -t); p.lineTo(X - A, -H2); p.lineTo(X, 0); p.lineTo(X - A, H2); p.lineTo(X - A, t); } else { p.lineTo(x1, -t); p.lineTo(x1, t); }
+  if (L === 'a') { p.lineTo(-X + A, t); p.lineTo(-X + A, H2); } else p.lineTo(x0, t);
+  p.closePath();
+  if (L === 'd') { p.moveTo(-X + D * 2, 0); p.arc(-X + D, 0, D, 0, Math.PI * 2); }
+  if (R === 'd') { p.moveTo(X, 0); p.arc(X - D, 0, D, 0, Math.PI * 2); }
 }
 /** 形の道筋（中心 0,0、幅 w・高さ hh、角丸 r）。マスクでも使う。o は spN・spIn を持つもの */
 export function shapePath(kind, w, hh, r, o) {
