@@ -363,7 +363,7 @@ function selForm(c) {
   var sh = dv(c, 'slS') || 'rect';
   return '<div class="fg"><span>形</span><div class="sgx">' + SEL_SHAPES.map(function (q) {
     var drawing = q[0] === 'path' && S.selDraw && S.selDraw.id === c.id;
-    return '<button class="' + (sh === q[0] || drawing ? 'on' : '') + '" aria-pressed="' + (sh === q[0]) + '"' + (q[0] === 'path' ? A('selPath', c.id) : A('fxSet', c.id + '|slS|' + q[0])) + '><svg viewBox="0 0 20 16" aria-hidden="true">' + q[2] + '</svg>' + q[1] + '</button>';
+    return '<button class="' + ((sh === q[0] && !(S.selDraw && S.selDraw.id === c.id)) || drawing ? 'on' : '') + '" aria-pressed="' + (sh === q[0]) + '"' + (q[0] === 'path' ? A('selPath', c.id) : A('fxSet', c.id + '|slS|' + q[0])) + '><svg viewBox="0 0 20 16" aria-hidden="true">' + q[2] + '</svg>' + q[1] + '</button>';
   }).join('') + '</div></div>' +
     (S.selDraw && S.selDraw.id === c.id ? '<div class="seldrop" style="padding-left:12px">プレビュー上で頂点を配置し、最初の点をクリックすると閉じます（Esc でやめる）</div>' :
      sh === 'path' ? '<div class="fg"><span></span><button class="b s"' + A('selRedraw', c.id) + '>パスを描き直す</button></div><div class="seldrop" style="padding-left:12px">点をドラッグで移動・辺をダブルクリックで点を追加・Alt＋クリックで点を削除</div>' : '') +

@@ -60,8 +60,8 @@ export function drawSel(x, c, W, H, t) {
   L.forEach(function (q) {
     var g = geoOf(c, q, t, W, H);
     liveGeo(c, q, t, W, H, g);
-    /* 自動選択は枠がない */
-    if (g.auto) return;
+    /* 自動選択は枠がない。パスを描いている間は、前の形（四角形・楕円）の枠を出さない */
+    if (g.auto || (S.selDraw && S.selDraw.id === q.id)) return;
     x.save(); x.translate(g.cx, g.cy); x.rotate(g.r);
     x.lineWidth = lw; x.strokeStyle = 'rgba(0,0,0,.45)'; x.beginPath();
     if (g.path) { g.path.forEach(function (q, n) { if (n) x.lineTo(q[0] * g.hw, q[1] * g.hh); else x.moveTo(q[0] * g.hw, q[1] * g.hh); }); x.closePath(); }
