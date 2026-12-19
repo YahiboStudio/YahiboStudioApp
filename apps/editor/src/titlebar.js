@@ -32,7 +32,7 @@
     /* ガラス：macOS と同じく左に、閉じる・最小化・最大化の丸い信号。帯に乗せると 3 つとも印が出る（ふわっと）。押すと暗く、ウインドウが選ばれていないときは灰色 */
     '.mtb-g{display:none}' +
     ':root[data-skin="mac"] .mtb-has{padding-right:20px!important}' +
-    ':root[data-skin="mac"] .mtb-ctl{order:-1;margin:0 8px 0 -4px!important;align-self:center;gap:calc(9px / var(--mtbz,1));padding:6px 0}' +
+    ':root[data-skin="mac"] .mtb-ctl{order:-1;margin:0 calc(10px / var(--mtbz,1)) 0 calc(8px / var(--mtbz,1))!important;align-self:center;gap:calc(9px / var(--mtbz,1));padding:6px 0}' +
     ':root[data-skin="mac"] .mtb-ctl button{position:relative;width:calc(14px / var(--mtbz,1));height:calc(14px / var(--mtbz,1));border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14);transition:filter .12s,background-color .2s}' +
     ':root[data-skin="mac"] .mtb-ctl button>svg:not(.mtb-g){display:none}' +
     ':root[data-skin="mac"] .mtb-ctl .mtb-g{display:block;width:calc(12px / var(--mtbz,1));height:calc(12px / var(--mtbz,1));opacity:0;transition:opacity .12s ease-out}' +
