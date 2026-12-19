@@ -6,6 +6,8 @@ import './portal.css';
 import { SITE as SITE0 } from '../core/site';
 // ログイン・アカウントの見た目は Web 版と同じ（web.css）
 import './web.css';
+import { watchLook, beforeRender, afterRender } from './look';
+watchLook();
 // タイトルバーと上の帯を一体にする
 import '../titlebar.js';
 import { invoke } from '@tauri-apps/api/core';
@@ -535,6 +537,7 @@ function ask(): string {
 function render(): void {
   const app = document.getElementById('app') as HTMLElement;
   const had = document.activeElement?.id === 'q';
+  beforeRender(app);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + t +
     (id === 'update' && found() ? '<span class="n" aria-label="新しいバージョンがあります">1</span>' : '') + '</button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : st.page === 'account' ? accountPage() : update();
@@ -545,6 +548,7 @@ function render(): void {
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
+  afterRender(app, st.page);
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 

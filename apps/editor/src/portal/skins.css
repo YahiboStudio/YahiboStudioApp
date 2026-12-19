@@ -1,0 +1,114 @@
+/* Yahibo Studio（ホーム）のテーマと動き。色の変数は skinVars.css（Matsuko Editor の ui/styles.css から作る）。
+   ここには、ホームの画面の形（パネル・カード・メニュー）をテーマに合わせる指定と、動きを書く。 */
+
+/* ===== 動き（どのテーマでも。レトロと「視差効果を減らす」では動かさない） ===== */
+@keyframes yp-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes yp-fade{from{opacity:0}to{opacity:1}}
+@keyframes yp-pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+/* ページを切り替えたとき：中身が下からふわっと出る。カードは順番に */
+.cont.enter>*{animation:yp-up .38s cubic-bezier(.2,.8,.3,1) both}
+.cont.enter>*:nth-child(2){animation-delay:.03s}.cont.enter>*:nth-child(3){animation-delay:.06s}
+.cont.enter>*:nth-child(4){animation-delay:.09s}.cont.enter>*:nth-child(5){animation-delay:.12s}
+.cont.enter>*:nth-child(n+6){animation-delay:.15s}
+.cont.enter .apps>*,.cont.enter .files>*{animation:yp-up .42s cubic-bezier(.2,.8,.3,1) both}
+.cont.enter .apps>*:nth-child(2),.cont.enter .files>*:nth-child(2){animation-delay:.05s}
+.cont.enter .apps>*:nth-child(3),.cont.enter .files>*:nth-child(3){animation-delay:.1s}
+.cont.enter .apps>*:nth-child(4),.cont.enter .files>*:nth-child(4){animation-delay:.15s}
+.cont.enter .apps>*:nth-child(n+5),.cont.enter .files>*:nth-child(n+5){animation-delay:.2s}
+/* 乗せたとき・押したとき */
+.app,.file .th,.b,.ni,.na,.srch{transition:transform .18s cubic-bezier(.2,.8,.3,1),box-shadow .18s,background-color .15s,border-color .15s}
+.app:not(.note):hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.file:hover .th{transform:translateY(-2px);box-shadow:var(--shadow)}
+.b:active,.ni:active,.na:active{transform:scale(.97)}
+.srch:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 25%,transparent)}
+/* 左のメニューの選んでいる項目：前の位置から滑る（look.ts が --from を入れる） */
+.ni.on.slide{animation:yp-slide .34s cubic-bezier(.3,1.2,.45,1)}
+@keyframes yp-slide{from{transform:translateY(var(--from,0))}to{transform:none}}
+/* 確認の窓・ようこそ画面を開いたとき */
+.ov.pop{animation:yp-fade .2s ease both}
+.ov.pop>.dlg,.ov.pop>.wl{animation:yp-pop .26s cubic-bezier(.2,.8,.3,1.1) both}
+@media (prefers-reduced-motion:reduce){
+  .cont.enter>*,.cont.enter .apps>*,.cont.enter .files>*,.ni.on.slide,.ov.pop,.ov.pop>*{animation:none!important}
+  .app:not(.note):hover,.file:hover .th{transform:none}
+}
+
+/* ===== モダン（Adobe Spectrum 2） ===== */
+:root[data-skin="adobe"] body{font-family:'Adobe Clean','Noto Sans JP Variable','Noto Sans JP',sans-serif}
+:root[data-skin="adobe"] .ni,:root[data-skin="adobe"] .na{border-radius:var(--s2-corner-radius-medium-default)}
+:root[data-skin="adobe"] .ni.on{background:var(--s2-gray-200);color:var(--s2-gray-900)}
+:root[data-skin="adobe"] .app,:root[data-skin="adobe"] .card,:root[data-skin="adobe"] .hero,:root[data-skin="adobe"] .empty{border-radius:var(--s2-corner-radius-large-default)}
+:root[data-skin="adobe"] .app{background:var(--bg0);border-color:var(--bd)}
+:root[data-skin="adobe"] .app:not(.note):hover,:root[data-skin="adobe"] .file:hover .th{box-shadow:var(--s2-drop-shadow-emphasized)}
+:root[data-skin="adobe"] .file .th{border-radius:var(--s2-corner-radius-large-default)}
+:root[data-skin="adobe"] .cont{border-top-left-radius:var(--s2-corner-radius-large-default)}
+:root[data-skin="adobe"] .srch{border-width:2px;background:var(--bg0)}
+:root[data-skin="adobe"] .dlg,:root[data-skin="adobe"] .wl{border-radius:var(--s2-corner-radius-extra-large-default)}
+:root[data-skin="adobe"][data-theme="dark"] .dlg,:root[data-skin="adobe"][data-theme="dark"] .wl{box-shadow:none;border:1px solid var(--s2-gray-300)}
+:root[data-skin="adobe"] :focus-visible{outline:2px solid var(--s2-gray-800);outline-offset:2px}
+
+/* ===== ガラス（Liquid Glass） ===== */
+:root[data-skin="mac"] body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP Variable','Noto Sans JP',sans-serif;background:var(--wall)}
+:root[data-skin="mac"] .top{border-bottom:0}
+:root[data-skin="mac"] .srch,:root[data-skin="mac"] .nav,:root[data-skin="mac"] .cont{background:var(--bg1);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  border:1px solid var(--bd);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),var(--shadow)}
+:root[data-skin="mac"] .srch{border-radius:999px}
+:root[data-skin="mac"] .body{padding:0 12px 12px;gap:12px}
+:root[data-skin="mac"] .nav{border-radius:22px;width:252px;padding:14px 10px}
+:root[data-skin="mac"] .cont{border-radius:22px;background:var(--bg0)}
+:root[data-skin="mac"] .ni,:root[data-skin="mac"] .na{border-radius:14px}
+:root[data-skin="mac"] .ni.on{background:rgba(255,255,255,.75);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+:root[data-skin="mac"][data-theme="dark"] .ni.on{background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+:root[data-skin="mac"] .app,:root[data-skin="mac"] .card,:root[data-skin="mac"] .hero{border-radius:20px;border-color:var(--bd);background:var(--bg2)}
+:root[data-skin="mac"] .file .th{border-radius:16px}
+:root[data-skin="mac"] .empty{border-radius:20px}
+:root[data-skin="mac"] .ov{background:rgba(0,0,0,.25)}
+:root[data-skin="mac"] .dlg,:root[data-skin="mac"] .wl{border-radius:26px;background:color-mix(in srgb,var(--bg0) 88%,transparent);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%)}
+:root[data-skin="mac"] .ni.on.slide{animation-duration:.42s}
+@media (prefers-reduced-transparency:reduce){
+  :root[data-skin="mac"] .srch,:root[data-skin="mac"] .nav,:root[data-skin="mac"] .dlg,:root[data-skin="mac"] .wl{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg0)}
+}
+
+/* ===== レトロ（Windows 95/98。98.css） ===== */
+:root[data-skin="win95"] body{font-family:"Pixelated MS Sans Serif","MS UI Gothic","Meiryo UI",Tahoma,sans-serif;-webkit-font-smoothing:none;background:#c0c0c0}
+:root[data-skin="win95"] *{animation:none!important;transition:none!important}
+:root[data-skin="win95"] .app:not(.note):hover,:root[data-skin="win95"] .file:hover .th{transform:none}
+:root[data-skin="win95"] .b:active,:root[data-skin="win95"] .ni:active,:root[data-skin="win95"] .na:active{transform:none}
+:root[data-skin="win95"] .top{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;border-bottom:0}
+:root[data-skin="win95"] .top .ver,:root[data-skin="win95"] .top .hib{color:#fff}
+:root[data-skin="win95"] .srch{border-radius:0;border:0;background:#fff;color:#222;
+  box-shadow:inset -1px -1px #fff,inset 1px 1px #808080,inset -2px -2px #dfdfdf,inset 2px 2px #0a0a0a}
+:root[data-skin="win95"] .srch input,:root[data-skin="win95"] .srch input:focus{box-shadow:none!important;background:transparent!important;border:0!important;height:auto;padding:0;outline:none}
+:root[data-skin="win95"] .ni,:root[data-skin="win95"] .na{border-radius:0;color:#000}
+:root[data-skin="win95"] .ni:hover,:root[data-skin="win95"] .na:hover{background:#d4d0c8}
+:root[data-skin="win95"] .ni.on{background:#000080;color:#fff;font-weight:400}
+:root[data-skin="win95"] .nh{color:#404040}
+:root[data-skin="win95"] .cont{border-radius:0;border:0;background:#c0c0c0;
+  box-shadow:inset 1px 1px #808080,inset -1px -1px #fff,inset 2px 2px #0a0a0a,inset -2px -2px #dfdfdf}
+:root[data-skin="win95"] .app,:root[data-skin="win95"] .card,:root[data-skin="win95"] .hero{border-radius:0;border:0;background:#c0c0c0;
+  box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #dfdfdf,inset -2px -2px #808080,inset 2px 2px #fff}
+:root[data-skin="win95"] .app.note,:root[data-skin="win95"] .empty{border-radius:0;border:0;background:#fff;
+  box-shadow:inset -1px -1px #fff,inset 1px 1px #808080,inset -2px -2px #dfdfdf,inset 2px 2px #0a0a0a}
+:root[data-skin="win95"] .file .th{border-radius:0;border:0;box-shadow:inset -1px -1px #fff,inset 1px 1px #808080,inset -2px -2px #dfdfdf,inset 2px 2px #0a0a0a}
+:root[data-skin="win95"] .lg{border-radius:0}
+:root[data-skin="win95"] .uav,:root[data-skin="win95"] .wl-help{border-radius:0}
+:root[data-skin="win95"] .dlg,:root[data-skin="win95"] .wl{border-radius:0;border:0;background:#c0c0c0;
+  box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #dfdfdf,inset -2px -2px #808080,inset 2px 2px #fff}
+:root[data-skin="win95"] .chip,:root[data-skin="win95"] .cbadge{border-radius:0}
+
+/* ===== ハイコントラスト ===== */
+:root[data-skin="hc"] .top{border-bottom:2px solid #fff}
+:root[data-skin="hc"] .cont{border-left:2px solid #fff;border-radius:0}
+:root[data-skin="hc"] .ni,:root[data-skin="hc"] .na{border-radius:0;color:#fff}
+:root[data-skin="hc"] .ni:hover,:root[data-skin="hc"] .na:hover{background:#000;outline:2px solid #ffff00;outline-offset:-2px}
+:root[data-skin="hc"] .ni.on{background:#ffff00;color:#000}
+:root[data-skin="hc"] .app,:root[data-skin="hc"] .card,:root[data-skin="hc"] .empty,:root[data-skin="hc"] .file .th,:root[data-skin="hc"] .srch,:root[data-skin="hc"] .dlg,:root[data-skin="hc"] .wl{border:2px solid #fff;border-radius:0;background:#000;box-shadow:none}
+:root[data-skin="hc"] .app:not(.note):hover,:root[data-skin="hc"] .file:hover .th{border-color:#ffff00;box-shadow:none}
+:root[data-skin="hc"] .b{border:2px solid #fff;border-radius:0;color:#fff}
+:root[data-skin="hc"] .b.pri{background:#ffff00;border-color:#ffff00;color:#000}
+:root[data-skin="hc"] .mu,:root[data-skin="hc"] .ds,:root[data-skin="hc"] .st,:root[data-skin="hc"] .mt,:root[data-skin="hc"] .cat,:root[data-skin="hc"] .nh{color:#fff}
+:root[data-skin="hc"] a{color:#00ffff}
+:root[data-skin="hc"] :focus-visible{outline:3px solid #00ffff;outline-offset:2px}
+/* レトロ：ボタンは 98.css の灰色のボタン（文字は黒） */
+:root[data-skin="win95"] .b,:root[data-skin="win95"] .b.pri,:root[data-skin="win95"] .b:hover,:root[data-skin="win95"] .b.pri:hover{color:#000;background:#c0c0c0;border-radius:0}
+/* 標準のライトモード：カードは白 */
+:root[data-skin="default"][data-theme="light"] .app:not(.note),:root[data-skin="default"][data-theme="light"] .card{background:var(--bg0)}

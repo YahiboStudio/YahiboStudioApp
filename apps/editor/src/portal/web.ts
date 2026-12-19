@@ -5,6 +5,8 @@
 // - プロジェクト：サーバーの Scenario Writer のプロジェクト。作る・招待コードで参加・開く
 import './portal.css';
 import './web.css';
+import { watchLook, beforeRender, afterRender } from './look';
+watchLook();
 import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
 import { parseLib, sorted as sortedLib, removeEntry, type WebLib } from '../core/webLib';
@@ -431,6 +433,7 @@ addEventListener('appinstalled', () => { INST = null; render(); });
 function render(): void {
   const app = document.getElementById('app') as HTMLElement;
   const had = document.activeElement?.id === 'q';
+  beforeRender(app);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + '<span>' + t + '</span></button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : projects();
   app.innerHTML =
@@ -439,6 +442,7 @@ function render(): void {
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
+  afterRender(app, st.page);
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 

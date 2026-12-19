@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--dv:#303030;
   --bd:#5a5a5a;--tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#fff;--ac:#378ef0;--ach:#4b9cf5;--ok:#33ab84;--wn:#f29423;--er:#ec5b62;
   --sel:color-mix(in srgb,var(--ac) 24%,var(--bg1));--okb:color-mix(in srgb,var(--ok) 20%,var(--bg1));--wnb:color-mix(in srgb,var(--wn) 20%,var(--bg1));--shadow:0 6px 24px rgba(0,0,0,.45)}
-@media (prefers-color-scheme:light){:root{color-scheme:light;--bg0:#fff;--bg1:#f5f5f5;--bg2:#fff;--bg3:#eee;--bg4:#e1e1e1;--dv:#e1e1e1;
+@media (prefers-color-scheme:light){:root:not([data-theme]){color-scheme:light;--bg0:#fff;--bg1:#f5f5f5;--bg2:#fff;--bg3:#eee;--bg4:#e1e1e1;--dv:#e1e1e1;
   --bd:#b3b3b3;--tx:#2c2c2c;--tx2:#4b4b4b;--mu:#6e6e6e;--wt:#1a1a1a;--ac:#1473e6;--ach:#0d66d0;--ok:#1f7f5f;--wn:#b45a08;--er:#c9252d;
   --sel:color-mix(in srgb,var(--ac) 14%,var(--bg1));--okb:color-mix(in srgb,var(--ok) 14%,var(--bg1));--wnb:color-mix(in srgb,var(--wn) 14%,var(--bg1));--shadow:0 6px 24px rgba(0,0,0,.12)}}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -20,7 +20,8 @@ button{cursor:pointer}
 .lg.po{background:linear-gradient(#7c3aed,#a855f7)}
 .lg.mb{background:url(../../src-tauri/icons/media/128x128.png) center/cover;color:transparent;font-size:0 !important}
 .lg.ys{background:none;overflow:hidden}.lg.ys svg{display:block;width:100%;height:100%}.ys .yt{fill:#fff}.ys .yg{fill:#111}
-@media (prefers-color-scheme:light){.ys .yt{fill:#111}.ys .yg{fill:#fff}}
+:root[data-theme="light"] .ys .yt{fill:#111}:root[data-theme="light"] .ys .yg{fill:#fff}
+@media (prefers-color-scheme:light){:root:not([data-theme]) .ys .yt{fill:#111}:root:not([data-theme]) .ys .yg{fill:#fff}}
 .lg.s{width:20px;height:20px;border-radius:5px;font-size:11px}
 .lg.l{width:48px;height:48px;border-radius:11px;font-size:24px}
 .lg.web{position:relative}
