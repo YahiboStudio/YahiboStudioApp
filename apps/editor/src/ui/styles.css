@@ -1215,7 +1215,7 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 
 /* ===== テーマ（環境設定 → 一般 → テーマ。html の data-skin。default は上のままの見た目） =====
    アクセントカラーが「標準」（data-accent="blue"）のときだけ、テーマの色に変える */
-/* --- Adobe 風 --- */
+/* --- モダン（Adobe 風） --- */
 :root[data-skin="adobe"]{--rBtn:4px;--rIn:4px}
 :root[data-skin="adobe"][data-theme="dark"]{--bg0:#1b1b1b;--bg1:#1e1e1e;--bg2:#2c2c2c;--bg3:#323232;--bg4:#3e3e3e;--ln:#111;--dv:#3a3a3a;--bd:#5a5a5a;--bdh:#7a7a7a;--bdb:#4a4a4a;--bdbh:#6a6a6a;--bd2:#787878}
 :root[data-skin="adobe"][data-theme="light"]{--bg0:#fff;--bg1:#f8f8f8;--bg2:#efefef;--bg3:#e8e8e8;--bg4:#dadada;--ln:#d5d5d5;--dv:#e1e1e1;--bd:#b3b3b3;--bdh:#8e8e8e;--bdb:#cacaca;--bdbh:#b3b3b3;--bd2:#8e8e8e}
@@ -1224,7 +1224,7 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="adobe"] body{font-family:'Adobe Clean','Source Sans 3','Noto Sans JP',sans-serif}
 :root[data-skin="adobe"] .b.pri,:root[data-skin="adobe"] .b.sec{border-radius:16px!important}
 :root[data-skin="adobe"] .dlg{border-radius:4px}
-/* --- Windows 95 風（明るさの設定にかかわらず灰色の画面） --- */
+/* --- レトロ（Windows 95 風。明るさの設定にかかわらず灰色の画面） --- */
 :root[data-skin="win95"]{color-scheme:light;--rBtn:0;--rIn:0;
   --bg0:#ffffff;--bg1:#c0c0c0;--bg2:#c0c0c0;--bg3:#d4d0c8;--bg4:#dfdfdf;--ln:#808080;--dv:#808080;
   --bd:#808080;--bdh:#404040;--bdb:#808080;--bdbh:#404040;--tr:#a0a0a0;--bd2:#404040;
@@ -1239,7 +1239,7 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="win95"] .dlg h2{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;padding:3px 6px;font-size:13px}
 :root[data-skin="win95"] #top{background:linear-gradient(90deg,#000080,#1084d0);color:#fff}
 :root[data-skin="win95"] #top,:root[data-skin="win95"] #top *:not(.av span){color:#fff}:root[data-skin="win95"] #top button:hover{background:rgba(255,255,255,.18)}
-/* --- Mac 風（Liquid Glass 風：色のある背景の上に、すりガラスの半透明のパネルを重ねる） --- */
+/* --- ガラス（Liquid Glass 風：色のある背景の上に、すりガラスの半透明のパネルを重ねる） --- */
 :root[data-skin="mac"]{--rBtn:10px;--rIn:10px}
 :root[data-skin="mac"][data-theme="light"]{--bg0:rgba(255,255,255,.72);--bg1:rgba(255,255,255,.52);--bg2:rgba(255,255,255,.46);--bg3:rgba(255,255,255,.62);--bg4:rgba(255,255,255,.78);
   --ln:rgba(255,255,255,.55);--dv:rgba(0,0,0,.08);--bd:rgba(255,255,255,.75);--bdh:rgba(255,255,255,.95);--bdb:rgba(255,255,255,.7);--bdbh:rgba(255,255,255,.95);--tr:rgba(0,0,0,.12);--bd2:rgba(0,0,0,.25);
