@@ -1210,3 +1210,5 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 /* ボタンの角丸をなくしている。元に戻すときは --rBtn を削除する（またはこの段落を削除する） */
 :root{--rBtn:0}
 .b,.b.sec,.ib,.stp button,.ms button,.seg,.seg .b{border-radius:var(--rBtn)!important}
+/* ウィンドウ（ダイアログ・メニュー）の縁取り：ボタンと同じくはっきりした縁にする */
+.dlg,.dd{border-color:var(--bd)!important}

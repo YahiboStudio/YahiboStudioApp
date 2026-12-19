@@ -1222,6 +1222,8 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 /* ボタンの角丸をなくしている。元に戻すときは --rBtn を削除する（またはこの段落を削除する） */
 :root{--rBtn:0}
 .b,.b.sec,.ib,.stp button,.ms button,.seg,.seg .b{border-radius:var(--rBtn)!important}
+/* ウィンドウ（ダイアログ・メニュー）の縁取り：ボタンと同じくはっきりした縁にする */
+.dlg,.dd{border-color:var(--bd)!important}
 
 </style>
 <div id="app">
@@ -25473,7 +25475,7 @@ function init$i() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.49.0（ブラウザ版）"], ["更新日時", "2026/12/19 20:31"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.49.0（ブラウザ版）"], ["更新日時", "2026/12/19 20:33"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {
