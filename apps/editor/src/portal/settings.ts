@@ -35,7 +35,7 @@ export function settingsPage(): string {
       '<button aria-pressed="' + (mode === id) + '" data-a="ys-mode" data-v="' + id + '">' + nm + '</button>').join('') + '</div>' +
     '<div class="sec"><h2>アクセントカラー</h2></div><div class="yssw">' + ACCENTS.map(([id, nm, col]) =>
       '<button class="sw' + (acc === id ? ' on' : '') + '" aria-label="' + nm + '" title="' + nm + '" aria-pressed="' + (acc === id) + '" data-a="ys-acc" data-v="' + id + '" style="background:' + col + '"></button>').join('') + '</div>' +
-    '<p class="mu ysnote">Matsuko Editor の環境設定と同じ設定です。どちらで変えても、両方に反映されます。</p>';
+    '<p class="mu ysnote">テーマは Yahibo Studio 全体で適用されます。</p>';
 }
 
 /** 設定のボタンを押したとき。扱ったら true */
