@@ -6,6 +6,7 @@
 import './portal.css';
 import './web.css';
 import { watchLook, beforeRender, afterRender } from './look';
+import { settingsPage, settingsAction } from './settings';
 watchLook();
 import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
@@ -17,7 +18,7 @@ import { gaLoad, seal } from '../core/gauth';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
 import { mergeShares, shareKey, shareMeta, type EdShare, type TeamFile } from './share';
 
-type Page = 'home' | 'apps' | 'projects' | 'account';
+type Page = 'home' | 'apps' | 'projects' | 'account' | 'settings';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean; prov?: string }
 interface Cfg { ok?: boolean; clientId?: string; googleId?: string; ws?: boolean }
 /* Yahibo アカウント（サーバーの /api/account） */
@@ -435,11 +436,11 @@ function render(): void {
   const had = document.activeElement?.id === 'q';
   beforeRender(app);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + '<span>' + t + '</span></button>';
-  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : projects();
+  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : projects();
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio</span></div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="hib" data-a="install" title="インストール" aria-label="インストール"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 8.5l4 4 4-4M4 15.5h12"/></svg></button>' : '') + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
   afterRender(app, st.page);
@@ -524,6 +525,7 @@ document.addEventListener('click', (e) => {
   const ab = t.closest('[data-a]') as HTMLElement | null;
   const a = ab?.dataset.a, v = ab?.dataset.v || '';
   if (a === 'umenu') { st.um = !st.um; render(); return; }
+  if (settingsAction(a, v)) { render(); return; }
   if (a === 'new' || a === 'join') openDlg(a);
   else if (a === 'gdesk-go' && st.gdesk) {
     const g = st.gdesk;

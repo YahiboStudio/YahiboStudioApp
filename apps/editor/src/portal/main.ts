@@ -7,6 +7,7 @@ import { SITE as SITE0 } from '../core/site';
 // ログイン・アカウントの見た目は Web 版と同じ（web.css）
 import './web.css';
 import { watchLook, beforeRender, afterRender } from './look';
+import { settingsPage, settingsAction } from './settings';
 watchLook();
 // タイトルバーと上の帯を一体にする
 import '../titlebar.js';
@@ -23,7 +24,7 @@ import { gaState, gaUser, gaSet, handCode, handKey, unseal } from '../core/gauth
 
 export { h, when, thumb };
 
-type Page = 'home' | 'apps' | 'projects' | 'update' | 'account';
+type Page = 'home' | 'apps' | 'projects' | 'update' | 'account' | 'settings';
 interface Avail { version: string; notes?: string | null; date?: string | null }
 const st = {
   page: 'home' as Page,
@@ -540,11 +541,11 @@ function render(): void {
   beforeRender(app);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + t +
     (id === 'update' && found() ? '<span class="n" aria-label="新しいバージョンがあります">1</span>' : '') + '</button>';
-  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : st.page === 'account' ? accountPage() : update();
+  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : update();
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + 'Yahibo Studio</div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc"><span>バージョン ' + h(st.ver) + '</span>' + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') + nav('account', 'アカウント') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') + nav('account', 'アカウント') + nav('settings', '設定') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
@@ -646,6 +647,7 @@ document.addEventListener('click', (e) => {
   const ab = t.closest('[data-a]') as HTMLElement | null;
   const a = ab?.dataset.a, v = ab?.dataset.v || '';
   if (a === 'umenu') { st.um = !st.um; render(); return; }
+  if (settingsAction(a, v)) { render(); return; }
   if (a === 'wl-open') { st.wl = 'intro'; render(); return; }
   if (a === 'wl-close') { wlClose(); return; }
   if ((a === 'wl-next' || a === 'wl-back') && st.wl) { const n = wlMove(wlStepsNow(), st.wl, a === 'wl-next' ? 1 : -1); if (n) { st.wl = n; render(); } else wlClose(); return; }
