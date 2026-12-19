@@ -11,7 +11,13 @@ import { imgFor } from './engine';
 
 export var SHAPES = [
   ['rect', '四角形'], ['tri', '三角形'], ['pent', '五角形'], ['hex', '六角形'], ['oct', '八角形'], ['star', '星'], ['circle', '円'], ['diamond', 'ひし形'], ['poly', '多角形'],
+  ['rrect', '角丸四角形'],
+  ['arR', '右矢印'], ['arLR', '左右矢印'], ['arU', '上矢印'], ['arChev', 'シェブロン'], ['arPent', 'ホームベース'],
+  ['ln', '線'], ['lnA', '矢印線'], ['lnAA', '両矢印線'], ['lnD', '丸付きの線'], ['lnDD', '両端が丸の線'], ['lnDA', '丸と矢印の線'],
 ];
+/** 線（幅が長さ、高さが線の太さ。始点・終点の形）：n なし・a 矢印・d 丸 */
+var LINES = { ln: ['n', 'n'], lnA: ['n', 'a'], lnAA: ['a', 'a'], lnD: ['n', 'd'], lnDD: ['d', 'd'], lnDA: ['d', 'a'] };
+export function isLine(k) { return !!LINES[k]; }
 export var SHAPE_DEF = { spK: 'rect', spW: 420, spH: 420, spR: 0, spSW: 0, spFill: '#ffffff', spStroke: '#ffffff', spFillOn: 1, spN: 5, spIn: 45, spStT: 'color', spStroke2: '#ff8a00', spStAng: 90, spStImg: '' };
 export function sv(c, k) { var v = c && c[k]; return v == null || v === '' ? SHAPE_DEF[k] : v; }
 export function isShape(c) { return !!c && c.type === 'title' && c.st === 'shape'; }
@@ -20,7 +26,14 @@ export function isShape(c) { return !!c && c.type === 'title' && c.st === 'shape
 function points(k, w, h, c) {
   /* 多角形：頂点の数（spN）を自由に変えられる */
   var sides = k === 'poly' ? Math.max(3, Math.min(64, Math.round(sv(c, 'spN')))) : { tri: 3, pent: 5, hex: 6, oct: 8, diamond: 4 }[k], pts = [];
-  if (k === 'rect') return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+  if (k === 'rect' || k === 'rrect') return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+  /* 矢印：幅・高さの中に収める（軸の太さは高さの 45%、矢じりの長さは幅の 40%・高さまで） */
+  var X = w / 2, Y = h / 2, hl = Math.min(w * 0.4, h), t = h * 0.225;
+  if (k === 'arR') return [[-X, -t], [X - hl, -t], [X - hl, -Y], [X, 0], [X - hl, Y], [X - hl, t], [-X, t]];
+  if (k === 'arLR') { hl = Math.min(w * 0.3, h); return [[-X, 0], [-X + hl, -Y], [-X + hl, -t], [X - hl, -t], [X - hl, -Y], [X, 0], [X - hl, Y], [X - hl, t], [-X + hl, t], [-X + hl, Y]]; }
+  if (k === 'arU') { var hv = Math.min(h * 0.4, w), tw = w * 0.225; return [[0, -Y], [X, -Y + hv], [tw, -Y + hv], [tw, Y], [-tw, Y], [-tw, -Y + hv], [-X, -Y + hv]]; }
+  if (k === 'arChev') { var d = Math.min(w * 0.45, h * 0.6); return [[-X, -Y], [X - d, -Y], [X, 0], [X - d, Y], [-X, Y], [-X + d, 0]]; }
+  if (k === 'arPent') { var e = Math.min(w * 0.35, h * 0.6); return [[-X, -Y], [X - e, -Y], [X, 0], [X - e, Y], [-X, Y]]; }
   if (k === 'star') {
     var n = Math.max(3, Math.round(sv(c, 'spN'))), ir = Math.max(5, Math.min(95, sv(c, 'spIn'))) / 100;
     for (var i = 0; i < n * 2; i++) { var a = -Math.PI / 2 + i * Math.PI / n, r = i % 2 ? ir : 1; pts.push([Math.cos(a) * r * w / 2, Math.sin(a) * r * h / 2]); }
@@ -63,10 +76,23 @@ function strokePaint(cx, c, w, hh, sw) {
   }
   return sv(c, 'spStroke');
 }
+/** 線の道筋（塗りつぶす形）：太さ th の線と、両端の矢じり（太さの 3 倍）・丸（太さの 2.4 倍） */
+function linePath(p, ends, w, th) {
+  var X = w / 2, t = th / 2, A = th * 3, D = th * 1.2;
+  var x0 = ends[0] === 'a' ? -X + A * 0.9 : ends[0] === 'd' ? -X + D : -X, x1 = ends[1] === 'a' ? X - A * 0.9 : ends[1] === 'd' ? X - D : X;
+  p.rect(x0, -t, Math.max(0, x1 - x0), th);
+  [[ends[0], -X, 1], [ends[1], X, -1]].forEach(function (q) {
+    var e = q[0], x = q[1], dir = q[2];
+    if (e === 'a') { p.moveTo(x, 0); p.lineTo(x + dir * A, -A / 2); p.lineTo(x + dir * A, A / 2); p.closePath(); }
+    else if (e === 'd') { p.moveTo(x + dir * D * 2, 0); p.arc(x + dir * D, 0, D, 0, Math.PI * 2); }
+  });
+}
 /** 形の道筋（中心 0,0、幅 w・高さ hh、角丸 r）。マスクでも使う。o は spN・spIn を持つもの */
 export function shapePath(kind, w, hh, r, o) {
   var path = new Path2D();
   if (kind === 'circle' || kind === 'ellipse') path.ellipse(0, 0, w / 2, hh / 2, 0, 0, Math.PI * 2);
+  else if (LINES[kind]) linePath(path, LINES[kind], w, hh);
+  else if (kind === 'rrect') roundPoly(path, points(kind, w, hh, o || {}), Math.max(r || 0, Math.min(w, hh) * 0.2));
   else roundPoly(path, points(kind, w, hh, o || {}), Math.max(0, r || 0));
   return path;
 }
@@ -87,14 +113,14 @@ export function drawShape(cx, W, H, c) {
   cx.restore();
 }
 /** 図形の範囲（アニメーションの中心・ワイプの範囲） */
-export function shapeRect(W, H, c) { var k = H / 1080, sw = Math.max(0, sv(c, 'spSW') * k), w = sv(c, 'spW') * k + sw * 2, hh = sv(c, 'spH') * k + sw * 2; return [W / 2 - w / 2, H / 2 - hh / 2, w, hh]; }
+export function shapeRect(W, H, c) { var k = H / 1080, sw = Math.max(0, sv(c, 'spSW') * k), w = sv(c, 'spW') * k + sw * 2, hh = sv(c, 'spH') * k * (LINES[sv(c, 'spK')] ? 3 : 1) + sw * 2; return [W / 2 - w / 2, H / 2 - hh / 2, w, hh]; }
 
 /* ---------- 左のパネルの一覧 ---------- */
 var THUMB = {};
 function thumb(k) {
   if (THUMB[k]) return THUMB[k];
   var cv = document.createElement('canvas'); cv.width = 96; cv.height = 96;
-  drawShape(cv.getContext('2d'), 96, 96, { spK: k, spW: 680, spH: 680, spFill: '#9aa4b2', spFillOn: 1 });
+  drawShape(cv.getContext('2d'), 96, 96, { spK: k, spW: 680, spH: LINES[k] ? 60 : /^ar/.test(k) && k !== 'arU' ? 420 : 680, spFill: '#9aa4b2', spFillOn: 1 });
   return (THUMB[k] = cv.toDataURL());
 }
 export function shapeGallery() {

@@ -1910,5 +1910,19 @@
  "Google ドライブ は、Google LLC の商標です。": "Google Drive is a trademark of Google LLC.",
  "Apple、iCloud、iCloud Drive、Mac は、米国およびその他の国で登録された Apple Inc. の商標です。": "Apple, iCloud, iCloud Drive, and Mac are trademarks of Apple Inc., registered in the U.S. and other countries.",
  "Dropbox は、Dropbox, Inc. の商標または登録商標です。": "Dropbox is a trademark or registered trademark of Dropbox, Inc.",
- "その他、記載されている会社名・製品名は、各社の商標または登録商標です。": "Other company and product names mentioned are trademarks or registered trademarks of their respective owners."
+ "その他、記載されている会社名・製品名は、各社の商標または登録商標です。": "Other company and product names mentioned are trademarks or registered trademarks of their respective owners.",
+ "角丸四角形": "Rounded rectangle",
+ "右矢印": "Right arrow",
+ "左右矢印": "Left-right arrow",
+ "上矢印": "Up arrow",
+ "シェブロン": "Chevron",
+ "ホームベース": "Pentagon arrow",
+ "線": "Line",
+ "矢印線": "Arrow line",
+ "両矢印線": "Double arrow line",
+ "丸付きの線": "Line with dot",
+ "両端が丸の線": "Line with dots on both ends",
+ "丸と矢印の線": "Line with dot and arrow",
+ "線の長さ": "Line length",
+ "線の太さ": "Line thickness"
 }

@@ -32,7 +32,7 @@ import { ANIM_DEF, TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { dv, hostById } from '../deco';
 import { libPanel } from '../library';
 import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
-import { SHAPES, isShape, shapeGallery, sv } from '../shapes';
+import { SHAPES, isShape, isLine, shapeGallery, sv } from '../shapes';
 import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
 import { R } from './media';
@@ -206,7 +206,7 @@ export function colorForm(c){var ls=cubeState(c),L=c.ccLut;
 /* 図形の欄：形・幅・高さ・角丸・線の太さ・塗り・線の色（星は先の数と内側の大きさも） */
 export function shapeForm(c){var k=sv(c,'spK'),chk='<input type="checkbox" data-in="fxChk" data-cid="'+c.id+'" data-k="spFillOn"'+(+sv(c,'spFillOn')?' checked':'')+' aria-label="塗りつぶす" style="justify-self:start">';
   return '<div class="fg"><span>形</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spK" aria-label="図形の形">'+SHAPES.map(function(x){return '<option value="'+x[0]+'"'+(k===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
-    numRow('サイズ',c,'spSz')+numRow('幅',c,'spW')+numRow('高さ',c,'spH')+(k!=='circle'?numRow('角丸',c,'spR'):'')+(k==='star'?numRow('先の数',c,'spN')+numRow('内側の大きさ',c,'spIn'):k==='poly'?numRow('頂点の数',c,'spN'):'')+
+    numRow('サイズ',c,'spSz')+(isLine(k)?numRow('線の長さ',c,'spW')+numRow('線の太さ',c,'spH'):numRow('幅',c,'spW')+numRow('高さ',c,'spH')+(k!=='circle'?numRow('角丸',c,'spR'):''))+(k==='star'?numRow('先の数',c,'spN')+numRow('内側の大きさ',c,'spIn'):k==='poly'?numRow('頂点の数',c,'spN'):'')+
     '<div class="fg"><span>塗りつぶし</span>'+chk+'</div>'+colorRow('塗りの色',c,'spFill')+numRow('ストローク',c,'spSW')+strokeRows(c);}
 /* 図形のストロークの塗り：単色・グラデーション・画像（素材の画像） */
 function strokeRows(c){var t=sv(c,'spStT'),imgs=P.media.filter(function(m){return m.k==='画像'&&m.url;}),opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+h(l)+'</option>';};
