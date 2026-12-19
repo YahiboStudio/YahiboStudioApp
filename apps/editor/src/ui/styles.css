@@ -1481,3 +1481,7 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="hc"] .apadd,:root[data-skin="hc"] .apchip.on,:root[data-skin="hc"] .apib.pri,:root[data-skin="hc"] .atl-c.on .atl-ch,:root[data-skin="hc"] .b.on,:root[data-skin="hc"] .ib.play.on,:root[data-skin="hc"] .ms button[aria-pressed=true],:root[data-skin="hc"] .mxs .ms button[aria-pressed=true],:root[data-skin="hc"] .npo button.on,:root[data-skin="hc"] .sgx button.on,:root[data-skin="hc"] .tb2.m[aria-pressed=true],:root[data-skin="hc"] .tlib.on,:root[data-skin="hc"] /* エフェクトをドラッグしているとき */
 .fxgh,:root[data-skin="hc"] /* 主ボタン（丸型） */
 .b.pri,:root[data-skin="hc"] html.phone .phx{color:#000!important}
+/* ライセンス（バージョン情報から開く） */
+.kv.lic{grid-template-columns:1fr auto;min-height:36px;border-bottom:1px solid var(--dv)}
+.licr{display:flex;align-items:center;gap:10px;color:var(--mu)}
+.lictx{margin:0;white-space:pre-wrap;word-break:break-word;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--tx)}

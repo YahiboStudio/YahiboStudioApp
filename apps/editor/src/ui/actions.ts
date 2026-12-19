@@ -36,6 +36,7 @@ import { styleSelection, unstyleSelection } from './canvasEdit';
 import { instValue } from './fxkf';
 import { applyTemplate, createTemplate, deleteTemplate, nameDlg, renameTemplate } from './myTemplates';
 import { draw, go } from './render';
+import { openLicenses, showLicense } from './licenses';
 import { applyDesign, ask, infoDlg, openCx, openPhoneMenu, resetProject, toast } from './menus';
 import { KB, KEYMAP, loadKeys, saveKeys } from './keys';
 import { PREF, openPrefs, renderPrefs, savePref } from './prefs';
@@ -202,11 +203,12 @@ ACT={
   /* サンプル：デスクトップ版は今のプロジェクトと置き換える。ブラウザ版は新しいプロジェクトとして開く（今のプロジェクトは一覧に残る） */
   sample:function(){if(!HOST)return webCreate(D.title,sampleProject()).then(function(){toast('サンプルプロジェクトを開きました');});ask('サンプルプロジェクトを開く','現在のプロジェクトを破棄して、サンプルプロジェクトに戻します。','開く',function(){resetProject(sampleProject());});},
   about:function(){var host=window.MatsukoHost;
-    var show=function(rows){infoDlg('Matsuko Editor',rows.map(function(r){return '<div class="kv" style="padding:0"><span>'+h(r[0])+'</span><span style="word-break:break-all">'+h(r[1])+'</span></div>';}).join(''));};
+    var show=function(rows){infoDlg('Matsuko Editor',rows.map(function(r){return '<div class="kv" style="padding:0"><span>'+h(r[0])+'</span><span style="word-break:break-all">'+h(r[1])+'</span></div>';}).join('')+'<div class="row" style="margin-top:12px">'+btn('ライセンス','licenses','','sec')+'</div>');};
     if(host&&host.envInfo)host.envInfo().then(function(i){show([['バージョン',i.appVersion+'（デスクトップ版）'],['OS',i.os+' / '+i.arch],['FFmpeg',i.ffmpeg||'見つかりません'],['FFprobe',i.ffprobe||'見つかりません']]);}).catch(function(e){show([['バージョン','デスクトップ版'],['エラー',String(e)]]);});
     else{var ua=navigator.userAgent,br=/Edg\//.test(ua)?'Edge':/Firefox\//.test(ua)?'Firefox':/CriOS|Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'ブラウザ',
       os=/iPad|iPhone/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'iPadOS / iOS':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac OS X/.test(ua)?'macOS':/CrOS/.test(ua)?'ChromeOS':/Linux/.test(ua)?'Linux':'—';
       show([['バージョン',(typeof __APP_VERSION__!=='undefined'?__APP_VERSION__:'—')+'（ブラウザ版）'],['更新日時',typeof __BUILD_TIME__!=='undefined'?__BUILD_TIME__:'—'],['ブラウザ',br+' / '+os],['動作環境',ua]]);}},
+  licenses:function(){openLicenses();},licShow:function(v){showLicense(v);},
   help:function(){toast('メディアで読み込み → カットでイン・アウトを決めて追加 → 編集で並べ替え・分割 → 出力で書き出し');},
   dlgOk:function(){document.getElementById('dlg').hidden=true;var f=ask.fn;ask.fn=null;if(f)f();},dlgNo:function(){if(ASR.cid){closeAsr();return;}document.getElementById('dlg').hidden=true;ask.fn=null;S.capture=null;if(S.page==='edit')draw();},
   hist:function(){openHistory();},hRestore:function(v){restoreHistory(v);},

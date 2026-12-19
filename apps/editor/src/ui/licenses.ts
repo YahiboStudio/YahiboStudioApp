@@ -1,0 +1,46 @@
+// @ts-nocheck
+/* ================================================================
+   ライセンス：「バージョン情報」から開く。使っているソフトウェア・モデル・フォントと、そのライセンスの全文を読む。
+   全文は apps/editor/licenses/（と、リポジトリの LICENSE）を、必要になったときに読み込む。
+   一覧を変えるときは、THIRD-PARTY-NOTICES.md も合わせて変える
+   ================================================================ */
+import { h, btn } from './util';
+import { infoDlg } from './menus';
+
+var RAW = import.meta.glob(['../../licenses/**/*.txt', '../../licenses/libraries.md', '../../../../LICENSE'], { query: '?raw', import: 'default' });
+function load(name) {
+  var k = Object.keys(RAW).filter(function (p) { return name === 'LICENSE' ? /\/LICENSE$/.test(p) : p.slice(-name.length - 1) === '/' + name; })[0];
+  return k ? RAW[k]() : Promise.resolve('');
+}
+
+/* [名前, ライセンス, 全文のファイル（いくつか）] */
+var FONTS = [['Noto Sans JP', 'noto-sans-jp'], ['Noto Serif JP', 'noto-serif-jp'], ['M PLUS Rounded 1c', 'm-plus-rounded-1c'], ['Dela Gothic One', 'dela-gothic-one'], ['Mochiy Pop One', 'mochiy-pop-one'], ['Yusei Magic', 'yusei-magic'], ['DotGothic16', 'dotgothic16']];
+export var LICENSES = [
+  ['Yahibo Studio', 'Apache License 2.0', ['LICENSE']],
+  ['FFmpeg', 'LGPL 2.1 以降', ['ffmpeg-COPYING.LGPLv2.1.txt']],
+  ['whisper.cpp', 'MIT', ['whisper.cpp-LICENSE.txt']],
+  ['ONNX Runtime', 'MIT', ['onnxruntime-LICENSE.txt']],
+  ['OpenCV（ViTTrack・PP-HumanSeg・トラッキングの計算）', 'Apache License 2.0', ['opencv-COPYRIGHT.txt', 'LICENSE']],
+  ['YuNet', 'MIT', ['yunet-LICENSE.txt']],
+  ['DeepFilterNet', 'MIT / Apache License 2.0', ['deepfilternet-LICENSE-MIT.txt']],
+  ['YOLOX', 'Apache License 2.0', ['LICENSE']],
+  ['98.css', 'MIT', ['98.css-LICENSE.txt']],
+  ['Adobe Spectrum のデザイントークン', 'Apache License 2.0', ['spectrum-tokens-LICENSE.txt']]
+].concat(FONTS.map(function (f) { return [f[0], 'SIL Open Font License 1.1', ['fonts/' + f[1] + '-OFL.txt']]; }))
+  .concat([['ライブラリ（Rust・npm）', '一覧', ['libraries.md']]]);
+
+export function openLicenses() {
+  infoDlg('ライセンス', '<p class="mu" style="margin:0 0 10px">Matsuko Editor は、次のソフトウェア・モデル・フォントを使用しています。</p>' +
+    LICENSES.map(function (x, i) {
+      return '<div class="kv lic" style="padding:0"><span>' + h(x[0]) + '</span><span class="licr"><span>' + h(x[1]) + '</span>' + btn('全文', 'licShow', String(i), 'sec') + '</span></div>';
+    }).join(''));
+}
+
+export function showLicense(i) {
+  var x = LICENSES[+i];
+  if (!x) return;
+  Promise.all(x[2].map(load)).then(function (L) {
+    infoDlg(x[0], '<div class="row" style="margin-bottom:10px">' + btn('一覧に戻る', 'licenses', '', 'sec') + '</div>' +
+      '<pre class="lictx">' + h(L.filter(Boolean).join('\n\n----------------------------------------\n\n')) + '</pre>');
+  });
+}

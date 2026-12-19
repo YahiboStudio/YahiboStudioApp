@@ -1,4 +1,13 @@
 {
+ "ライセンス": "Licenses",
+ "全文": "Full text",
+ "一覧に戻る": "Back to list",
+ "一覧": "List",
+ "LGPL 2.1 以降": "LGPL 2.1 or later",
+ "ライブラリ（Rust・npm）": "Libraries (Rust, npm)",
+ "Adobe Spectrum のデザイントークン": "Adobe Spectrum design tokens",
+ "OpenCV（ViTTrack・PP-HumanSeg・トラッキングの計算）": "OpenCV (ViTTrack, PP-HumanSeg, tracking computations)",
+ "Matsuko Editor は、次のソフトウェア・モデル・フォントを使用しています。": "Matsuko Editor uses the following software, models, and fonts.",
  "・": "·",
  "・グラデーション": " · Gradient",
  "・メタリック": " · Metallic",
