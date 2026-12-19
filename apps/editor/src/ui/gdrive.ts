@@ -60,13 +60,15 @@ function folder(make) {
 }
 function byName(name) { return folder(false).then(function (d) { return d ? find('name=' + q(name) + ' and ' + q(d) + ' in parents', 'id,name,version').then(function (L) { return L[0] || null; }) : null; }); }
 
-function list() {
+/** re：一覧に出すファイルの名前（なければ .matsuko） */
+function list(re) {
+  re = re || /\.matsuko$/i;
   return folder(false).then(function (d) {
     if (!d) return [];
     return find(q(d) + ' in parents', 'id,name,size,modifiedTime,version').then(function (all) {
       var locks = {};
       all.forEach(function (x) { if (/\.matsuko-lock$/i.test(x.name)) { locks[x.name.slice(0, -5)] = x; lockIds[x.name.slice(0, -5)] = x.id; } });
-      var L = all.filter(function (x) { return /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0; });
+      var L = all.filter(function (x) { return re.test(x.name) && x.name.indexOf('~$') !== 0; });
       return Promise.all(L.map(function (x) {
         return (locks[x.name] ? readLock(x.name) : Promise.resolve(null)).then(function (o) { return { id: x.id, name: x.name, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, eTag: x.version, lock: o }; });
       }));
@@ -159,7 +161,7 @@ function uploadById(id, blob, ver, force, onp) {
 }
   return {
     reset: function () { dirId = null; lockIds = {}; }, folder: folder, byName: byName,
-    list: function () { return list(); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
+    list: function (re) { return list(re); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
     upload: upload, send: send, download: download, meta: meta, remote: remote, uploadById: uploadById
   };
 }

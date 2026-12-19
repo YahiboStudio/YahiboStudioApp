@@ -61,6 +61,29 @@ pub async fn export_pick(app: AppHandle, name: String, ext: String) -> Option<St
     Some(p.to_string_lossy().into_owned())
 }
 
+/// 画面の「書き出す」の画面（保存・開くと同じ画面）で選んだ保存先を、書き出してよい場所にする（mp4 / m4a だけ）
+#[tauri::command]
+pub fn export_allow(app: AppHandle, path: String) -> Result<String, String> {
+    let p = PathBuf::from(&path);
+    let ext = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    if !p.is_absolute() || !(ext == "mp4" || ext == "m4a") || p.file_name().is_none() {
+        return Err("この場所には書き出せません".into());
+    }
+    if !p.parent().is_some_and(|d| d.is_dir()) {
+        return Err("フォルダーが見つかりません".into());
+    }
+    app.state::<Exports>()
+        .outputs
+        .lock()
+        .unwrap()
+        .insert(p.clone());
+    Ok(p.to_string_lossy().into_owned())
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TitleReq {

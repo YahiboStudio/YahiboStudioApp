@@ -88,6 +88,47 @@ pub fn list_dir(dir: &Path) -> Vec<Item> {
     dirs
 }
 
+/// フォルダーの中身（フォルダーと、拡張子が exts のどれかのファイル）。書き出しの画面で使う
+pub fn list_dir_ext(dir: &Path, exts: &[String]) -> Vec<Item> {
+    let mut all = list_dir(dir);
+    all.retain(|i| i.dir);
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return all;
+    };
+    let mut files: Vec<Item> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| {
+            let n = p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            !n.starts_with('.')
+                && p.extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| exts.iter().any(|x| x.eq_ignore_ascii_case(e)))
+        })
+        .map(|p| {
+            let md = std::fs::metadata(&p).ok();
+            Item {
+                name: p
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                size: md.as_ref().map(|m| m.len()).unwrap_or(0),
+                mt: md.as_ref().and_then(mtime),
+                locked_by: None,
+                path: p.to_string_lossy().into_owned(),
+                dir: false,
+            }
+        })
+        .collect();
+    files.sort_by_key(|b| std::cmp::Reverse(b.mt));
+    all.extend(files);
+    all
+}
+
 fn documents(app: &AppHandle) -> Option<PathBuf> {
     app.path()
         .document_dir()
@@ -97,7 +138,11 @@ fn documents(app: &AppHandle) -> Option<PathBuf> {
 
 /// 画面から：フォルダーの中身。dir がなければ、前に保存した場所（クラウドの保存先）か「書類」
 #[tauri::command]
-pub fn fs_list(app: AppHandle, dir: Option<String>) -> Result<Listing, String> {
+pub fn fs_list(
+    app: AppHandle,
+    dir: Option<String>,
+    exts: Option<Vec<String>>,
+) -> Result<Listing, String> {
     let d = match dir.filter(|s| !s.is_empty()) {
         Some(s) => PathBuf::from(s),
         None => crate::cloud::start_dir()
@@ -106,7 +151,13 @@ pub fn fs_list(app: AppHandle, dir: Option<String>) -> Result<Listing, String> {
     };
     let exists = d.is_dir();
     Ok(Listing {
-        items: if exists { list_dir(&d) } else { vec![] },
+        items: if !exists {
+            vec![]
+        } else if let Some(x) = exts.filter(|x| !x.is_empty()) {
+            list_dir_ext(&d, &x)
+        } else {
+            list_dir(&d)
+        },
         parent: d.parent().map(|p| p.to_string_lossy().into_owned()),
         dir: d.to_string_lossy().into_owned(),
         exists,

@@ -6,6 +6,8 @@
    - まん中：一覧（フォルダーとプロジェクトファイル .matsuko）。リストとアイコンの表示、検索、新しいフォルダー
    - 下：名前と保存先（保存）／開く
    - 中身の読み書きは、今までの処理をそのまま使う（packProject・unpackProject・onedrive.ts・webProjects.ts・projectFile.ts）
+   - 書き出し（exportDlg）：画像・動画・音声の保存先を、同じ画面で選ぶ。ブラウザ版の「ダウンロード」と OneDrive・Google ドライブなど。
+     下に形式（PNG・JPEG など）を選ぶ欄を出す。選んだ場所は、呼んだ側（exporter.ts）が書く
    ================================================================ */
 import { S } from './state';
 import { PREF } from './prefs';
@@ -25,6 +27,7 @@ import { tmOn, tmList, tmCached, TM } from './teamDrive';
 
 var EXT = '.matsuko';
 var VKEY = 'matsuko.fdView';
+var XKEY = 'matsuko.exDir';
 var FD = null;
 var TOK = 0;
 
@@ -48,7 +51,10 @@ var IC = {
   trash: sv('<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>'),
   od: sv('<path d="M7 18h11a4 4 0 0 0 .4-7.98A6 6 0 0 0 7.2 9.1 4.5 4.5 0 0 0 7 18z" fill="#2b88d8"/>', 1),
   gd: sv('<path d="M8.5 3 2.5 13.5 6 19.5l6-10.5z" fill="#1fa463"/><path d="M15.5 3h-7l6 10.5h7z" fill="#ffd04b"/><path d="M6 19.5h12l3.5-6h-12z" fill="#4688f4"/>', 1),
-  cloud: sv('<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.3 9.2 4.5 4.5 0 0 0 7 18z"/>')
+  cloud: sv('<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.3 9.2 4.5 4.5 0 0 0 7 18z"/>'),
+  dl: sv('<path d="M12 4v11M7 10l5 5 5-5M5 19h14"/>'),
+  img: sv('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/>'),
+  vid: sv('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>')
 };
 function folderBig(s) { return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="#6f9fd8"/></svg>'; }
 function ib(icon, label, a, v, on, dis) { return '<button type="button" class="fd-ib' + (on ? ' on' : '') + '" title="' + label + '" aria-label="' + label + '"' + (a ? ' data-a="' + a + '"' + (v != null ? ' data-v="' + h(v) + '"' : '') : '') + (dis ? ' disabled' : '') + '>' + icon + '</button>'; }
@@ -60,8 +66,14 @@ function when(t) {
   var d = new Date(t), n = new Date(), p = function (x) { return ('0' + x).slice(-2); };
   return (d.toDateString() === n.toDateString() ? '今日 ' : (d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '年' : '') + (d.getMonth() + 1) + '月' + d.getDate() + '日 ') + p(d.getHours()) + ':' + p(d.getMinutes());
 }
-function stem(n) { return String(n || '').replace(/\.matsuko$/i, ''); }
-function clean(n) { return String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\.matsuko$/i, '').trim().slice(0, 120); }
+function stem(n) { return String(n || '').replace(FD && FD.mode === 'export' ? /\.[a-z0-9]{2,5}$/i : /\.matsuko$/i, ''); }
+function clean(n) { return String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(FD && FD.mode === 'export' ? new RegExp('\\.' + exExt() + '$', 'i') : /\.matsuko$/i, '').trim().slice(0, 120); }
+/** 書き出し：選んでいる形式・拡張子・一覧に出すファイル */
+function exFmt() { var L = FD.ex.formats; return L.filter(function (f) { return f.id === FD.fmt; })[0] || L[0]; }
+function exExt() { return exFmt().ext; }
+function exExts() { var e = exExt(); return e === 'jpg' ? ['jpg', 'jpeg'] : [e]; }
+function exRe() { return new RegExp('\\.(' + exExts().join('|') + ')$', 'i'); }
+function fext() { return FD.mode === 'export' ? '.' + exExt() : EXT; }
 function sep(d) { return String(d).indexOf('\\') >= 0 ? '\\' : '/'; }
 function join(d, n) { var s = sep(d); return String(d).replace(/[\\/]+$/, '') + s + n; }
 function lk(o) { return o && o.who ? o.who : lockWho(o) || 'ほかの人'; }
@@ -70,6 +82,7 @@ function view() { try { return localStorage.getItem(VKEY) === 'grid' ? 'grid' : 
 /* ---------- 場所 ---------- */
 function places() {
   var L = [];
+  var ex = FD.mode === 'export';
   if (FD.mode === 'open' && HOST && RECENT && RECENT.length) L.push({ g: 'よく使う', id: 'recent', name: '最近', icon: IC.clock });
   if (HOST) {
     L.push({ g: '場所', id: 'pc', name: 'この PC', icon: IC.pc });
@@ -78,12 +91,13 @@ function places() {
       if ((f.service === 'gdrive' && gdOn()) || (f.service === 'onedrive' && odOn())) return; /* Google ドライブ・OneDrive は API の場所を使う（ブラウザ版と同じ一覧にするため） */
       L.push({ g: '場所', id: 'sf:' + i, name: f.name, icon: f.service === 'onedrive' ? IC.od : f.service === 'gdrive' ? IC.gd : IC.cloud, path: f.path });
     });
-  } else L.push({ g: '場所', id: 'web', name: 'このブラウザ', icon: IC.web });
+  } else if (ex) L.push({ g: '場所', id: 'dl', name: 'ダウンロード', icon: IC.dl });
+  else L.push({ g: '場所', id: 'web', name: 'このブラウザ', icon: IC.web });
   if (odOn()) L.push({ g: '場所', id: 'od', name: 'OneDrive', icon: IC.od, pv: 'od' });
   if (gdOn()) L.push({ g: '場所', id: 'gd', name: 'Google ドライブ', icon: IC.gd, pv: 'gd' });
   if (FD.mode === 'open' && shareOk()) L.push({ g: 'チーム', id: 'team', name: 'チームで共有', icon: IC.team });
   /* チームの保存先（管理者がつないだ Google ドライブ。ブラウザ版） */
-  if (!HOST && tmOn()) tmCached().forEach(function (t) { L.push({ g: 'チームの保存先', id: 'tm:' + t.id, name: t.name, icon: IC.team, pv: 'tm:' + t.id }); });
+  if (!HOST && tmOn()) tmCached().filter(function (t) { return !ex || cloudBack('tm:' + t.id).canWrite(); }).forEach(function (t) { L.push({ g: 'チームの保存先', id: 'tm:' + t.id, name: t.name, icon: IC.team, pv: 'tm:' + t.id }); });
   return L;
 }
 function placeOf(id) { return places().filter(function (p) { return p.id === id; })[0] || null; }
@@ -98,6 +112,12 @@ function dot(p) {
   return st === 'ok' ? '<span class="fd-dot" title="接続しています"></span>' : st === 'expired' ? '<span class="fd-dot wn" title="接続が解除されています"></span>' : '<span class="fd-dot off" title="' + (/^tm:/.test(p.pv) ? '接続されていません' : 'ログインしていません') + '"></span>';
 }
 function defPlace() {
+  if (FD.mode === 'export') {
+    var last = ''; try { last = localStorage.getItem(XKEY) || ''; } catch (e) { }
+    if (/^(od|gd|tm:.+)$/.test(last) && placeOf(last)) return { id: last };
+    if (!HOST) return { id: 'dl' };
+    return { id: 'pc', dir: /^[\\/]|^[A-Za-z]:/.test(last) ? last : P.saveFile ? P.saveFile.replace(/[\\/][^\\/]*$/, '') : null };
+  }
   if (S.od && S.od.p === P && placeOf(odPlace())) return { id: odPlace() };
   if (HOST && PREF && (PREF.cloud === 'gd:' || PREF.cloud === 'od:') && !P.saveFile && placeOf(PREF.cloud.slice(0, 2))) return { id: PREF.cloud.slice(0, 2) };
   if (HOST) return { id: 'pc', dir: P.saveFile ? P.saveFile.replace(/[\\/][^\\/]*$/, '') : null };
@@ -118,6 +138,20 @@ export function fileDlg(mode, place) {
     goTo(start.id, start.dir || null, true);
   });
 }
+/** 書き出しの保存先を選ぶ。o：{ title, name（拡張子なし）, formats: [{ id, label, ext }], fmt, onPick(先, 形式) }
+    先：{ k: 'fs', path, dir, mk（フォルダーを作る） }・{ k: 'dl', name }（ブラウザのダウンロード）・{ k: 'cl', pv, name, force } */
+export function exportDlg(o) {
+  FD = { mode: 'export', ex: o, fmt: o.fmt || o.formats[0].id, id: '', dir: null, root: '', parent: null, exists: true, items: [], st: 'load', err: '', sel: -1, q: '', name: '', share: false, hist: [], fwd: [], fp: [], sf: [], ow: null, mk: false };
+  FD.name = clean(o.name) || 'export';
+  draw();
+  (HOST ? Promise.all([HOST.sys.fsPlaces().catch(function () { return []; }), HOST.sys.cloudFolders().catch(function () { return []; })]) : tmList().catch(function () { return []; }).then(function () { return [[], []]; })).then(function (r) {
+    if (!FD) return;
+    FD.fp = r[0] || []; FD.sf = r[1] || [];
+    var start = defPlace();
+    if (!placeOf(start.id)) start = { id: HOST ? 'pc' : 'dl' };
+    goTo(start.id, start.dir || null, true);
+  });
+}
 function close() { FD = null; document.getElementById('dlg').hidden = true; }
 function goTo(id, dir, noHist) {
   if (FD.id && !noHist) { FD.hist.push({ id: FD.id, dir: FD.dir }); FD.fwd = []; }
@@ -131,8 +165,9 @@ function load() {
   var t = ++TOK, k = kindOf(FD.id), done = function (items) { if (t !== TOK || !FD) return; FD.items = items; FD.st = 'ok'; draw(); };
   var fail = function (e) { if (t !== TOK || !FD) return; FD.items = []; if (isLoginErr(e)) FD.st = 'expired'; else { FD.st = 'err'; FD.err = String(e && e.message || e); } draw(); };
   FD.st = 'load'; draw();
+  if (k === 'dl') { done([]); return; }
   if (k === 'fs') {
-    HOST.sys.fsList(FD.dir).then(function (L) {
+    HOST.sys.fsList(FD.dir, FD.mode === 'export' ? exExts() : null).then(function (L) {
       if (t !== TOK || !FD) return;
       FD.dir = L.dir; FD.parent = L.parent; FD.exists = L.exists;
       done(L.items.map(function (x) { return { k: x.dir ? 'dir' : 'file', name: x.name, id: x.path, mt: x.mt, size: x.dir ? null : x.size, lock: x.locked_by ? { who: x.locked_by } : null, open: !x.dir && x.path === P.saveFile }; }));
@@ -142,7 +177,7 @@ function load() {
   } else if (isCl(k)) {
     var pid = FD.id, st = cloudState(pid);
     if (st !== 'ok') { FD.st = st; FD.items = []; draw(); return; }
-    cloudList(pid).then(function (L) { done(L.map(function (x) { return { k: 'cloud', name: x.name, id: x.id, mt: x.mt, size: x.size, lock: x.lockedBy || null, raw: x, open: !!(S.od && S.od.p === P && odPlace() === pid && S.od.id === x.id) }; })); }).catch(fail);
+    cloudList(pid, FD.mode === 'export' ? exRe() : null).then(function (L) { done(L.map(function (x) { return { k: 'cloud', name: x.name, id: x.id, mt: x.mt, size: x.size, lock: x.lockedBy || null, raw: x, open: !!(S.od && S.od.p === P && odPlace() === pid && S.od.id === x.id) }; })); }).catch(fail);
   } else if (k === 'team') {
     teamList().then(function (L) {
       done(L.map(function (x) { return { k: 'team', name: x.name, id: x.fid, mt: x.saved || x.at || 0, pj: x.pjName || '', ed: x.editor && !(S.od && S.od.id === x.fid) ? (x.editorName || 'ほかのメンバー') : '', raw: x, open: !!(S.od && S.od.p === P && S.od.id === x.fid) }; }));
@@ -185,6 +220,7 @@ function status(x) {
 function icon(x, big) {
   if (x.k === 'dir') return big ? folderBig(56) : '<span class="fd-fi">' + folderBig(22) + '</span>';
   if (big && x.thumb) return '<span class="fd-th" style="background-image:url(' + x.thumb + ')"></span>';
+  if (FD.mode === 'export') { var ic = /\.(mp4|m4a|webm)$/i.test(x.name) ? IC.vid : IC.img; return big ? '<span class="fd-cic2">' + ic.replace(/width="16" height="16"/, 'width="48" height="48"') + '</span>' : '<span class="fd-fi">' + ic.replace(/width="16" height="16"/, 'width="20" height="20"') + '</span>'; }
   return '<img class="' + (big ? 'fd-big' : 'fd-doc') + '" src="' + DOC_ICON + '" alt="">';
 }
 function listHtml() {
@@ -196,6 +232,7 @@ function listHtml() {
     return '<div class="fd-empty"><div class="fd-login">' + (p.icon || '').replace(/width="16" height="16"/, 'width="44" height="44"') + '<b>' + (st === 'expired' ? '接続が解除されています' : h(p.name) + 'にログインしていません') + '</b>' + b(st === 'expired' ? '再ログイン' : 'ログイン', 'fdLogin', null, 'pri') + '</div></div>';
   }
   if (st === 'err') return '<div class="fd-empty"><span class="t-er">' + h(FD.err) + '</span></div>';
+  if (k === 'dl') return '<div class="fd-empty"><div class="fd-login">' + IC.dl.replace(/width="16" height="16"/, 'width="44" height="44"') + '<b>ブラウザのダウンロードに保存します</b><span class="mu">保存する場所は、ブラウザの設定で変えられます</span></div></div>';
   var L = shown(), mk = FD.mk ? '<div class="fd-r fd-mk"><span class="fd-fi">' + folderBig(22) + '</span><input class="inp" id="fdMk" aria-label="新しいフォルダーの名前" value="新しいフォルダー"></div>' : '';
   if (!L.length && !mk) return '<div class="fd-empty"><span class="mu">' + (FD.q ? '見つかりません' : 'ありません') + '</span></div>';
   var del = function (x) { return x.k === 'web' && !x.open ? '<button type="button" class="fd-ib fd-del" data-a="fdDel" data-v="' + h(x.id) + '" title="削除" aria-label="' + h(x.name) + ' を削除">' + IC.trash + '</button>' : ''; };
@@ -208,12 +245,19 @@ function listHtml() {
     return '<div class="fd-r' + (x.i === FD.sel ? ' sel' : '') + '" role="option" aria-selected="' + (x.i === FD.sel) + '"><button type="button" class="fd-rb" data-a="fdSel" data-v="' + x.i + '"><span class="fd-nm">' + icon(x) + '<span class="fd-n">' + h(x.name) + '</span></span><span class="mu">' + h(when(x.mt)) + '</span><span class="mu">' + (x.size != null ? bytes(x.size) : '') + '</span><span>' + status(x) + '</span></button>' + del(x) + '</div>';
   }).join('') + '</div>';
 }
-function canSaveHere() { var k = kindOf(FD.id); return FD.mode === 'save' && FD.st === 'ok' && (k === 'fs' || k === 'web' || isCl(k)) && (k !== 'tm' || cloudBack(FD.id).canWrite()); }
+function canSaveHere() { var k = kindOf(FD.id); return (FD.mode === 'save' || FD.mode === 'export') && FD.st === 'ok' && (k === 'fs' || (FD.mode === 'export' ? k === 'dl' : k === 'web') || isCl(k)) && (k !== 'tm' || cloudBack(FD.id).canWrite()); }
 function canOpenSel() { var x = FD.items[FD.sel]; return FD.mode === 'open' && FD.st === 'ok' && !!x && x.k !== 'dir'; }
 function footHtml() {
   var k = kindOf(FD.id), p = placeOf(FD.id) || {};
   if (FD.ow) {
-    return '<div class="fd-ft"><div class="fd-btns"><span class="fd-sp">「' + h(FD.ow + EXT) + '」を上書きしますか</span>' + b('キャンセル', 'fdOwNo', null, 'sec') + b('上書きする', 'fdOk', '1', 'pri') + '</div></div>';
+    return '<div class="fd-ft"><div class="fd-btns"><span class="fd-sp">「' + h(FD.ow + fext()) + '」を上書きしますか</span>' + b('キャンセル', 'fdOwNo', null, 'sec') + b('上書きする', 'fdOk', '1', 'pri') + '</div></div>';
+  }
+  if (FD.mode === 'export') {
+    var to2 = k === 'fs' ? h(FD.dir || '') : k === 'tm' ? h('チームの保存先 › ' + p.name) : k === 'od' || k === 'gd' ? h(p.name + ' › ' + CLOUD_DIR) : h(p.name || '');
+    var fm = FD.ex.formats.length > 1 ? '<span class="fd-l">形式</span><select class="inp" id="fdFmt" aria-label="形式">' + FD.ex.formats.map(function (f) { return '<option value="' + h(f.id) + '"' + (f.id === FD.fmt ? ' selected' : '') + '>' + h(f.label) + '</option>'; }).join('') + '</select><span></span>' : '';
+    return '<div class="fd-ft"><label class="fd-l" for="fdName">名前</label><input class="inp" id="fdName" value="' + h(FD.name) + '" autocomplete="off"><span class="mu">.' + h(exExt()) + '</span>' + fm +
+      '<span class="fd-l">保存先</span><span class="fd-to">' + (p.icon || '') + '<span>' + to2 + '</span></span><span></span>' +
+      '<div class="fd-btns"><span class="fd-sp"></span>' + b('キャンセル', 'fdNo', null, 'sec') + b('書き出す', 'fdOk', null, 'pri', !canSaveHere()) + '</div></div>';
   }
   if (FD.mode === 'save') {
     var to = k === 'fs' ? h(FD.dir || '') : k === 'tm' ? h('チームの保存先 › ' + p.name) : k === 'od' || k === 'gd' ? h(p.name + ' › ' + CLOUD_DIR) : h(p.name || '');
@@ -238,7 +282,7 @@ function draw() {
   var nm = document.getElementById('fdName'); if (nm) FD.name = nm.value;
   var d = document.getElementById('dlg'), k = kindOf(FD.id), fs = k === 'fs' && FD.st !== 'load', v = view();
   d.innerHTML = '<div class="dlg fdg" role="dialog" aria-modal="true" aria-labelledby="dlgT">' +
-    '<div class="fd-top"><h2 id="dlgT">' + (FD.mode === 'save' ? '名前を付けて保存' : '開く') + '</h2>' + ib(IC.x, '閉じる', 'fdNo') + '</div>' +
+    '<div class="fd-top"><h2 id="dlgT">' + (FD.mode === 'export' ? h(FD.ex.title || '書き出す') : FD.mode === 'save' ? '名前を付けて保存' : '開く') + '</h2>' + ib(IC.x, '閉じる', 'fdNo') + '</div>' +
     '<div class="fd-bd">' + sideHtml() + '<div class="fd-mn"><div class="fd-bar">' +
     ib(IC.back, '戻る', 'fdBack', null, 0, !FD.hist.length) + ib(IC.fwd, '進む', 'fdFwd', null, 0, !FD.fwd.length) + (k === 'fs' ? ib(IC.up, '上のフォルダー', 'fdUp', null, 0, !FD.parent || (FD.root && FD.dir === FD.root)) : '') +
     '<div class="fd-crumb">' + crumb() + '</div>' +
@@ -249,11 +293,12 @@ function draw() {
   d.hidden = false;
   bind();
 }
-function drawList() { var l = document.getElementById('fdList'); if (l) l.innerHTML = listHtml(); var ok = document.querySelector('.fdg [data-a="fdOk"]'); if (ok && !FD.ow) ok.disabled = FD.mode === 'save' ? !canSaveHere() : !canOpenSel(); bindList(); }
+function drawList() { var l = document.getElementById('fdList'); if (l) l.innerHTML = listHtml(); var ok = document.querySelector('.fdg [data-a="fdOk"]'); if (ok && !FD.ow) ok.disabled = FD.mode === 'open' ? !canOpenSel() : !canSaveHere(); bindList(); }
 function bind() {
   var q = document.getElementById('fdQ'); if (q) q.addEventListener('input', function () { FD.q = q.value; drawList(); });
   var n = document.getElementById('fdName');
-  if (n) { n.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ok(); } }); if (FD.mode === 'save' && !FD.ow && document.activeElement === document.body) { n.focus(); n.select(); } }
+  if (n) { n.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ok(); } }); if (FD.mode !== 'open' && !FD.ow && document.activeElement === document.body) { n.focus(); n.select(); } }
+  var fm = document.getElementById('fdFmt'); if (fm) fm.addEventListener('change', function () { var nm2 = document.getElementById('fdName'); if (nm2) FD.name = nm2.value; FD.fmt = fm.value; FD.sel = -1; FD.ow = null; draw(); load(); });
   var c = document.getElementById('fdShare'); if (c) c.addEventListener('change', function () { FD.share = c.checked; });
   var dg = document.querySelector('.fdg'); if (dg) dg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
   bindList();
@@ -269,7 +314,7 @@ function select(i) {
   var x = FD.items[i]; if (!x) return;
   if (FD.sel === i && Date.now() - (FD.lt || 0) < 450) { FD.lt = 0; enter(i); return; }
   FD.sel = i; FD.ow = null; FD.lt = Date.now();
-  if (FD.mode === 'save' && x.k !== 'dir' && x.k !== 'team' && x.k !== 'rec') { FD.name = x.k === 'web' ? x.name : stem(x.name); var n = document.getElementById('fdName'); if (n) n.value = FD.name; }
+  if (FD.mode !== 'open' && x.k !== 'dir' && x.k !== 'team' && x.k !== 'rec') { FD.name = x.k === 'web' ? x.name : stem(x.name); var n = document.getElementById('fdName'); if (n) n.value = FD.name; }
   drawList();
 }
 function enter(i) {
@@ -282,7 +327,7 @@ function mkdir(name) {
   name = String(name || '').trim(); if (!name) { FD.mk = false; drawList(); return; }
   HOST.sys.fsMkdir(FD.dir, name).then(function () { FD.mk = false; load(); }).catch(function (e) { toast(String(e && e.message || e)); });
 }
-function same(x, name) { return (x.k === 'file' || x.k === 'cloud') && x.name.toLowerCase() === (name + EXT).toLowerCase(); }
+function same(x, name) { return (x.k === 'file' || x.k === 'cloud') && x.name.toLowerCase() === (name + fext()).toLowerCase(); }
 function ok(confirmed) {
   if (!FD) return;
   var k = kindOf(FD.id);
@@ -304,6 +349,15 @@ function ok(confirmed) {
   if (hit && hit.lock) { toast(lk(hit.lock) + ' が編集中のため、上書きできません'); return; }
   if (hit && !confirmed && !hit.open) { FD.ow = name; draw(); return; }
   var share = FD.share, place = FD.id, dir = FD.dir, exists = FD.exists, force = !!hit;
+  if (FD.mode === 'export') {
+    var o = FD.ex, f = exFmt(), fn = name + '.' + f.ext;
+    try { localStorage.setItem(XKEY, k === 'fs' ? dir : k === 'dl' ? '' : place); } catch (e) { }
+    close();
+    if (k === 'fs') o.onPick({ k: 'fs', path: join(dir, fn), dir: dir, mk: !exists, name: fn }, f);
+    else if (k === 'dl') o.onPick({ k: 'dl', name: fn }, f);
+    else o.onPick({ k: 'cl', pv: place, name: fn, force: force, where: (placeOf(place) || {}).name || '' }, f);
+    return;
+  }
   close();
   if (k === 'fs') {
     cloudDetach();

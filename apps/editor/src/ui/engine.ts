@@ -144,7 +144,10 @@ export function sync(t,play){var want={},near=[];
 /* 1フレームを描く：V1 から上へ重ねる。見本の素材は色の画面に名前を出す */
 /* トランジションのオブジェクト（core/transObj.ts）：時刻 t に掛かっているもの（いちばん上のトラックのもの）。ti は vTracks() の中の位置 */
 export function transAt(t){var L=vTracks();for(var i=0;i<L.length;i++){if(L[i].hide)continue;var id=L[i].id,c=P.clips.filter(function(x){return x.type==='trans'&&x.tr===id&&t>=x.start-1e-9&&t<cEnd(x)&&transitionById(x.tk);})[0];if(c)return {c:c,ti:i,L:L};}return null;}
-export function drawFrame(cx,W,H,t,skip){cx.fillStyle='#000';cx.fillRect(0,0,W,H);
+/* 背景を透過して描く（フレームを透過 PNG で書き出すとき） */
+export var NOBG=false;
+export function setNoBg(v){NOBG=!!v;}
+export function drawFrame(cx,W,H,t,skip){if(NOBG)cx.clearRect(0,0,W,H);else{cx.fillStyle='#000';cx.fillRect(0,0,W,H);}
   var L=vTracks(),to=transAt(t);
   /* トランジションのオブジェクトの間は、それより下のトラック全体を、始まりの映像（A）から終わりの映像（B）へ切り替える */
   if(to){var s=to.c.start,e=cEnd(to.c),below=L.slice(to.ti+1),la=layer('ta',W,H),lb=layer('tb',W,H);

@@ -145,6 +145,12 @@ export interface Host {
   /** 書き出し（FFmpeg） */
   export: {
     pick(name: string, ext: string): Promise<string | null>;
+    /** 書き出す画面（保存・開くと同じ画面）で選んだ保存先を、書き出してよい場所にする */
+    allow(path: string): Promise<string>;
+    /** クラウドに書き出すものを、送る前に置く場所（写しの場所） */
+    cloudPath(name: string): Promise<string>;
+    /** 書き出す画面で選んだ場所に、画像などをそのまま書く */
+    write(path: string, data: Blob): Promise<void>;
     start(req: Record<string, unknown>): Promise<void>;
     cancel(id: string): Promise<void>;
     onJob(fn: (e: { id: string; state: 'progress' | 'done' | 'error'; p: number; data: Record<string, unknown> | null }) => void): Promise<UnlistenFn>;
@@ -196,7 +202,7 @@ export interface Host {
     cloudFolders(): Promise<{ service: string; name: string; path: string }[]>;
     cloudRoot(): Promise<string | null>;
     /** フォルダーの中身（フォルダーと .matsuko）。dir がなければ、前に保存した場所か「書類」 */
-    fsList(dir?: string | null): Promise<{ dir: string; parent: string | null; exists: boolean; items: { name: string; path: string; dir: boolean; size: number; mt: number | null; locked_by: unknown }[] }>;
+    fsList(dir?: string | null, exts?: string[] | null): Promise<{ dir: string; parent: string | null; exists: boolean; items: { name: string; path: string; dir: boolean; size: number; mt: number | null; locked_by: unknown }[] }>;
     /** よく使う場所（ホーム・デスクトップ・書類・ダウンロード） */
     fsPlaces(): Promise<{ id: string; name: string; path: string }[]>;
     /** 新しいフォルダー（name がなければ dir そのものを作る）。作ったフォルダーのパス */
@@ -369,6 +375,12 @@ const host: Host = {
   },
   export: {
     pick: (name, ext) => invoke('export_pick', { name, ext }),
+    allow: (path) => invoke<string>('export_allow', { path }),
+    cloudPath: (name) => invoke<string>('export_cloud_path', { name }),
+    async write(path, data) {
+      await invoke('save_to', { path });
+      await invoke('save_write', new Uint8Array(await data.arrayBuffer()));
+    },
     start: (req) => invoke('export_start', { req }),
     cancel: (id) => invoke('export_cancel', { id }),
     onJob: (fn) => listen('export-job', (e) => fn(e.payload as Parameters<typeof fn>[0])),
@@ -399,7 +411,7 @@ const host: Host = {
     cloudFolders: () => invoke('cloud_folders'),
     cloudRoot: () => invoke('cloud_root_get'),
     /* 保存・開くの画面（ui/fileDialog.ts）：フォルダーの中身・よく使う場所・新しいフォルダー（fsbrowse.rs） */
-    fsList: (dir) => invoke('fs_list', { dir: dir || null }),
+    fsList: (dir, exts) => invoke('fs_list', { dir: dir || null, exts: exts || null }),
     fsPlaces: () => invoke('fs_places'),
     fsMkdir: (dir, name) => invoke('fs_mkdir', { dir, name: name || null }),
     reveal: (path) => invoke('mb_open_path', { path, reveal: true }),

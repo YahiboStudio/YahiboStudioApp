@@ -188,7 +188,9 @@ function itemPath(name) { return '/me/drive/root:/' + encodeURIComponent(DIR) + 
 function jsonOrThrow(r) { if (r.ok) return r.status === 204 ? null : r.json(); return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
 
 /** 「Matsuko Editor」フォルダーのプロジェクトファイル（ロックの持ち主つき） */
-function odListRaw() {
+/** re：一覧に出すファイルの名前（なければ .matsuko） */
+function odListRaw(re) {
+  re = re || /\.matsuko$/i;
   return g('/me/drive/root:/' + encodeURIComponent(DIR) + ':/children?$select=id,name,size,lastModifiedDateTime,eTag,file&$top=500').then(function (r) {
     if (r.status === 404) return { value: [] };
     return jsonOrThrow(r);
@@ -196,7 +198,7 @@ function odListRaw() {
     var all = (j.value || []).filter(function (x) { return x.file; });
     var locks = {};
     all.forEach(function (x) { if (/\.matsuko-lock$/i.test(x.name)) locks[x.name.slice(0, -5)] = x; });
-    var L = all.filter(function (x) { return /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0; });
+    var L = all.filter(function (x) { return re.test(x.name) && x.name.indexOf('~$') !== 0; });
     return Promise.all(L.map(function (x) {
       var lk = locks[x.name];
       return (lk ? odReadLock(x.name) : Promise.resolve(null)).then(function (o) { return { id: x.id, name: x.name, size: x.size, mt: Date.parse(x.lastModifiedDateTime) || 0, eTag: x.eTag, lockedBy: other(o, ODB) }; });
@@ -225,7 +227,7 @@ function odDelLockNow(name) {
 }
 /** OneDrive の読み書き（Google ドライブは gdrive.ts の GD。どちらも同じ形） */
 var ODB = { id: 'od', name: 'OneDrive', on: odOn, user: odUser, ready: function () { return !!odUser(); }, login: odLoginRaw, clear: function () { store(null); },
-  list: function () { return odListRaw(); }, readLock: odReadLock, putLock: odPutLock, delLock: odDelLock, delLockNow: odDelLockNow,
+  list: function (re) { return odListRaw(re); }, readLock: odReadLock, putLock: odPutLock, delLock: odDelLock, delLockNow: odDelLockNow,
   upload: function (name, blob, eTag, force, onp) { return odUpload(name, blob, eTag, force, onp); }, download: function (id, onp) { return odDownload(id, onp); },
   deskUpload: function (name, path, eTag, force) { return odDeskUpload(itemPath(name) + ':', path, eTag, force); },
   deskUploadById: function (id, path, eTag, force) { return odDeskUpload('/me/drive/items/' + encodeURIComponent(id), path, eTag, force); },
@@ -829,9 +831,9 @@ function shSaved(c) {
 export var CLOUD_DIR = DIR;
 export function cloudBack(pv) { return /^tm:/.test(pv) ? TM.use(pv.slice(3)) : pv === 'gd' ? GD : ODB; }
 /** 一覧（新しい順。lockedBy：ほかの人が使っていれば、その人） */
-export function cloudList(pv) {
+export function cloudList(pv, re) {
   var b = cloudBack(pv);
-  return b.list().then(function (L) { L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); }); L.sort(function (x, y) { return y.mt - x.mt; }); return L; });
+  return b.list(re).then(function (L) { L.forEach(function (x) { if (x.lockedBy === undefined) x.lockedBy = other(x.lock, b); }); L.sort(function (x, y) { return y.mt - x.mt; }); return L; });
 }
 export function cloudLogin(pv) {
   if (setPv(pv) === 'tm') return TM.login().then(function (u) { toast('「' + TM.title() + '」のチームの保存先に Google ドライブをつなぎました'); afterCfg(); return u; });

@@ -1205,3 +1205,4 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .sgx svg{width:20px;height:16px}
 .selin{margin-left:12px;border-left:2px solid var(--ac)}
 .seldrop{padding:6px 12px 10px 14px;font-size:11px;color:var(--mu)}
+.fd-cic2{color:var(--tx2);display:grid;place-items:center}

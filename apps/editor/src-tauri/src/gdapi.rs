@@ -89,6 +89,27 @@ fn id_ok(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+/// 画面から：クラウドに書き出す画像・動画・音声を、送る前に置く場所（写しの場所。名前の使えない文字は「_」にする）
+#[tauri::command]
+pub fn export_cloud_path(app: AppHandle, name: String) -> Result<String, String> {
+    let base: String = name
+        .chars()
+        .map(|c| {
+            if "\\/:*?\"<>|".contains(c) || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let base = base.trim().trim_start_matches('.').to_string();
+    let p = mirror_dir(&app)?.join(&base);
+    if base.is_empty() || !crate::files::export_ext_ok(&p) {
+        return Err("この形式は書き出せません".into());
+    }
+    Ok(p.to_string_lossy().into_owned())
+}
+
 /// 画面から：そのファイルの写しの場所
 #[tauri::command]
 pub fn gd_path(app: AppHandle, name: String) -> Result<String, String> {

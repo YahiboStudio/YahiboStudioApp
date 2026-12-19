@@ -32,6 +32,32 @@ pub async fn save_pick(app: AppHandle, name: String, ext: String) -> Option<Stri
     Some(p.to_string_lossy().into_owned())
 }
 
+/// 書き出しに使ってよい拡張子（画像・動画・音声）
+pub const EXPORT_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "mp4", "m4a", "webm"];
+
+/// 書き出しの拡張子か（小文字にして比べる）
+pub fn export_ext_ok(p: &std::path::Path) -> bool {
+    p.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| EXPORT_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+/// 画面の「書き出す」の画面（保存・開くと同じ画面）で選んだ保存先を決める。
+/// 画像・動画・音声の拡張子で、あるフォルダーの中のファイルだけ。このあと save_write で書く
+#[tauri::command]
+pub fn save_to(app: AppHandle, path: String) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    if !p.is_absolute() || !export_ext_ok(&p) || p.file_name().is_none() {
+        return Err("この場所には書き出せません".into());
+    }
+    if !p.parent().is_some_and(|d| d.is_dir()) {
+        return Err("フォルダーが見つかりません".into());
+    }
+    *state(&app).save_target.lock().unwrap() = Some(p);
+    Ok(())
+}
+
 /// 選ばれた保存先に、送られてきたバイト列をそのまま書く
 #[tauri::command]
 pub async fn save_write(app: AppHandle, request: Request<'_>) -> Result<(), String> {

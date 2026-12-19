@@ -9,7 +9,9 @@ import { P, cEnd, progDur } from './project';
 import { S } from './state';
 import { hm, mmss, tc } from './util';
 import { HOST, forDisk, projName } from './desktop';
-import { E, NOPH, audioInit, clearTops, drawFrame, drawTitle, drawTitleClip, heads, setNoPh, sync, titleInfo } from './engine';
+import { exportDlg } from './fileDialog';
+import { cloudBack, isLoginErr } from './onedrive';
+import { E, NOPH, setNoBg, audioInit, clearTops, drawFrame, drawTitle, drawTitleClip, heads, setNoPh, sync, titleInfo } from './engine';
 import { stopAll } from './source';
 import { draw } from './render';
 import { toast } from './menus';
@@ -74,8 +76,11 @@ export function xCancel(){if(!X)return;if(X.desk){HOST.export.cancel(X.j.id);ret
 /* ---------- デスクトップ版：FFmpeg で書き出す（Rust の matsuko-core が組み立てる） ----------
    保存先は、キューに入れるときに選ぶ。一時停止はできない（中止して、やり直す） */
 export function deskEnqueue(j,run){var ext=j.n.match(/\.([a-z0-9]+)$/i)[1];
-  HOST.export.pick(j.n,ext).then(function(path){if(!path)return;j.out=path;j.n=path.split(/[\\/]/).pop();S.queue.push(j);draw();
-    if(!run)return toast('キューに追加しました');if(X&&X.run)toast('現在の書き出しが完了したら開始します');else xStart(j);}).catch(function(e){toast(String(e));});}
+  exportDlg({title:'書き出す',name:stemOf(j.n),formats:[{id:ext,label:ext.toUpperCase(),ext:ext}],fmt:ext,onPick:function(d){
+  (d.k==='cl'?HOST.export.cloudPath(d.name).then(function(p){j.cloud={pv:d.pv,name:d.name,force:d.force,where:d.where};return HOST.export.allow(p);})
+    :(d.mk?HOST.sys.fsMkdir(d.dir):Promise.resolve()).then(function(){return HOST.export.allow(d.path);}))
+  .then(function(path){j.out=path;j.n=d.name;S.queue.push(j);draw();
+    if(!run)return toast('キューに追加しました');if(X&&X.run)toast('現在の書き出しが完了したら開始します');else xStart(j);}).catch(function(e){toast(String(e));});}});}
 /* テロップを、プレビューと同じ描き方で PNG にする。クレジット（流れる文字）は文字の部分だけ */
 /* フレームレートの数（29.97 は 30000/1001。書き出しの Fps と同じ） */
 export function fpsNum(v){var f=parseFloat(v)||30;return Math.abs(f-29.97)<0.01?30000/1001:Math.abs(f-59.94)<0.01?60000/1001:Math.abs(f-23.976)<0.01?24000/1001:f;}
@@ -138,10 +143,27 @@ export function deskStart(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920
 export function deskEvent(e){var j=S.queue.filter(function(q){return q.id===e.id;})[0];if(!j)return;var d=e.data||{};
   if(e.state==='progress'){j.p=e.p*100;var f=document.querySelector('[data-q="'+j.id+'"]'),tx=document.querySelector('[data-qt="'+j.id+'"]'),el=(Date.now()-j.t0)/1000;
     if(f)f.style.width=j.p+'%';if(tx)tx.textContent=Math.round(j.p)+'%'+(e.p>0.03?'　残り約'+mmss(el*(1-e.p)/e.p):'');return;}
-  if(e.state==='done'){j.st='done';j.p=100;j.at=hm();j.size=d.size;j.out=d.out;j.url=HOST.media.url(d.out);j.secs=d.elapsed;toast('「'+j.n+'」の書き出しが終わりました（'+mmss(d.elapsed)+'）');}
+  if(e.state==='done'){j.st='done';j.p=100;j.at=hm();j.size=d.size;j.out=d.out;j.url=HOST.media.url(d.out);j.secs=d.elapsed;toast('「'+j.n+'」の書き出しが終わりました（'+mmss(d.elapsed)+'）');
+    if(j.cloud){var c=j.cloud;toast('「'+c.where+'」に送っています…');cloudBack(c.pv).deskUpload(c.name,d.out,null,c.force).then(function(){toast('「'+c.where+'」に「'+c.name+'」を保存しました');}).catch(cloudErr);}}
   else{j.st='err';j.msg=d.message||'失敗しました';}
   if(X&&X.j===j)X=null;draw();xNext();}
 export var DL;
+function stemOf(n){return String(n).replace(/\.[a-z0-9]+$/i,'');}
+function cloudErr(e){var m=e&&e.message||String(e);toast(isLoginErr(e)?'ログインの期限が切れました。もう一度ログインしてから保存してください':m==='EXISTS'?'同じ名前のファイルがあります':'クラウドに保存できませんでした：'+m);}
+/* ブラウザのダウンロードに保存する */
+function dlSave(n,blob){
+  if(DL){DL.save({filename:n,data:blob}).then(function(r){if(r&&r.status==='saved')toast('保存しました');}).catch(function(e){var c=e&&e.code;if(c==='declined')return;toast(c==='rejected_extension'?'この形式は保存できません':c==='rate_limited'?'しばらく待ってから再度実行してください':'このページでは保存できませんでした');});return;}
+  var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},60000);toast('ダウンロードに保存しました');}
+/* 書き出す画面で選んだ先に、できたもの（画像・ブラウザ版の動画）を置く */
+function putBlob(d,blob){
+  if(d.k==='dl')return dlSave(d.name,blob);
+  if(d.k==='fs'){(d.mk?HOST.sys.fsMkdir(d.dir):Promise.resolve()).then(function(){return HOST.export.write(d.path,blob);}).then(function(){toast('「'+d.name+'」を保存しました');}).catch(function(e){toast('保存できませんでした：'+(e&&e.message||e));});return;}
+  var b=cloudBack(d.pv);toast('「'+d.where+'」に送っています…');
+  (HOST?HOST.export.cloudPath(d.name).then(function(p){return HOST.export.write(p,blob).then(function(){return b.deskUpload(d.name,p,null,d.force);});}):b.upload(d.name,blob,null,d.force))
+    .then(function(){toast('「'+d.where+'」に「'+d.name+'」を保存しました');}).catch(cloudErr);}
+/* ブラウザ版：書き出し終わった動画を、保存先を選んで保存する */
+export function saveJobTo(j){if(!j||!j.blob)return;var ext=(j.n.match(/\.([a-z0-9]+)$/i)||[0,'mp4'])[1];
+  exportDlg({title:'保存',name:stemOf(j.n),formats:[{id:ext,label:ext.toUpperCase(),ext:ext}],fmt:ext,onPick:function(d){putBlob(d,j.blob);}});}
 export function saveJob(j){if(!j||!j.blob)return;
   if(HOST){var ext=(j.n.match(/\.([a-z0-9]+)$/i)||[0,'mp4'])[1];HOST.saveFile(j.n,ext,j.blob).then(function(ok){if(ok)toast('保存しました');}).catch(function(e){toast('保存できませんでした：'+e);});return;}
   if(DL){DL.save({filename:j.n,data:j.blob}).then(function(r){if(r&&r.status==='saved')toast('保存しました');}).catch(function(e){var c=e&&e.code;if(c==='declined')return;toast(c==='rejected_extension'?'この形式は保存できません':c==='rate_limited'?'しばらく待ってから再度実行してください':'このページでは保存できませんでした');});return;}
@@ -160,10 +182,14 @@ try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('d
 /* ---------- 今のフレームを画像（PNG）で書き出す ----------
    再生ヘッドの位置の 1 フレームを、シーケンスの大きさ（プロジェクト設定の解像度）で描いて保存する。
    空のテロップの「テキストを入力」は出さない */
+var IMG_FMT=[{id:'pngA',label:'PNG（背景を透過）',ext:'png',mime:'image/png'},{id:'png',label:'PNG',ext:'png',mime:'image/png'},{id:'jpg',label:'JPEG',ext:'jpg',mime:'image/jpeg'},{id:'webp',label:'WebP',ext:'webp',mime:'image/webp'}],FKEY='matsuko.frameFmt';
 export function exportFrame(){
-  try{
-    var wh=seqWH(),W=wh[0],H=wh[1],cv=document.createElement('canvas');cv.width=W;cv.height=H;
-    var was=NOPH;setNoPh(true);try{drawFrame(cv.getContext('2d'),W,H,S.t.edit,null);}finally{setNoPh(was);}
-    var name=(projName()||(P.sample?D.title:'')||'フレーム').replace(/[\\/:*?"<>|]/g,'_')+'_'+tc(S.t.edit).replace(/:/g,'-')+'.png';
-    cv.toBlob(function(b){if(!b)return toast('画像にできませんでした');saveJob({n:name,blob:b,url:URL.createObjectURL(b)});},'image/png');
-  }catch(e){toast('画像にできませんでした：'+(e&&e.message||e));}}
+  var t=S.t.edit,name=(projName()||(P.sample?D.title:'')||'フレーム').replace(/[\\/:*?"<>|]/g,'_')+'_'+tc(t).replace(/:/g,'-'),last='png';
+  try{last=localStorage.getItem(FKEY)||'png';}catch(e){}
+  exportDlg({title:'フレームを画像で書き出す',name:name,formats:IMG_FMT,fmt:last,onPick:function(d,f){
+    try{localStorage.setItem(FKEY,f.id);}catch(e){}
+    try{
+      var wh=seqWH(),W=wh[0],H=wh[1],cv=document.createElement('canvas');cv.width=W;cv.height=H;
+      var was=NOPH;setNoPh(true);setNoBg(f.id==='pngA');try{drawFrame(cv.getContext('2d'),W,H,t,null);}finally{setNoPh(was);setNoBg(false);}
+      cv.toBlob(function(b){if(!b)return toast('画像にできませんでした');if(f.id==='webp'&&b.type!=='image/webp')return toast('このブラウザは WebP で保存できません');putBlob(d,b);},f.mime,f.mime==='image/png'?undefined:0.92);
+    }catch(e){toast('画像にできませんでした：'+(e&&e.message||e));}}});}

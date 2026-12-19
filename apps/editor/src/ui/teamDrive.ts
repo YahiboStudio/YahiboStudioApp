@@ -123,6 +123,6 @@ export var TM = {
   isAdmin: function () { var p = cp(CUR.pj); return !!(p && p.admin); },
   login: function () { return tmConnect(CUR.pj).then(function () { return TM.user(); }); },
   clear: function () { },
-  list: function () { return CORE.list(); }, readLock: CORE.readLock, putLock: CORE.putLock, delLock: CORE.delLock, delLockNow: CORE.delLockNow,
+  list: function (re) { return CORE.list(re); }, readLock: CORE.readLock, putLock: CORE.putLock, delLock: CORE.delLock, delLockNow: CORE.delLockNow,
   upload: CORE.upload, download: CORE.download, meta: CORE.meta, remote: CORE.remote, uploadById: CORE.uploadById
 };
