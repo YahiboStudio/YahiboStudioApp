@@ -1215,15 +1215,69 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 
 /* ===== テーマ（環境設定 → 一般 → テーマ。html の data-skin。default は上のままの見た目） =====
    アクセントカラーが「標準」（data-accent="blue"）のときだけ、テーマの色に変える */
-/* --- モダン（Adobe 風） --- */
-:root[data-skin="adobe"]{--rBtn:4px;--rIn:4px}
-:root[data-skin="adobe"][data-theme="dark"]{--bg0:#1b1b1b;--bg1:#1e1e1e;--bg2:#2c2c2c;--bg3:#323232;--bg4:#3e3e3e;--ln:#111;--dv:#3a3a3a;--bd:#5a5a5a;--bdh:#7a7a7a;--bdb:#4a4a4a;--bdbh:#6a6a6a;--bd2:#787878}
-:root[data-skin="adobe"][data-theme="light"]{--bg0:#fff;--bg1:#f8f8f8;--bg2:#efefef;--bg3:#e8e8e8;--bg4:#dadada;--ln:#d5d5d5;--dv:#e1e1e1;--bd:#b3b3b3;--bdh:#8e8e8e;--bdb:#cacaca;--bdbh:#b3b3b3;--bd2:#8e8e8e}
-:root[data-skin="adobe"][data-theme="dark"][data-accent="blue"]{--ac:#378ef0;--ach:#4b9cf5}
-:root[data-skin="adobe"][data-theme="light"][data-accent="blue"]{--ac:#1473e6;--ach:#0d66d0}
-:root[data-skin="adobe"] body{font-family:'Adobe Clean','Source Sans 3','Noto Sans JP',sans-serif}
-:root[data-skin="adobe"] .b.pri,:root[data-skin="adobe"] .b.sec{border-radius:16px!important}
-:root[data-skin="adobe"] .dlg{border-radius:4px}
+/* --- モダン（Adobe Spectrum 2 に沿う。色・角・線・影の値は skinSpectrum.css（@adobe/spectrum-tokens、Apache License 2.0）の --s2-… を使う）
+   ・注目の階層：強く目立たせるのは 1 画面に 1 つだけ（アクセントの色で塗るのは「作成」などの主要なボタンだけ）。選んでいる状態は、無彩色で控えめに
+   ・背景の層（編集のアプリ）：枠＝レイヤー 1（gray-50）、パネル＝レイヤー 2、プレビューの周り＝ペーストボード、メニューなど上に出るもの＝エレベート（影つき。ダークでは線も）
+   ・角：小 4px（チェックボックス）・中 8px（入力欄・アクションボタン）・大 10px（パネル・カード・メニュー）・特大 16px（ダイアログ）・まる（ボタン・アバター）
+   ・線は必要なときだけ。太さは 2px（中）を基本、密な所は 1px --- */
+:root[data-skin="adobe"]{--rBtn:999px;--rIn:var(--s2-corner-radius-medium-default)}
+:root[data-skin="adobe"][data-theme="light"]{--bg0:var(--s2-gray-25);--bg1:var(--s2-gray-25);--bg2:var(--s2-gray-100);--bg3:var(--s2-gray-200);--bg4:var(--s2-gray-300);
+  --ln:var(--s2-gray-50);--dv:var(--s2-gray-200);--bd:var(--s2-gray-300);--bdh:var(--s2-gray-400);--bdb:var(--s2-gray-300);--bdbh:var(--s2-gray-400);--tr:var(--s2-gray-300);--bd2:var(--s2-gray-500);
+  --tx:var(--s2-gray-800);--tx2:var(--s2-gray-700);--mu:var(--s2-gray-600);--wt:var(--s2-gray-900);--chip:var(--s2-gray-100);--monbg:var(--s2-gray-100);--shadow:var(--s2-drop-shadow-elevated);--s2-elev:var(--s2-gray-25);--s2-elev-bd:transparent}
+:root[data-skin="adobe"][data-theme="dark"]{--bg0:var(--s2-gray-75);--bg1:var(--s2-gray-75);--bg2:var(--s2-gray-100);--bg3:var(--s2-gray-200);--bg4:var(--s2-gray-300);
+  --ln:var(--s2-gray-50);--dv:var(--s2-gray-200);--bd:var(--s2-gray-300);--bdh:var(--s2-gray-400);--bdb:var(--s2-gray-300);--bdbh:var(--s2-gray-400);--tr:var(--s2-gray-300);--bd2:var(--s2-gray-500);
+  --tx:var(--s2-gray-800);--tx2:var(--s2-gray-700);--mu:var(--s2-gray-600);--wt:var(--s2-gray-900);--chip:var(--s2-gray-100);--monbg:var(--s2-gray-25);--shadow:var(--s2-drop-shadow-elevated);--s2-elev:var(--s2-gray-75);--s2-elev-bd:var(--s2-gray-300)}
+:root[data-skin="adobe"][data-accent="blue"]{--ac:var(--s2-accent-background-color-default);--ach:var(--s2-accent-background-color-hover)}
+:root[data-skin="adobe"] body{font-family:'Adobe Clean','Source Sans 3','Segoe UI',system-ui,'Noto Sans JP',sans-serif}
+/* 枠（レイヤー 1）の上に、角の丸いパネル（レイヤー 2）を並べる */
+:root[data-skin="adobe"] #top,:root[data-skin="adobe"] #mb{background:var(--bg1);border-bottom:0}
+:root[data-skin="adobe"] #page{background:var(--ln);gap:4px;padding:4px}
+:root[data-skin="adobe"] .pn,:root[data-skin="adobe"] .pc{border-radius:var(--s2-corner-radius-large-default);overflow:hidden}
+:root[data-skin="adobe"] .ph{border-bottom:0;font-weight:700;color:var(--wt)}
+:root[data-skin="adobe"] #pages{background:var(--bg1);border-top:0}
+/* ボタン：まるい形。ふつうは控えめな塗り、主要なボタンだけアクセント */
+:root[data-skin="adobe"] .b{border:0;background:var(--s2-gray-100);color:var(--s2-gray-800);font-weight:700}
+:root[data-skin="adobe"] .b:hover{background:var(--s2-gray-200);border:0}
+:root[data-skin="adobe"] .b:active{background:var(--s2-gray-300)}
+:root[data-skin="adobe"] .b.pri{background:var(--ac);color:#fff}:root[data-skin="adobe"] .b.pri:hover{background:var(--ach)}
+:root[data-skin="adobe"] .b.sec{background:transparent;border:var(--s2-border-width-200) solid var(--s2-gray-300);color:var(--s2-gray-800)}:root[data-skin="adobe"] .b.sec:hover{background:var(--s2-gray-100);border-color:var(--s2-gray-400)}
+:root[data-skin="adobe"] .b.on{background:var(--s2-gray-300);color:var(--s2-gray-900);border:0}
+/* アクションボタン（アイコンだけのボタン）：背景なし、角は中 */
+:root[data-skin="adobe"] .ib,:root[data-skin="adobe"] .stp button,:root[data-skin="adobe"] .ms button{border-radius:var(--s2-corner-radius-medium-default)!important;color:var(--s2-gray-800)}
+:root[data-skin="adobe"] .ib:hover{background:var(--s2-gray-200)}
+/* セグメント：うすい溝の中で、選んでいるものだけ白く浮かせる（目立たせすぎない） */
+:root[data-skin="adobe"] .seg{background:var(--s2-gray-100);border-radius:var(--s2-corner-radius-medium-default)!important;padding:2px;gap:2px}
+:root[data-skin="adobe"] .seg>.b{background:transparent;border-radius:6px!important;margin:0!important;font-weight:500;color:var(--s2-gray-700)}
+:root[data-skin="adobe"] .seg>.b:hover{background:var(--s2-gray-200)}
+:root[data-skin="adobe"] .seg>.b.on{background:var(--s2-elev);color:var(--s2-gray-900);font-weight:700;box-shadow:var(--s2-drop-shadow-emphasized)}
+/* 入力欄・選ぶ欄：線は 2px、角は中。押せる状態は 3:1 以上の線 */
+:root[data-skin="adobe"] .inp,:root[data-skin="adobe"] .spk,:root[data-skin="adobe"] input[type=text],:root[data-skin="adobe"] input[type=number],:root[data-skin="adobe"] input[type=search],:root[data-skin="adobe"] textarea{border:var(--s2-border-width-200) solid var(--s2-gray-300);background:var(--bg0);color:var(--s2-gray-900);border-radius:var(--s2-corner-radius-medium-default)!important}
+:root[data-skin="adobe"] .inp:hover,:root[data-skin="adobe"] .spk:hover{border-color:var(--s2-gray-400)}
+:root[data-skin="adobe"] .inp:focus,:root[data-skin="adobe"] input:focus,:root[data-skin="adobe"] textarea:focus{border-color:var(--s2-gray-800);outline:0}
+:root[data-skin="adobe"] input[type=search]{border-radius:999px!important}
+/* チェックボックス：角は小。チェックした色は無彩色（gray-800） */
+:root[data-skin="adobe"] input[type=checkbox]{-webkit-appearance:none;appearance:none;width:14px;height:14px;margin:0;flex:none;border:var(--s2-border-width-200) solid var(--s2-gray-600);border-radius:var(--s2-corner-radius-small-default);background:transparent no-repeat center}
+:root[data-skin="adobe"] input[type=checkbox]:checked{background-color:var(--s2-gray-800);border-color:var(--s2-gray-800);background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2 4-4.4' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root[data-skin="adobe"][data-theme="dark"] input[type=checkbox]:checked{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2 4-4.4' fill='none' stroke='%23111' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root[data-skin="adobe"] input[type=range]{accent-color:var(--s2-gray-800)}
+/* キーボード操作の枠：2px、すき間 2px */
+:root[data-skin="adobe"] :focus-visible{outline:var(--s2-focus-indicator-thickness) solid var(--s2-focus-indicator-color);outline-offset:var(--s2-focus-indicator-gap)}
+/* 上に出るもの（メニュー・ポップオーバー）：エレベートの背景と影。ダークでは線も付ける */
+:root[data-skin="adobe"] .dd,:root[data-skin="adobe"] .spkpop,:root[data-skin="adobe"] #cx,:root[data-skin="adobe"] .cpkpop{background:var(--s2-elev);border:1px solid var(--s2-elev-bd)!important;border-radius:var(--s2-corner-radius-large-default);padding:4px;box-shadow:var(--s2-drop-shadow-elevated)}
+:root[data-skin="adobe"] .it,:root[data-skin="adobe"] .spkpop .spki{border-radius:6px}:root[data-skin="adobe"] .it:hover:not(:disabled),:root[data-skin="adobe"] .it:focus-visible{background:var(--s2-gray-200)}
+/* ダイアログ：角は特大。後ろを暗くするので、影は付けない */
+:root[data-skin="adobe"] .dlg{background:var(--s2-elev);border:0;border-radius:var(--s2-corner-radius-extra-large-default);box-shadow:none}
+:root[data-skin="adobe"][data-theme="dark"] .dlg{border:1px solid var(--s2-elev-bd)}
+:root[data-skin="adobe"] .dlg h2{font-weight:800}
+/* ページの切り替え：タブ。選んでいるページは無彩色の線（主要なボタンと競わない） */
+:root[data-skin="adobe"] #pages button{color:var(--s2-gray-700)}:root[data-skin="adobe"] #pages button:hover{color:var(--s2-gray-900)}
+:root[data-skin="adobe"] #pages button[aria-current=page]{color:var(--s2-gray-900);font-weight:700}
+:root[data-skin="adobe"] #pages button[aria-current=page]::before{background:var(--s2-gray-800);height:2px;border-radius:1px}
+/* 新規プロジェクトのカード：角は大。触れると影、選んでいるカードは無彩色の 2px の線 */
+:root[data-skin="adobe"] .npc{border-radius:var(--s2-corner-radius-large-default);background:var(--s2-gray-100);border:2px solid transparent}
+:root[data-skin="adobe"] .npc:hover{background:var(--s2-gray-100);box-shadow:var(--s2-drop-shadow-emphasized-hover)}
+:root[data-skin="adobe"] .npc.on{border-color:var(--s2-gray-800);background:var(--s2-gray-100)}:root[data-skin="adobe"] .npc.on .npp{color:var(--s2-gray-900)}
+:root[data-skin="adobe"] .npc .npth{border-radius:var(--s2-corner-radius-medium-default)}
 /* --- レトロ（Windows 95/98 風。ボタン・入力欄・スクロールバー・スライダーは 98.css（skin98.css）を使う。
    ここでは、98.css にない部品（パネル・ダイアログ・メニュー・タブ・チェックボックスなど）を、98.css と同じ線と色で描く --- */
 :root[data-skin="win95"]{color-scheme:light;--rBtn:0;--rIn:0;

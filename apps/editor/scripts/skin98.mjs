@@ -69,6 +69,6 @@ function emit(list) {
   }
   return out;
 }
-const out = '/* 98.css ' + ver + ' を、テーマ「レトロ」（data-skin="win95"）のときだけ効くように書き換えたもの。scripts/skin98.mjs で作る。直接は直さない\n\n' + license + '\n*/\n' + emit(rules(css));
+const out = '/*! 98.css ' + ver + ' を、テーマ「レトロ」（data-skin="win95"）のときだけ効くように書き換えたもの。scripts/skin98.mjs で作る。直接は直さない\nModifications by Yahibo Studio: selectors are scoped to :root[data-skin="win95"], button styles are applied to the app own button classes without their minimum sizes, some rules (headings, tables, tree view, label-based checkboxes, windows, title bars, tabs) are omitted, fonts are embedded as data URLs.\n\n' + license + '\n*/\n' + emit(rules(css));
 writeFileSync(join(here, '..', 'src', 'ui', 'skin98.css'), out);
 console.log('skin98.css', out.length, 'bytes');
