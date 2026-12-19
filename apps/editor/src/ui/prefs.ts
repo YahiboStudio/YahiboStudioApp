@@ -17,7 +17,7 @@ export function openPrefs(tab){closeMenu();S.ptab=tab||S.ptab||'general';S.captu
 var SKINS=[['default','標準',{dark:['#1c1c1c','#232323','#0d0d0d','#5a5a5a','#ebebeb','#7bb1ba',0],light:['#f5f5f5','#eeeeee','#9dc5cc','#9dc5cc','#2c2c2c','#7bb1ba',0]}],
   ['adobe','モダン',{dark:['#1e1e1e','#2c2c2c','#111111','#4a4a4a','#ebebeb','#378ef0',4],light:['#f8f8f8','#efefef','#d5d5d5','#cacaca','#2c2c2c','#1473e6',4]}],
   ['win95','レトロ',{dark:['#c0c0c0','#c0c0c0','#808080','#808080','#000000','#000080',0,1],light:['#c0c0c0','#c0c0c0','#808080','#808080','#000000','#000080',0,1]}],
-  ['mac','ガラス',{dark:['rgba(36,38,48,.6)','rgba(60,62,76,.55)','linear-gradient(135deg,#1b2a4a,#3a2250 50%,#4a2a24)','rgba(255,255,255,.2)','#ebebeb','#0a84ff',10,0,1],light:['rgba(255,255,255,.55)','rgba(255,255,255,.45)','linear-gradient(135deg,#bcd7f5,#e8d5f3 45%,#f7e3cf)','rgba(255,255,255,.8)','#2c2c2c','#007aff',10,0,1]}],
+  ['mac','ガラス',{dark:['rgba(36,38,48,.6)','rgba(60,62,76,.55)','linear-gradient(160deg,#20242c,#262229 55%,#28241f)','rgba(255,255,255,.2)','#ebebeb','#0a84ff',10,0,1],light:['rgba(255,255,255,.55)','rgba(255,255,255,.45)','linear-gradient(160deg,#e6ecf5,#efeaf3 55%,#f3ece6)','rgba(255,255,255,.8)','#2c2c2c','#007aff',10,0,1]}],
   ['hc','ハイコントラスト',{dark:['#000000','#000000','#ffffff','#ffffff','#ffffff','#ffff00',0],light:['#000000','#000000','#ffffff','#ffffff','#ffffff','#ffff00',0]}]];
 function skinMock(c){var bg1=c[0],bg2=c[1],ln=c[2],bd=c[3],tx=c[4],ac=c[5],r=c[6]+'px',w95=c[7],gl=c[8];
   var top=w95?'background:linear-gradient(90deg,#000080,#1084d0);color:#fff':'background:'+bg1+';color:'+tx;
