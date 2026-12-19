@@ -160,6 +160,8 @@ export function hotEdit(el){var cid=el.dataset.cid,key=el.dataset.k,c=hostById(c
   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();fin(true);}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin(false);}});
   inp.addEventListener('blur',function(){fin(true);});}
 export function titleForm(c,multi,motion){return '<div style="display:flex;flex-direction:column;gap:6px;padding:4px 0">'+
+  /* 位置・文字サイズ・拡大率など（モーション）も同じ項目の上に入れる */
+  (motion||'')+
   (multi?'':'<label for="ttext" class="t2">文字</label><textarea class="inp" id="ttext" data-in="ttext" rows="3" placeholder="テキストを入力" style="width:100%;height:78px;padding:6px 8px;resize:none;overflow-y:auto">'+h(c.label)+'</textarea>')+
   fontRow(c)+
   /* 文字の色：スタイルの塗りが 1 色のとき（テキスト＋など）。押すと色選び（colorPicker.ts）が開く */
@@ -171,8 +173,6 @@ export function titleForm(c,multi,motion){return '<div style="display:flex;flex-
   /* スタイル：プレビューで文字の一部を選んでいれば、その部分だけに付ける（canvasEdit.ts） */
   '<div class="fg"><span>スタイル</span><select class="inp" data-in="tlook" aria-label="スタイル" style="height:28px;min-width:0;width:100%"><option value="">なし</option>'+(c.look&&!presetById(c.lookId)?'<option value="custom" selected>カスタム</option>':'')+TITLE_PRESETS.map(function(p){return '<option value="'+p.id+'"'+(c.look&&c.lookId===p.id?' selected':'')+'>'+h(p.name)+'</option>';}).join('')+'</select></div>'+
   ringRows(c)+
-  /* 位置・文字サイズ・拡大率など（モーション）も同じ項目に入れる */
-  (motion?'<div class="fsub"></div>'+motion:'')+
   (multi?'':'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div>')+
   '<div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div>'+
   '<div class="row" style="gap:8px;flex-wrap:wrap">'+(multi?'':btn('再生ヘッドへ移動','tToHead','','s'))+btn('削除','delSel','','s')+'</div></div>';}
