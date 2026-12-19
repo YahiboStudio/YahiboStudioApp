@@ -3,7 +3,7 @@
   "identifier": "scenario-site",
   "description": "Scenario Writer の窓で開いたサイトの画面：タイトルバーの操作だけ（アプリの命令は呼べない）",
   "windows": ["scenario"],
-  "remote": { "urls": ["https://yahibostudio.pages.dev/*"] },
+  "remote": { "urls": ["https://yahibostudio.com/*", "https://yahibostudio.pages.dev/*"] },
   "permissions": [
     "core:window:allow-is-maximized",
     "core:window:allow-is-fullscreen",

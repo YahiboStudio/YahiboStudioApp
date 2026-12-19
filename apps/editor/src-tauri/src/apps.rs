@@ -635,7 +635,8 @@ fn web_ok(url: &str) -> bool {
     WEB_APPS.contains(&url)
         || url == "https://matsuko-editor.pages.dev/"
         || url == "https://yahibo-scenario-writer.pages.dev/"
-        || (url.starts_with(SITE) && !url.contains(['"', '\'', ' ', '\\', '\n', '\r']))
+        || ((url.starts_with(SITE) || url.starts_with(concat!(old_site!(), "/")))
+            && !url.contains(['"', '\'', ' ', '\\', '\n', '\r']))
 }
 
 /// Portal から：Web 版のアプリを、いつものブラウザーで開く
@@ -849,14 +850,14 @@ mod tests {
 
     #[test]
     fn web_urls() {
+        assert!(web_ok("https://yahibostudio.com/editor/"));
+        // 前の住所も開ける
         assert!(web_ok("https://yahibostudio.pages.dev/editor/"));
-        assert!(web_ok(
-            "https://yahibostudio.pages.dev/app/?desk=abc&prov=ms"
-        ));
+        assert!(web_ok("https://yahibostudio.com/app/?desk=abc&prov=ms"));
         assert!(web_ok("https://matsuko-editor.pages.dev/"));
         assert!(!web_ok("https://example.com/"));
-        assert!(!web_ok("https://yahibostudio.pages.dev.example.com/"));
-        assert!(!web_ok("https://yahibostudio.pages.dev/a b"));
+        assert!(!web_ok("https://yahibostudio.com.example.com/"));
+        assert!(!web_ok("https://yahibostudio.com/a b"));
     }
     /// 起動したときに Tauri が窓を作らないこと（どの OS の設定でも）。
     /// 作ると、OS の枠つきの Matsuko Editor が、Portal・Scenario Writer と一緒に出てしまう

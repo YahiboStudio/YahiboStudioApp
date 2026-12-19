@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { popupResult } from './gauth';
 
 describe('popupResult', () => {
-  const O = 'https://yahibostudio.pages.dev';
+  const O = 'https://yahibostudio.com';
   it('? のコードを読む', () => {
     const p = popupResult(O + '/auth/?state=gdx&code=abc', O, 'gdx');
     expect(p && p.get('code')).toBe('abc');

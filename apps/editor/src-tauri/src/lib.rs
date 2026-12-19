@@ -12,6 +12,12 @@
 /// 変えるときは src/core/site.ts も一緒に変える
 macro_rules! site {
     () => {
+        "https://yahibostudio.com"
+    };
+}
+/// 前の住所（ドメインを取る前）。前の住所のページから移ってきたときも、アプリの中で開けるようにする
+macro_rules! old_site {
+    () => {
         "https://yahibostudio.pages.dev"
     };
 }

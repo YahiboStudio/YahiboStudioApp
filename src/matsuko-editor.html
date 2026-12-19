@@ -4677,7 +4677,7 @@ function gainFrac(db) {
 function gainFromFrac(f2) {
   return GAIN_MAX - Math.max(0, Math.min(1, f2)) * (GAIN_MAX - GAIN_MIN);
 }
-const SITE$1 = "https://yahibostudio.pages.dev";
+const SITE$1 = "https://yahibostudio.com";
 const KEY$2 = "matsuko.gd";
 const AUTH$1 = "https://accounts.google.com/o/oauth2/v2/auth";
 const GSCOPE = "openid email profile https://www.googleapis.com/auth/drive.file";
@@ -24865,7 +24865,7 @@ function init$i() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.46.0（ブラウザ版）"], ["更新日時", "2026/12/19 11:07"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.46.0（ブラウザ版）"], ["更新日時", "2026/12/19 12:11"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {

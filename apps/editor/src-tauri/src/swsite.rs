@@ -309,7 +309,9 @@ fn on_nav(app: &AppHandle, u: &Url) -> bool {
         });
         return false;
     }
-    if s.starts_with(&format!("{SITE_ORIGIN}/")) || AUTH_HOSTS.contains(&u.host_str().unwrap_or(""))
+    if s.starts_with(&format!("{SITE_ORIGIN}/"))
+        || s.starts_with(concat!(old_site!(), "/"))
+        || AUTH_HOSTS.contains(&u.host_str().unwrap_or(""))
     {
         return true;
     }
@@ -413,20 +415,20 @@ mod tests {
 
     #[test]
     fn urls() {
-        assert!(url_ok("https://yahibostudio.pages.dev/scenario/"));
+        assert!(url_ok("https://yahibostudio.com/scenario/"));
         assert!(url_ok(
-            "https://yahibostudio.pages.dev/scenario/?p=abc-123&new=1&t=%E5%8F%B0"
+            "https://yahibostudio.com/scenario/?p=abc-123&new=1&t=%E5%8F%B0"
         ));
-        assert!(!url_ok("https://yahibostudio.pages.dev/scenario/x"));
-        assert!(!url_ok("https://yahibostudio.pages.dev/scenario/?p=a\"b"));
+        assert!(!url_ok("https://yahibostudio.com/scenario/x"));
+        assert!(!url_ok("https://yahibostudio.com/scenario/?p=a\"b"));
         assert!(!url_ok("https://example.com/scenario/"));
         assert_eq!(
             url_arg(&[
                 "--app=scenario",
                 "--sw-url",
-                "https://yahibostudio.pages.dev/scenario/?p=x"
+                "https://yahibostudio.com/scenario/?p=x"
             ]),
-            Some("https://yahibostudio.pages.dev/scenario/?p=x".into())
+            Some("https://yahibostudio.com/scenario/?p=x".into())
         );
         assert_eq!(url_arg(&["--sw-url=https://evil.example/"]), None);
     }

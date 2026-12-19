@@ -5,7 +5,7 @@
 // - チームのプロジェクトの一覧：/api/p/<id>/ の media/sites/<サイトの ID>（書けるのは管理者・企画担当。サーバーでも確かめる）
 // - ログインは、同じサイトの Portal と同じ（localStorage の ysw.team）
 // デスクトップ版（MB3。media.html）：
-// - サーバーはサイト（yahibostudio.pages.dev）の API。ログインはデスクトップ版の Portal と同じ（localStorage の yahibo.acct）
+// - サーバーはサイト（yahibostudio.com）の API。ログインはデスクトップ版の Portal と同じ（localStorage の yahibo.acct）
 // - 素材サイトは、アプリの中のタブ（Rust の mediabrowser.rs が作る子のウェブ）で開く。ダウンロードは保存の場所に置いて記録する
 // - 「規約を保存」：開いているページの文と画面の画像を取る。文はサーバーへ、画像はこの PC の保存の場所へ
 import './media.css';

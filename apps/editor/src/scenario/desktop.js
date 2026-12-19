@@ -59,7 +59,7 @@
     downloads: function () { return downloads; }
   };
   /* サイトに移るか、この PC の中で動くかを決める。決まるまで画面を起動しない */
-  var SITE = 'https://yahibostudio.pages.dev/'; // サイトの住所（core/site.ts と同じにする）
+  var SITE = 'https://yahibostudio.com/'; // サイトの住所（core/site.ts と同じにする）
   function mode(v) { try { if (v) localStorage.setItem('ysw.mode', v); return localStorage.getItem('ysw.mode') || 'site'; } catch (e) { return 'local'; } }
   try { if (localStorage.getItem('ysw.openLocal')) { localStorage.removeItem('ysw.openLocal'); mode('local'); } } catch (e) {}
   if (/[?&]local=1/.test(location.search)) { mode('local'); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
