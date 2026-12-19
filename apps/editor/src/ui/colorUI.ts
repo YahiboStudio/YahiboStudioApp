@@ -9,7 +9,6 @@ import { C, P } from './project';
 import { changed, mark } from './store';
 import { HOST } from './desktop';
 import { toast } from './menus';
-import { ACT } from './actions';
 import { applyMotionPreset } from '../core/keyframes';
 import { canFx } from './pages/fx';
 import { MULTI, addInstance, moveLast, unitOn } from './deco';
@@ -97,7 +96,7 @@ export function fxApply(c, id) {
   else if (id === 'ripple') { if (!(+c.rpA > 0)) { c.rpA = 12; c.rpL = c.rpL || 80; c.rpS = c.rpS != null ? c.rpS : 1; } S.open.ripple = 1; }
   else if (id === 'rgbs') { if (!(+c.caA > 0)) { c.caA = 8; c.caD = c.caD || 0; } S.open.rgbs = 1; }
   else if (id === 'mono') { if (!(+c.moS > 0)) { c.moS = 100; c.moC = c.moC || '#ffffff'; } S.open.mono = 1; }
-  else if (id === 'icomp') { S.open.icomp = 1; if (!c.icM) { var cand = P.media.filter(function (m) { return (m.k === '画像' || m.k === '映像') && m.id !== c.m && (m.url || m.file); })[0]; if (cand) c.icM = cand.id; else { var pid = c.id; setTimeout(function () { ACT.fxPick('icM|' + pid); }, 0); } } }
+  else if (id === 'icomp') { S.open.icomp = 1; if (!c.icM) { var cand = P.media.filter(function (m) { return (m.k === '画像' || m.k === '映像') && m.id !== c.m && (m.url || m.file); })[0]; c.icM = cand ? cand.id : ''; } }
   else if (id === 'seg') { if (!c.sgM) c.sgM = 'blur'; S.open.seg = 1; if (!c.sg && aiHas('hseg')) setTimeout(function () { segStart(c); }, 0); }
   else if (id === 'face') { if (!c.fcM) c.fcM = 'mosaic'; S.open.face = 1; if (!c.fc && aiHas('yunet')) setTimeout(function () { faceStart(c); }, 0); }
   else if (id === 'fade') { if (!(+c.fdI > 0) && !(+c.fdO > 0)) { c.fdI = 1; c.fdO = 1; } S.open.fade = 1; }

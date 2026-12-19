@@ -98,7 +98,8 @@ export function unitOn(c, key, colorOn) {
   if (u === 'ripple') return (+c.rpA || 0) > 0;
   if (u === 'rgbs') return (+c.caA || 0) > 0;
   if (u === 'mono') return (+c.moS || 0) > 0;
-  if (u === 'icomp') return !!c.icM;
+  /* 素材をまだ選んでいない（''）ときも欄は表示し、「画像・動画ファイルを読み込み」から選べるようにする。削除すると icM がなくなる */
+  if (u === 'icomp') return c.icM != null;
   if (u === 'seg') return !!c.sgM;
   if (u === 'face') return !!c.fcM;
   /* フェードは不透明度に掛ける（engine.ts）。順番の欄には並ぶが、絵の上では何もしない */
