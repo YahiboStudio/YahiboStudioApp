@@ -1,6 +1,6 @@
 # Matsuko Editor
 
-学生・初心者向けの動画編集ソフトです。[Yahibo Studio](https://yahibostudio.pages.dev/) のアプリの 1 つで、入口のアプリ Yahibo Studio（前の名前は Yahibo Studio Portal）・Scenario Writer・Yahibo Media Browser も、このリポジトリで作っています。
+学生・初心者向けの動画編集ソフトです。[Yahibo Studio](https://yahibostudio.com/) のアプリの 1 つで、入口のアプリ Yahibo Studio（前の名前は Yahibo Studio Portal）・Scenario Writer・Yahibo Media Browser も、このリポジトリで作っています。
 
 - Windows・Mac・Linux のデスクトップ版と、ブラウザで動く Web 版があります
 - カット編集・テロップ・音声の調整・文字起こし（Whisper）・ノイズの除去（DeepFilterNet）など
@@ -11,14 +11,14 @@
 | 入手先 | 対象 | |
 |---|---|---|
 | [GitHub の Releases](https://github.com/YahiboStudio/YahiboStudioApp/releases/latest) | Windows・Mac・Linux | 無料 |
-| [Web 版](https://yahibostudio.pages.dev/editor/) | ブラウザ | 無料・インストールなし |
+| [Web 版](https://yahibostudio.com/editor/) | ブラウザ | 無料・インストールなし |
 | Microsoft Store | Windows | 準備中（有料・無料体験あり） |
 | Flathub・Snap Store | Linux | 準備中 |
 
 どこで入手しても、機能は同じです。Microsoft Store の版は、インストールと更新が手軽になり、開発の応援にもなります。
 
 - 入れ方：[導入の手引き](docs/install-guide.md)
-- 使い方：<https://yahibostudio.pages.dev/guide/>
+- 使い方：<https://yahibostudio.com/guide/>
 - 変更の記録：[docs/release-notes/](docs/release-notes/)
 
 Mac 版には、まだ Apple の署名がありません。初めて開くときは、アプリを右クリック →「開く」を選んでください。

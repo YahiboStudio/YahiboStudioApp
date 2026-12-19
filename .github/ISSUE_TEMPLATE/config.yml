@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: 使い方
-    url: https://yahibostudio.pages.dev/guide/
+    url: https://yahibostudio.com/guide/
     about: 使い方のページ
   - name: セキュリティの問題
     url: https://github.com/YahiboStudio/YahiboStudioApp/security/advisories/new
