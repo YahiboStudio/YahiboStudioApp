@@ -216,7 +216,7 @@ function faceForm(c) {
 function stampRows() {
   var imgs = P.media.filter(function (m) { return m.k === '画像'; }), cur = imgs.some(function (m) { return m.id === S.stampM; }) ? S.stampM : imgs.length ? imgs[0].id : '', part = S.stampP || 'eyes';
   return '<div class="fg"><span>スタンプ</span>' + (imgs.length ? '<select class="inp" data-in="stampM" aria-label="スタンプの画像">' + imgs.map(function (m) { return '<option value="' + h(m.id) + '"' + (m.id === cur ? ' selected' : '') + '>' + h(m.n) + '</option>'; }).join('') + '</select>' : '<span class="mu">画像がありません</span>') + '</div>' +
-    '<div class="row" style="gap:6px">' + btn('画像ファイルを読み込み', 'fxPick', 'stamp', 's') + '</div>' +
+    '<div class="fg"><span></span>' + btn('画像ファイルを読み込み', 'fxPick', 'stamp', 's') + '</div>' +
     '<div class="fg"><span>位置</span><span class="seg">' + STAMP_PARTS.map(function (x) { return btn(x[1], 'stampP', x[0], 's' + (part === x[0] ? ' on' : '')); }).join('') + '</span></div>' +
     (imgs.length ? '<div class="row" style="gap:6px">' + btn('スタンプを置く', 'stampGo', cur, 's') + '</div>' : '');
 }
@@ -315,7 +315,7 @@ function unitBody(c, u) {
     case 'fade': return numRow('イン', c, 'fdI') + numRow('アウト', c, 'fdO');
     case 'icomp': var ms = P.media.filter(function (m) { return (m.k === '画像' || m.k === '映像') && (m.url || m.file); });
       return '<div class="fg"><span>素材</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="icM" aria-label="重ねる素材"><option value="">（選ぶ）</option>' + ms.map(function (m) { return '<option value="' + m.id + '"' + (dv(c, 'icM') === m.id ? ' selected' : '') + '>' + h(m.n) + '</option>'; }).join('') + '</select></div>' +
-        '<div class="row" style="gap:6px">' + btn('画像・動画ファイルを読み込み', 'fxPick', 'icM|' + c.id, 's') + '</div>' +
+        '<div class="fg"><span></span>' + btn('画像・動画ファイルを読み込み', 'fxPick', 'icM|' + c.id, 's') + '</div>' +
         numRow('不透明度', c, 'icO') + '<div class="fg"><span>合成</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="icB" aria-label="合成モード">' + IC_MODES.map(function (q) { return '<option value="' + q[0] + '"' + (dv(c, 'icB') === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div>';
     case 'seg': return segForm(c);
     case 'face': return faceForm(c);
