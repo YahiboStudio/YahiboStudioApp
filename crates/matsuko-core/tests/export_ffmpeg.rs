@@ -3121,3 +3121,144 @@ fn selection_color_range() {
     assert!((40..=215).contains(&v), "白い縞はモザイク：{v}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 選択範囲の追跡（段階 4）：位置のキーフレームで、範囲が動く（最初は左半分、終わりは右半分にモザイク）
+#[test]
+fn selection_moves_with_keyframes() {
+    use matsuko_core::export::Deco;
+    use matsuko_core::keyframes::Kf;
+    let Some(ffmpeg) = tool("ffmpeg") else { return };
+    let dir = std::env::temp_dir().join(format!("matsuko-export-{}-selkf", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = |f: &str| dir.join(f).to_string_lossy().into_owned();
+    ff(
+        &ffmpeg,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=640x360,format=gray,geq=lum='if(mod(floor(X/16),2),255,0)',format=rgb24",
+            "-frames:v",
+            "1",
+            &p("stripes.png"),
+        ],
+    );
+    let mut kf = std::collections::BTreeMap::new();
+    // 2 つ目の選択範囲（sel~2）のキーフレーム：主の選択範囲は使わず、名前の頭の付け方も確かめる
+    kf.insert(
+        "sel~2/slX".to_string(),
+        vec![
+            Kf {
+                t: 0.0,
+                v: -25.0,
+                e: None,
+            },
+            Kf {
+                t: 2.0,
+                v: 25.0,
+                e: None,
+            },
+        ],
+    );
+    let project = Project {
+        v: 2,
+        media: vec![Media {
+            id: "s".into(),
+            n: "s".into(),
+            k: "画像".into(),
+            file: 1,
+            path: Some(p("stripes.png")),
+            ..Default::default()
+        }],
+        tracks: vec![Track {
+            id: "V1".into(),
+            kind: TrackKind::Video,
+            h: 40.0,
+            ..Default::default()
+        }],
+        clips: vec![Clip {
+            id: "c".into(),
+            tr: "V1".into(),
+            kind: ClipType::Media,
+            m: Some("s".into()),
+            start: 0.0,
+            src_in: 0.0,
+            src_out: 2.0,
+            fx_mosaic: Some(120.0),
+            kf: Some(kf),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let sel = Clip {
+        sl_s: Some("rect".into()),
+        sl_x: Some(-25.0),
+        sl_w: Some(50.0),
+        sl_h: Some(100.0),
+        sl_f: Some(1.0),
+        ..Default::default()
+    };
+    let mut st = settings(0.0, 2.0);
+    st.decos.insert(
+        "c".into(),
+        Deco {
+            order: vec!["sel~2".into(), "fxmosaic".into()],
+            extra: [("sel~2".to_string(), sel)].into_iter().collect(),
+            ..Default::default()
+        },
+    );
+    let out = dir.join("selkf.mp4");
+    let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
+    export(
+        &ffmpeg,
+        &project,
+        &[],
+        &st,
+        &dir.join("w"),
+        &out,
+        &encs,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    let px = |at: &str, x: u32, y: u32| -> u8 {
+        let o = Command::new(&ffmpeg)
+            .args(["-v", "error", "-ss", at, "-i"])
+            .arg(&out)
+            .args([
+                "-frames:v",
+                "1",
+                "-vf",
+                &format!("crop=4:4:{x}:{y},scale=1:1"),
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ])
+            .output()
+            .unwrap();
+        o.stdout[0]
+    };
+    let mos = |v: u8| (40..=215).contains(&v);
+    // 最初：左半分にモザイク、右半分は縞のまま
+    assert!(mos(px("0", 102, 180)), "最初の左：{}", px("0", 102, 180));
+    assert!(
+        px("0", 534, 180) > 200,
+        "最初の右の白い縞：{}",
+        px("0", 534, 180)
+    );
+    // 終わり：右半分にモザイク、左半分は縞のまま
+    assert!(
+        mos(px("1.9", 534, 180)),
+        "終わりの右：{}",
+        px("1.9", 534, 180)
+    );
+    assert!(
+        px("1.9", 118, 180) > 200,
+        "終わりの左の白い縞：{}",
+        px("1.9", 118, 180)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

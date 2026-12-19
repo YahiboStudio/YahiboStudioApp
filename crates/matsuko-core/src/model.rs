@@ -457,6 +457,25 @@ pub struct Clip {
     pub sl_e: Option<f64>,
     #[serde(rename = "slInv", skip_serializing_if = "Option::is_none")]
     pub sl_inv: Option<f64>,
+    /// 選択範囲の位置・大きさ・回転（段階 4）。キーフレームで動くときは、書き出しでもここの値とキーフレームから形を作る
+    /// slX・slY：中心のずれ（絵に対する %）、slW・slH：幅・高さ（%）、slR：回転（度）、slP：パスの点
+    #[serde(rename = "slX", skip_serializing_if = "Option::is_none")]
+    pub sl_x: Option<f64>,
+    #[serde(rename = "slY", skip_serializing_if = "Option::is_none")]
+    pub sl_y: Option<f64>,
+    #[serde(rename = "slW", skip_serializing_if = "Option::is_none")]
+    pub sl_w: Option<f64>,
+    #[serde(rename = "slH", skip_serializing_if = "Option::is_none")]
+    pub sl_h: Option<f64>,
+    #[serde(rename = "slR", skip_serializing_if = "Option::is_none")]
+    pub sl_r: Option<f64>,
+    #[serde(
+        rename = "slP",
+        default,
+        deserialize_with = "nd",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub sl_p: Vec<[f64; 2]>,
     /// 調整レイヤーの範囲（M6）：画面の幅・高さに対する %（どちらも 100 か、なければ画面全体）。中心は x・y
     #[serde(rename = "maskW", skip_serializing_if = "Option::is_none")]
     pub mask_w: Option<f64>,

@@ -37,6 +37,7 @@ import { TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { HOST } from '../desktop';
 import { TRK, TR_FX, detModel, detModels, STAMP_PARTS, isVideoClip, trShape } from '../tracking';
 import { selList } from '../selEdit';
+import { SEL_DETAIL, selTrackInfo, selTrackable, selTracking } from '../selTrack';
 import { wheelPx, wheelZoom } from '../wheel';
 import { FACE, FACE_MODES, SEG, SEG_MODES, aiSrcOk, faceReady, segReady } from '../segment';
 
@@ -339,6 +340,17 @@ var SEL_SHAPES = [['rect', '四角形', '<rect x="3" y="3" width="14" height="10
 SEL_SHAPES.push(['auto', '自動選択', '<path d="M3 15 12 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M14 1.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7zM6 2l.5 1.2 1.2.5-1.2.5L6 5.4l-.5-1.2-1.2-.5 1.2-.5zM17.5 8l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z" fill="currentColor"/>']);
 var SEL_AUTO = [['color', '色の範囲'], ['person', '人物'], ['face', '顔']];
 /* 自動選択の欄：選ぶもの（色の範囲・人物・顔）と、それぞれの設定。人物・顔のマスクはクリップに 1 つで、エフェクトと共用 */
+/** 選択範囲の追跡（段階 4）：前方・後方へ追う、キーフレームの細かさ、状態 */
+function selTrackRows(c) {
+  var id = String(c.id), clip = C(id.split('::')[0]), key = id.split('::')[1] || 'sel'; if (!clip) return '';
+  if (!selTrackable(clip, c)) return '<div class="fg"><span>追跡</span><span class="mu">デスクトップ版の映像のクリップで使用できます</span></div>';
+  var run = selTracking(clip, key), info = selTrackInfo(clip, key), d = info ? info.d : (c.slTk && c.slTk.d) || 'mid';
+  return '<div class="fg"><span>追跡</span><span class="row" style="gap:6px">' + btn(TRI.l + '後方へ追う', 'selGo', id + '|back', 's', '後方へ追跡') + btn('止める', 'trStop', '', 's') + btn('前方へ追う' + TRI.r, 'selGo', id + '|fwd', 's', '前方へ追跡') + '</span></div>' +
+    '<div class="fg"><span>キーフレーム</span><span class="seg">' + SEL_DETAIL.map(function (q) { return btn(q[1], 'selDet', id + '|' + q[0], 's' + (d === q[0] ? ' on' : '')); }).join('') + '</span></div>' +
+    (run ? '<div class="fg"><span></span><span class="row" style="gap:8px;flex:1"><span class="prog" style="flex:1"><i data-trbar style="width:' + Math.round(TRK.job.p * 100) + '%"></i></span><span class="t-ac">追跡中</span></span></div>'
+      : info ? '<div class="fg"><span>状態</span><span><span class="t-ok">追跡済み</span>　' + tc(info.a) + '〜' + tc(info.b) + '</span></div><div class="seldrop" style="padding-left:12px">動きが変わるところだけに ' + info.k + ' 個（全 ' + info.n + ' フレーム）</div>' +
+        '<div class="row" style="justify-content:flex-end">' + btn('追跡の結果を消す', 'selTkClear', id, 's') + '</div>' : '');
+}
 function selAutoRows(c) {
   var a = dv(c, 'slA') || 'color', clip = C(String(c.id).split('::')[0]) || c, pick = S.selPick === c.id, col = dv(c, 'slC');
   return '<div class="fg"><span>選ぶもの</span><span class="seg">' + SEL_AUTO.map(function (q) { return '<button class="b s' + (a === q[0] ? ' on' : '') + '" aria-pressed="' + (a === q[0]) + '"' + A('fxSet', c.id + '|slA|' + q[0]) + '>' + q[1] + '</button>'; }).join('') + '</span></div>' +
@@ -355,7 +367,7 @@ function selForm(c) {
   }).join('') + '</div></div>' +
     (S.selDraw && S.selDraw.id === c.id ? '<div class="seldrop" style="padding-left:12px">プレビュー上で頂点を配置し、最初の点をクリックすると閉じます（Esc でやめる）</div>' :
      sh === 'path' ? '<div class="fg"><span></span><button class="b s"' + A('selRedraw', c.id) + '>パスを描き直す</button></div><div class="seldrop" style="padding-left:12px">点をドラッグで移動・辺をダブルクリックで点を追加・Alt＋クリックで点を削除</div>' : '') +
-    (sh === 'auto' ? selAutoRows(c) : numRow('位置 X', c, 'slX') + numRow('位置 Y', c, 'slY') + numRow('幅', c, 'slW') + numRow('高さ', c, 'slH') + numRow('回転', c, 'slR')) +
+    (sh === 'auto' ? selAutoRows(c) : numRow('位置 X', c, 'slX') + numRow('位置 Y', c, 'slY') + numRow('幅', c, 'slW') + numRow('高さ', c, 'slH') + numRow('回転', c, 'slR') + selTrackRows(c)) +
     numRow('境界のぼかし', c, 'slF') + numRow('広げる・狭める', c, 'slE') +
     '<div class="fg"><span>反転</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="slInv"' + (+dv(c, 'slInv') ? ' checked' : '') + ' aria-label="範囲の外にかける">範囲の外にかける</label></div>';
 }

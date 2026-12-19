@@ -24,6 +24,7 @@ import { aiHas } from './aiParts';
 import { faceBoxes, faceDoc, facePick } from './segment';
 import { rsScale } from './deco';
 import { drawSel, selList } from './selEdit';
+import { selTrackDone } from './selTrack';
 
 /** 動いている追跡：{id, cid, p, back} */
 export var TRK = { job: null };
@@ -135,7 +136,8 @@ function onJob(e) {
     if (np && np.length && c0) {
       /* 届く点の時刻は素材の秒。クリップの秒（再生速度を変えたクリップでも、タイムラインと同じ速さ）にする */
       np = np.map(function (q) { var r = q.slice(); r[0] = +clipAt(c0, q[0]).toFixed(4); return r; });
-      j.live = (j.live || []).concat(np.map(function (q) { return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q; }));
+      if (j.sel) j.sl = (j.sl || []).concat(np); /* 選択範囲の追跡：枠の動きは selEdit.ts が描く */
+      else j.live = (j.live || []).concat(np.map(function (q) { return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q; }));
       var lt = np[np.length - 1][0];
       setProg(c0.start + (lt - c0.in));
     }
@@ -143,6 +145,8 @@ function onJob(e) {
   }
   TRK.job = null;
   if (e.state === 'error') { toast(String(e.data && e.data.message || '追跡できませんでした')); draw(); return; }
+  /* 選択範囲の追跡（selTrack.ts） */
+  if (j.sel) { selTrackDone(j, e); return; }
   var c = C(j.cid); if (!c) { draw(); return; }
   var pts = (e.data.pts || []).map(function (q) { var r = q.slice(); r[0] = +clipAt(c, q[0]).toFixed(4); return r; }).map(function (q) { return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q; }).sort(function (a, b) { return a[0] - b[0]; });
   if (!pts.length) { toast('追跡できませんでした'); draw(); return; }

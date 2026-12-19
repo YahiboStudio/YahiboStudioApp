@@ -194,6 +194,8 @@ export interface Clip {
   slT?: number;
   /** パスの点（中心からの位置を、幅・高さの半分に対する割合で） */
   slP?: number[][];
+  /** 選択範囲の追跡の結果（段階 4）：pts [時刻, 位置 X, 位置 Y, 幅, 高さ, 回転]、d 細かさ（low・mid・high）、sig 置いたときのキーフレームの写し */
+  slTk?: { pts: number[][]; d?: string; sig?: string };
   fxMosAsp?: number;
   fxMosT?: string;
   fxMosG?: number;

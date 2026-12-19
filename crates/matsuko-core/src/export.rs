@@ -1151,6 +1151,24 @@ fn units_chain(
                 sel = Some((t, SelMask::Made(post)));
                 continue;
             }
+            // 位置・大きさ・回転にキーフレームがあれば（追跡したときなど）、範囲の形を毎フレーム式で作る（画面の PNG は止まった形）
+            let pre = if key == "sel" {
+                String::new()
+            } else {
+                format!("{key}/")
+            };
+            let kl = |n: &str| c0.kf_of(&format!("{pre}{n}"));
+            if ["slX", "slY", "slW", "slH", "slR"]
+                .iter()
+                .any(|n| kl(n).is_some())
+            {
+                let a = sel_alpha(c, &kl, c0.src_in + t0, c0.kf_rep, k, st.width, st.height);
+                f.push_str(&format!(
+                    ",format=rgba,split=3[{t}B][{t}W][{t}G];[{t}G]format=gray,geq=lum='255*({a})'[{t}m0];[{t}W]null"
+                ));
+                sel = Some((t, SelMask::Made(String::new())));
+                continue;
+            }
             let Some(p) = deco.and_then(|d| d.files.get(key)) else {
                 continue;
             };
@@ -1641,6 +1659,55 @@ fn adj_alpha(c: &Clip, off: f64, h: u32) -> String {
     };
     format!(
         "st(0,({r})*PI/180);st(1,X+0.5-(W/2+({ex})*W/100));st(2,Y+0.5-(H/2+({ey})*H/100));st(5,max(0.5,({mw})*W/200));st(6,max(0.5,({mh})*H/200));st(3,ld(1)*cos(ld(0))+ld(2)*sin(ld(0)));st(4,-ld(1)*sin(ld(0))+ld(2)*cos(ld(0)));{inv}clip(0.5-({d})/{f:.4},0,1){end}"
+    )
+}
+
+/// 選択範囲の形（0〜1。範囲の中ほど 1）の geq の式。位置・大きさ・回転はキーフレームで動く（画面の deco.ts の selCanvas と同じ形）。
+/// 画面は書き出しの大きさに合わせた絵で作るので、ぼかし・広げる（1080p の px × k）は、絵の px に直す（min(書き出しの幅/W, 高さ/H) で割る）
+fn sel_alpha<'a>(
+    c: &Clip,
+    kl: &dyn Fn(&str) -> Option<&'a [crate::keyframes::Kf]>,
+    off: f64,
+    rep: Option<f64>,
+    k: f64,
+    ow: u32,
+    oh: u32,
+) -> String {
+    let e =
+        |n: &str, fixed: f64| crate::keyframes::expr(kl(n), fixed, off, rep).replace("(t+", "(T+");
+    let (x, y) = (
+        e("slX", c.sl_x.unwrap_or(0.0)),
+        e("slY", c.sl_y.unwrap_or(0.0)),
+    );
+    let (w, h) = (
+        e("slW", c.sl_w.unwrap_or(30.0)),
+        e("slH", c.sl_h.unwrap_or(30.0)),
+    );
+    let r = e("slR", c.sl_r.unwrap_or(0.0));
+    let sc = format!("min({ow}/W,{oh}/H)");
+    let fe = (c.sl_f.unwrap_or(8.0) * k).max(0.5);
+    let ee = c.sl_e.unwrap_or(0.0) * k;
+    let path = c.sl_s.as_deref() == Some("path") && c.sl_p.len() >= 3;
+    // 四角・楕円は、広げる分だけ半分の幅・高さを大きくする。パスは境目からの距離を縮める（画面は縁の太さで広げる）
+    let grow = if path {
+        "0".to_string()
+    } else {
+        format!("{ee:.4}/{sc}")
+    };
+    let d = if path {
+        format!("({})-{ee:.4}/{sc}", path_dist(&c.sl_p))
+    } else if c.sl_s.as_deref() == Some("ellipse") {
+        "(sqrt(ld(3)*ld(3)/(ld(5)*ld(5))+ld(4)*ld(4)/(ld(6)*ld(6)))-1)*min(ld(5),ld(6))".into()
+    } else {
+        "if(gt(max(abs(ld(3))-ld(5),abs(ld(4))-ld(6)),0),hypot(max(abs(ld(3))-ld(5),0),max(abs(ld(4))-ld(6),0)),max(abs(ld(3))-ld(5),abs(ld(4))-ld(6)))".into()
+    };
+    let (inv, end) = if c.sl_inv.unwrap_or(0.0) >= 0.5 {
+        ("1-(", ")")
+    } else {
+        ("", "")
+    };
+    format!(
+        "st(0,({r})*PI/180);st(1,X+0.5-(W/2+({x})*W/100));st(2,Y+0.5-(H/2+({y})*H/100));st(5,max(0.5,({w})*W/200+{grow}));st(6,max(0.5,({h})*H/200+{grow}));st(3,ld(1)*cos(ld(0))+ld(2)*sin(ld(0)));st(4,-ld(1)*sin(ld(0))+ld(2)*cos(ld(0)));st(0,{d});st(1,clip(0.5-ld(0)/max(0.5,{fe:.4}/{sc}),0,1));{inv}ld(1)*ld(1)*(3-2*ld(1)){end}"
     )
 }
 

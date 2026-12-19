@@ -16,7 +16,7 @@ import { S } from './state';
 import { mark, changed } from './store';
 import { fxEval } from './fxkf';
 import { dv } from './deco';
-import { toCanvas } from './tracking';
+import { toCanvas, TRK } from './tracking';
 import { valueAt } from '../core/keyframes';
 import { setProp } from './pages/edit';
 import { redrawProg, E, imgFor } from './engine';
@@ -39,6 +39,16 @@ function geoOf(c, q, t, W, H) {
   var u = 0.5 + dv(p, 'slX') / 100, v = 0.5 + dv(p, 'slY') / 100, a = toCanvas(c, t, u, v, W, H);
   return { cx: a[0], cy: a[1], hw: Math.max(1, dv(p, 'slW') / 200 * a[2]), hh: Math.max(1, dv(p, 'slH') / 200 * a[3]), r: (dv(p, 'slR') + valueAt(c, 'rot', t)) * Math.PI / 180, auto: dv(p, 'slS') === 'auto', ell: dv(p, 'slS') === 'ellipse', path: dv(p, 'slS') === 'path' && Array.isArray(p.slP) && p.slP.length >= 3 ? p.slP : null, dw: a[2], dh: a[3] };
 }
+/** 追跡中：届いた点のうち、その時刻にいちばん近いもので枠を動かす（中心・大きさ・回転） */
+function liveGeo(c, q, t, W, H, g) {
+  var j = TRK.job; if (!j || j.cid !== c.id || !j.sel || j.sel.key !== q.key || !j.sl || !j.sl.length) return;
+  var s = c.in + (t - c.start), best = null, bd = 1e9;
+  j.sl.forEach(function (a) { var d = Math.abs(a[0] - s); if (d < bd) { bd = d; best = a; } });
+  if (!best || bd > 0.2) return;
+  var k = j.sel.pose && best.length > 3 ? best[3] : 1, a = toCanvas(c, t, best[1], best[2], W, H);
+  g.cx = a[0]; g.cy = a[1]; g.hw = Math.max(1, j.sel.w * k / 200 * a[2]); g.hh = Math.max(1, j.sel.h * k / 200 * a[3]);
+  g.r = (j.sel.r + (j.sel.pose && best.length > 4 ? best[4] : 0) + valueAt(c, 'rot', t)) * Math.PI / 180;
+}
 /** つまみ：[名前, 横（-1〜1）, 縦（-1〜1）] */
 var HANDLES = [['nw', -1, -1], ['n', 0, -1], ['ne', 1, -1], ['w', -1, 0], ['e', 1, 0], ['sw', -1, 1], ['s', 0, 1], ['se', 1, 1]];
 
@@ -49,6 +59,7 @@ export function drawSel(x, c, W, H, t) {
   x.save(); x.font = Math.max(11, Math.round(W / 64)) + 'px sans-serif'; x.textBaseline = 'middle';
   L.forEach(function (q) {
     var g = geoOf(c, q, t, W, H);
+    liveGeo(c, q, t, W, H, g);
     /* 自動選択は枠がない */
     if (g.auto) return;
     x.save(); x.translate(g.cx, g.cy); x.rotate(g.r);
