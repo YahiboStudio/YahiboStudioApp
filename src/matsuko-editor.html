@@ -1282,9 +1282,10 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 /* 環境設定：テーマの見本 */
 .skg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
 .prow.skrow{grid-template-columns:1fr;gap:8px}
-.skc{display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid transparent;border-radius:8px;background:none;color:var(--tx);cursor:pointer;text-align:left}
+.skc{display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid transparent;border-radius:0;background:none;color:var(--tx);cursor:pointer;text-align:left}
 .skc:hover{background:var(--bg3)}.skc.on{border-color:var(--ac)}
-.skm{display:flex;flex-direction:column;gap:1px;height:84px;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(128,128,128,.35)}
+.skc.sk-adobe,.skc.sk-mac{border-radius:8px}.skc.sk-adobe .skm,.skc.sk-mac .skm{border-radius:4px}.skc.sk-mac .skm{border-radius:8px}
+.skm{display:flex;flex-direction:column;gap:1px;height:84px;border-radius:0;overflow:hidden;box-shadow:0 0 0 1px rgba(128,128,128,.35)}
 .skt{height:14px;flex:none;display:flex;align-items:center;padding:0 6px;font-size:8px;font-weight:600}
 .skb{flex:1;display:flex;gap:1px;min-height:0}
 .sks{width:34%;display:flex;flex-direction:column;gap:5px;padding:7px 6px}.sks i{display:block;height:3px;border-radius:2px;opacity:.45}.sks i:nth-child(2){width:70%}.sks i:nth-child(3){width:50%}
@@ -11043,7 +11044,7 @@ function skinMock(c) {
 function skinCards() {
   var th = document.documentElement.dataset.theme === "light" ? "light" : "dark";
   return '<span class="skg">' + SKINS.map(function(x) {
-    return '<button class="skc' + (S.skin === x[0] ? " on" : "") + '" aria-pressed="' + (S.skin === x[0]) + '"' + A("pSkin", x[0]) + ">" + skinMock(x[2][th]) + '<span class="skn">' + x[1] + "</span></button>";
+    return '<button class="skc sk-' + x[0] + " " + (S.skin === x[0] ? " on" : "") + '" aria-pressed="' + (S.skin === x[0]) + '"' + A("pSkin", x[0]) + ">" + skinMock(x[2][th]) + '<span class="skn">' + x[1] + "</span></button>";
   }).join("") + "</span>";
 }
 function prefRow(label, ctl) {
@@ -25583,7 +25584,7 @@ function init$i() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.49.0（ブラウザ版）"], ["更新日時", "2026/12/19 21:21"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.49.0（ブラウザ版）"], ["更新日時", "2026/12/19 21:23"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     help: function() {

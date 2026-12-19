@@ -27,7 +27,7 @@ function skinMock(c){var bg1=c[0],bg2=c[1],ln=c[2],bd=c[3],tx=c[4],ac=c[5],r=c[6
     '<span class="skr" style="background:'+bg1+'"><span class="skbt" style="'+bt+'"></span><span class="skbt pri" style="background:'+ac+';border-radius:'+r+'"></span>'+
     '<span class="skl" style="background:'+bg2+'"><span style="background:'+ac+';border-radius:'+r+'"></span></span></span></span></span>';}
 function skinCards(){var th=document.documentElement.dataset.theme==='light'?'light':'dark';
-  return '<span class="skg">'+SKINS.map(function(x){return '<button class="skc'+(S.skin===x[0]?' on':'')+'" aria-pressed="'+(S.skin===x[0])+'"'+A('pSkin',x[0])+'>'+skinMock(x[2][th])+'<span class="skn">'+x[1]+'</span></button>';}).join('')+'</span>';}
+  return '<span class="skg">'+SKINS.map(function(x){return '<button class="skc sk-'+x[0]+' '+(S.skin===x[0]?' on':'')+'" aria-pressed="'+(S.skin===x[0])+'"'+A('pSkin',x[0])+'>'+skinMock(x[2][th])+'<span class="skn">'+x[1]+'</span></button>';}).join('')+'</span>';}
 export function prefRow(label,ctl){return '<div class="prow"><div><div>'+label+'</div></div><div>'+ctl+'</div></div>';}
 export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body='';
   var dv=devTab(t);
