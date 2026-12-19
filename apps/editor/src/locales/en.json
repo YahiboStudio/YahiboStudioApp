@@ -1891,5 +1891,9 @@
  "画像ファイルを読み込み": "Import image file",
  "画像・動画ファイルを読み込み": "Import image or video file",
  "画像ファイルを選んでください": "Choose an image file",
- "画像か動画のファイルを選んでください": "Choose an image or video file"
+ "画像か動画のファイルを選んでください": "Choose an image or video file",
+ "Adobe 風": "Adobe style",
+ "Windows 95 風": "Windows 95 style",
+ "Mac 風": "Mac style",
+ "カラーモード": "Color mode"
 }

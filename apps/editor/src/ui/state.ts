@@ -5,11 +5,11 @@ import { D } from './data';
 /* ---------- 画面の状態 ---------- */
 export var S;
 export var TOTAL;
-export function persist(){try{localStorage.setItem('matsuko.ui',JSON.stringify({page:S.page}));localStorage.setItem('mtheme',S.theme);localStorage.setItem('maccent',S.accent);}catch(e){}}
+export function persist(){try{localStorage.setItem('matsuko.ui',JSON.stringify({page:S.page}));localStorage.setItem('mtheme',S.theme);localStorage.setItem('maccent',S.accent);localStorage.setItem('mskin',S.skin);}catch(e){}}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
-S={page:'edit',theme:'system',accent:'blue',
+S={page:'edit',theme:'system',accent:'blue',skin:'default',
   bin:'all',mq:'',mtype:'',msort:'name',mview:'list',media:'v03',
   ctab:'board',cflt:'all',scene:'s3',src:'v03',
   etab:'assets',sel:['c3','c3a'],pps:null,snap:true,clipboard:null,tlx:0,tly:0,tool:'select',open:{clip:1,motion:1,audio:1,video:1,comp:1,track:1,color:1,trans:1,script:1,fxmotion:1,fxblur:1,fxmosaic:1,fxvig:1,tin:1,tanim:1,mask:1,shape:1,clipclr:1},
@@ -22,9 +22,10 @@ TOTAL={cut:130,fx:120};
 try{
   var sv=JSON.parse(localStorage.getItem('matsuko.ui')||'{}');
   ['page'].forEach(function(k){if(sv[k])S[k]=sv[k];});
-  S.theme=localStorage.getItem('mtheme')||S.theme;S.accent=localStorage.getItem('maccent')||S.accent;
+  S.theme=localStorage.getItem('mtheme')||S.theme;S.accent=localStorage.getItem('maccent')||S.accent;S.skin=localStorage.getItem('mskin')||S.skin;
 }catch(e){}
 if(!D.pages.some(function(p){return p[0]===S.page;}))S.page='edit';
 if(['light','dark','system'].indexOf(S.theme)<0)S.theme='system';
 if(['blue','green','orange','purple'].indexOf(S.accent)<0)S.accent='blue';
+if(['default','adobe','win95','mac'].indexOf(S.skin)<0)S.skin='default';
 }

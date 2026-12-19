@@ -13,12 +13,27 @@ import { odOn, gdOn, odPrefs } from './onedrive';
 export var PREF;
 export function savePref(){try{localStorage.setItem('matsuko.pref',JSON.stringify(PREF));}catch(e){}}
 export function openPrefs(tab){closeMenu();S.ptab=tab||S.ptab||'general';S.capture=null;renderPrefs();}
+/* テーマ（見た目の種類）：小さな画面の見本つきで選ぶ。色は styles.css の data-skin と同じ */
+var SKINS=[['default','標準',{dark:['#1c1c1c','#232323','#0d0d0d','#5a5a5a','#ebebeb','#7bb1ba',0],light:['#f5f5f5','#eeeeee','#9dc5cc','#9dc5cc','#2c2c2c','#7bb1ba',0]}],
+  ['adobe','Adobe 風',{dark:['#1e1e1e','#2c2c2c','#111111','#4a4a4a','#ebebeb','#378ef0',4],light:['#f8f8f8','#efefef','#d5d5d5','#cacaca','#2c2c2c','#1473e6',4]}],
+  ['win95','Windows 95 風',{dark:['#c0c0c0','#c0c0c0','#808080','#808080','#000000','#000080',0,1],light:['#c0c0c0','#c0c0c0','#808080','#808080','#000000','#000080',0,1]}],
+  ['mac','Mac 風',{dark:['#2b2b2b','#323232','#1c1c1c','#4a4a4a','#ebebeb','#0a84ff',6],light:['#ececec','#f6f6f6','#d1d1d1','#d0d0d0','#2c2c2c','#007aff',6]}]];
+function skinMock(c){var bg1=c[0],bg2=c[1],ln=c[2],bd=c[3],tx=c[4],ac=c[5],r=c[6]+'px',w95=c[7];
+  var top=w95?'background:linear-gradient(90deg,#000080,#1084d0);color:#fff':'background:'+bg1+';color:'+tx;
+  var bt=w95?'background:#c0c0c0;border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset -1px -1px #808080':'background:'+bg2+';border:1px solid '+bd+';border-radius:'+r;
+  return '<span class="skm" style="background:'+ln+'"><span class="skt" style="'+top+'">Matsuko Editor</span><span class="skb">'+
+    '<span class="sks" style="background:'+bg2+'"><i style="background:'+tx+'"></i><i style="background:'+tx+'"></i><i style="background:'+tx+'"></i></span>'+
+    '<span class="skr" style="background:'+bg1+'"><span class="skbt" style="'+bt+'"></span><span class="skbt pri" style="background:'+ac+';border-radius:'+r+'"></span>'+
+    '<span class="skl" style="background:'+bg2+'"><span style="background:'+ac+';border-radius:'+r+'"></span></span></span></span></span>';}
+function skinCards(){var th=document.documentElement.dataset.theme==='light'?'light':'dark';
+  return '<span class="skg">'+SKINS.map(function(x){return '<button class="skc'+(S.skin===x[0]?' on':'')+'" aria-pressed="'+(S.skin===x[0])+'"'+A('pSkin',x[0])+'>'+skinMock(x[2][th])+'<span class="skn">'+x[1]+'</span></button>';}).join('')+'</span>';}
 export function prefRow(label,ctl){return '<div class="prow"><div><div>'+label+'</div></div><div>'+ctl+'</div></div>';}
 export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body='';
   var dv=devTab(t);
   if(dv!=null)body=dv;
   else if(t==='general')body='<h3>一般</h3>'+langRow()+
-    prefRow('テーマ','<span class="seg">'+[['light','ライト'],['dark','ダーク'],['system','システムに合わせる']].map(function(x){return btn(x[1],'pTheme',x[0],'s'+(S.theme===x[0]?' on':''));}).join('')+'</span>')+
+    prefRow('テーマ',skinCards())+
+    prefRow('カラーモード','<span class="seg">'+[['light','ライト'],['dark','ダーク'],['system','システムに合わせる']].map(function(x){return btn(x[1],'pTheme',x[0],'s'+(S.theme===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('表示サイズ','<span class="seg">'+[[0.9,'大'],[0.75,'デフォルト'],[0.65,'小']].map(function(x){return btn(x[1],'pUi',x[0],'s'+(PREF.ui===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('アクセントカラー','<span class="row" style="gap:8px">'+[['blue','青','#378ef0'],['green','緑','#2d9d78'],['orange','オレンジ','#e68619'],['purple','紫','#9256d9']].map(function(x){return '<button class="sw'+(S.accent===x[0]?' on':'')+'" aria-label="'+x[1]+'" aria-pressed="'+(S.accent===x[0])+'" title="'+x[1]+'"'+A('pAcc',x[0])+' style="background:'+x[2]+'"></button>';}).join('')+'</span>')+
     (window.MatsukoHost&&window.MatsukoHost.desktop?prefRow('更新','<span class="row" style="gap:10px"><label class="row" style="gap:6px"><input type="checkbox" data-in="pAutoUpd"'+(PREF.autoUpdate?' checked':'')+'>起動したときに確認する</label>'+btn('今すぐ確認','updCheck','','s')+'</span>'):'');

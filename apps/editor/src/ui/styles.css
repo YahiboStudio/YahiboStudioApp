@@ -1212,3 +1212,51 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .b,.b.sec,.ib,.stp button,.ms button,.seg,.seg .b{border-radius:var(--rBtn)!important}
 /* ウィンドウ（ダイアログ・メニュー）の縁取り：ボタンと同じくはっきりした縁にする */
 .dlg,.dd{border-color:var(--bd)!important}
+
+/* ===== テーマ（環境設定 → 一般 → テーマ。html の data-skin。default は上のままの見た目） =====
+   アクセントカラーが「標準」（data-accent="blue"）のときだけ、テーマの色に変える */
+/* --- Adobe 風 --- */
+:root[data-skin="adobe"]{--rBtn:4px;--rIn:4px}
+:root[data-skin="adobe"][data-theme="dark"]{--bg0:#1b1b1b;--bg1:#1e1e1e;--bg2:#2c2c2c;--bg3:#323232;--bg4:#3e3e3e;--ln:#111;--dv:#3a3a3a;--bd:#5a5a5a;--bdh:#7a7a7a;--bdb:#4a4a4a;--bdbh:#6a6a6a;--bd2:#787878}
+:root[data-skin="adobe"][data-theme="light"]{--bg0:#fff;--bg1:#f8f8f8;--bg2:#efefef;--bg3:#e8e8e8;--bg4:#dadada;--ln:#d5d5d5;--dv:#e1e1e1;--bd:#b3b3b3;--bdh:#8e8e8e;--bdb:#cacaca;--bdbh:#b3b3b3;--bd2:#8e8e8e}
+:root[data-skin="adobe"][data-theme="dark"][data-accent="blue"]{--ac:#378ef0;--ach:#4b9cf5}
+:root[data-skin="adobe"][data-theme="light"][data-accent="blue"]{--ac:#1473e6;--ach:#0d66d0}
+:root[data-skin="adobe"] body{font-family:'Adobe Clean','Source Sans 3','Noto Sans JP',sans-serif}
+:root[data-skin="adobe"] .b.pri,:root[data-skin="adobe"] .b.sec{border-radius:16px!important}
+:root[data-skin="adobe"] .dlg{border-radius:4px}
+/* --- Windows 95 風（明るさの設定にかかわらず灰色の画面） --- */
+:root[data-skin="win95"]{color-scheme:light;--rBtn:0;--rIn:0;
+  --bg0:#ffffff;--bg1:#c0c0c0;--bg2:#c0c0c0;--bg3:#d4d0c8;--bg4:#dfdfdf;--ln:#808080;--dv:#808080;
+  --bd:#808080;--bdh:#404040;--bdb:#808080;--bdbh:#404040;--tr:#a0a0a0;--bd2:#404040;
+  --tx:#000;--tx2:#000;--mu:#404040;--wt:#000;--inv:#fff;--chip:#c0c0c0;--page:#008080;--lane:#b4b4b4;--monbg:#808080;--shadow:2px 2px 0 #000;--lkh:rgba(0,0,128,.12)}
+:root[data-skin="win95"][data-accent="blue"]{--ac:#000080;--ach:#0000a8}
+:root[data-skin="win95"] body{font-family:'MS UI Gothic','Tahoma','Noto Sans JP',sans-serif;-webkit-font-smoothing:none}
+:root[data-skin="win95"] .b,:root[data-skin="win95"] .ib,:root[data-skin="win95"] .stp button,:root[data-skin="win95"] .ms button,:root[data-skin="win95"] .spk,:root[data-skin="win95"] #mb>button:hover{background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset -1px -1px #808080,inset 1px 1px #dfdfdf}
+:root[data-skin="win95"] .b:active,:root[data-skin="win95"] .ib:active,:root[data-skin="win95"] .b.on{border-color:#000 #fff #fff #000;box-shadow:inset 1px 1px #808080,inset -1px -1px #dfdfdf;background:#c0c0c0;color:#000}
+:root[data-skin="win95"] .b.pri{background:#c0c0c0;color:#000;outline:1px solid #000;font-weight:600}
+:root[data-skin="win95"] .inp,:root[data-skin="win95"] input[type="text"],:root[data-skin="win95"] input[type="number"],:root[data-skin="win95"] textarea{background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #000}
+:root[data-skin="win95"] .dlg{border-radius:0;border:1px solid;border-color:#dfdfdf #000 #000 #dfdfdf!important;box-shadow:inset -1px -1px #808080,inset 1px 1px #fff,2px 2px 0 rgba(0,0,0,.4)}
+:root[data-skin="win95"] .dlg h2{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;padding:3px 6px;font-size:13px}
+:root[data-skin="win95"] #top{background:linear-gradient(90deg,#000080,#1084d0);color:#fff}
+:root[data-skin="win95"] #top,:root[data-skin="win95"] #top *:not(.av span){color:#fff}:root[data-skin="win95"] #top button:hover{background:rgba(255,255,255,.18)}
+/* --- Mac 風 --- */
+:root[data-skin="mac"]{--rBtn:6px;--rIn:6px}
+:root[data-skin="mac"][data-theme="dark"]{--bg0:#1e1e1e;--bg1:#2b2b2b;--bg2:#323232;--bg3:#3a3a3a;--bg4:#464646;--ln:#1c1c1c;--dv:#3d3d3d;--bd:#4d4d4d;--bdh:#666;--bdb:#4a4a4a;--bdbh:#5e5e5e;--bd2:#6e6e6e;--shadow:0 10px 30px rgba(0,0,0,.45)}
+:root[data-skin="mac"][data-theme="light"]{--bg0:#fff;--bg1:#ececec;--bg2:#f6f6f6;--bg3:#e5e5e5;--bg4:#dcdcdc;--ln:#d1d1d1;--dv:#dedede;--bd:#c8c8c8;--bdh:#a8a8a8;--bdb:#d0d0d0;--bdbh:#b8b8b8;--bd2:#a8a8a8;--shadow:0 10px 30px rgba(0,0,0,.18)}
+:root[data-skin="mac"][data-theme="dark"][data-accent="blue"]{--ac:#0a84ff;--ach:#409cff}
+:root[data-skin="mac"][data-theme="light"][data-accent="blue"]{--ac:#007aff;--ach:#0a6fe0}
+:root[data-skin="mac"] body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif}
+:root[data-skin="mac"] .dlg{border-radius:12px}
+:root[data-skin="mac"] .b.pri,:root[data-skin="mac"] .b.sec{border-radius:6px!important}
+/* 環境設定：テーマの見本 */
+.skg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.skc{display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid transparent;border-radius:8px;background:none;color:var(--tx);cursor:pointer;text-align:left}
+.skc:hover{background:var(--bg3)}.skc.on{border-color:var(--ac)}
+.skm{display:flex;flex-direction:column;gap:1px;height:84px;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(128,128,128,.35)}
+.skt{height:14px;flex:none;display:flex;align-items:center;padding:0 6px;font-size:8px;font-weight:600}
+.skb{flex:1;display:flex;gap:1px;min-height:0}
+.sks{width:34%;display:flex;flex-direction:column;gap:5px;padding:7px 6px}.sks i{display:block;height:3px;border-radius:2px;opacity:.45}.sks i:nth-child(2){width:70%}.sks i:nth-child(3){width:50%}
+.skr{flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px;padding:7px}
+.skbt{width:34px;height:12px;box-sizing:border-box}.skbt.pri{width:26px}
+.skl{flex-basis:100%;height:16px;padding:3px}.skl span{display:block;width:60%;height:100%}
+.skn{font-size:12px;font-weight:500}
