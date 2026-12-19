@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { ACT } from './actions';
 import { C, P, T, cEnd, cLen, fades, gainFrac, gainFromFrac, srcMax, srcMin, uid } from './project';
 import { S, TOTAL } from './state';
 import { HIST, changed, mark } from './store';
@@ -144,3 +145,5 @@ document.addEventListener('pointerup',function(e){var d=DRAG;DRAG=null;if(!d)ret
 
 /* トラックの見出しを押したら、そのトラックを貼り付け先にする（ボタンの上は除く） */
 document.addEventListener('pointerdown',function(e){if(e.button!==0)return;var h=e.target.closest&&e.target.closest('[data-trh]');if(!h||e.target.closest('button,input,select'))return;S.tgtTrack=S.tgtTrack===h.dataset.trh?null:h.dataset.trh;if(!S.tgtTrack)delete S.tgtTrack;markTarget();});
+/* トラック名をダブルクリックで変更する */
+document.addEventListener('dblclick',function(e){var h=e.target.closest&&e.target.closest('[data-trh]');if(!h||e.target.closest('button,input,select'))return;e.preventDefault();ACT.renTrk(h.dataset.trh);});

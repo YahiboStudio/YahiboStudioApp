@@ -280,6 +280,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ac);width:14px;height:
 .tl2 .hin{position:relative}
 .tl2 .hrow{position:absolute;left:0;right:0;padding:0 6px 0 10px;display:flex;align-items:center;gap:3px;color:var(--tx2);border-bottom:1px solid var(--ln);overflow:hidden;white-space:nowrap}
 .tl2 .hrow b{font-weight:500;width:22px;flex:none}
+.tl2 .hrow .trnm{width:72px;min-width:0;height:20px;padding:0 4px;font-size:11px}
 .tl2 .hrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tl2 .hrow.off b,.tl2 .hrow.off .nm{opacity:.45}
 .tl2 .hrow.tgt{box-shadow:inset 3px 0 0 var(--ac)}

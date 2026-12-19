@@ -116,6 +116,11 @@ ACT={
   addTrkGo:function(){var k=(document.getElementById('atK')||{}).value||'v',n=Math.max(1,Math.min(20,Math.round(+((document.getElementById('atN')||{}).value)||1)));
     document.getElementById('dlg').hidden=true;mark();var ids=[];for(var i=0;i<n;i++)ids.push(addTrack(k).id);changed();toast(n===1?ids[0]+' を追加しました':(k==='v'?'映像':'音声')+'トラックを '+n+' 本追加しました');},
   addV:function(){mark();var t=addTrack('v');changed();toast(t.id+' を追加しました');},addA:function(){mark();var t=addTrack('a');changed();toast(t.id+' を追加しました');},
+  renTrk:function(v){var id=v||S.cxTrack,tr=T(id),el=document.querySelector('[data-trh="'+id+'"] .nm');if(!tr||!el)return;
+    var inp=document.createElement('input');inp.className='inp trnm';inp.value=tr.name||'';inp.maxLength=40;inp.setAttribute('aria-label','トラック名');el.replaceWith(inp);inp.focus();inp.select();
+    var done=false,fin=function(ok){if(done)return;done=true;var n=inp.value.trim();if(ok&&n!==(tr.name||'')){mark();tr.name=n;changed();}draw();};
+    inp.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true);}else if(e.key==='Escape'){e.preventDefault();fin(false);}});
+    inp.addEventListener('blur',function(){fin(true);});inp.addEventListener('pointerdown',function(e){e.stopPropagation();});},
   delTrk:function(){if(S.cxTrack)delTrack(S.cxTrack);},
   gapClose:function(){var g=S.cxGap;if(!g)return;mark();closeRange(g.tr,g.a,g.b);changed();toast('すき間を詰めました');},
   /* 右クリックした所（トラックと時刻）に貼り付ける */

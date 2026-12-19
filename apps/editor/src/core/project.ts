@@ -6,7 +6,7 @@ export function defTracks(sample: boolean | 0 | 1): Track[] {
   return [
     { id: 'V3', kind: 'v', h: sample ? 24 : 40 },
     { id: 'V2', kind: 'v', h: sample ? 32 : 48, name: sample ? 'テロップ' : '' },
-    { id: 'V1', kind: 'v', h: 80, name: '映像' },
+    { id: 'V1', kind: 'v', h: sample ? 80 : 48, name: sample ? '映像' : '' },
     { id: 'A1', kind: 'a', h: 48 },
     { id: 'A2', kind: 'a', h: 40, name: sample ? 'BGM' : '' },
     { id: 'A3', kind: 'a', h: 40, name: sample ? 'NA' : '' },
