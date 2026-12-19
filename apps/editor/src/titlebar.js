@@ -16,21 +16,35 @@
     res: '<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2.5 2.5V.5h7v7h-2" fill="none" stroke="currentColor" stroke-width="1"/><rect x=".5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/></svg>',
     close: '<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M.5 .5l9 9M9.5 .5l-9 9" stroke="currentColor" stroke-width="1.1"/></svg>'
   };
+  /* テーマ「ガラス」の信号の中の印（macOS と同じ形） */
+  var GLY = {
+    close: '<svg class="mtb-g" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.4 3.4l5.2 5.2M8.6 3.4l-5.2 5.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    min: '<svg class="mtb-g" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.8 6h6.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    max: '<svg class="mtb-g" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 8.8V4.4l4.4 4.4zM8.8 3.2v4.4L4.4 3.2z" fill="currentColor"/></svg>',
+    res: '<svg class="mtb-g" viewBox="0 0 12 12" aria-hidden="true"><path d="M5.6 5.6H1.9l3.7 3.7zM6.4 6.4h3.7L6.4 2.7z" fill="currentColor"/></svg>'
+  };
   var CSS = '.mtb-mac{padding-left:calc(84px / var(--mtbz,1))!important}.mtb-mac.mtb-fs{padding-left:20px!important}' +
     '.mtb-ctl{display:flex;align-self:stretch;margin-left:8px;flex:none}' +
     '.mtb-ctl button{width:calc(46px / var(--mtbz,1));height:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;display:flex;align-items:center;justify-content:center;cursor:default}.mtb-ctl svg{width:calc(10px / var(--mtbz,1));height:calc(10px / var(--mtbz,1))}' +
     '.mtb-ctl button:hover{background:rgba(128,128,128,.22)}.mtb-ctl button.mtb-x:hover{background:#c42b1c;color:#fff}' +
     '.mtb-bar{-webkit-user-select:none;user-select:none}.mtb-has{padding-right:0!important;flex-wrap:nowrap!important}' +
     /* テーマ（Matsuko Editor の環境設定。html の data-skin）に合わせた見た目。Windows・Linux だけ（Mac は OS の信号） */
-    /* ガラス：macOS と同じく左に、閉じる・最小化・最大化の丸い信号 */
+    /* ガラス：macOS と同じく左に、閉じる・最小化・最大化の丸い信号。帯に乗せると 3 つとも印が出る（ふわっと）。押すと暗く、ウインドウが選ばれていないときは灰色 */
+    '.mtb-g{display:none}' +
     ':root[data-skin="mac"] .mtb-has{padding-right:20px!important}' +
-    ':root[data-skin="mac"] .mtb-ctl{order:-1;margin:0 6px 0 -6px!important;align-self:center;gap:8px;padding:0 2px}' +
-    ':root[data-skin="mac"] .mtb-ctl button{width:12px;height:12px;border-radius:50%;color:transparent;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}' +
-    ':root[data-skin="mac"] .mtb-ctl svg{width:6px;height:6px}' +
-    ':root[data-skin="mac"] .mtb-ctl [data-mtb="close"]{order:0;background:#ff5f57}:root[data-skin="mac"] .mtb-ctl [data-mtb="min"]{order:1;background:#febc2e}:root[data-skin="mac"] .mtb-ctl [data-mtb="max"]{order:2;background:#28c840}' +
-    ':root[data-skin="mac"] .mtb-ctl:hover button{color:rgba(0,0,0,.6)}:root[data-skin="mac"] .mtb-ctl button:hover,:root[data-skin="mac"] .mtb-ctl button.mtb-x:hover{filter:none;color:rgba(0,0,0,.6)}' +
-    ':root[data-skin="mac"] .mtb-ctl button.mtb-x:hover{background:#ff5f57}' +
-    ':root[data-skin="mac"] .mtb-ctl button:active{filter:brightness(.85)}' +
+    ':root[data-skin="mac"] .mtb-ctl{order:-1;margin:0 8px 0 -4px!important;align-self:center;gap:9px;padding:6px 0}' +
+    ':root[data-skin="mac"] .mtb-ctl button{position:relative;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14);transition:filter .12s,background-color .2s}' +
+    ':root[data-skin="mac"] .mtb-ctl button>svg:not(.mtb-g){display:none}' +
+    ':root[data-skin="mac"] .mtb-ctl .mtb-g{display:block;width:12px;height:12px;opacity:0;transition:opacity .12s ease-out}' +
+    ':root[data-skin="mac"] .mtb-ctl:hover .mtb-g,:root[data-skin="mac"] .mtb-ctl:has(:focus-visible) .mtb-g{opacity:1}' +
+    ':root[data-skin="mac"] .mtb-ctl [data-mtb="close"],:root[data-skin="mac"] .mtb-ctl [data-mtb="close"]:hover{order:0;background:#ff5f57;color:#8c1a10}' +
+    ':root[data-skin="mac"] .mtb-ctl [data-mtb="min"],:root[data-skin="mac"] .mtb-ctl [data-mtb="min"]:hover{order:1;background:#febc2e;color:#985712}' +
+    ':root[data-skin="mac"] .mtb-ctl [data-mtb="max"],:root[data-skin="mac"] .mtb-ctl [data-mtb="max"]:hover{order:2;background:#28c840;color:#0a5d0c}' +
+    ':root[data-skin="mac"] .mtb-ctl button:active{filter:brightness(.82)}' +
+    ':root[data-skin="mac"] .mtb-ctl button:focus-visible{outline:2px solid var(--ac,#007aff);outline-offset:2px}' +
+    ':root[data-skin="mac"] .mtb-blur .mtb-ctl:not(:hover) button{background:#dcdcdc;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}' +
+    ':root[data-skin="mac"][data-theme="dark"] .mtb-blur .mtb-ctl:not(:hover) button{background:#4a4a4a;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}' +
+    '@media (prefers-reduced-motion:reduce){:root[data-skin="mac"] .mtb-ctl .mtb-g,:root[data-skin="mac"] .mtb-ctl button{transition:none}}' +
     /* レトロ：98.css のタイトルバーと同じ、立体の小さなボタン（閉じるだけ少し離す） */
     ':root[data-skin="win95"] .mtb-ctl{align-self:center;gap:0;margin:0 3px 0 8px!important}' +
     ':root[data-skin="win95"] .mtb-ctl button{width:16px;height:14px;background:silver;color:#000;box-shadow:var(--w98raised)}' +
@@ -54,9 +68,9 @@
     var b = bar.querySelector('.mtb-ctl [data-mtb="max"]');
     if (!b) return;
     var t = maxed ? '元のサイズに戻す' : '最大化';
-    b.innerHTML = maxed ? ICON.res : ICON.max; b.title = t; b.setAttribute('aria-label', t);
+    b.innerHTML = (maxed ? ICON.res : ICON.max) + (maxed ? GLY.res : GLY.max); b.title = t; b.setAttribute('aria-label', t);
   }
-  function btn(k, t, cls) { return '<button type="button" data-mtb="' + k + '"' + (cls ? ' class="' + cls + '"' : '') + ' title="' + t + '" aria-label="' + t + '">' + ICON[k] + '</button>'; }
+  function btn(k, t, cls) { return '<button type="button" data-mtb="' + k + '"' + (cls ? ' class="' + cls + '"' : '') + ' title="' + t + '" aria-label="' + t + '">' + ICON[k] + GLY[k] + '</button>'; }
   /* ボタン・入力欄・リンクなど、押して使うもの（ここからはドラッグしない） */
   var LIVE = 'button,a,input,select,textarea,label,[role=button],[role=menuitem],[contenteditable=true],[data-nodrag],.mtb-ctl';
   function init(bar) {
@@ -86,6 +100,8 @@
       });
       sync();
     }
+    bar.classList.toggle('mtb-blur', !document.hasFocus());
+    if (!init.focus) { init.focus = 1; var fo = function () { var f = document.hasFocus(); bars.forEach(function (b) { b.classList.toggle('mtb-blur', !f); }); }; addEventListener('focus', fo); addEventListener('blur', fo); }
   }
   /* WebView の表示倍率（Matsuko Editor の ui/fit.ts）：OS の信号の幅とボタンの大きさを、倍率によらず同じにする */
   function zoom(z) { document.documentElement.style.setProperty('--mtbz', String(z || 1)); }
