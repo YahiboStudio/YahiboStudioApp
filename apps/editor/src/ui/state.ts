@@ -27,5 +27,5 @@ try{
 if(!D.pages.some(function(p){return p[0]===S.page;}))S.page='edit';
 if(['light','dark','system'].indexOf(S.theme)<0)S.theme='system';
 if(['blue','green','orange','purple'].indexOf(S.accent)<0)S.accent='blue';
-if(['default','adobe','win95','mac'].indexOf(S.skin)<0)S.skin='default';
+if(['default','adobe','win95','mac','hc'].indexOf(S.skin)<0)S.skin='default';
 }
