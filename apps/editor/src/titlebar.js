@@ -32,10 +32,10 @@
     /* ガラス：macOS と同じく左に、閉じる・最小化・最大化の丸い信号。帯に乗せると 3 つとも印が出る（ふわっと）。押すと暗く、ウインドウが選ばれていないときは灰色 */
     '.mtb-g{display:none}' +
     ':root[data-skin="mac"] .mtb-has{padding-right:20px!important}' +
-    ':root[data-skin="mac"] .mtb-ctl{order:-1;margin:0 8px 0 -4px!important;align-self:center;gap:9px;padding:6px 0}' +
-    ':root[data-skin="mac"] .mtb-ctl button{position:relative;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14);transition:filter .12s,background-color .2s}' +
+    ':root[data-skin="mac"] .mtb-ctl{order:-1;margin:0 8px 0 -4px!important;align-self:center;gap:calc(9px / var(--mtbz,1));padding:6px 0}' +
+    ':root[data-skin="mac"] .mtb-ctl button{position:relative;width:calc(14px / var(--mtbz,1));height:calc(14px / var(--mtbz,1));border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14);transition:filter .12s,background-color .2s}' +
     ':root[data-skin="mac"] .mtb-ctl button>svg:not(.mtb-g){display:none}' +
-    ':root[data-skin="mac"] .mtb-ctl .mtb-g{display:block;width:12px;height:12px;opacity:0;transition:opacity .12s ease-out}' +
+    ':root[data-skin="mac"] .mtb-ctl .mtb-g{display:block;width:calc(12px / var(--mtbz,1));height:calc(12px / var(--mtbz,1));opacity:0;transition:opacity .12s ease-out}' +
     ':root[data-skin="mac"] .mtb-ctl:hover .mtb-g,:root[data-skin="mac"] .mtb-ctl:has(:focus-visible) .mtb-g{opacity:1}' +
     ':root[data-skin="mac"] .mtb-ctl [data-mtb="close"],:root[data-skin="mac"] .mtb-ctl [data-mtb="close"]:hover{order:0;background:#ff5f57;color:#8c1a10}' +
     ':root[data-skin="mac"] .mtb-ctl [data-mtb="min"],:root[data-skin="mac"] .mtb-ctl [data-mtb="min"]:hover{order:1;background:#febc2e;color:#985712}' +
@@ -46,15 +46,16 @@
     ':root[data-skin="mac"][data-theme="dark"] .mtb-blur .mtb-ctl:not(:hover) button{background:#4a4a4a;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}' +
     '@media (prefers-reduced-motion:reduce){:root[data-skin="mac"] .mtb-ctl .mtb-g,:root[data-skin="mac"] .mtb-ctl button{transition:none}}' +
     /* レトロ：98.css のタイトルバーと同じ、立体の小さなボタン（閉じるだけ少し離す） */
-    ':root[data-skin="win95"] .mtb-ctl{align-self:center;gap:0;margin:0 3px 0 8px!important}' +
-    ':root[data-skin="win95"] .mtb-ctl button{width:16px;height:14px;background:silver;color:#000;box-shadow:var(--w98raised)}' +
+    ':root[data-skin="win95"] .mtb-ctl{align-self:center;gap:0;margin:0 calc(6px / var(--mtbz,1)) 0 8px!important}' +
+    ':root[data-skin="win95"] .mtb-ctl button{width:calc(24px / var(--mtbz,1));height:calc(21px / var(--mtbz,1));background:silver;color:#000;box-shadow:var(--w98raised)}' +
     ':root[data-skin="win95"] .mtb-ctl button:active{box-shadow:var(--w98sunken)}' +
     ':root[data-skin="win95"] .mtb-ctl button:hover{background:silver}:root[data-skin="win95"] .mtb-ctl button.mtb-x:hover{background:silver;color:#000}' +
-    ':root[data-skin="win95"] .mtb-ctl button.mtb-x{margin-left:2px}:root[data-skin="win95"] .mtb-ctl svg{width:8px;height:7px}' +
+    ':root[data-skin="win95"] .mtb-ctl button.mtb-x{margin-left:calc(3px / var(--mtbz,1))}:root[data-skin="win95"] .mtb-ctl svg{width:calc(11px / var(--mtbz,1));height:calc(10px / var(--mtbz,1))}' +
+    ':root[data-skin="win95"] .mtb-ctl [data-mtb="min"] svg{transform:translateY(30%)}' +
     ':root[data-skin="win95"] .mtb-ctl svg path,:root[data-skin="win95"] .mtb-ctl svg rect{stroke-width:2}' +
     /* モダン：Spectrum のように、角の丸いボタンを少し内側に（閉じるは赤） */
     ':root[data-skin="adobe"] .mtb-ctl{align-self:center;gap:4px;margin:0 8px 0 8px!important}' +
-    ':root[data-skin="adobe"] .mtb-ctl button{width:32px;height:28px;border-radius:8px}' +
+    ':root[data-skin="adobe"] .mtb-ctl button{width:calc(32px / var(--mtbz,1));height:calc(28px / var(--mtbz,1));border-radius:calc(8px / var(--mtbz,1))}' +
     ':root[data-skin="adobe"] .mtb-ctl button:hover{background:var(--bg3,rgba(128,128,128,.22))}:root[data-skin="adobe"] .mtb-ctl button.mtb-x:hover{background:#d31510;color:#fff}' +
     /* ハイコントラスト：白い線で囲み、上に乗せたら黄色 */
     ':root[data-skin="hc"] .mtb-ctl button:hover{background:#ff0;color:#000}:root[data-skin="hc"] .mtb-ctl button.mtb-x:hover{background:#ff0;color:#000}' +
