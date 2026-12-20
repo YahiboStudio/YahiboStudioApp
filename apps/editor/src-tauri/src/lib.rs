@@ -312,6 +312,7 @@ pub fn run() {
             plug::plug_gui_open,
             plug::plug_gui_close,
             plug::plug_gui_poll,
+            plug::plug_states,
             plug::plug_text,
             settings::cache_info,
             settings::cache_clear,

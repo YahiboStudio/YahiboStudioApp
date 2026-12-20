@@ -509,3 +509,34 @@ pub async fn plug_gui_poll(app: AppHandle) -> Vec<GuiPoll> {
     }
     rx.await.unwrap_or_default()
 }
+
+#[derive(Serialize)]
+pub struct PlugSt {
+    key: String,
+    st: String,
+}
+
+/// 鳴らしているプラグインの、いまの状態（プラグインの中だけで変わったものを、保存するときにプロジェクトへ書き戻す）
+#[tauri::command]
+pub async fn plug_states(app: AppHandle) -> Vec<PlugSt> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let ok = app.run_on_main_thread(move || {
+        let out: Vec<PlugSt> = live()
+            .lock()
+            .unwrap()
+            .on
+            .iter()
+            .filter_map(|(k, (_, _, ctl))| {
+                Some(PlugSt {
+                    key: k.clone(),
+                    st: ctl.state_b64()?,
+                })
+            })
+            .collect();
+        let _ = tx.send(out);
+    });
+    if ok.is_err() {
+        return vec![];
+    }
+    rx.await.unwrap_or_default()
+}

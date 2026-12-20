@@ -245,6 +245,8 @@ export interface Host {
     plugGuiClose(key: string): Promise<void>;
     /** 画面で変えたパラメーター（[id, 値]）と、閉じた画面（open: false。そのときの状態 st は base64） */
     plugGuiPoll(): Promise<{ key: string; pv: [number, number][]; st: string | null; open: boolean }[]>;
+    /** 鳴らしているプラグインの、いまの状態（"トラックの id/エフェクトの id" と base64） */
+    plugStates(): Promise<{ key: string; st: string }[]>;
   };
   /** トラッキング（M6）：素材の中の四角を追う。結果は onJob（data.pts：[素材の秒, 中心の横, 縦（割合）]、data.lost） */
   track: {
@@ -438,6 +440,7 @@ const host: Host = {
     plugGuiOpen: (key, title) => invoke('plug_gui_open', { key, title }),
     plugGuiClose: (key) => invoke('plug_gui_close', { key }),
     plugGuiPoll: () => invoke('plug_gui_poll'),
+    plugStates: () => invoke('plug_states'),
   },
   track: {
     start: (req) => invoke('track_start', { req }),

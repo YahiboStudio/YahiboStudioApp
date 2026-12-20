@@ -36,8 +36,19 @@ export function forDisk(){return JSON.parse(JSON.stringify(P,function(k,v){retur
 export function ensureProject(){if(!HOST)return Promise.resolve();if(HOST.project.current)return Promise.resolve(HOST.project.current);
   if(P.sample)resetProject(emptyProject());
   return HOST.project.create('無題のプロジェクト',null,forDisk()).then(function(o){historyReset();historyTick('open');S.savedAt=hm();head();refreshRecent();toast('プロジェクト「'+o.name+'」を作成しました');return o;});}
+/* プラグインの中だけで変わった状態（プリセットを読み込んだときなど）を、保存の前に st へ書き戻す（10 秒に 1 回まで） */
+var plugStAt=0;
+function plugStates(){
+  if(!HOST.sys.plugStates||Date.now()-plugStAt<10000)return Promise.resolve();
+  var L=P.tracks.concat(P.buses||[],P.master?[P.master]:[]),any=L.some(function(s){return (s.fx||[]).some(function(f){return f.k==='plug';});});
+  if(!any)return Promise.resolve();
+  plugStAt=Date.now();
+  return HOST.sys.plugStates().then(function(R){(R||[]).forEach(function(r){var i=r.key.indexOf('/'),o=r.key.slice(0,i),fid=r.key.slice(i+1);
+    var s=o==='master'?P.master:L.filter(function(x){return x.id===o;})[0],f=s&&(s.fx||[]).filter(function(x){return x.id===fid&&x.k==='plug';})[0];
+    if(f&&r.st&&r.st!==f.st)f.st=r.st;});}).catch(function(){});
+}
 export function saveNow(){if(!HOST||!HOST.project.current)return Promise.resolve(false);clearTimeout(saveTimer);
-  return HOST.project.save(forDisk()).then(function(){putThumb();S.savedAt=hm();syncUnsaved();return true;}).catch(function(e){toast('保存できませんでした：'+e);return false;});}
+  return plugStates().then(function(){return HOST.project.save(forDisk());}).then(function(){putThumb();S.savedAt=hm();syncUnsaved();return true;}).catch(function(e){toast('保存できませんでした：'+e);return false;});}
 export function refreshRecent(){if(HOST)return HOST.project.recent().then(function(r){RECENT=r||[];syncNativeMenu();}).catch(function(){});}
 /* 素材のファイルを画面で読める URL にする：プロキシ → 元のファイル（そのまま再生できるとき） */
 export function mediaUrl(m){if(!HOST||!m.file)return null;if(m.proxyPath)return HOST.media.url(m.proxyPath);if(!m.missing&&m.path&&m.pl!==0)return HOST.media.url(m.path);return null;}
