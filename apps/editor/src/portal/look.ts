@@ -57,5 +57,5 @@ document.addEventListener('input', (e) => {
   if (!t || !t.classList || !t.classList.contains('acc-pick')) return;
   try { localStorage.setItem('maccentc', t.value); localStorage.setItem('maccent', 'custom'); } catch { /* 保存できなくても反映する */ }
   applyLook();
-  const sw = t.closest('.sw') as HTMLElement | null; if (sw) sw.style.background = t.value;
+  const sw = t.closest('.sw') as HTMLElement | null; if (sw) { sw.style.background = t.value; sw.querySelector('.acc-plus')?.remove(); }
 });

@@ -39,7 +39,7 @@ export var mq;
 export function applyDesign(){var r=S.theme==='system'?(mq.matches?'light':'dark'):S.theme;document.documentElement.dataset.theme=r;document.documentElement.dataset.accent=S.accent;document.documentElement.dataset.skin=S.skin;applyCustomAccent(document.documentElement,S.accent);persist();}
 /* アクセントカラー「カスタムカラー」：localStorage の maccentc の色を --ac に入れる（ホームの look.ts と同じ） */
 export function applyCustomAccent(r,acc){var c='';try{c=localStorage.getItem('maccentc')||'';}catch(e){}if(acc==='custom'&&/^#[0-9a-f]{6}$/i.test(c)){r.style.setProperty('--ac',c);r.style.setProperty('--ach','color-mix(in srgb,'+c+' 82%,'+(r.dataset.theme==='light'?'#000':'#fff')+')');}else{r.style.removeProperty('--ac');r.style.removeProperty('--ach');}}
-document.addEventListener('input',function(e){var t=e.target;if(!t||!t.classList||!t.classList.contains('acc-pick'))return;try{localStorage.setItem('maccentc',t.value);}catch(x){}S.accent='custom';applyDesign();var sw=t.closest('.sw');if(sw)sw.style.background=t.value;});
+document.addEventListener('input',function(e){var t=e.target;if(!t||!t.classList||!t.classList.contains('acc-pick'))return;try{localStorage.setItem('maccentc',t.value);}catch(x){}S.accent='custom';applyDesign();var sw=t.closest('.sw');if(sw){sw.style.background=t.value;var pl=sw.querySelector('.acc-plus');if(pl)pl.remove();}});
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.classList&&t.classList.contains('acc-pick')&&window.__accDone)window.__accDone();});
 export function toast(m){var t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true;},2600);}
 /* 確認ダイアログ（confirm() は使えないため画面内に出す） */
