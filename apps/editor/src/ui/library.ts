@@ -26,7 +26,7 @@ function fromRec(r) {
 function fromItem(x, dests) {
   var d = dests.filter(function (y) { return y.id === x.dest; })[0] || {}, m = x.meta && typeof x.meta === 'object' ? x.meta : null;
   var c = m ? credFromDownload({ url: m.url, page: m.page, at: m.at, ctx: m.site }) : null;
-  return { key: 'f:' + x.path, name: x.name, path: x.path, at: m && m.at || x.mt, size: x.size, src: c ? c.name : '', where: d.name || '', cred: c, kind: kindOfName(x.name) };
+  return { key: 'f:' + x.path, name: x.name, path: x.path, at: m && m.at || x.mt, size: x.size, src: c ? c.name : '', where: d.name || '', cred: c, kind: kindOfName(x.name), dest: x.dest };
 }
 
 export function libLoad(force) {
@@ -45,7 +45,27 @@ export function libLoad(force) {
 }
 
 function have() { var o = {}; P.media.forEach(function (m) { if (m.path) o[m.path] = m; }); return o; }
-function list(tab) { return tab === 'cloud' ? LIB.cloud.concat(LIB.web) : tab === 'team' ? LIB.team : LIB.dl; }
+function list(tab) {
+  var L = tab === 'cloud' ? LIB.cloud.concat(LIB.web) : tab === 'team' ? LIB.team : LIB.dl, pv = S.libPv;
+  if (!pv || tab === 'dl') return L;
+  return L.filter(function (x) { return pv.indexOf('d:') === 0 ? 'd:' + x.dest === pv : x.key.indexOf(pv + ':') === 0; });
+}
+/** メディアのページの左の一覧：つないだクラウド（ブラウザ版）・保存先（デスクトップ版）。{ id, name, icon, tab, n, note } */
+export function cloudPlaces() {
+  libLoad(false);
+  if (!HOST) {
+    libAuto(false);
+    var st = libCloudState();
+    return ['od', 'gd'].filter(function (pv) { return st[pv]; }).map(function (pv) {
+      return { id: pv, name: pv === 'gd' ? 'Google ドライブ' : 'OneDrive', icon: 'cloud', tab: 'cloud', n: LIB.web.filter(function (x) { return x.key.indexOf(pv + ':') === 0; }).length, note: st[pv] === 'login' ? 'ログイン' : '' };
+    });
+  }
+  var all = LIB.cloud.concat(LIB.team);
+  return (LIB.dests || []).map(function (d) {
+    var team = d.kind === 'team' || d.kind === 'folder';
+    return { id: 'd:' + d.id, name: d.name, icon: team ? 'team' : 'cloud', tab: team ? 'team' : 'cloud', n: all.filter(function (x) { return x.dest === d.id; }).length, note: '' };
+  });
+}
 export function libItem(key) {
   var all = LIB.dl.concat(LIB.cloud, LIB.team, LIB.web);
   for (var i = 0; i < all.length; i++) if (all[i].key === key) return all[i];
@@ -59,7 +79,7 @@ export function libPanel(ic) {
   libLoad(false);
   if (tab === 'cloud') libAuto(false);
   /* ダウンロードは場所の切り替え（assetPanel.ts）で選ぶ。クラウドの中は、クラウド・チーム・素材サイトのチップ */
-  var seg = tab === 'dl' ? '' : '<div class="apchips" role="tablist" aria-label="クラウド">' + (HOST ? [['cloud', 'クラウド'], ['team', 'チーム'], ['sites', '素材サイト']] : [['cloud', 'クラウド'], ['sites', '素材サイト']]).map(function (t) {
+  var seg = tab === 'dl' || S.libPv ? '' : '<div class="apchips" role="tablist" aria-label="クラウド">' + (HOST ? [['cloud', 'クラウド'], ['team', 'チーム'], ['sites', '素材サイト']] : [['cloud', 'クラウド'], ['sites', '素材サイト']]).map(function (t) {
     return '<button role="tab" class="apchip' + (tab === t[0] ? ' on' : '') + '" aria-selected="' + (tab === t[0]) + '" data-a="libTab" data-v="' + t[0] + '">' + t[1] + '</button>';
   }).join('') + '</div>';
   var head = '<div class="lbh">' + seg + '<div class="row" style="gap:6px"><input class="inp grow" type="search" placeholder="素材を検索" aria-label="素材を検索" data-in="libq" value="' + h(S.libq || '') + '" style="height:28px">' +

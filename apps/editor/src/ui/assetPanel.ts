@@ -171,7 +171,7 @@ var CLK = { id: null, t: 0 };
 export function init() {
   loadAp();
   Object.assign(ACT, {
-    apSrc: function (v) { if (v === 'proj') S.asrc = 'proj'; else { S.asrc = 'lib'; S.libTab = v === 'dl' ? 'dl' : (S.libTab && S.libTab !== 'dl' ? S.libTab : 'cloud'); } draw(); },
+    apSrc: function (v) { S.libPv = ''; if (v === 'proj') S.asrc = 'proj'; else { S.asrc = 'lib'; S.libTab = v === 'dl' ? 'dl' : (S.libTab && S.libTab !== 'dl' ? S.libTab : 'cloud'); } draw(); },
     apBin: function (v) { S.ebin = v; saveAp(); draw(); },
     apBinAdd: function () {
       mark(); var n = 1, name;

@@ -1589,5 +1589,5 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .box.mis-b{margin:10px 12px;border-color:var(--wn)}
 .mstar{color:#e0a800;margin-left:4px}
 .mrv-b{gap:6px;flex:none}.mrv .odn{gap:4px}
-.msrc{width:260px;flex:none}.mlib{padding:8px 12px}
 .mlibon [data-in="mq"],.mlibon [data-in="mtype"],.mlibon [data-in="msort"],.mlibon [data-a="mview"]{display:none}
+.mpl svg{flex:none;margin-right:9px;opacity:.85}

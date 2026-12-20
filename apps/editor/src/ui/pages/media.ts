@@ -9,7 +9,7 @@ import { HOST, jobText, jobsFoot } from '../desktop';
 import { bins as userBins, inBin } from '../bins';
 import { ymd } from '../../core/credits';
 import { where as libWhere } from '../assetPanel';
-import { libPanel } from '../library';
+import { libPanel, cloudPlaces } from '../library';
 import { credCandOf, termsCheck, allowCheck } from '../mediaLink';
 import { issueChips, issuesOf, orgOf, orgTags, orgLoad, dupSet } from '../mediaState';
 
@@ -53,7 +53,10 @@ R.media=function(){
       return '<div class="bin li'+(S.bin===id&&W==='proj'?' selr':'')+'" role="button" tabindex="0" data-binid="'+b.id+'"'+A('bin',id)+'><span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+h(b.name)+'</span><span class="mu">'+binCount(id)+'</span></div>';}).join('')+
     '<div style="padding:12px 16px 6px" class="mu">スマートビン</div>'+D.smart.map(binRow).join('')+
     (orgTags().length?'<div style="padding:12px 16px 6px" class="mu">Media Browser のタグ</div>'+orgTags().map(function(t){return binRow(['t:'+t[0],t[0]]);}).join(''):'');
-  var places='<div style="padding:12px 16px 6px" class="mu">ほかの場所</div>'+(HOST?[['dl','ダウンロード']]:[]).concat([['cloud','クラウド']]).map(function(x){return '<div class="bin li'+(W===x[0]?' selr':'')+'" role="button" tabindex="0"'+A('apSrc',x[0])+'><span class="grow">'+x[1]+'</span></div>';}).join('');
+  var PI={cloud:'<path d="M6 15.5h8.5a3 3 0 0 0 .3-6A4.5 4.5 0 0 0 6.2 8.6 3.5 3.5 0 0 0 6 15.5z"/>',team:'<circle cx="7.5" cy="7" r="2.5"/><circle cx="13.5" cy="8" r="2"/><path d="M3 16c.5-2.8 2.3-4 4.5-4s4 1.2 4.5 4M12 12.2c2 0 3.5 1 4 3.3"/>',down:'<path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/>'};
+  var prow=function(on,act,v,icon,name,c){return '<div class="bin li mpl'+(on?' selr':'')+'" role="button" tabindex="0"'+A(act,v)+'><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+PI[icon]+'</svg><span class="grow">'+h(name)+'</span><span class="mu">'+c+'</span></div>';};
+  var CP=cloudPlaces(),places=true?'<div style="padding:12px 16px 6px" class="mu">'+(HOST?'保存先':'クラウド')+'</div>'+(HOST?prow(W==='dl','apSrc','dl','down','ダウンロード',''):'')+
+    (CP.length?CP.map(function(p){return prow(W==='cloud'&&S.libPv===p.id,'libPv',p.tab+'|'+p.id,p.icon,p.name,p.note||p.n||'');}).join(''):prow(W==='cloud','apSrc','cloud','cloud','クラウド','')):'';
   bins+=places;
   function binRow(b){return '<div class="bin li'+(S.bin===b[0]&&W==='proj'?' selr':'')+'" role="button" tabindex="0"'+(b[0]==='all'?' data-binid=""':'')+A('bin',b[0])+'><span class="grow">'+h(b[1])+'</span><span class="mu">'+binCount(b[0])+'</span></div>';}
   var L=mediaList(),m=M(S.media)||L[0]||P.media[0],body,tag=function(x){return x.sample?' <span class="chip c-mu" style="margin-left:6px">サンプル</span>':'';},star=function(x){var g=orgOf(x);return g&&g.star?' <span class="mstar" title="スター付き" aria-label="スター付き">★</span>':'';};
