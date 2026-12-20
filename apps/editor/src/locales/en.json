@@ -2063,5 +2063,17 @@
  "Media Browser のタグ": "Media Browser tags",
  "Media Browser の整理": "Media Browser organization",
  "スター": "Star",
- "コレクション": "Collection"
+ "コレクション": "Collection",
+ "素材の確認": "Media review",
+ "確認が必要な素材 {0}件（{1}）": "{0} media items need review ({1})",
+ "確認が必要な素材はありません": "No media need review",
+ "一覧を見る": "View list",
+ "確認が必要な素材": "Media that need review",
+ "素材の元を設定": "Set source",
+ "メディアで表示": "Show in Media",
+ "Media Browser で確認": "Check in Media Browser",
+ "タイムラインで表示": "Show in timeline",
+ "確認済み": "Reviewed",
+ "書き出しはできます。内容を確かめたら「確認済み」をクリックしてください。": "You can still export. After checking each item, click \"Reviewed\".",
+ "すべての素材を確認しました": "All media reviewed"
 }

@@ -1588,3 +1588,4 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .mis-r{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.mis-r .chip.mis{margin-left:0}
 .box.mis-b{margin:10px 12px;border-color:var(--wn)}
 .mstar{color:#e0a800;margin-left:4px}
+.mrv-b{gap:6px;flex:none}.mrv .odn{gap:4px}

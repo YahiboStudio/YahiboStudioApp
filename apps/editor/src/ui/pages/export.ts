@@ -9,6 +9,7 @@ import { E, audible } from '../engine';
 import { AM, VM, X, defFile, num, presetX, supported, xBits, xFmt } from '../exporter';
 import { R } from './media';
 import { TERMS, ALLOW, allowCheck, creditCount, termsCheck } from '../mediaLink';
+import { reviewList } from '../mediaState';
 import { xRange } from './edit';
 import { toast } from '../menus';
 import { HOST } from '../desktop';
@@ -24,6 +25,7 @@ export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c
   if(S.x&&S.x.range==='イン点〜アウト点'){var rr=xRange();o.push(P.pin!=null||P.pout!=null?['ok','範囲',tc(rr[0])+' 〜 '+tc(rr[1])+'（'+mmss(rr[1]-rr[0])+'）']:['wn','範囲','イン点・アウト点が設定されていません。編集ページで I・O キーを押して設定してください']);}
   var wn=Object.keys(used).map(M).filter(function(m){return m&&m.r==='wn';});
   o.push(wn.length?['wn','権利情報','要確認の素材 '+wn.length+'件（'+wn.map(function(m){return m.n;}).join('、')+'）','確認する','chk']:['ok','権利情報','要確認の素材はありません']);
+  var rv=reviewList();o.push(rv.length?['wn','素材の確認','確認が必要な素材 '+rv.length+'件（'+rv.map(function(m){return m.n;}).join('、')+'）','一覧を見る','mrvDlg']:['ok','素材の確認','確認が必要な素材はありません']);
   var cn=creditCount();if(cn)o.push(['ok','クレジット','素材サイト '+cn+'件','クレジット一覧','credits']);
   allowCheck(false);if(ALLOW.list.length)o.push(ALLOW.miss.length?['wn','チームの素材','チームで許可されていない素材 '+ALLOW.miss.length+'件（'+ALLOW.miss.map(function(m){return m.n;}).join('、')+'）']:['ok','チームの素材','すべてチームで許可された素材です']);
   termsCheck(false);if(TERMS.list.length)o.push(['wn','利用規約','規約が変わった素材サイト '+TERMS.list.length+'件（'+TERMS.list.map(function(x){return x.name;}).join('、')+'）','確かめる','termsDlg']);

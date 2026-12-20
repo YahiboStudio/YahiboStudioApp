@@ -71,13 +71,13 @@ function loadGroups() {
 
 export function siteGroups() { return loadGroups(); }
 
-function dlg(title, body, btns, w) {
+export function dlg(title, body, btns, w) {
   var d = document.getElementById('dlg');
   d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:' + (w || 520) + 'px;max-width:calc(100vw - 32px)"><h2 id="dlgT">' + h(title) + '</h2>' + body +
     '<div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap">' + btns + '</div></div>';
   d.hidden = false; var b = d.querySelector('.pri'); if (b) b.focus();
 }
-function close() { document.getElementById('dlg').hidden = true; }
+export function close() { document.getElementById('dlg').hidden = true; }
 
 /* ---------- 素材サイト（メディアのページのボタン） ---------- */
 var G = [];
