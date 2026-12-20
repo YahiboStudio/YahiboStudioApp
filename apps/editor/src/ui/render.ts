@@ -33,7 +33,8 @@ export function head(){var m=D.meta[S.page],top=document.getElementById('top');
   top.innerHTML=(HOST?'<button class="pthome"'+A('openPortal')+' title="Yahibo Studio" aria-label="Yahibo Studio">':'<a class="pthome" href="'+PORTAL_URL+'" title="Yahibo Studio" aria-label="Yahibo Studio">')+'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg>'+(HOST?'</button>':'</a>')+'<span class="logo">Matsuko Editor</span><span class="grow"></span>'+(m.bare?'':'<button class="pjn"'+A('projRename')+'><span data-unsaved>'+unsavedMark()+'</span>'+h(projName()||(P.sample?D.title:'新規プロジェクト'))+'</button>')+'<span class="grow"></span>'+
     (m.bare?'':(P.sample?'<span class="mu">'+m.role+'</span>':'')+cloudBadge()+(S.pkgRo?'<span class="t-wn" title="'+h((S.pkgRo.user||'')+(S.pkgRo.host?'（'+S.pkgRo.host+'）':'')+' が編集中')+'">読み取り専用</span>':'')+''+
     (m.people&&P.sample?'<span class="av" aria-label="作業中のメンバー">'+D.people.map(function(p){return '<span style="background:'+p[1]+';color:'+p[2]+'">'+p[0]+'</span>';}).join('')+'</span>':''));
-  if(mb)top.insertBefore(mb,top.querySelector('.logo').nextSibling);
+  /* テーマ「レトロ」：Windows のようにタイトルバーとメニューバーを分ける（メニューバーを帯のすぐ下に置く） */
+  if(mb){if(document.documentElement.dataset.skin==='win95')top.parentNode.insertBefore(mb,top.nextSibling);else top.insertBefore(mb,top.querySelector('.logo').nextSibling);}
   if(HOST&&window.MTB){top.hidden=false;window.MTB.init(top);}}
 /* ページの切り替え：選んでいるページの下地（テーマ「ガラス」で表示）を、前のページの位置から滑らせる。
    下地は描き直しても作り直さない（作り直すと、描き直すたびに動いてしまう） */

@@ -1539,3 +1539,12 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="win95"] .mpw .mpwh{background:var(--w98title);color:#fff;font-weight:700}
 :root[data-skin="win95"] .mpw .mpwh .mpwx{width:16px;min-width:16px;height:14px;padding:0;border-radius:0;background:silver;color:#000;box-shadow:var(--w98raised)}
 :root[data-skin="win95"] .mpw .mpwh .mpwx svg{width:8px;height:8px}
+/* テーマ「レトロ」：タイトルバー（紺・低め）とメニューバー（灰色）を分ける。メニューバーは render.ts で帯のすぐ下に置く */
+:root[data-skin="win95"] #top{height:24px;padding:0 3px 0 4px;gap:8px;font-size:12px}
+:root[data-skin="win95"] #top .logo{font-size:12px}
+:root[data-skin="win95"] #top .pthome{width:18px;height:18px;padding:0}
+:root[data-skin="win95"] #top .pthome svg{width:14px;height:14px}
+:root[data-skin="win95"] #top .pjn{font-size:12px;padding:0 6px;height:18px}
+:root[data-skin="win95"] #top~#mb,:root[data-skin="win95"] body>#mb{height:22px;background:silver;border:0;border-bottom:1px solid grey;box-shadow:0 1px 0 #fff;padding:0 2px;margin:0}
+:root[data-skin="win95"] #top~#mb>button,:root[data-skin="win95"] body>#mb>button{color:#000;height:18px;padding:0 7px;font-size:12px}
+:root[data-skin="win95"] #top~#mb>button:hover,:root[data-skin="win95"] #top~#mb>button[aria-expanded=true]{background:navy;color:#fff;box-shadow:none}
