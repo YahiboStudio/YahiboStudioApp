@@ -1566,6 +1566,9 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="win95"] #mb>.pthome:hover{background:navy;color:#fff;box-shadow:none}
 :root[data-skin="win95"] #mb>.logo{font-size:12px;font-weight:700;color:#000;padding:0 7px;letter-spacing:0}
 :root[data-skin="win95"] #top{padding-left:6px}
+/* レトロ：タイトルバーには「MatsukoEditor.exe」だけを表示する（ウインドウのボタンは残す） */
+:root[data-skin="win95"] #top>*:not(.mtb-ctl){display:none!important}
+:root[data-skin="win95"] #top::before{content:'MatsukoEditor.exe';flex:1;font-size:12px;font-weight:700;color:#fff;padding-left:2px}
 /*! 98.css 0.1.21 を、テーマ「レトロ」（data-skin="win95"）のときだけ効くように書き換えたもの。scripts/skin98.mjs で作る。直接は直さない
 Modifications by Yahibo Studio: selectors are scoped to :root[data-skin="win95"], button styles are applied to the app own button classes without their minimum sizes, some rules (headings, tables, tree view, label-based checkboxes, windows, title bars, tabs) are omitted, fonts are embedded as data URLs.
 
@@ -26435,7 +26438,7 @@ function init$i() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 12:19"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 12:26"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
@@ -31994,8 +31997,7 @@ function head() {
     });
     if (document.documentElement.dataset.skin === "win95") {
       top.parentNode.insertBefore(mb2, top.nextSibling);
-      var lg = top.querySelector(".logo"), hm2 = top.querySelector(".pthome");
-      if (lg) mb2.insertBefore(lg, mb2.firstChild);
+      var hm2 = top.querySelector(".pthome");
       if (hm2) mb2.insertBefore(hm2, mb2.firstChild);
     } else top.insertBefore(mb2, top.querySelector(".logo").nextSibling);
   }

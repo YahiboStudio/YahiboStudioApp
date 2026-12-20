@@ -35,8 +35,8 @@ export function head(){var m=D.meta[S.page],top=document.getElementById('top');
     (m.people&&P.sample?'<span class="av" aria-label="作業中のメンバー">'+D.people.map(function(p){return '<span style="background:'+p[1]+';color:'+p[2]+'">'+p[0]+'</span>';}).join('')+'</span>':''));
   /* テーマ「レトロ」：Windows のようにタイトルバーとメニューバーを分ける（メニューバーを帯のすぐ下に置く） */
   if(mb){mb.querySelectorAll('.pthome,.logo').forEach(function(x){x.remove();});
-    /* テーマ「レトロ」：ホームのボタンとアプリ名も、メニューの項目と同じ大きさでメニューバーの先頭に置く */
-    if(document.documentElement.dataset.skin==='win95'){top.parentNode.insertBefore(mb,top.nextSibling);var lg=top.querySelector('.logo'),hm=top.querySelector('.pthome');if(lg)mb.insertBefore(lg,mb.firstChild);if(hm)mb.insertBefore(hm,mb.firstChild);}
+    /* テーマ「レトロ」：ホームのボタンを、メニューの項目と同じ大きさでメニューバーの先頭に置く（タイトルバーには MatsukoEditor.exe だけを表示：styles.css） */
+    if(document.documentElement.dataset.skin==='win95'){top.parentNode.insertBefore(mb,top.nextSibling);var hm=top.querySelector('.pthome');if(hm)mb.insertBefore(hm,mb.firstChild);}
     else top.insertBefore(mb,top.querySelector('.logo').nextSibling);}
   if(HOST&&window.MTB){top.hidden=false;window.MTB.init(top);}}
 /* ページの切り替え：選んでいるページの下地（テーマ「ガラス」で表示）を、前のページの位置から滑らせる。

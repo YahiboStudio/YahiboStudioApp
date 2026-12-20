@@ -1554,3 +1554,6 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="win95"] #mb>.pthome:hover{background:navy;color:#fff;box-shadow:none}
 :root[data-skin="win95"] #mb>.logo{font-size:12px;font-weight:700;color:#000;padding:0 7px;letter-spacing:0}
 :root[data-skin="win95"] #top{padding-left:6px}
+/* レトロ：タイトルバーには「MatsukoEditor.exe」だけを表示する（ウインドウのボタンは残す） */
+:root[data-skin="win95"] #top>*:not(.mtb-ctl){display:none!important}
+:root[data-skin="win95"] #top::before{content:'MatsukoEditor.exe';flex:1;font-size:12px;font-weight:700;color:#fff;padding-left:2px}
