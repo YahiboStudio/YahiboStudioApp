@@ -1701,6 +1701,15 @@ scoped to :root[data-skin="adobe"]. Drop shadow tokens are combined into CSS box
 var __defProp = Object.defineProperty;
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+document.addEventListener("input", function(e) {
+  if (e.isComposing) e.stopImmediatePropagation();
+}, true);
+document.addEventListener("compositionend", function(e) {
+  var t2 = e.target;
+  setTimeout(function() {
+    if (t2 && t2.isConnected) t2.dispatchEvent(new Event("input", { bubbles: true }));
+  }, 0);
+}, true);
 const HOLE = /\{(\d+)\}/g;
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -19495,7 +19504,7 @@ function init$z() {
         return '<option value="' + b3.id + '"' + (m.bin === b3.id ? " selected" : "") + ">" + h(b3.name) + "</option>";
       }).join("") + "</select>") + (m.size ? kv("サイズ", mb(m.size)) : "") + (m.px !== -1 || m.file ? kv("プロキシ", px) : "") + "</div>" + ph("権利情報", r ? '<span style="font-weight:400">' + stl(r[0], r[1]) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + kv("状態", '<select class="inp" aria-label="権利の状態" data-in="rights" style="height:26px;width:100%">' + [["ok", "許可済み"], ["wn", "要確認"], ["free", "フリー素材"], ["own", "自社収録"]].map(function(o) {
         return '<option value="' + o[0] + '"' + (m.r === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + (m.k !== "台本" ? '<div class="row" style="padding:6px 12px">' + btn("Media Browser で管理", "mbOpen", m.id, "", "", "width:100%") + "</div>" : "") + "</div>" + ph("ダウンロード元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + (!m.cred && credCandOf(m.id) ? kv("候補", h(credCandOf(m.id).name)) : "") + '<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">' + (!m.cred && credCandOf(m.id) ? btn("「" + h(credCandOf(m.id).name) + "」にする", "credCand", m.id, "pri") : "") + btn(m.cred ? "変更…" : credCandOf(m.id) ? "ほかを選ぶ…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + (m.k !== "台本" && m.k !== "テイク" ? btn("似た素材を探す", "mbFind", m.id) : "") + "</div></div>" + orgBox(m) + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
+      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + (m.k !== "台本" ? '<div class="row" style="padding:6px 12px">' + btn("Media Browser で管理", "mbOpen", m.id, "on", "", "width:100%") + "</div>" : "") + "</div>" + ph("ダウンロード元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + (!m.cred && credCandOf(m.id) ? kv("候補", h(credCandOf(m.id).name)) : "") + '<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">' + (!m.cred && credCandOf(m.id) ? btn("「" + h(credCandOf(m.id).name) + "」にする", "credCand", m.id, "pri") : "") + btn(m.cred ? "変更…" : credCandOf(m.id) ? "ほかを選ぶ…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + (m.k !== "台本" && m.k !== "テイク" ? btn("似た素材を探す", "mbFind", m.id) : "") + "</div></div>" + orgBox(m) + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
     }
     return '<div class="pn l" style="width:240px">' + ph("ビン") + '<div class="scroll">' + bins$1 + '</div></div><div class="pc" data-drop><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)"><input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="' + h(S.mq) + '" data-in="mq" style="width:150px"><select class="inp" aria-label="種別で絞り込み" data-in="mtype">' + [["", "すべての種別"], ["映像", "映像"], ["音声", "音声"], ["テイク", "テイク"], ["画像", "画像"], ["台本", "台本"]].map(function(o) {
       return '<option value="' + o[0] + '"' + (S.mtype === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
@@ -26958,7 +26967,7 @@ function init$k() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 19:52"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 19:56"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
