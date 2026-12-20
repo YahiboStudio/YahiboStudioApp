@@ -288,6 +288,11 @@ export interface Host {
     open(url: string, name: string, audio: boolean): Promise<void>;
     toggle(): Promise<boolean>;
   };
+  /** Microsoft Store 版の体験版と購入（D4）。ストア版でないときは、いつも active */
+  storeLicense: {
+    get(): Promise<{ store: boolean; active: boolean; trial: boolean; daysLeft?: number | null }>;
+    purchase(): Promise<string>;
+  };
   /** 自動更新（M5）。enabled は、更新の署名の公開鍵を埋め込んだビルドか */
   update: {
     info(): Promise<{ enabled: boolean; current: string }>;
@@ -474,6 +479,10 @@ const host: Host = {
   player: {
     open: (url, name, audio) => invoke('player_open', { url, name, audio }),
     toggle: () => invoke<boolean>('player_toggle'),
+  },
+  storeLicense: {
+    get: () => invoke('store_license'),
+    purchase: () => invoke<string>('store_purchase'),
   },
   update: {
     info: () => invoke('update_info'),

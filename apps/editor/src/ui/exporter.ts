@@ -10,6 +10,7 @@ import { S } from './state';
 import { hm, mmss, tc } from './util';
 import { HOST, forDisk, projName } from './desktop';
 import { exportDlg } from './fileDialog';
+import { canSave } from './storeLicense';
 import { cloudBack, isLoginErr } from './onedrive';
 import { E, NOPH, setNoBg, audioInit, clearTops, drawFrame, drawTitle, drawTitleClip, heads, setNoPh, sync, titleInfo } from './engine';
 import { stopAll } from './source';
@@ -75,7 +76,7 @@ export function xPause(){if(!X||X.prep)return;X.paused=!X.paused;if(X.paused){X.
 export function xCancel(){if(!X)return;if(X.desk){HOST.export.cancel(X.j.id);return;}X.cancel=true;if(X.prep)return;clearInterval(X.iv);X.run=false;sync(X.t,false);try{X.rec.stop();}catch(e){}}
 /* ---------- デスクトップ版：FFmpeg で書き出す（Rust の matsuko-core が組み立てる） ----------
    保存先は、キューに入れるときに選ぶ。一時停止はできない（中止して、やり直す） */
-export function deskEnqueue(j,run){var ext=j.n.match(/\.([a-z0-9]+)$/i)[1];
+export function deskEnqueue(j,run){if(!canSave())return;var ext=j.n.match(/\.([a-z0-9]+)$/i)[1];
   exportDlg({title:'書き出す',name:stemOf(j.n),formats:[{id:ext,label:ext.toUpperCase(),ext:ext}],fmt:ext,onPick:function(d){
   (d.k==='cl'?HOST.export.cloudPath(d.name).then(function(p){j.cloud={pv:d.pv,name:d.name,force:d.force,where:d.where};return HOST.export.allow(p);})
     :(d.mk?HOST.sys.fsMkdir(d.dir):Promise.resolve()).then(function(){return HOST.export.allow(d.path);}))
@@ -184,6 +185,7 @@ try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('d
    空のテロップの「テキストを入力」は出さない */
 var IMG_FMT=[{id:'pngA',label:'PNG（背景を透過）',ext:'png',mime:'image/png'},{id:'png',label:'PNG',ext:'png',mime:'image/png'},{id:'jpg',label:'JPEG',ext:'jpg',mime:'image/jpeg'},{id:'webp',label:'WebP',ext:'webp',mime:'image/webp'}],FKEY='matsuko.frameFmt';
 export function exportFrame(){
+  if(!canSave())return;
   var t=S.t.edit,name=(projName()||(P.sample?D.title:'')||'フレーム').replace(/[\\/:*?"<>|]/g,'_')+'_'+tc(t).replace(/:/g,'-'),last='png';
   try{last=localStorage.getItem(FKEY)||'png';}catch(e){}
   exportDlg({title:'フレームを画像で書き出す',name:name,formats:IMG_FMT,fmt:last,onPick:function(d,f){

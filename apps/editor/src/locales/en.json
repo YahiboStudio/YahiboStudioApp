@@ -1958,5 +1958,12 @@
  "一時停止（Space）": "Pause (Space)",
  "自分好みのデザインを選びましょう": "Choose the design you like.",
  "カスタムカラー": "Custom color",
- "黒": "Black"
+ "黒": "Black",
+ "体験期間が終了しました": "Your trial has ended",
+ "体験期間が終了したため、保存と書き出しはできません。Microsoft Store で購入すると、引き続きすべての機能を使用できます。": "Your trial has ended, so saving and exporting are turned off. Buy the app in the Microsoft Store to keep using every feature.",
+ "購入する": "Buy",
+ "購入ありがとうございます。保存と書き出しができるようになりました。": "Thank you for your purchase. Saving and exporting are turned back on.",
+ "購入の画面を開けませんでした：": "Could not open the purchase screen: ",
+ "体験期間の残り：": "Trial days left: ",
+ " 日": " days"
 }

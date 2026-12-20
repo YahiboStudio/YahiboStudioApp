@@ -19,6 +19,7 @@ import { h } from './util';
 import { bytes } from './progressDlg';
 import { saveP, flushWeb } from './store';
 import { head } from './render';
+import { canSave } from './storeLicense';
 import { DOC_ICON } from './docIcon';
 import { cloudReattach, odOn, gdOn, cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, cloudDetach, lockWho, teamList, teamShareStart, shareOk, openShare, isLoginErr, CLOUD_DIR } from './onedrive';
 import { webList, webOpen, webDelete } from './webProjects';
@@ -372,6 +373,7 @@ function ok(confirmed) {
 
 /** 「保存」：前に保存した場所に上書きする。はじめての保存は、保存の画面を出す */
 export function saveHere() {
+  if (!canSave()) return;
   if (S.od && S.od.p === P && ACT.cloudSave) return ACT.cloudSave();
   if (!HOST && !S.od) return cloudReattach().then(function (ok) { if (ok && ACT.cloudSave) ACT.cloudSave(); else saveLocal(); });
   saveLocal();

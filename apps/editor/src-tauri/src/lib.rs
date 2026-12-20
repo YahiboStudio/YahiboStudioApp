@@ -57,6 +57,7 @@ mod swsite;
 mod thumbs;
 mod tools;
 mod track;
+mod store;
 mod update;
 
 use tauri::{DragDropEvent, Manager, RunEvent, WebviewEvent, WindowEvent};
@@ -336,6 +337,8 @@ pub fn run() {
             face::face_mask,
             face::face_cancel,
             update::update_info,
+            store::store_license,
+            store::store_purchase,
             player::player_open,
             player::player_toggle,
             update::update_check,

@@ -46,7 +46,11 @@
       var name = o.filename || 'download', m = name.match(/\.([A-Za-z0-9]+)$/), ext = m ? m[1] : 'bin';
       var d = o.data, b = d instanceof Blob ? d : new Blob([d]);
       if (!T) return Promise.reject(new Error('保存できません'));
-      return T.invoke('save_pick', { name: name, ext: ext }).then(function (path) {
+      /* Microsoft Store 版で体験期間が終わったときは、書き出さない（src-tauri/src/store.rs） */
+      return T.invoke('store_license').catch(function () { return { active: true }; }).then(function (l) {
+        if (!l.active) throw new Error('体験期間が終了したため、保存と書き出しはできません。Microsoft Store で購入すると、引き続きすべての機能を使用できます。');
+        return T.invoke('save_pick', { name: name, ext: ext });
+      }).then(function (path) {
         if (!path) return;
         return b.arrayBuffer().then(function (buf) { return T.invoke('save_write', new Uint8Array(buf)); });
       });
