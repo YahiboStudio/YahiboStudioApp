@@ -132,3 +132,4 @@
 .ysnote{margin-top:28px;font-size:12px}
 :root[data-skin="win95"] .ysc.on{border-color:#000080}
 :root[data-skin="hc"] .ysc.on{border-color:#ffff00}
+.wl .ysg{grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.wl .ysc{padding:6px}

@@ -7,14 +7,15 @@ import { h, logo } from './view';
 /* Microsoft OneDrive は、第三者のアプリで使えるロゴが公式に配られていないので、アイコンを出さない（名前の位置はそろえる）。
    Google ドライブの公式ロゴ（Google の「Use the Google Drive brand」のページからリンクされている画像。手を加えずに大きさだけ変えて使う） */
 import GDRIVE from './brand/google-drive.png';
+import { themeCards } from './themeCards';
 
-export type WStep = 'intro' | 'guide' | 'login' | 'cloud' | 'install';
+export type WStep = 'intro' | 'theme' | 'guide' | 'login' | 'cloud' | 'install';
 export const WKEY = 'ysp.welcome';
 
 /** 出す画面の並び。ログインが使えないサーバーでは、ログインの画面を出さない。cloud：クラウドに接続できる */
 export function wlSteps(login: boolean, desk = false, cloud = false): WStep[] {
   /* デスクトップ版（main.ts）は、もうインストールしているので、インストールの画面を出さない */
-  const s: WStep[] = ['intro', 'guide'];
+  const s: WStep[] = ['intro', 'theme', 'guide'];
   if (login) s.push('login');
   if (cloud) s.push('cloud');
   if (!desk) s.push('install');
@@ -78,6 +79,11 @@ function intro(): string {
     ft('<span class="lg wl-ic wl-tm">' + TEAM + '</span>', 'チームで同時に編集', '招待コードでメンバーを招待し、役割ごとに作業できます');
 }
 
+/* テーマ：設定のページと同じ見本から選ぶ（押すとすぐに Yahibo Studio 全体に適用） */
+function theme(): string {
+  return '<h3 id="wlT">テーマ</h3><p class="wl-lead">自分好みのデザインを選びましょう</p>' + themeCards();
+}
+
 function guide(c: WCtx): string {
   const g = (hash: string, ic: string, t: string) => '<a class="wl-gd" href="' + h(c.guide + hash) + '" target="_blank" rel="noopener">' + ic + '<b>' + t + '</b>' + OUT + '</a>';
   return '<h3 id="wlT">使い方</h3><p class="wl-lead">はじめての方向けの手順と、アプリごとの使い方を確認できます</p>' +
@@ -122,7 +128,7 @@ function install(c: WCtx): string {
 
 export function welcome(c: WCtx): string {
   const i = c.steps.indexOf(c.step), n = c.steps.length, last = i === n - 1;
-  const body = c.step === 'intro' ? intro() : c.step === 'guide' ? guide(c) : c.step === 'login' ? login(c) : c.step === 'cloud' ? cloud(c) : install(c);
+  const body = c.step === 'intro' ? intro() : c.step === 'theme' ? theme() : c.step === 'guide' ? guide(c) : c.step === 'login' ? login(c) : c.step === 'cloud' ? cloud(c) : install(c);
   const later = (c.step === 'login' && !c.user.ms) || (c.step === 'cloud' && !(c.clouds || []).some((x) => x.state === 'ok'));
   const right = (i === 0 ? '<button class="b wl-q" data-a="wl-close">スキップ</button>' : '<button class="b wl-q" data-a="wl-back">戻る</button>') +
     (later ? '<button class="b" data-a="wl-next">あとで</button>' : '<button class="b pri" data-a="' + (last ? 'wl-close' : 'wl-next') + '">' + (last ? 'はじめる' : '次へ') + '</button>');
