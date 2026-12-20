@@ -142,6 +142,19 @@ function repDlg(id) {
     (HOST ? btn('Media Browser で選ぶ', 'mrepMb', id, 'sec') : '') + btn('閉じる', 'dlgNo', '', 'pri'), 560);
 }
 var REP_FROM = '';
+/* ---------- 書き出したとき（MB9-5） ----------
+   - 使った素材の記録：素材の場所ごとに、使ったプロジェクトの名前と時刻を localStorage の ymb.used に残す（新しい順に 10 件。デスクトップ版）。
+     Media Browser の素材の情報に「使ったプロジェクト」として出る */
+export function recordUse() {
+  var U = {}; try { U = JSON.parse(localStorage.getItem('ymb.used') || '{}') || {}; } catch (e) { U = {}; }
+  var name = P.name || '無題のプロジェクト', now = Date.now(), n = 0;
+  P.media.forEach(function (m) {
+    if (!m.path || !isUsed(m)) return;
+    var L = (U[m.path] || []).filter(function (u) { return u && u.n !== name; });
+    L.unshift({ n: name, at: now }); U[m.path] = L.slice(0, 10); n++;
+  });
+  if (n) try { localStorage.setItem('ymb.used', JSON.stringify(U)); } catch (e) { }
+}
 function rollLen(txt) { return Math.max(8, Math.min(60, Math.round(txt.split('\n').length * 1.5 + 4))); }
 export function creditRoll() {
   var txt = rollText(), d = rollLen(txt), c = P.clips.filter(function (x) { return x.type === 'title' && x.roll; })[0];

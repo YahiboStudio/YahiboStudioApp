@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { recordUse } from './mediaState';
 import { setNoFade } from './fxExtra';
 import { loadFont } from './titleStyles';
 import { ps, seqWH } from './projectSettings';
@@ -144,7 +145,8 @@ export function deskStart(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920
 export function deskEvent(e){var j=S.queue.filter(function(q){return q.id===e.id;})[0];if(!j)return;var d=e.data||{};
   if(e.state==='progress'){j.p=e.p*100;var f=document.querySelector('[data-q="'+j.id+'"]'),tx=document.querySelector('[data-qt="'+j.id+'"]'),el=(Date.now()-j.t0)/1000;
     if(f)f.style.width=j.p+'%';if(tx)tx.textContent=Math.round(j.p)+'%'+(e.p>0.03?'　残り約'+mmss(el*(1-e.p)/e.p):'');return;}
-  if(e.state==='done'){j.st='done';j.p=100;j.at=hm();j.size=d.size;j.out=d.out;j.url=HOST.media.url(d.out);j.secs=d.elapsed;toast('「'+j.n+'」の書き出しが終わりました（'+mmss(d.elapsed)+'）');
+  if(e.state==='done'){j.st='done';j.p=100;j.at=hm();j.size=d.size;j.out=d.out;j.url=HOST.media.url(d.out);j.secs=d.elapsed;toast('「'+j.n+'」の書き出しが終わりました（'+mmss(d.elapsed)+'）');recordUse();
+    if(j.crTxt&&!j.cloud){var tp=String(d.out).replace(/\.[^.\\/]+$/,'')+'_クレジット.txt';HOST.export.write(tp,new Blob([j.crTxt],{type:'text/plain'})).catch(function(er){toast('クレジットの文を保存できませんでした：'+er);});}
     if(j.cloud){var c=j.cloud;toast('「'+c.where+'」に送っています…');cloudBack(c.pv).deskUpload(c.name,d.out,null,c.force).then(function(){toast('「'+c.where+'」に「'+c.name+'」を保存しました');}).catch(cloudErr);}}
   else{j.st='err';j.msg=d.message||'失敗しました';}
   if(X&&X.j===j)X=null;draw();xNext();}
@@ -164,7 +166,11 @@ function putBlob(d,blob){
     .then(function(){toast('「'+d.where+'」に「'+d.name+'」を保存しました');}).catch(cloudErr);}
 /* ブラウザ版：書き出し終わった動画を、保存先を選んで保存する */
 export function saveJobTo(j){if(!j||!j.blob)return;var ext=(j.n.match(/\.([a-z0-9]+)$/i)||[0,'mp4'])[1];
-  exportDlg({title:'保存',name:stemOf(j.n),formats:[{id:ext,label:ext.toUpperCase(),ext:ext}],fmt:ext,onPick:function(d){putBlob(d,j.blob);}});}
+  exportDlg({title:'保存',name:stemOf(j.n),formats:[{id:ext,label:ext.toUpperCase(),ext:ext}],fmt:ext,onPick:function(d){putBlob(d,j.blob);if(j.crTxt)saveText(stemOf(d.name||j.n)+'_クレジット.txt',j.crTxt);}});}
+/* クレジットの文を、ファイルとしてダウンロードする（ブラウザ版。MB9-5） */
+function saveText(name,txt){var b=new Blob([txt],{type:'text/plain'});
+  if(DL){DL.save({filename:name,data:b}).catch(function(){});return;}
+  var u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u);},1000);}
 export function saveJob(j){if(!j||!j.blob)return;
   if(HOST){var ext=(j.n.match(/\.([a-z0-9]+)$/i)||[0,'mp4'])[1];HOST.saveFile(j.n,ext,j.blob).then(function(ok){if(ok)toast('保存しました');}).catch(function(e){toast('保存できませんでした：'+e);});return;}
   if(DL){DL.save({filename:j.n,data:j.blob}).then(function(r){if(r&&r.status==='saved')toast('保存しました');}).catch(function(e){var c=e&&e.code;if(c==='declined')return;toast(c==='rejected_extension'?'この形式は保存できません':c==='rate_limited'?'しばらく待ってから再度実行してください':'このページでは保存できませんでした');});return;}

@@ -442,7 +442,7 @@ function matPanel() {
     '<div><div class="mnm">' + h(x.name) + '</div><div class="mu">' + h([x.kind, fmtSize(x.size)].filter(Boolean).join('・')) + '</div></div>' +
     '<div class="kvg">' + kv('素材の元', x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
     kv('クレジット', h(x.ctx.credit || (s && s.credit) || '')) + kv('規約の写し', (l ? h(fmtDay(l)) : '—') + (chg ? '・<span class="t-wn">変更あり</span>' : '')) +
-    kv('保存先', h(x.where.filter(Boolean).join('・'))) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
+    kv('保存先', h(x.where.filter(Boolean).join('・'))) + kv('使ったプロジェクト', usedIn(x)) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
     (x.old ? kv('規約', '<span class="t-wn">写しが 90 日以上前</span>') : '') +
     (dups.length ? kv('重複', h(dups.map((m) => m.name + '（' + m.where.filter(Boolean).join('・') + '）').join('、'))) : '') + '</div>' +
     '<div class="fld"><label class="k mu" for="mtg">タグ</label><input id="mtg" class="pin" data-ch="mtags" value="' + h((x.meta.tags || []).join('、')) + '"></div>' +
@@ -453,6 +453,12 @@ function matPanel() {
       : '<button class="btn pri wide" data-a="matSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' +
       '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', s.id, '規約を見る') : '') + '</div>') +
     '</div></aside>';
+}
+/* Matsuko Editor で書き出したときの、使ったプロジェクトの記録（localStorage の ymb.used。素材の場所ごと。デスクトップ版） */
+function usedIn(x) {
+  let U = {}; try { U = JSON.parse(ls('ymb.used') || '{}') || {}; } catch (e) { U = {}; }
+  const L = U[x.path] || [];
+  return L.length ? h(L.map((u) => u.n + '（' + fmtDay(u.at) + '）').join('、')) : '';
 }
 function cloudPrev(x) {
   const u = st.cprev[x.key], c = catOf(x);

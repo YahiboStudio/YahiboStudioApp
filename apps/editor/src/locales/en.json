@@ -2092,5 +2092,8 @@
  "エンドロールを更新": "Update end credits",
  "エンドロールを更新しました": "End credits updated",
  "エンドロールをタイムラインの最後に追加しました。文はインスペクタで変更できます": "End credits added at the end of the timeline. You can edit the text in the Inspector",
- "素材提供": "Media provided by"
+ "素材提供": "Media provided by",
+ "文も保存する": "Also save the text",
+ "クレジットの文を保存できませんでした：{0}": "Could not save the credit text: {0}",
+ "使ったプロジェクト": "Used in projects"
 }

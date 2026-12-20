@@ -8,7 +8,7 @@ import { A, btn, h, ibtn, mb, mmss, ph, playBtn, sel, tc } from '../util';
 import { E, audible } from '../engine';
 import { AM, VM, X, defFile, num, presetX, supported, xBits, xFmt } from '../exporter';
 import { R } from './media';
-import { TERMS, ALLOW, allowCheck, creditCount, termsCheck } from '../mediaLink';
+import { TERMS, ALLOW, allowCheck, creditCount, termsCheck, creditTextNow } from '../mediaLink';
 import { reviewList } from '../mediaState';
 import { xRange } from './edit';
 import { toast } from '../menus';
@@ -42,7 +42,7 @@ export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c
   var f=xFmt();o.push(f?['ok','書き出し形式',f[0]+(HOST?'　FFmpeg で書き出します':'　このブラウザで書き出せます')]:['er','書き出し形式','このブラウザは書き出しに対応していません（Chrome・Edge・Safari の新しいバージョンで開いてください）']);
   return o;}
 export function newJob(){var f=xFmt(),rg=xRange();if(S.x.range==='イン点〜アウト点'&&P.pin==null&&P.pout==null){toast('編集ページで I・O キーを押して範囲を決めてください');return null;}if(rg[1]-rg[0]<0.5&&P.clips.length){toast('書き出す範囲が短すぎます');return null;}if(!f){toast('このブラウザでは書き出せません');return null;}if(!P.clips.length){toast('タイムラインにクリップがありません');return null;}
-  var x=S.x,b=xBits(),j={id:uid('j'),n:(x.file||'書き出し').replace(/[\\/:*?"<>|]/g,'_')+'.'+f[2],st:'wait',p:0,set:{from:rg[0],to:rg[1],audio:x.audio,res:x.res,fps:num(x.fps)||30,v:b.v,a:b.a,mime:f[1],lufs:lufsOf(x.lufs)}};if(!HOST)S.queue.push(j);return j;}
+  var x=S.x,b=xBits(),j={id:uid('j'),n:(x.file||'書き出し').replace(/[\\/:*?"<>|]/g,'_')+'.'+f[2],st:'wait',p:0,set:{from:rg[0],to:rg[1],audio:x.audio,res:x.res,fps:num(x.fps)||30,v:b.v,a:b.a,mime:f[1],lufs:lufsOf(x.lufs)},crTxt:x.crTxt?creditTextNow():''};if(!HOST)S.queue.push(j);return j;}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
@@ -73,6 +73,7 @@ R.export=function(){
      ['範囲',sel('範囲',D.opts.range,x.range||'シーケンス全体','width:100%','xrange')],['形式',fmts.length?sel('形式',fmts,x.fmt,'width:100%','xfmt'):'<span class="t-er">対応形式なし</span>']]
      .concat(x.audio?[['音声',sel('音声',D.opts.au,x.au,'width:100%','xau')]]:[['解像度',sel('解像度',D.opts.res,x.res,'width:100%','xres')],['フレームレート',sel('フレームレート',D.opts.fps,x.fps,'width:100%','xfps')],['ビットレート',sel('ビットレート',D.opts.br,x.br,'width:100%','xbr')],['音声',sel('音声',D.opts.au,x.au,'width:100%','xau')]])
      .concat([['ラウドネス',sel('ラウドネス',['そのまま'].concat(LUFS_TARGETS.map(function(t){return t[1];})),x.lufs||'そのまま','width:100%','xlufs')]])
+     .concat(creditCount()?[['クレジット','<label class="ck"><input type="checkbox" data-in="xcrtxt"'+(x.crTxt?' checked':'')+'> 文も保存する</label>']]:[])
      .map(function(r){return '<div style="display:grid;grid-template-columns:100px 1fr;align-items:center;height:40px"><span class="t2">'+r[0]+'</span>'+r[1]+'</div>';}).join('')+
     '<div class="box" style="margin-top:12px;padding:14px;border:1px solid var(--dv);line-height:1.9">推定サイズ　約 '+mb(est||0)+(HOST?'<br>':'<br>書き出しにかかる時間　約 '+mmss(rg[1]-rg[0])+'（実際の長さと同じ）<br>')+'</div></div>'+
     '<div class="row" style="gap:8px;padding:12px 16px;border-top:1px solid var(--dv)">'+btn('キューに追加','qadd','','sec','','flex:1;height:36px')+btn('書き出し','xrun','','pri','','flex:1;height:36px')+'</div></div>';

@@ -285,6 +285,8 @@ export function rollText() { return '素材提供\n\n' + creditFormat(creditRows
 export function creditCount() { return creditRows(P.media, usedMap()).length; }
 function crFmt() { var f = S.crFmt; return CREDIT_FMTS.some(function (x) { return x.id === f; }) ? f : 'yt'; }
 function crText(rows) { return creditFormat(rows, crFmt(), P.name || ''); }
+/** 書き出しと一緒に保存するクレジットの文（使った素材にクレジットがなければ空。MB9-5） */
+export function creditTextNow() { var rows = creditRows(P.media, usedMap()); return rows.length ? crText(rows) : ''; }
 export function creditFmt(v) { S.crFmt = v; credits(); }
 export function credits() {
   var rows = creditRows(P.media, usedMap());
