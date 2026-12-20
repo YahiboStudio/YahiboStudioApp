@@ -18,6 +18,7 @@ import { kindOfName, dayLabel, dupKey, findDups, sameAs, expState, termsOld, par
 import { parseLib, mergeLib, setLibMeta, hasMeta, relOf, folderName } from '../core/cloudLib';
 import { odSet, CL, NAMES, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
 import { convertFileSrc } from '@tauri-apps/api/core';
+import { playerCtlHtml, bindPlayerCtl } from '../ui/playerCtl';
 import { FONT_ACT, fontsAfter, fontsChange, fontsCount, fontsDlg, fontsInit, fontsInput, fontsView } from './fonts';
 import { gaSet, handCode, handKey, unseal } from '../core/gauth';
 import { listen } from '@tauri-apps/api/event';
@@ -337,7 +338,9 @@ function mats() {
 function finish(L) {
   const now = Date.now();
   L.forEach((x) => {
-    x.kind = kindOfName(x.name); x.site = siteAny(x.ctx.site); x.meta = metaOfX(x);
+    x.meta = metaOfX(x);
+    const cr = x.meta.cred; if (cr && (cr.name || cr.credit)) { x.ctx = Object.assign({}, x.ctx, { site: cr.site || '', scope: 'me', name: cr.name || '', credit: cr.credit || '', manual: true }); if (cr.page) x.page = cr.page; }
+    x.kind = kindOfName(x.name); x.site = siteAny(x.ctx.site);
     x.exp = expState(x.meta.exp || '', now);
     const l = x.ctx.site ? (st.latest[x.ctx.scope || 'me'] || {})[x.ctx.site] : null;
     x.old = l ? termsOld(l.at, now) : false;
@@ -440,11 +443,11 @@ function matPanel() {
     : inT.length ? kvRow('チームで許可', h(inT.map((p) => p.name).join('・'))) : '';
   return '<aside class="rp" aria-label="素材の情報"><div class="rph">' + ib('msel', '', 'back', '戻る', 'only-s') + '<b>素材の情報</b><span class="grow"></span>' +
     '<button class="ib sb' + (star ? ' on' : '') + '" data-a="matStar" data-v="' + h(x.key) + '" title="スター" aria-label="スター" aria-pressed="' + star + '">' + svg('star') + '</button>' + ib('msel', '', 'x', '閉じる', 'hide-s') + '</div><div class="rpb">' +
-    (x.cloud ? cloudPrev(x) : au ? '<div class="mprev k-' + catOf(x) + ' au"><canvas class="wf big" width="520" height="80" data-wf="' + h(x.path) + '" data-sz="' + (x.size || 0) + '"></canvas>' +
-      '<button class="pl" data-a="matPlay" data-v="' + h(x.key) + '" title="再生" aria-label="再生">' + svg('play') + '</button></div>'
+    (x.cloud ? cloudPrev(x) : au ? '<div class="mprev k-' + catOf(x) + ' au"><canvas class="wf big" width="520" height="80" data-wf="' + h(x.path) + '" data-sz="' + (x.size || 0) + '"></canvas></div><div class="mpv" data-mpv="' + h(x.key) + '"></div>'
+      : DESK && /^(画像|映像)$/.test(x.kind) ? '<div class="mpv" data-mpv="' + h(x.key) + '"></div>'
       : '<div class="mprev k-' + catOf(x) + '">' + svg(catOf(x) === 'visual' ? 'image' : catOf(x) === 'se' ? 'bell' : 'note') + '<span>' + h(EXT(x.name)) + '</span></div>') +
     '<div><div class="mnm">' + h(x.name) + '</div><div class="mu">' + h([x.kind, fmtSize(x.size)].filter(Boolean).join('・')) + '</div></div>' +
-    '<div class="kvg">' + kv('素材の元', x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
+    '<div class="kvg">' + kv('素材の元', (x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + ' <button class="lnkb" data-a="credOpen" data-v="' + h(x.key) + '">' + (x.meta.cred ? 'クレジットを編集' : x.ctx.name ? 'クレジットを変更' : 'クレジットを追加') + '</button>') + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
     kv('クレジット', h(x.ctx.credit || (s && s.credit) || '')) + kv('規約の写し', (l ? h(fmtDay(l)) : '—') + (chg ? '・<span class="t-wn">変更あり</span>' : '')) +
     kv('保存先', h(x.where.filter(Boolean).join('・'))) + kv('使ったプロジェクト', usedIn(x)) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
     (x.old ? kv('規約', '<span class="t-wn">写しが 90 日以上前</span>') : '') +
@@ -466,9 +469,7 @@ function usedIn(x) {
 }
 function cloudPrev(x) {
   const u = st.cprev[x.key], c = catOf(x);
-  if (u && x.kind === '画像') return '<div class="mprev cp"><img src="' + h(u) + '" alt=""></div>';
-  if (u && x.kind === '映像') return '<div class="mprev cp"><video src="' + h(u) + '" controls preload="metadata"></video></div>';
-  if (u && x.kind === '音声') return '<div class="mprev k-' + c + ' cp au"><audio src="' + h(u) + '" controls preload="metadata"></audio></div>';
+  if (u && /^(画像|映像|音声)$/.test(x.kind)) return '<div class="mpv" data-mpv="' + h(x.key) + '"></div>';
   if (x.thumb) return '<div class="mprev cp"><img src="' + h(x.thumb) + '" alt="" referrerpolicy="no-referrer"></div>';
   return '<div class="mprev k-' + c + '">' + svg(c === 'visual' ? 'image' : c === 'se' ? 'bell' : 'note') + '<span>' + h(st.cprev[x.key] === '' ? '読み込んでいます…' : EXT(x.name)) + '</span></div>';
 }
@@ -582,6 +583,17 @@ function foldUni(d) {
 /* ---------- ダイアログ ---------- */
 function sheet(title, body, foot) { return '<div class="shade" data-a="shade"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">' + title + '</h2>' + body + '<div class="ft">' + foot + '</div></div></div>'; }
 function dlg() {
+  if (st.dlg === 'cred') {
+    const f = st.form, sites = st.mine;
+    return sheet('クレジットを追加',
+      '<form id="cf" class="form" autocomplete="off"><p class="mu" style="margin:0 0 10px">' + h(f.file || '') + '</p>' +
+      (sites.length ? '<label class="fld"><span>素材サイト</span><select data-ch="credSite"><option value="">（登録したサイトから選ぶ）</option>' + sites.map((s) => '<option value="' + h(s.id) + '"' + (f.site === s.id ? ' selected' : '') + '>' + h(s.name) + '</option>').join('') + '</select></label>' : '') +
+      '<label class="fld"><span>サイト・作者の名前</span><input data-in="f" name="name" value="' + h(f.name || '') + '" maxlength="80"></label>' +
+      '<label class="fld"><span>クレジットの書き方</span><input data-in="f" name="credit" value="' + h(f.credit || '') + '" maxlength="300"></label>' +
+      '<label class="fld"><span>素材のページ</span><input data-in="f" name="page" value="' + h(f.page || '') + '" placeholder="https://"></label>' +
+      (st.err ? '<p class="er">' + h(st.err) + '</p>' : '') + '</form>',
+      (f.had ? btn('credDel', null, 'クレジットを削除', 'dng') + '<span class="grow"></span>' : '') + btn('close', null, 'キャンセル') + btn('credSave', null, '保存', 'pri'));
+  }
   if (st.dlg === 'add' || st.dlg === 'edit') {
     const f = st.form;
     const kinds = KINDS.map((k) => '<label class="ck"><input type="checkbox" data-in="fk" value="' + k.id + '"' + (f.kinds.includes(k.id) ? ' checked' : '') + '>' + k.label + '</label>').join('');
@@ -644,7 +656,33 @@ function dlg() {
   return '';
 }
 
+/* 素材の情報のプレビュー（画像・映像・音声）。描き直しても同じ要素を使い、再生を続ける */
+const PV = { key: '', node: null, el: null, was: false };
+async function mountPrev() {
+  const ph = document.querySelector('[data-mpv]');
+  if (!ph) { if (PV.el) PV.el.pause(); PV.key = ''; PV.node = PV.el = null; return; }
+  const key = ph.dataset.mpv;
+  if (PV.key !== key || !PV.node) {
+    if (PV.el) PV.el.pause();
+    const x = mats().find((m) => m.key === key); if (!x) return;
+    PV.key = key; PV.node = null; PV.el = null; PV.was = false;
+    let u = '';
+    try { u = x.cloud ? st.cprev[key] : await srcOf(x.path); } catch (e) { u = ''; }
+    if (!u || PV.key !== key) return;
+    const n = document.createElement('div'); n.className = 'mpvw k-' + catOf(x);
+    if (x.kind === '画像') n.innerHTML = '<img alt="" src="' + h(u) + '">';
+    else {
+      n.innerHTML = (x.kind === '映像' ? '<video preload="metadata" playsinline src="' + h(u) + '"></video>' : '<audio preload="metadata" src="' + h(u) + '"></audio>') + playerCtlHtml();
+      PV.el = n.querySelector('video,audio'); bindPlayerCtl(n, PV.el);
+      if (x.kind === '映像') PV.el.addEventListener('click', () => { if (PV.el.paused) PV.el.play().catch(() => {}); else PV.el.pause(); });
+    }
+    PV.node = n;
+  }
+  const cur = document.querySelector('[data-mpv="' + CSS.escape(key) + '"]');
+  if (cur && PV.node && PV.node.parentNode !== cur) { cur.appendChild(PV.node); if (PV.was && PV.el) PV.el.play().catch(() => {}); }
+}
 function draw() {
+  PV.was = !!(PV.el && !PV.el.paused);
   const a = document.activeElement, kin = a && a.dataset && a.dataset.in, keep = kin === 'q' || kin === 'tq' ? a.selectionStart : null;
   const t = st.tabsList.find((x) => x.id === st.tab);
   if (!t) st.tab = 'home';
@@ -658,6 +696,7 @@ function draw() {
   const f = document.querySelector('.sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])'); if (f && st.dlg && st.dlg !== 'menu' && !document.querySelector('.sheet :focus')) f.focus();
   wfFill();
   if (v === 'fonts') fontsAfter();
+  mountPrev();
 }
 
 
@@ -965,6 +1004,21 @@ async function run(fn) {
 }
 const ACT = {
   ...FONT_ACT,
+  credOpen: (v) => {
+    const x = mats().find((m) => m.key === v); if (!x) return;
+    const c = x.meta.cred || {};
+    st.form = { key: v, file: x.name, site: c.site || (x.ctx.manual ? '' : x.ctx.site || ''), name: c.name || x.ctx.name || '', credit: c.credit || x.ctx.credit || '', page: c.page || x.page || '', had: !!x.meta.cred };
+    st.err = ''; st.dlg = 'cred'; draw();
+  },
+  credSave: () => {
+    const f = st.form, x = mats().find((m) => m.key === f.key); if (!x) { ACT.close(); return; }
+    const name = (f.name || '').trim(), credit = (f.credit || '').trim(), page = (f.page || '').trim();
+    if (!name && !credit) { st.err = 'サイト・作者の名前か、クレジットの書き方を入力してください'; draw(); return; }
+    if (page && !/^https?:\/\//.test(page)) { st.err = '素材のページは https:// から入力してください'; draw(); return; }
+    setMetaX(x, { cred: { site: f.site || '', name, credit, page } });
+    ACT.close(); toast('クレジットを保存しました');
+  },
+  credDel: () => { const x = mats().find((m) => m.key === st.form.key); if (x) setMetaX(x, { cred: null }); ACT.close(); toast('クレジットを削除しました'); },
   view: async (v) => {
     st.view = v; st.sel = ''; st.msel = ''; st.err = '';
     if (v === 'dl' || v === 'home' || v.startsWith('m:') || v.startsWith('dest:') || v.startsWith('cloud:') || v === 'star' || v.startsWith('col:')) {
@@ -1105,6 +1159,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target, k = el.dataset && el.dataset.ch; if (!k) return;
   if (fontsChange(k, el)) return;
+  if (k === 'credSite') { const s = st.mine.find((y) => y.id === el.value); st.form.site = el.value; if (s) { st.form.name = s.name; if (s.credit) st.form.credit = s.credit; } draw(); return; }
   const x = mats().find((m) => m.key === st.msel);
   if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }
   if (k === 'upPv') { st.up.pv = el.value; return; }

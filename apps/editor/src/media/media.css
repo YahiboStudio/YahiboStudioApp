@@ -318,3 +318,20 @@ tr.sel .wf,tr:hover .wf{color:var(--act,var(--ac))}
 .fmeta{display:flex;flex-direction:column;min-width:0}.fmeta b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fops{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 @media (max-width:700px){.frow{grid-template-columns:1fr auto}.fmeta{grid-column:1/-1;order:-1}}
+/* 素材の情報のプレビュー（画像・映像・音声）と再生の操作部（ui/playerCtl.ts と同じ形） */
+.mpvw{border-radius:9px;overflow:hidden;background:var(--bg2);border:1px solid var(--dv)}
+.mpvw img,.mpvw video{display:block;width:100%;max-height:260px;object-fit:contain;background:#000}
+.mpvw img{background:var(--bg2)}
+.mprev.au+.mpv .mpvw{margin-top:6px}
+.mpc{height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--bg1);border-top:1px solid var(--dv)}
+.mpvw audio+.mpc{border-top:0}
+.mpc .ib{width:26px;height:26px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--tx);background:none;border:0;cursor:pointer}
+.mpc .ib svg{width:14px;height:14px}
+.mpct{flex:none;font-variant-numeric:tabular-nums;color:var(--mu);font-size:11px;min-width:34px;text-align:center}
+.mpcs{flex:1;min-width:40px}.mpcv{flex:none;width:44px}
+.mpc input[type=range]{-webkit-appearance:none;appearance:none;height:16px;background:transparent;margin:0;--pcf:0%}
+.mpc input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ac) var(--pcf),var(--bd) var(--pcf))}
+.mpc input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ac) var(--pcf),var(--bd) var(--pcf))}
+.mpc input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;border-radius:50%;background:#fff;border:2px solid var(--ac)}
+.mpc input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--ac)}
+.lnkb{border:0;background:none;padding:0 0 0 6px;color:var(--ac);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}

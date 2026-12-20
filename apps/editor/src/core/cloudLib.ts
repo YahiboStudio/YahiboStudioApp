@@ -10,6 +10,8 @@ export interface LibMeta {
   tags?: string[];
   col?: string;
   exp?: string;
+  /** あとから付けたクレジット（Media Browser の「クレジットを追加」） */
+  cred?: { site?: string; name?: string; credit?: string; page?: string };
   t: number;
 }
 export interface CloudLib {
@@ -33,6 +35,11 @@ function cleanMeta(m: unknown): LibMeta | null {
   }
   if (typeof o.col === 'string' && o.col.trim()) r.col = o.col.trim().slice(0, 40);
   if (typeof o.exp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.exp)) r.exp = o.exp;
+  if (o.cred && typeof o.cred === 'object') {
+    const c = o.cred as Record<string, unknown>, s = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+    const cr = { site: s(c.site, 80), name: s(c.name, 80), credit: s(c.credit, 300), page: /^https?:\/\//.test(s(c.page, 600)) ? s(c.page, 600) : '' };
+    if (cr.name || cr.credit) r.cred = Object.fromEntries(Object.entries(cr).filter(([, v]) => v));
+  }
   return r;
 }
 
@@ -57,7 +64,7 @@ export function parseLib(text: string | null | undefined): CloudLib {
 
 /** 中身があるか（t だけなら、消したしるし） */
 export function hasMeta(m: LibMeta | undefined): boolean {
-  return !!m && (!!m.star || !!(m.tags && m.tags.length) || !!m.col || !!m.exp);
+  return !!m && (!!m.star || !!(m.tags && m.tags.length) || !!m.col || !!m.exp || !!m.cred);
 }
 
 /** 2 つを合わせる：素材ごとに、新しく変えたほう。gd は両方 */
