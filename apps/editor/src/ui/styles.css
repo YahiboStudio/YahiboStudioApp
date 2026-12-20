@@ -1561,3 +1561,24 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .sw.acc-c{position:relative;overflow:hidden;cursor:pointer;display:inline-block}
 .sw.acc-c input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .sw.acc-c .acc-plus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;font-weight:400;color:var(--tx2);pointer-events:none}.sw.acc-c:not(.on){border:1px solid var(--bd);box-shadow:none}
+/* 右下のヒント（tips.ts） */
+#tip{position:fixed;right:16px;bottom:40px;z-index:80;width:300px;max-width:calc(100vw - 32px);background:var(--bg1);color:var(--tx);border:1px solid var(--bd);box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:12px;line-height:1.6}
+#tip.in{animation:tipIn .22s ease-out}
+@keyframes tipIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#tip .tiph{display:flex;align-items:center;padding:8px 10px 0 12px}
+#tip .tipt{flex:1;font-weight:700;color:var(--tx2)}
+#tip .tipt::before{content:'💡';margin-right:6px}
+#tip .tipx{border:0;background:none;color:var(--mu);font-size:14px;cursor:pointer;padding:2px 6px}
+#tip .tipb{margin:6px 12px 8px}
+#tip kbd{display:inline-block;padding:0 5px;margin:0 1px;border:1px solid var(--bd);background:var(--bg2);font:11px/1.6 inherit;font-family:inherit}
+#tip .tipf{display:flex;justify-content:space-between;padding:0 6px 6px}
+#tip .tipf button{border:0;background:none;color:var(--mu);cursor:pointer;font:inherit;padding:4px 6px}
+#tip .tipf button:hover{color:var(--tx)}
+#tip .tipf [data-tip="next"]{color:var(--act,var(--tx));font-weight:600}
+:root[data-skin="win95"] #tip{background:#c0c0c0;color:#000;border:0;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf}
+:root[data-skin="win95"] #tip .tiph{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;padding:3px 3px 3px 6px;margin:3px}
+:root[data-skin="win95"] #tip .tipt{color:#fff}
+:root[data-skin="mac"] #tip{border-radius:16px;backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6)}
+:root[data-skin="adobe"] #tip{border-radius:8px}
+:root[data-skin="hc"] #tip{background:#000;border:2px solid #fff}
+@media (prefers-reduced-motion:reduce){#tip.in{animation:none}}

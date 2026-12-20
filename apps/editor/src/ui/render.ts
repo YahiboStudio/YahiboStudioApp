@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { onPage as tipPage } from './tips';
 import { PHONE, phoneHead, phoneLayout } from './phone';
 import { SITE } from '../core/site';
 import { applyProjectSettings } from './projectSettings';
@@ -64,7 +65,7 @@ export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;va
   if(S.page==='edit'||(S.page==='fx'||S.page==='audio')&&document.querySelector('[data-tlwrap]'))tlAfter();
   if(X&&X.run&&X.cv)[].forEach.call(pg.querySelectorAll('canvas[data-prog]'),function(c){c.getContext('2d').drawImage(X.cv,0,0,c.width,c.height);});else redrawProg();
   document.title='Matsuko Editor — '+D.pages.filter(function(p){return p[0]===S.page;})[0][1];syncNativeMenu();}
-export function go(p){if(!R[p])return;stopAll(true);closeMenu();if(S.pvMax&&p!==S.page){S.pvMax=false;var pg=document.getElementById('page');if(pg)pg.classList.remove('pvmaxp');}S.page=p;persist();
+export function go(p){if(!R[p])return;tipPage(p);stopAll(true);closeMenu();if(S.pvMax&&p!==S.page){S.pvMax=false;var pg=document.getElementById('page');if(pg)pg.classList.remove('pvmaxp');}S.page=p;persist();
   /* 対応する環境では、前の画面から新しい画面へ重ねて切り替える（ちらつかないように） */
   var vt=document.startViewTransition&&p!==lastPage&&!matchMedia('(prefers-reduced-motion: reduce)').matches;if(vt){try{document.startViewTransition(function(){draw();});return;}catch(e){}}draw();}
 
