@@ -245,10 +245,8 @@ export function presetThumb(p: TitlePreset, font?: string, weight?: number): str
   cx.textAlign = 'center';
   cx.textBaseline = 'middle';
   if (p.look.news) {
-    /* ニュース風：画面の見本の上に、付けたときと同じ場所（左下・左上）に帯を置く */
-    const g = cx.createLinearGradient(0, 0, 256, 160);
-    g.addColorStop(0, '#5d7183'); g.addColorStop(1, '#a89a80');
-    cx.fillStyle = g; cx.fillRect(0, 0, 256, 160);
+    /* ニュース風：黒い画面の見本の上に、付けたときと同じ場所（左下）に帯を置く */
+    cx.fillStyle = '#000000'; cx.fillRect(0, 0, 256, 160);
     const f2 = 26, tx = 26, ty = p.st === 'tl' ? 46 : 128;
     cx.font = titleFont(fid, fw, f2); cx.textAlign = 'left';
     const m = cx.measureText('あアテロップ').width;
