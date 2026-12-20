@@ -342,6 +342,8 @@ export function drawTitle(cx,W,H,ti,t){
   else if(ti.st==='credit'){cx.textAlign=al||'center';var pr=Math.max(0,Math.min(1,(t-ti.t)/ti.d)),y=H-(H+bh)*pr;lines.forEach(function(l,i){drawLine(i,ax(W/2),y+lh*(i+.5),'outl');});}
   /* center：画面の真ん中（新しく置くテロップ） */
   else if(ti.st==='center'){var alc=al||'center',yc=H/2-bh/2;blockAnim(cx,an,blk(ax(W/2),alc,yc),W,H);bgBox(blk(ax(W/2),alc,yc));cx.textAlign=alc;lines.forEach(function(l,i){drawLine(i,ax(W/2),yc+lh*(i+.5),'outl');});}
+  /* tl：左上（ニュース風の速報・中継） */
+  else if(ti.st==='tl'){var alt=al||'left',yt=H*.12;blockAnim(cx,an,blk(ax(W*.06),alt,yt),W,H);bgBox(blk(ax(W*.06),alt,yt));cx.textAlign=alt;lines.forEach(function(l,i){drawLine(i,ax(W*.06),yt+lh*(i+.5),'outl');});}
   else{var aln=al||'left',yb=H*.9-bh;blockAnim(cx,an,blk(ax(W*.06),aln,yb),W,H);bgBox(blk(ax(W*.06),aln,yb));cx.textAlign=aln;lines.forEach(function(l,i){drawLine(i,ax(W*.06),yb+lh*(i+.5),'outl');});}
   cx.restore();}
 /* ---------- エフェクトの結果を覚えておく ----------
@@ -453,5 +455,5 @@ PLAYERR={};
 /* デスクトップ版：止まっている間も、編集した音声のクリップを音声エンジンに渡しておく（素材の読み込みを先に済ませる） */
 setInterval(function(){if(!E.playing)naSync();},1500);
 setCubeLoaded(function(){clearFxCache();redrawProg();});
-TST={center:'テロップ',name:'店名テロップ',q:'質問テロップ',sub:'字幕',credit:'クレジット'};
+TST={center:'テロップ',tl:'テロップ',name:'店名テロップ',q:'質問テロップ',sub:'字幕',credit:'クレジット'};
 }

@@ -32,6 +32,8 @@ export interface TitlePreset {
   font?: string;
   /** テロップのタブの分類（なければ「標準テキストスタイル」） */
   cat?: string;
+  /** 付けたときの置き場所（テロップの st。name＝左下、tl＝左上） */
+  st?: string;
 }
 
 const COLORS: [string, string][] = [
@@ -103,7 +105,7 @@ export const TITLE_PRESETS: TitlePreset[] = [
     ['news-live', 'ニュース・中継', { k: 'live', c: '#111111', c2: '#e0201b', label: 'LIVE' }, '#ffffff'],
     ['news-yellow', 'ニュース・黄色帯', { k: 'yellow', c: '#ffd400', c2: '#111111' }, '#111111'],
     ['news-wide', 'ニュース・横いっぱい', { k: 'wide', c: '#080e1c', c2: '#2f8cff' }, '#ffffff'],
-  ] as [string, string, TitleLook['news'], string][]).map(([id, name, n, fill]) => ({ id, name, cat: 'ニュース風', font: 'gothic', look: { fill, news: n } as TitleLook })),
+  ] as [string, string, TitleLook['news'], string][]).map(([id, name, n, fill]) => ({ id, name, cat: 'ニュース風', font: 'gothic', st: n && n.label ? 'tl' : 'name', look: { fill, news: n } as TitleLook })),
 ];
 
 /** クリップで変えた帯の色・札の文字（nwC・nwC2・nwL）を重ねた帯 */
@@ -229,9 +231,17 @@ export function presetThumb(p: TitlePreset, font?: string, weight?: number): str
   cx.font = titleFont(fid, fw, fs);
   cx.textAlign = 'center';
   cx.textBaseline = 'middle';
-  const ty = p.look.news && p.look.news.label ? 98 : 82;
-  if (p.look.news) { const m = cx.measureText('あア').width; drawNews(cx, [128 - m / 2, ty - fs * 0.5, m, fs], fs * 0.7, p.look.news, 256); }
-  drawLookText(cx, 'あア', 128, ty, fs, p.look);
+  if (p.look.news) {
+    /* ニュース風：画面の見本の上に、付けたときと同じ場所（左下・左上）に帯を置く */
+    const g = cx.createLinearGradient(0, 0, 256, 160);
+    g.addColorStop(0, '#5d7183'); g.addColorStop(1, '#a89a80');
+    cx.fillStyle = g; cx.fillRect(0, 0, 256, 160);
+    const f2 = 26, tx = 26, ty = p.st === 'tl' ? 46 : 128;
+    cx.font = titleFont(fid, fw, f2); cx.textAlign = 'left';
+    const m = cx.measureText('あアテロップ').width;
+    drawNews(cx, [tx, ty - f2 * 0.5, m, f2], f2, p.look.news, 256);
+    drawLookText(cx, 'あアテロップ', tx, ty, f2, p.look);
+  } else drawLookText(cx, 'あア', 128, 82, fs, p.look);
   const url = c.toDataURL('image/png');
   if (fontReady[fk]) thumbs[key] = url;
   return url;
