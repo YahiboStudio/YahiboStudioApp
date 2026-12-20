@@ -1528,3 +1528,14 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="hc"] .mpc input[type=range]::-webkit-slider-thumb{background:#000;border:2px solid #ffff00}
 :root[data-skin="win95"] .mpc{background:#c0c0c0;border-top:1px solid #808080}
 :root[data-skin="win95"] .mpct{color:#000}
+/* テーマ「レトロ」：保存・開く・書き出しのダイアログの見出しも、ほかのダイアログと同じ紺のタイトルバーにする */
+:root[data-skin="win95"] .dlg.fdg{padding:3px}
+:root[data-skin="win95"] .dlg.fdg>.fd-top{margin:0;background:var(--w98title);color:#fff;padding:3px 3px 3px 6px;min-height:22px;border:0}
+:root[data-skin="win95"] .dlg.fdg>.fd-top h2{color:#fff;font-size:12px;font-weight:700;margin:0}
+:root[data-skin="win95"] .dlg.fdg>.fd-top [data-a="fdNo"]{margin-left:auto;width:16px;min-width:16px;height:14px;padding:0;border:0;border-radius:0;background:silver;color:#000;box-shadow:var(--w98raised)}
+:root[data-skin="win95"] .dlg.fdg>.fd-top [data-a="fdNo"] svg{width:8px;height:8px}
+:root[data-skin="win95"] .dlg.fdg *{border-radius:0!important}
+/* テーマ「レトロ」：素材の再生のウィンドウの見出しも、紺のタイトルバーにする */
+:root[data-skin="win95"] .mpw .mpwh{background:var(--w98title);color:#fff;font-weight:700}
+:root[data-skin="win95"] .mpw .mpwh .mpwx{width:16px;min-width:16px;height:14px;padding:0;border-radius:0;background:silver;color:#000;box-shadow:var(--w98raised)}
+:root[data-skin="win95"] .mpw .mpwh .mpwx svg{width:8px;height:8px}

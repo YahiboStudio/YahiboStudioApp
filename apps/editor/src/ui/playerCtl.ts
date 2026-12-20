@@ -25,7 +25,7 @@ export function bindPlayerCtl(root, el) {
     if (!drag) sk.value = d ? Math.round(el.currentTime / d * 1000) : 0; fill(sk);
     mb.innerHTML = el.muted || el.volume === 0 ? PC_IC.mute : PC_IC.vol; vb.value = el.muted ? 0 : Math.round(el.volume * 100); fill(vb);
   };
-  ['play', 'pause', 'timeupdate', 'durationchange', 'loadedmetadata', 'volumechange', 'ended'].forEach(function (ev) { el.addEventListener(ev, upd); });
+  ['play', 'pause', 'timeupdate', 'durationchange', 'loadedmetadata', 'volumechange', 'ended', 'seeked'].forEach(function (ev) { el.addEventListener(ev, upd); });
   pb.addEventListener('click', function () { if (el.paused) el.play().catch(function () {}); else el.pause(); });
   sk.addEventListener('input', function () { drag = true; if (el.duration) el.currentTime = sk.value / 1000 * el.duration; fill(sk); tc.textContent = fmt(el.currentTime); });
   sk.addEventListener('change', function () { drag = false; });
