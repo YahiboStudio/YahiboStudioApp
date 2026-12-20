@@ -7,7 +7,8 @@
 import { E } from './engine';
 import { P } from './project';
 import { dbGain, panGains, stripGains, stripVal } from '../core/mix';
-import { fxSpecs } from '../core/fx';
+import { denoiseOf, fxSpecs } from '../core/fx';
+import { dnLoad, dnNode, dnState } from './webDenoise';
 import { fxFactory, workletSource } from '../core/fxdsp';
 
 var G = { tracks: {}, buses: {}, sig: '', master: null, lufs: null, wk: '', mfx: null };
@@ -58,14 +59,18 @@ function setLR(s, lr, smooth) {
 }
 
 /* エフェクトの有無を入れ替える：in → (fx) → 左右に分ける */
-function setFx(s, on, keys) {
-  var ctx = E.ctx, k = JSON.stringify([on, keys || [], G.wk]);
+/* ノイズ除去（dn。トラックだけ）があれば、いちばん前に入れる：in → (dn) → (fx) → 左右に分ける */
+function setFx(s, on, keys, dn) {
+  var ctx = E.ctx, k = JSON.stringify([on, keys || [], G.wk, dn ? dnState() : '']);
   if (k === s.wsig) return;
   s.wsig = k;
   try { s.in.disconnect(); } catch (e) {}
   if (s.fx) { s.fx.kill(); s.fx = null; s.fsig = ''; }
-  if (on && G.wk && G.wk !== 'loading') { s.fx = fxNode(ctx); s.fx.main(s.in); s.fx.out.connect(s.sp); }
-  else s.in.connect(s.sp);
+  if (s.dn) { s.dn.kill(); s.dn = null; }
+  var head = s.in;
+  if (dn) { s.dn = dnNode(ctx); if (s.dn) { s.in.connect(s.dn.node); head = s.dn.node; } }
+  if (on && G.wk && G.wk !== 'loading') { s.fx = fxNode(ctx); s.fx.main(head); s.fx.out.connect(s.sp); }
+  else head.connect(s.sp);
 }
 function ids() { return P.tracks.filter(function (t) { return t.kind === 'a'; }).map(function (t) { return t.id; }); }
 
@@ -75,7 +80,10 @@ function wire() {
   var tr = P.tracks.filter(function (t) { return t.kind === 'a'; }), bs = P.buses || [], I = ids();
   var hasFx = function (x, self) { return fxSpecs(x.fx, I, self).length > 0; };
   var duckKeys = function (t) { return fxSpecs(t.fx, I, t.id).filter(function (f) { return f.key; }).map(function (f, i) { return (t.fx || []).filter(function (x) { return x.id === f.id; })[0].key; }); };
-  var sig = JSON.stringify([G.wk, tr.map(function (t) { return [t.id, t.out || '', (t.sends || []).map(function (x) { return x.b; }), hasFx(t, t.id), duckKeys(t)]; }), bs.map(function (b) { return [b.id, hasFx(b)]; }), hasFx(P.master || {})]);
+  /* ノイズ除去：使っているトラックがあれば読み込む（読めたら、つなぎ直す） */
+  var dnOn = function (t) { return denoiseOf(t.fx) != null; };
+  if (dnState() !== 'ok' && dnState() !== 'loading' && dnState() !== 'fail' && tr.some(dnOn)) dnLoad(function () { G.sig = ''; });
+  var sig = JSON.stringify([G.wk, tr.map(function (t) { return [t.id, t.out || '', (t.sends || []).map(function (x) { return x.b; }), hasFx(t, t.id), duckKeys(t), dnOn(t)]; }), bs.map(function (b) { return [b.id, hasFx(b)]; }), hasFx(P.master || {})]);
   if (sig === G.sig) return;
   G.sig = sig;
   /* マスターのエフェクト：E.master → (fx) → E.out */
@@ -87,7 +95,7 @@ function wire() {
   Object.keys(G.buses).forEach(function (id) { var s = G.buses[id]; try { s.out.disconnect(); } catch (e) {} if (bs.some(function (b) { return b.id === id; })) s.out.connect(E.master); });
   tr.forEach(function (t) {
     var s = G.tracks[t.id] = G.tracks[t.id] || strip(ctx);
-    setFx(s, hasFx(t, t.id), duckKeys(t));
+    setFx(s, hasFx(t, t.id), duckKeys(t), dnOn(t));
     try { s.out.disconnect(); } catch (e) {}
     s.sends.forEach(function (g) { try { g.disconnect(); } catch (e) {} });
     var dst = t.out && G.buses[t.out] ? G.buses[t.out].in : E.master;
@@ -115,6 +123,7 @@ export function mixAt(t, smooth) {
   (P.buses || []).forEach(function (b) { spec(G.buses[b.id], b); });
   if (G.mfx) { var mj = JSON.stringify(fxSpecs((P.master || {}).fx, I)); if (mj !== G.msig) { G.msig = mj; G.mfx.set(fxSpecs((P.master || {}).fx, I)); } }
   P.tracks.forEach(function (tr) { var s = G.tracks[tr.id]; if (!s) return; setLR(s, stripGains(tr, t), smooth);
+    if (s.dn) s.dn.set((denoiseOf(tr.fx) || 0) / 100);
     (tr.sends || []).forEach(function (x, i) { var g = s.sends.filter(function (n) { return n._b === x.b; })[0]; if (g) g.gain.value = dbGain(x.v); }); });
   (P.buses || []).forEach(function (b) { var s = G.buses[b.id]; if (!s) return; setLR(s, b.mute ? [0, 0] : stripGains(b, t), smooth); });
   var mv = dbGain(stripVal(P.master || {}, 'vol', t));

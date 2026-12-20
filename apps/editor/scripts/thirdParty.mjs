@@ -40,7 +40,7 @@ const names = [...Object.keys(pj.dependencies || {}), '98.css', '@adobe/spectrum
 const npm = names.map((n) => {
   const p = JSON.parse(readFileSync(join(app, 'node_modules', n, 'package.json'), 'utf8'));
   const repo = typeof p.repository === 'string' ? p.repository : p.repository?.url || '';
-  return { name: n, version: p.version, license: p.license || '', repo: repo.replace(/^git\+/, '').replace(/\.git$/, '') };
+  return { name: n, version: p.version, license: p.license || (p.licenses || []).map((x) => x.type || x).join(' OR '), repo: repo.replace(/^git\+/, '').replace(/\.git$/, '') };
 }).sort((a, b) => a.name.localeCompare(b.name));
 
 /* ---------- フォントのライセンスの全文 ---------- */

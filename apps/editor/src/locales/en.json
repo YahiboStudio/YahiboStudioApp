@@ -2112,5 +2112,9 @@
   "ダウンロード元": "Download source",
   "使用": "Use",
   "名称": "Name",
-  "発行元": "Publisher"
+  "発行元": "Publisher",
+  "ブラウザ版では、再生しながら RNNoise で処理します（デスクトップ版の DeepFilterNet3 とは仕上がりが異なります）": "In the browser version, RNNoise processes audio during playback (results differ from DeepFilterNet3 in the desktop version)",
+  "ノイズ除去を準備しています…": "Preparing noise reduction…",
+  "ノイズ除去を準備できませんでした：": "Could not prepare noise reduction: ",
+  "このブラウザでは使えません": "Not available in this browser"
 }

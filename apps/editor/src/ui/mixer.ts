@@ -15,6 +15,7 @@ import { SCALE } from './fit';
 import { frameSec } from './projectSettings';
 import { NA, naMeters, naOn, naSync } from './nativeAudio';
 import { mixAt, webMeters } from './webMix';
+import { dnError, dnState } from './webDenoise';
 import { FX_KINDS, TRACK_ONLY, fxName, fxParams, fxRange, fxVal, newFx } from '../core/fx';
 import { eqResponse } from '../core/fxdsp';
 import { HOST } from './desktop';
@@ -133,7 +134,11 @@ function eqCurve(f) {
 }
 export var DN = { p: null, err: '' };
 function dnStatus() {
-  if (!HOST) return '<div class="mxnote t-wn">ブラウザ版では使えません</div>';
+  if (!HOST) {
+    var st = dnState();
+    if (st === 'fail') return '<div class="mxnote t-er">ノイズ除去を準備できませんでした：' + h(dnError()) + '</div>';
+    return '<div class="mxnote">' + (st === 'loading' ? 'ノイズ除去を準備しています…' : 'ブラウザ版では、再生しながら RNNoise で処理します（デスクトップ版の DeepFilterNet3 とは仕上がりが異なります）') + '</div>';
+  }
   if (!aiHas('dfn')) return '<div class="mxnote"><span class="t-wn">DeepFilterNet3 がインストールされていません</span>' + btn('AI 機能を開く', 'fxAiPrefs', '', 's') + '</div>';
   if (DN.err) return '<div class="mxnote t-er">' + h(DN.err) + '</div>';
   if (DN.p != null) return '<div class="mxnote">処理中 ' + Math.round(DN.p * 100) + '%</div>';
