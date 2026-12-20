@@ -2050,5 +2050,18 @@
  "今後表示しない": "Don't show again",
  "次のヒント": "Next tip",
  "ヒントを表示": "Show tip",
- "ヒントを表示する": "Show tips"
+ "ヒントを表示する": "Show tips",
+ "確認が必要": "Needs review",
+ "スター付き": "Starred",
+ "クレジット未設定": "No credit",
+ "期限切れ": "Expired",
+ "期限まで {0} 日": "Expires in {0} days",
+ "規約の変更": "Terms changed",
+ "チームで未許可": "Not approved by team",
+ "重複": "Duplicate",
+ "確認が必要です": "Please review",
+ "Media Browser のタグ": "Media Browser tags",
+ "Media Browser の整理": "Media Browser organization",
+ "スター": "Star",
+ "コレクション": "Collection"
 }

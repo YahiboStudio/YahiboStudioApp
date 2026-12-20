@@ -8,21 +8,26 @@ import { S } from './state';
 import { changed, mark } from './store';
 import { toast } from './menus';
 import { h } from './util';
+import { issuesOf, orgOf } from './mediaState';
 
 export function bins() { return P.bins || (P.bins = []); }
 export function binById(id) { return bins().filter(function (b) { return b.id === id; })[0]; }
 
-/* 絞り込み：all（全素材）、種別（映像など）、スマートビン（used・unused・wn）、自分のビン（b:id） */
+/* 絞り込み：all（全素材）、種別（映像など）、スマートビン（used・unused・wn・chk・star）、自分のビン（b:id）、Media Browser のタグ（t:タグ） */
 export function inBin(m, sel) {
   if (!sel || sel === 'all') return true;
   if (sel.indexOf('b:') === 0) return m.bin === sel.slice(2);
   if (sel === 'used') return isUsed(m);
   if (sel === 'unused') return !isUsed(m) && m.k !== '台本';
   if (sel === 'wn') return m.r === 'wn';
+  if (sel === 'chk') return issuesOf(m).length > 0;
+  if (sel === 'star') { var g = orgOf(m); return !!(g && g.star); }
+  if (sel.indexOf('t:') === 0) { var g2 = orgOf(m); return !!(g2 && g2.tags && g2.tags.indexOf(sel.slice(2)) >= 0); }
   return m.k === sel;
 }
 export function binLabel(sel) {
   if (sel && sel.indexOf('b:') === 0) { var b = binById(sel.slice(2)); return b ? b.name : '全素材'; }
+  if (sel && sel.indexOf('t:') === 0) return sel.slice(2);
   var all = D.bins.concat(D.smart).filter(function (x) { return x[0] === sel; })[0];
   return all ? all[1] : '全素材';
 }

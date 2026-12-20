@@ -313,6 +313,10 @@ export interface Host {
   /** Media Browser のほかの保存先（クラウド・チーム）にある素材 */
   mbLibrary(): Promise<{ dests: unknown[]; items: unknown[] }>;
   mbTakeSent(): Promise<unknown[]>;
+  /** Media Browser の設定（同期フォルダーの場所 found など） */
+  mbConf(): Promise<{ found?: { path: string }[] }>;
+  /** 同期フォルダーの「Yahibo Media」の整理の記録（.yahibo-library.json の中身。なければ空） */
+  mbCloudLib(root: string): Promise<string>;
   mbFind(q: unknown): Promise<void>;
   /** OS からのドラッグ：入った・動いた・離れた・落とした */
   onFileDrag(fn: (e: { type: 'over' | 'leave' | 'drop'; paths?: string[]; x?: number; y?: number }) => void): Promise<void>;
@@ -498,6 +502,8 @@ const host: Host = {
   mbDownloads: () => invoke<MbRec[]>('mb_downloads'),
   mbLibrary: () => invoke<{ dests: unknown[]; items: unknown[] }>('mb_library'),
   mbTakeSent: () => invoke<unknown[]>('mb_take_sent'),
+  mbConf: () => invoke<{ found?: { path: string }[] }>('mb_conf'),
+  mbCloudLib: (root) => invoke<string>('mb_cloud_lib', { root }),
   mbFind: (q) => invoke('mb_find', { q }),
   async saveFile(name, ext, data) {
     const path = await invoke<string | null>('save_pick', { name, ext });

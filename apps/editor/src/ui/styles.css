@@ -1582,3 +1582,9 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="adobe"] #tip{border-radius:8px}
 :root[data-skin="hc"] #tip{background:#000;border:2px solid #fff}
 @media (prefers-reduced-motion:reduce){#tip.in{animation:none}}
+
+/* 素材の状態の印（MB9-1） */
+.chip.mis{font-size:10.5px;padding:0 6px;height:17px;line-height:17px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+.mis-r{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.mis-r .chip.mis{margin-left:0}
+.box.mis-b{margin:10px 12px;border-color:var(--wn)}
+.mstar{color:#e0a800;margin-left:4px}
