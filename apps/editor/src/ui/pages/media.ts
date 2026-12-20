@@ -8,6 +8,8 @@ import { IMP } from '../importWeb';
 import { HOST, jobText, jobsFoot } from '../desktop';
 import { bins as userBins, inBin } from '../bins';
 import { ymd } from '../../core/credits';
+import { where as libWhere, srcSwitch } from '../assetPanel';
+import { libPanel } from '../library';
 import { credCandOf, termsCheck, allowCheck } from '../mediaLink';
 import { issueChips, issuesOf, orgOf, orgTags, orgLoad, dupSet } from '../mediaState';
 
@@ -53,7 +55,8 @@ R.media=function(){
     (orgTags().length?'<div style="padding:12px 16px 6px" class="mu">Media Browser のタグ</div>'+orgTags().map(function(t){return binRow(['t:'+t[0],t[0]]);}).join(''):'');
   function binRow(b){return '<div class="bin li'+(S.bin===b[0]?' selr':'')+'" role="button" tabindex="0"'+(b[0]==='all'?' data-binid=""':'')+A('bin',b[0])+'><span class="grow">'+h(b[1])+'</span><span class="mu">'+binCount(b[0])+'</span></div>';}
   var L=mediaList(),m=M(S.media)||L[0]||P.media[0],body,tag=function(x){return x.sample?' <span class="chip c-mu" style="margin-left:6px">サンプル</span>':'';},star=function(x){var g=orgOf(x);return g&&g.star?' <span class="mstar" title="スター付き" aria-label="スター付き">★</span>':'';};
-  if(!P.media.length)body='<div class="scroll" style="display:flex;align-items:center;justify-content:center"><div style="text-align:center;line-height:2"><div style="font-size:15px;font-weight:500">素材がまだありません</div><div style="margin-top:10px">'+btn('＋ 読み込み','imp','','pri')+'</div></div></div>';
+  if(libWhere()!=='proj')body='<div class="scroll mlib">'+libPanel(ic)+'</div>';
+  else if(!P.media.length)body='<div class="scroll" style="display:flex;align-items:center;justify-content:center"><div style="text-align:center;line-height:2"><div style="font-size:15px;font-weight:500">素材がまだありません</div><div style="margin-top:10px">'+btn('＋ 読み込み','imp','','pri')+'</div></div></div>';
   else if(S.mview==='list')body='<div class="mt h"><span></span><span>名前</span><span>種別</span><span>長さ</span><span>記号</span><span>権利</span><span>台本行</span><span>状態</span></div><div class="scroll">'+
     L.map(function(x){return '<div class="mt r li'+(m&&x.id===m.id?' selr':'')+'" role="button" tabindex="0"'+A('mrow',x.id)+' title="ダブルクリックでタイムラインに追加">'+mthumb(x,64,36)+'<span style="font-size:13px">'+h(x.n)+tag(x)+star(x)+issueChips(x,DUP)+'</span><span class="t2">'+h(x.k)+'</span><span>'+(x.d?mmss(x.d):'—')+'</span><span>'+(x.c&&(!x.file||x.cSet)?h(x.c):'—')+'</span><span>'+rightsChip(x)+'</span><span class="mu">'+h(x.sr)+'</span><span>'+(HOST&&x.file?'<span data-pxt="'+x.id+'" data-short>'+(jobText(x,1)||useText(x))+'</span>':useText(x))+'</span></div>';}).join('')+
     (L.length?'':'<div class="mu" style="padding:24px">該当する素材はありません</div>')+'</div>';
@@ -75,7 +78,7 @@ R.media=function(){
     ph('素材の元',m.cred?'<span style="font-weight:400" class="mu">'+h(m.cred.name)+'</span>':'')+'<div style="padding:6px 0;border-bottom:1px solid var(--dv)">'+(m.cred?kv('素材サイト',m.cred.su?'<a href="'+h(m.cred.su)+'" target="_blank" rel="noopener">'+h(m.cred.name)+'</a>':h(m.cred.name))+(m.cred.page?kv('ページ','<a href="'+h(m.cred.page)+'" target="_blank" rel="noopener" title="'+h(m.cred.page)+'" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">'+h(m.cred.page)+'</a>'):'')+kv('クレジット',h(m.cred.credit||'—'))+kv('取得',m.cred.at?h(ymd(m.cred.at)):'—')+kv('規約の写し',m.cred.tat?h(ymd(m.cred.tat)):'—'):'')+(!m.cred&&credCandOf(m.id)?kv('候補',h(credCandOf(m.id).name)):'')+'<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">'+(!m.cred&&credCandOf(m.id)?btn('「'+h(credCandOf(m.id).name)+'」にする','credCand',m.id,'pri'):'')+btn(m.cred?'変更…':credCandOf(m.id)?'ほかを選ぶ…':'素材サイトを選ぶ…','credPick',m.id)+(m.cred?btn('解除','credOff',m.id):'')+(m.k!=='台本'&&m.k!=='テイク'?btn('似た素材を探す','mbFind',m.id):'')+'</div></div>'+
     orgBox(m)+ph('関連')+'<div style="padding:6px 0">'+kv('台本行',h(m.line))+kv('タイムライン',h(tlText(m)))+'</div></div>';}
   return '<div class="pn l" style="width:240px">'+ph('ビン')+'<div class="scroll">'+bins+'</div></div>'+
-  '<div class="pc" data-drop><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)">'+
+  '<div class="pc'+(libWhere()!=='proj'?' mlibon':'')+'" data-drop><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)"><span class="msrc">'+srcSwitch()+'</span>'+
     '<input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="'+h(S.mq)+'" data-in="mq" style="width:150px">'+
     '<select class="inp" aria-label="種別で絞り込み" data-in="mtype">'+[['','すべての種別'],['映像','映像'],['音声','音声'],['テイク','テイク'],['画像','画像'],['台本','台本']].map(function(o){return '<option value="'+o[0]+'"'+(S.mtype===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
     '<select class="inp" aria-label="並び順" data-in="msort">'+[['name','名前順'],['len','長い順'],['code','記号順']].map(function(o){return '<option value="'+o[0]+'"'+(S.msort===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+

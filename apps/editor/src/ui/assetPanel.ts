@@ -37,8 +37,8 @@ export function assetTabs(cur) {
 }
 
 /* 素材の場所：proj・dl・cloud（S.asrc と S.libTab から） */
-function where() { if (S.asrc !== 'lib') return 'proj'; return S.libTab === 'dl' && HOST ? 'dl' : 'cloud'; }
-function srcSwitch() {
+export function where() { if (S.asrc !== 'lib') return 'proj'; return S.libTab === 'dl' && HOST ? 'dl' : 'cloud'; }
+export function srcSwitch() {
   var cur = where(), L = [['proj', 'プロジェクト']].concat(HOST ? [['dl', 'ダウンロード']] : [], [['cloud', 'クラウド']]);
   return '<div class="apsrc" role="tablist" aria-label="素材の場所">' + L.map(function (x) {
     var on = cur === x[0];
