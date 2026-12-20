@@ -321,7 +321,8 @@ jobs:
           STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
           STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
         run: |
-          if (-not $env:STORE_IDENTITY_NAME -or -not $env:STORE_PUBLISHER) { throw 'Variables の STORE_IDENTITY_NAME・STORE_PUBLISHER がありません（パートナーセンターの製品 ID のページの値）' }
+          # Variables がまだないときは、試し用の名前で作る（パッケージができるかの確認用。ストアには出せない）
+          if (-not $env:STORE_IDENTITY_NAME -or -not $env:STORE_PUBLISHER) { Write-Host '::warning::STORE_IDENTITY_NAME・STORE_PUBLISHER がないので、試し用の名前で作ります'; $env:STORE_IDENTITY_NAME = 'YahiboStudio.Test'; $env:STORE_PUBLISHER = 'CN=YahiboStudioTest' }
           $env:MATSUKO_UPDATER_PUBKEY = ''
           npx tauri build --ci --target ${{ matrix.target }} --no-bundle --config "$env:RUNNER_TEMP/tauri-overlay.json"
           $ver = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
