@@ -263,6 +263,8 @@ pub struct Strip {
     pub fx: Vec<Spec>,
     /// 遅れの補正：エフェクトの後で遅らせるサンプル数（いちばん遅いトラックに合わせる）
     pub delay: usize,
+    /// 道ごとに、さらに遅らせるサンプル数（0 番は出力先、1 番からはセンドの順）。トラックだけ
+    pub rdelay: Vec<usize>,
 }
 
 impl Strip {
@@ -358,24 +360,32 @@ impl Mix {
         put("master", &mut self.master_fx);
         self.delays();
     }
-    /// 遅れの補正：トラックの音が通る道（トラックのエフェクト → 出力先のバスのエフェクト）の遅れを、
+    /// 遅れの補正：トラックの音が通る道（トラックのエフェクト → 出力先・センドのバスのエフェクト）の遅れを、
     /// いちばん遅いものに合わせる。全体の遅れはそれにマスターのエフェクトの遅れを足したもの。
-    /// センドで送ったバスの音は合わせない（出力先の道だけ）
+    /// トラックの道のうち短いものの分は `delay`（エフェクトの後）、道ごとの残りは `rdelay`（音量の後）で遅らせる
     pub fn delays(&mut self) {
         let lat = |fx: &[Spec]| fx.iter().map(|s| s.lat as usize).sum::<usize>();
-        let path: Vec<usize> = self
+        let blat: Vec<usize> = self.buses.iter().map(|b| lat(&b.fx)).collect();
+        let bl = |b: Option<usize>| b.and_then(|b| blat.get(b)).copied().unwrap_or(0);
+        // トラックごとの道の遅れ（0 番は出力先、1 番からはセンド）
+        let paths: Vec<Vec<usize>> = self
             .tracks
             .iter()
             .map(|t| {
-                lat(&t.fx)
-                    + t.out
-                        .and_then(|b| self.buses.get(b))
-                        .map_or(0, |b| lat(&b.fx))
+                let l = lat(&t.fx);
+                std::iter::once(l + bl(t.out))
+                    .chain(t.sends.iter().map(|&(b, _)| l + bl(Some(b))))
+                    .collect()
             })
             .collect();
-        let most = path.iter().copied().max().unwrap_or(0);
-        for (t, p) in self.tracks.iter_mut().zip(&path) {
-            t.delay = most - p;
+        let most = paths.iter().flatten().copied().max().unwrap_or(0);
+        for (t, p) in self.tracks.iter_mut().zip(&paths) {
+            let want: Vec<usize> = p.iter().map(|x| most - x).collect();
+            t.delay = want.iter().copied().min().unwrap_or(0);
+            t.rdelay = want.iter().map(|w| w - t.delay).collect();
+            if t.rdelay.iter().all(|&d| d == 0) {
+                t.rdelay.clear();
+            }
         }
         self.lat = most + lat(&self.master_fx);
     }
@@ -585,6 +595,9 @@ pub struct Mixer {
     tpost: Vec<Vec<f32>>,
     /// 遅れの補正の輪（トラックごと。左右交互）と、書く位置
     dl: Vec<(Vec<f32>, usize)>,
+    /// 道ごとの遅れの輪（トラックごと、道ごと）と、それを通した音を置く所
+    rdl: Vec<Vec<(Vec<f32>, usize)>>,
+    rbuf: Vec<f32>,
     post: Vec<f32>,
     peaks: Peaks,
     /// エフェクト（トラック・バスの id ごと）。マスター
@@ -656,6 +669,8 @@ impl Mixer {
             bbuf: vec![],
             tpost: vec![],
             dl: vec![],
+            rdl: vec![],
+            rbuf: vec![],
             post: vec![],
             peaks: Peaks::default(),
             chains: HashMap::new(),
@@ -688,6 +703,23 @@ impl Mixer {
             .map(|(i, t)| match old_dl.get_mut(i) {
                 Some(d) if d.0.len() == t.delay * 2 => std::mem::take(d),
                 _ => (vec![0.0; t.delay * 2], 0),
+            })
+            .collect();
+        let mut old_rdl = std::mem::take(&mut self.rdl);
+        self.rdl = mix
+            .tracks
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let old = old_rdl.get_mut(i);
+                let same = old.as_ref().is_some_and(|o| {
+                    o.len() == t.rdelay.len()
+                        && o.iter().zip(&t.rdelay).all(|(a, d)| a.0.len() == d * 2)
+                });
+                match old {
+                    Some(o) if same => std::mem::take(o),
+                    _ => t.rdelay.iter().map(|d| (vec![0.0; d * 2], 0)).collect(),
+                }
             })
             .collect();
         self.bbuf.resize(mix.buses.len(), vec![]);
@@ -756,6 +788,7 @@ impl Mixer {
             self.chains.values_mut().for_each(Chain::reset);
             self.mchain.reset();
             self.dl.iter_mut().for_each(|d| d.0.fill(0.0));
+            self.rdl.iter_mut().flatten().for_each(|d| d.0.fill(0.0));
         }
         self.next = Some(f1);
         let mut active = vec![false; mix.tracks.len()];
@@ -823,7 +856,8 @@ impl Mixer {
             tp.resize(len, 0.0);
             let chain = self.chains.get_mut(&st.id);
             // 遅らせているトラックは、遅れの輪に残った音も出す
-            let tails = chain.as_ref().is_some_and(|c| c.tails()) || st.delay > 0;
+            let tails =
+                chain.as_ref().is_some_and(|c| c.tails()) || st.delay > 0 || !st.rdelay.is_empty();
             if st.mute || (!active[ti] && !tails) {
                 tp.fill(0.0);
                 self.tpost[ti] = tp;
@@ -846,26 +880,51 @@ impl Mixer {
             }
             apply(st, &self.tbuf[ti], &mut tp, t0, false, 1.0);
             peak(&tp, &mut self.peaks.tracks[ti].1);
-            let mut send = |bi: usize, g: f32, bbuf: &mut Vec<Vec<f32>>| {
+            // 道ごとの遅れ（センドの道のほうが遅いときなど）：輪を通した音を rbuf に作る
+            let mut rdl = self.rdl.get_mut(ti);
+            let mut rbuf = std::mem::take(&mut self.rbuf);
+            let mut send = |bi: usize, g: f32, src: &[f32], bbuf: &mut Vec<Vec<f32>>| {
                 if !bactive[bi] {
                     bactive[bi] = true;
                     bbuf[bi].fill(0.0);
                 }
-                for (d, s) in bbuf[bi].iter_mut().zip(&tp) {
+                for (d, s) in bbuf[bi].iter_mut().zip(src) {
                     *d += s * g;
                 }
             };
+            let mut delayed = |r: usize, rbuf: &mut Vec<f32>| -> bool {
+                let Some((ring, w)) = rdl
+                    .as_mut()
+                    .and_then(|v| v.get_mut(r))
+                    .filter(|d| !d.0.is_empty())
+                else {
+                    return false;
+                };
+                rbuf.clear();
+                rbuf.extend_from_slice(&tp);
+                for v in rbuf.iter_mut() {
+                    std::mem::swap(v, &mut ring[*w]);
+                    *w = (*w + 1) % ring.len();
+                }
+                true
+            };
+            let src0: &[f32] = if delayed(0, &mut rbuf) { &rbuf } else { &tp };
             match st.out {
-                Some(bi) => send(bi, 1.0, &mut self.bbuf),
+                Some(bi) => send(bi, 1.0, src0, &mut self.bbuf),
                 None => {
-                    for (d, s) in out.iter_mut().zip(&tp) {
+                    for (d, s) in out.iter_mut().zip(src0) {
                         *d += s;
                     }
                 }
             }
-            for &(bi, g) in &st.sends {
-                send(bi, g, &mut self.bbuf);
+            for (k, &(bi, g)) in st.sends.iter().enumerate() {
+                if delayed(k + 1, &mut rbuf) {
+                    send(bi, g, &rbuf, &mut self.bbuf);
+                } else {
+                    send(bi, g, &tp, &mut self.bbuf);
+                }
             }
+            self.rbuf = rbuf;
             self.tpost[ti] = tp;
         }
         for (bi, st) in mix.buses.iter().enumerate() {
@@ -1512,5 +1571,47 @@ mod tests {
         let mut b = vec![0.0; 64 * 2];
         m.render(at as i64, &mut b);
         assert!((b[0] - 2.0).abs() < 1e-6, "{}", b[0]);
+    }
+
+    #[test]
+    fn send_latency_is_compensated() {
+        const LAT: usize = 100;
+        let mut p = project();
+        p.clips.push(clip("b", "A2", 0.1, 0.0, 1.0));
+        let mut f = matsuko_core::model::Fx {
+            id: "f1".into(),
+            k: "plug".into(),
+            ..Default::default()
+        };
+        f.p.insert("path".into(), "/x/late.clap".into());
+        p.buses.push(Bus {
+            id: "B1".into(),
+            fx: vec![f],
+            ..Default::default()
+        });
+        // A2 はマスターへ出しつつ、遅れるプラグインのあるバスへ 0 dB で送る
+        p.tracks[2].sends.push(Send {
+            b: "B1".into(),
+            v: 0.0,
+        });
+        let mut mix = Mix::build(&p, |_, _| Some(ones(2.0)));
+        mix.attach(|_, _| Some((ExtHandle::new(Late(vec![0.0; LAT * 2], 0)), LAT as u32)));
+        assert_eq!(mix.lat, LAT);
+        let a2 = mix.tracks.iter().find(|t| t.id == "A2").unwrap();
+        assert_eq!((a2.delay, a2.rdelay.clone()), (0, vec![LAT, 0]));
+        let mut m = Mixer::new(Arc::new(mix));
+        let mut out = vec![];
+        let mut f0 = 0;
+        while f0 < (SR as i64) / 5 {
+            let mut b = vec![0.0; 256 * 2];
+            m.render(f0, &mut b);
+            out.extend_from_slice(&b);
+            f0 += 256;
+        }
+        // 出力先（マスター）の音とセンドの音が、そろって 0.1 秒から鳴る
+        let at = (0.1 * SR as f64) as usize;
+        assert_eq!(out[(at - 1) * 2], 0.0);
+        assert!((out[at * 2] - 2.0).abs() < 1e-6, "{}", out[at * 2]);
+        assert!((out[(at + 3000) * 2] - 2.0).abs() < 1e-6);
     }
 }
