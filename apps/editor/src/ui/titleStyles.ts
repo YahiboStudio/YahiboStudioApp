@@ -378,7 +378,7 @@ export function fontById(id: string | undefined): TitleFont {
   if (id && isAddedFont(id)) {
     const rid = id.slice(ADD_PREFIX.length);
     const f = addedFonts.find((x) => x.id === rid);
-    return { id, name: f ? f.name : rid, family: quoteFamily('YF-' + rid), weight: f ? f.weight : undefined };
+    return { id, name: f ? f.name : rid.replace(/^fs-/, '').replace(/-\d+$/, ''), family: quoteFamily('YF-' + rid), weight: f ? f.weight : undefined };
   }
   return TITLE_FONTS.find((f) => f.id === id) || TITLE_FONTS[0];
 }

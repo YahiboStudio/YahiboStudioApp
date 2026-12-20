@@ -5141,7 +5141,7 @@ function fontById(id) {
   if (id && isAddedFont(id)) {
     const rid = id.slice(ADD_PREFIX.length);
     const f2 = addedFonts.find((x) => x.id === rid);
-    return { id, name: f2 ? f2.name : rid, family: quoteFamily("YF-" + rid), weight: f2 ? f2.weight : void 0 };
+    return { id, name: f2 ? f2.name : rid.replace(/^fs-/, "").replace(/-\d+$/, ""), family: quoteFamily("YF-" + rid), weight: f2 ? f2.weight : void 0 };
   }
   return TITLE_FONTS.find((f2) => f2.id === id) || TITLE_FONTS[0];
 }
@@ -24535,6 +24535,17 @@ function checks() {
   o.push(rv.length ? ["wn", "素材の確認", "確認が必要な素材 " + rv.length + "件（" + rv.map(function(m) {
     return m.n;
   }).join("、") + "）", "一覧を見る", "mrvDlg"] : ["ok", "素材の確認", "確認が必要な素材はありません"]);
+  var fm = {};
+  P.clips.forEach(function(c) {
+    var f22 = c.type === "title" && c.font;
+    if (!f22) return;
+    var miss2 = isAddedFont(f22) ? !hasAddedFont(f22) : isSystemFont(f22) && systemFontsState() === "ok" && !systemFonts().some(function(x) {
+      return SYS_PREFIX + x.family === f22;
+    });
+    if (miss2) fm[fontById(f22).name] = 1;
+  });
+  var fmL = Object.keys(fm);
+  if (fmL.length) o.push(["wn", "フォント", "この PC にないフォント " + fmL.length + "件（" + fmL.join("、") + "）。そのテロップはゴシックで書き出されます"]);
   var cn = creditCount();
   if (cn) o.push(["ok", "クレジット", "素材サイト " + cn + "件", "クレジット一覧", "credits"]);
   allowCheck(false);
@@ -27272,7 +27283,7 @@ function init$k() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:43"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:44"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { SYS_PREFIX, fontById, hasAddedFont, isAddedFont, isSystemFont, systemFonts, systemFontsState } from '../titleStyles';
 import { canvasAttrs, ps, seqWH } from '../projectSettings';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { D } from '../data';
@@ -26,6 +27,8 @@ export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c
   var wn=Object.keys(used).map(M).filter(function(m){return m&&m.r==='wn';});
   o.push(wn.length?['wn','権利情報','要確認の素材 '+wn.length+'件（'+wn.map(function(m){return m.n;}).join('、')+'）','確認する','chk']:['ok','権利情報','要確認の素材はありません']);
   var rv=reviewList();o.push(rv.length?['wn','素材の確認','確認が必要な素材 '+rv.length+'件（'+rv.map(function(m){return m.n;}).join('、')+'）','一覧を見る','mrvDlg']:['ok','素材の確認','確認が必要な素材はありません']);
+  var fm={};P.clips.forEach(function(c){var f=c.type==='title'&&c.font;if(!f)return;var miss=isAddedFont(f)?!hasAddedFont(f):isSystemFont(f)&&systemFontsState()==='ok'&&!systemFonts().some(function(x){return SYS_PREFIX+x.family===f;});if(miss)fm[fontById(f).name]=1;});
+  var fmL=Object.keys(fm);if(fmL.length)o.push(['wn','フォント','この PC にないフォント '+fmL.length+'件（'+fmL.join('、')+'）。そのテロップはゴシックで書き出されます']);
   var cn=creditCount();if(cn)o.push(['ok','クレジット','素材サイト '+cn+'件','クレジット一覧','credits']);
   allowCheck(false);if(ALLOW.list.length)o.push(ALLOW.miss.length?['wn','チームの素材','チームで許可されていない素材 '+ALLOW.miss.length+'件（'+ALLOW.miss.map(function(m){return m.n;}).join('、')+'）']:['ok','チームの素材','すべてチームで許可された素材です']);
   termsCheck(false);if(TERMS.list.length)o.push(['wn','利用規約','規約が変わった素材サイト '+TERMS.list.length+'件（'+TERMS.list.map(function(x){return x.name;}).join('、')+'）','確かめる','termsDlg']);
