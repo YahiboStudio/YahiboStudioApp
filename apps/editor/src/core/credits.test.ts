@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { baseKey, cleanCred, credFromDownload, creditCsv, creditRows, creditText, matchDownload } from './credits';
 
-describe('素材の元（cred）', () => {
+describe('ダウンロード元（cred）', () => {
   it('名前がないものは使わない・知らない項目は消す', () => {
     expect(cleanCred(null)).toBeNull();
     expect(cleanCred({ site: 's1' })).toBeNull();
@@ -37,7 +37,7 @@ describe('クレジット一覧', () => {
   });
 });
 
-describe('素材の元を自動で探す', () => {
+describe('ダウンロード元を自動で探す', () => {
   const recs = [
     { path: '/dl/夏の朝.mp3', name: '夏の朝.mp3', size: 100, at: 1 },
     { path: '/dl/click (2).wav', name: 'click (2).wav', size: 5, at: 3 },

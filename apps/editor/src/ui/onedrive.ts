@@ -955,7 +955,7 @@ export function init(rerender) {
 }
 
 /* ---------- 素材ブラウザ（library.ts）：クラウドの素材をブラウザ版に読み込む ----------
-   OneDrive：「Yahibo Media」フォルダー（デスクトップ版の Media Browser が写す場所）を 2 段まで見る。横の .ymeta.json が素材の元
+   OneDrive：「Yahibo Media」フォルダー（デスクトップ版の Media Browser が写す場所）を 2 段まで見る。横の .ymeta.json がダウンロード元
    Google ドライブ：Picker で選んだファイル（素材と .ymeta.json を一緒に選ぶ） */
 var MEDIA_DIR = 'Yahibo Media';
 function metaCred(m) { return m && typeof m === 'object' ? credFromDownload({ url: m.url, page: m.page, at: m.at, ctx: m.site }) : null; }

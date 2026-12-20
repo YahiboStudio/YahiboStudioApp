@@ -56,7 +56,7 @@ export function queueJobs(m,force){if(!HOST||!m.file||m.missing||!m.path||!HOST.
   if(!r.thumb&&!r.peaks&&!r.proxy)return;JOBS[m.id]=JOBS[m.id]||{};['thumb','peaks','proxy'].forEach(function(k){if(r[k])JOBS[m.id][k]=0;});
   HOST.media.process([r]).catch(function(e){delete JOBS[m.id];toast(String(e));});}
 /* ファイルのパスから読み込む（ダイアログ・ドロップ） */
-/** 読み込んだあとに呼ぶもの（mediaLink.ts の素材の元の自動付けなど） */
+/** 読み込んだあとに呼ぶもの（mediaLink.ts のダウンロード元の自動付けなど） */
 export var onImported=[];
 export function importPaths(paths,each,done){if(!paths||!paths.length)return;var have={};P.media.forEach(function(m){if(m.path)have[m.path]=m;});
   var dup=paths.filter(function(p){return have[p];});paths=paths.filter(function(p){return !have[p];});

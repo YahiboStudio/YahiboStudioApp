@@ -3809,7 +3809,7 @@ const en = {
   "確認が必要な素材はありません": "No media need review",
   "一覧を見る": "View list",
   "確認が必要な素材": "Media that need review",
-  "素材の元を設定": "Set source",
+  "ダウンロード元を設定": "Set download source",
   "メディアで表示": "Show in Media",
   "Media Browser で確認": "Check in Media Browser",
   "タイムラインで表示": "Show in timeline",
@@ -3835,7 +3835,9 @@ const en = {
   "素材提供": "Media provided by",
   "文も保存する": "Also save the text",
   "クレジットの文を保存できませんでした：{0}": "Could not save the credit text: {0}",
-  "使ったプロジェクト": "Used in projects"
+  "使ったプロジェクト": "Used in projects",
+  "Media Browser で開く": "Open in Media Browser",
+  "ダウンロード元": "Download source"
 };
 var LANGS$1 = [["ja", "日本語", null], ["en", "English", en]];
 var I18N = { lang: "ja", t: null };
@@ -11418,7 +11420,7 @@ function autoCred(added) {
     });
     if (n) {
       saveP();
-      toast(n + "件の素材に素材の元を付けました");
+      toast(n + "件の素材にダウンロード元を付けました");
     }
     draw();
   });
@@ -11432,7 +11434,7 @@ function credCand(mid) {
   if (m.r === "wn") m.r = "free";
   delete CAND[mid];
   changed();
-  toast("素材の元を「" + c.name + "」にしました");
+  toast("ダウンロード元を「" + c.name + "」にしました");
 }
 function initMediaLink() {
   if (!HOST || !HOST.mbDownloads) return;
@@ -11446,7 +11448,7 @@ var PICK$1 = null;
 function credPick(mid) {
   if (!M(mid)) return;
   PICK$1 = { mid, flat: [] };
-  dlg$4("素材の元を選ぶ", '<p class="mu">読み込んでいます…</p>', btn("閉じる", "dlgNo", "", "sec"));
+  dlg$4("ダウンロード元を選ぶ", '<p class="mu">読み込んでいます…</p>', btn("閉じる", "dlgNo", "", "sec"));
   loadGroups().then(function(g2) {
     var flat = [];
     var body = g2.map(function(x) {
@@ -11456,9 +11458,9 @@ function credPick(mid) {
       }).join("") + "</div>" : '<p class="mu">素材サイトがありません</p>');
     }).join("");
     PICK$1.flat = flat;
-    dlg$4("素材の元を選ぶ", body, '<a class="b sec" href="' + h(mediaUrl$1()) + '" target="_blank" rel="noopener">Media Browser を開く</a>' + btn("閉じる", "dlgNo", "", "pri"));
+    dlg$4("ダウンロード元を選ぶ", body, '<a class="b sec" href="' + h(mediaUrl$1()) + '" target="_blank" rel="noopener">Media Browser を開く</a>' + btn("閉じる", "dlgNo", "", "pri"));
   }).catch(function(e) {
-    dlg$4("素材の元を選ぶ", '<p class="t-er">' + h(e.message) + "</p>", btn("閉じる", "dlgNo", "", "pri"));
+    dlg$4("ダウンロード元を選ぶ", '<p class="t-er">' + h(e.message) + "</p>", btn("閉じる", "dlgNo", "", "pri"));
   });
 }
 function credSet(i) {
@@ -11471,7 +11473,7 @@ function credSet(i) {
   m.src = x.s.name;
   if (m.r === "wn") m.r = "free";
   changed();
-  toast("素材の元を「" + x.s.name + "」にしました");
+  toast("ダウンロード元を「" + x.s.name + "」にしました");
 }
 function credOff(mid) {
   var m = M(mid);
@@ -11518,7 +11520,7 @@ function credits() {
   }).join("") + "</div>";
   var table2 = rows.length ? '<div class="odl">' + rows.map(function(r) {
     return '<div class="odr"><div class="odn"><b>' + h(r.credit) + '</b><span class="mu">' + h(r.items.join("、")) + '</span></div><span class="mu" style="white-space:nowrap">' + (r.tat ? "規約の写し " + h(ymd(r.tat)) : "規約の写しなし") + "</span></div>";
-  }).join("") + "</div>" + seg2 + '<label class="vh" for="crTxt">文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:150px;resize:vertical;margin-bottom:14px">' + h(txt) + "</textarea>" : '<p class="mu">素材の元が記録された素材を、タイムラインで使っていません</p>';
+  }).join("") + "</div>" + seg2 + '<label class="vh" for="crTxt">文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:150px;resize:vertical;margin-bottom:14px">' + h(txt) + "</textarea>" : '<p class="mu">ダウンロード元が記録された素材を、タイムラインで使っていません</p>';
   var hasRoll = P.clips.some(function(c) {
     return c.type === "title" && c.roll;
   });
@@ -11565,6 +11567,17 @@ function mbShow(id) {
   }).catch(function(e) {
     toast(String(e));
   });
+}
+function mbOpen$1(id) {
+  var m = M(id);
+  if (HOST) {
+    if (m && m.path) mbShow(id);
+    else HOST.openApp("media").catch(function(e) {
+      toast(String(e));
+    });
+    return;
+  }
+  window.open(mediaUrl$1(), "_blank", "noopener");
 }
 function mbFind(id) {
   var m = M(id);
@@ -11648,9 +11661,11 @@ const mediaLink = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.definePro
   mbDownloads,
   mbFind,
   mbImp,
+  mbOpen: mbOpen$1,
   mbPoll,
   mbShow,
   mbSites,
+  mediaUrl: mediaUrl$1,
   rollText,
   siteGroups,
   termsCheck,
@@ -11800,7 +11815,7 @@ function reviewDlg() {
     var is = issuesOf(m, D2), cred = is.some(function(x) {
       return x[0] === "cred";
     });
-    return '<div class="odr mrv"><div class="odn"><b>' + h(m.n) + '</b><span class="mis-r">' + chipsOf(is) + '</span></div><span class="row mrv-b">' + btn(cred ? "素材の元を設定" : "メディアで表示", "mrvMedia", m.id, "sec s") + btn("Media Browser で確認", "mrvMb", m.id, "sec s") + btn("タイムラインで表示", "mrvTl", m.id, "sec s") + btn("確認済み", "mrvAck", m.id, "s") + "</span></div>";
+    return '<div class="odr mrv"><div class="odn"><b>' + h(m.n) + '</b><span class="mis-r">' + chipsOf(is) + '</span></div><span class="row mrv-b">' + btn(cred ? "ダウンロード元を設定" : "メディアで表示", "mrvMedia", m.id, "sec s") + btn("Media Browser で確認", "mrvMb", m.id, "sec s") + btn("タイムラインで表示", "mrvTl", m.id, "sec s") + btn("確認済み", "mrvAck", m.id, "s") + "</span></div>";
   }).join("");
   dlg$4("確認が必要な素材", rows ? '<p class="mu" style="margin:0 0 10px">書き出しはできます。内容を確かめたら「確認済み」をクリックしてください。</p><div class="odl">' + rows + "</div>" : '<p class="mu">ありません</p>', btn("閉じる", "dlgNo", "", "pri"), 760);
 }
@@ -11918,6 +11933,9 @@ function init$J() {
   Object.assign(ACT, {
     mbShow: function(v) {
       mbShow(v);
+    },
+    mbOpen: function(v) {
+      mbOpen$1(v);
     },
     creditRoll: function() {
       creditRoll();
@@ -19477,7 +19495,7 @@ function init$z() {
         return '<option value="' + b3.id + '"' + (m.bin === b3.id ? " selected" : "") + ">" + h(b3.name) + "</option>";
       }).join("") + "</select>") + (m.size ? kv("サイズ", mb(m.size)) : "") + (m.px !== -1 || m.file ? kv("プロキシ", px) : "") + "</div>" + ph("権利情報", r ? '<span style="font-weight:400">' + stl(r[0], r[1]) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + kv("状態", '<select class="inp" aria-label="権利の状態" data-in="rights" style="height:26px;width:100%">' + [["ok", "許可済み"], ["wn", "要確認"], ["free", "フリー素材"], ["own", "自社収録"]].map(function(o) {
         return '<option value="' + o[0] + '"' + (m.r === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + "</div>" + ph("素材の元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + (!m.cred && credCandOf(m.id) ? kv("候補", h(credCandOf(m.id).name)) : "") + '<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">' + (!m.cred && credCandOf(m.id) ? btn("「" + h(credCandOf(m.id).name) + "」にする", "credCand", m.id, "pri") : "") + btn(m.cred ? "変更…" : credCandOf(m.id) ? "ほかを選ぶ…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + (m.k !== "台本" && m.k !== "テイク" ? btn("似た素材を探す", "mbFind", m.id) : "") + "</div></div>" + orgBox(m) + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
+      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + "</div>" + ph("ダウンロード元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + (!m.cred && credCandOf(m.id) ? kv("候補", h(credCandOf(m.id).name)) : "") + '<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">' + (!m.cred && credCandOf(m.id) ? btn("「" + h(credCandOf(m.id).name) + "」にする", "credCand", m.id, "pri") : "") + btn(m.cred ? "変更…" : credCandOf(m.id) ? "ほかを選ぶ…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + (m.k !== "台本" && m.k !== "テイク" ? btn("似た素材を探す", "mbFind", m.id) : "") + (m.k !== "台本" ? btn("Media Browser で開く", "mbOpen", m.id) : "") + "</div></div>" + orgBox(m) + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
     }
     return '<div class="pn l" style="width:240px">' + ph("ビン") + '<div class="scroll">' + bins$1 + '</div></div><div class="pc" data-drop><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)"><input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="' + h(S.mq) + '" data-in="mq" style="width:150px"><select class="inp" aria-label="種別で絞り込み" data-in="mtype">' + [["", "すべての種別"], ["映像", "映像"], ["音声", "音声"], ["テイク", "テイク"], ["画像", "画像"], ["台本", "台本"]].map(function(o) {
       return '<option value="' + o[0] + '"' + (S.mtype === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
@@ -23825,7 +23843,7 @@ function libPanel(ic2) {
   });
   var body = L2.length ? order.map(function(d) {
     return '<div class="lbd">' + h(d) + "</div>" + g2[d].map(function(x) {
-      var inP = hv[x.path], tags = (inP ? '<span class="chip c-mu">読み込み済み</span>' : now2 - (x.at || 0) < 864e5 ? '<span class="chip c-in">新しい</span>' : "") + (x.cred ? "" : '<span class="chip c-wn">素材の元なし</span>');
+      var inP = hv[x.path], tags = (inP ? '<span class="chip c-mu">読み込み済み</span>' : now2 - (x.at || 0) < 864e5 ? '<span class="chip c-in">新しい</span>' : "") + (x.cred ? "" : '<span class="chip c-wn">ダウンロード元なし</span>');
       return '<div class="lbr" data-lib="' + h(x.key) + '" title="' + h(x.path || x.name) + '">' + (x.thumb ? '<span class="lbi lbim"><img src="' + h(x.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '<span class="lbi k-' + (KI[x.kind] || "file") + '">' + ic2(KI[x.kind] || "file", 16) + "</span>") + '<span class="lbn"><b>' + h(x.name) + '</b><span class="mu">' + h([x.src, x.where].filter(Boolean).join("・")) + '</span><span class="lbt">' + tags + "</span></span>" + (inP ? "" : '<button class="b s ico" aria-label="「' + h(x.name) + '」をメディアに読み込む" title="メディアに読み込む" data-a="libAdd" data-v="' + h(x.key) + '">' + ic2("plus", 14) + "</button>") + "</div>";
     }).join("");
   }).join("") : '<div class="lbe mu">' + (LIB.busy && !LIB.at || tab === "cloud" && libAutoBusy() ? "読み込んでいます…" : S.libq ? "該当する素材はありません" : tab === "dl" ? "ダウンロードした素材はありません" : tab === "cloud" ? "クラウドの素材はありません" : "チームの素材はありません") + "</div>";
@@ -26940,7 +26958,7 @@ function init$k() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 19:29"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 19:47"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {

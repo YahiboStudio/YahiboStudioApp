@@ -64,7 +64,7 @@ export interface Media {
   /** プロキシが必要（np）、そのまま再生できる（pl） */
   np?: 0 | 1;
   pl?: 0 | 1;
-  /** 素材の元（Yahibo Media Browser の素材サイト。core/credits.ts） */
+  /** ダウンロード元（Yahibo Media Browser の素材サイト。core/credits.ts） */
   cred?: Cred;
   /** そのほか、画面で表示する項目（解像度・権利者など） */
   [extra: string]: unknown;

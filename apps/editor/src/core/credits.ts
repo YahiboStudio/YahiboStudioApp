@@ -1,8 +1,8 @@
-// 素材の元（Yahibo Media Browser の素材サイト）とクレジット一覧（docs/media-browser-plan.md の MB4）。
+// ダウンロード元（Yahibo Media Browser の素材サイト）とクレジット一覧（docs/media-browser-plan.md の MB4）。
 // 素材（Media）に、なくても動く項目 cred を持たせる。プロジェクトで使った素材から、
 // 動画の説明欄に貼るクレジットの文と CSV を作る。
 
-/** 素材の元（素材サイト） */
+/** ダウンロード元（素材サイト） */
 export interface Cred {
   /** 素材サイトの ID と、どの一覧か（'me' か、チームのプロジェクトの ID） */
   site?: string;
@@ -15,7 +15,7 @@ export interface Cred {
   /** ダウンロードしたページと、ファイルのアドレス */
   page?: string;
   dl?: string;
-  /** ダウンロードした日時・素材の元を選んだ日時（ミリ秒） */
+  /** ダウンロードした日時・ダウンロード元を選んだ日時（ミリ秒） */
   at?: number;
   /** その時点の利用規約の写し（ID と保存した日時） */
   tid?: string;
@@ -37,7 +37,7 @@ export function cleanCred(x: unknown): Cred | null {
   return c;
 }
 
-/** Media Browser のダウンロードの記録（ctx は、サイトのタブで開いていた素材サイト）から、素材の元を作る */
+/** Media Browser のダウンロードの記録（ctx は、サイトのタブで開いていた素材サイト）から、ダウンロード元を作る */
 export function credFromDownload(rec: { url?: string; page?: string; at?: number; ctx?: unknown }): Cred | null {
   const ctx = (rec.ctx && typeof rec.ctx === 'object' ? rec.ctx : {}) as Record<string, unknown>;
   let name = typeof ctx.name === 'string' ? ctx.name : '';
@@ -72,7 +72,7 @@ export interface CreditRow {
 
 type MediaLike = { id: string; n: string; cred?: unknown };
 
-/** 使った素材（used に入っている ID）から、クレジット一覧を作る。素材の元のない素材は入れない */
+/** 使った素材（used に入っている ID）から、クレジット一覧を作る。ダウンロード元のない素材は入れない */
 export function creditRows(media: MediaLike[], used: Record<string, unknown>): CreditRow[] {
   const rows: CreditRow[] = [], by: Record<string, CreditRow> = {};
   media.forEach((m) => {

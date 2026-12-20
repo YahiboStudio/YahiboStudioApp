@@ -1,9 +1,9 @@
 // @ts-nocheck
 /* 素材ブラウザ（編集のページの左のパネルの「素材ブラウザ」）
    Yahibo Media Browser でダウンロードした素材・クラウドとチームの保存先にある素材・登録した素材サイトを並べる。
-   - 「＋」：素材の元（cred）つきでメディアに読み込む
+   - 「＋」：ダウンロード元（cred）つきでメディアに読み込む
    - タイムラインへドラッグ：読み込んでから、落とした場所に置く
-   デスクトップ版：ダウンロードの記録（mb_downloads）と、保存先のフォルダー（mb_library。.ymeta.json に素材の元）を読む
+   デスクトップ版：ダウンロードの記録（mb_downloads）と、保存先のフォルダー（mb_library。.ymeta.json にダウンロード元）を読む
    ブラウザ版：クラウドの素材は libCloud（onedrive.ts）から受け取る */
 import { S } from './state';
 import { P } from './project';
@@ -71,7 +71,7 @@ export function libPanel(ic) {
   L.forEach(function (x) { var d = dayLabel(x.at, now); if (!g[d]) { g[d] = []; order.push(d); } g[d].push(x); });
   var body = L.length ? order.map(function (d) {
     return '<div class="lbd">' + h(d) + '</div>' + g[d].map(function (x) {
-      var inP = hv[x.path], tags = (inP ? '<span class="chip c-mu">読み込み済み</span>' : now - (x.at || 0) < 86400000 ? '<span class="chip c-in">新しい</span>' : '') + (x.cred ? '' : '<span class="chip c-wn">素材の元なし</span>');
+      var inP = hv[x.path], tags = (inP ? '<span class="chip c-mu">読み込み済み</span>' : now - (x.at || 0) < 86400000 ? '<span class="chip c-in">新しい</span>' : '') + (x.cred ? '' : '<span class="chip c-wn">ダウンロード元なし</span>');
       return '<div class="lbr" data-lib="' + h(x.key) + '" title="' + h(x.path || x.name) + '">' + (x.thumb ? '<span class="lbi lbim"><img src="' + h(x.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '<span class="lbi k-' + (KI[x.kind] || 'file') + '">' + ic(KI[x.kind] || 'file', 16) + '</span>') + '' +
         '<span class="lbn"><b>' + h(x.name) + '</b><span class="mu">' + h([x.src, x.where].filter(Boolean).join('・')) + '</span><span class="lbt">' + tags + '</span></span>' +
         (inP ? '' : '<button class="b s ico" aria-label="「' + h(x.name) + '」をメディアに読み込む" title="メディアに読み込む" data-a="libAdd" data-v="' + h(x.key) + '">' + ic('plus', 14) + '</button>') + '</div>';

@@ -18,7 +18,7 @@ import { ACT } from './actions';
 import { mark, changed } from './store';
 import { btn, h } from './util';
 import { toast } from './menus';
-import { dlg, close, mbSites, mbShow, mbFind, REPL, rollText } from './mediaLink';
+import { dlg, close, mbSites, mbShow, mbFind, mbOpen, REPL, rollText } from './mediaLink';
 import { addTitle } from './editOps';
 import { HOST } from './desktop';
 import { TERMS, ALLOW } from './mediaLink';
@@ -98,7 +98,7 @@ export function reviewDlg() {
   var rows = L.map(function (m) {
     var is = issuesOf(m, D), cred = is.some(function (x) { return x[0] === 'cred'; });
     return '<div class="odr mrv"><div class="odn"><b>' + h(m.n) + '</b><span class="mis-r">' + chipsOf(is) + '</span></div>' +
-      '<span class="row mrv-b">' + btn(cred ? '素材の元を設定' : 'メディアで表示', 'mrvMedia', m.id, 'sec s') + btn('Media Browser で確認', 'mrvMb', m.id, 'sec s') +
+      '<span class="row mrv-b">' + btn(cred ? 'ダウンロード元を設定' : 'メディアで表示', 'mrvMedia', m.id, 'sec s') + btn('Media Browser で確認', 'mrvMb', m.id, 'sec s') +
       btn('タイムラインで表示', 'mrvTl', m.id, 'sec s') + btn('確認済み', 'mrvAck', m.id, 's') + '</span></div>';
   }).join('');
   dlg('確認が必要な素材', rows ? '<p class="mu" style="margin:0 0 10px">書き出しはできます。内容を確かめたら「確認済み」をクリックしてください。</p><div class="odl">' + rows + '</div>' : '<p class="mu">ありません</p>', btn('閉じる', 'dlgNo', '', 'pri'), 760);
@@ -170,6 +170,7 @@ export function creditRoll() {
 export function init() {
   Object.assign(ACT, {
     mbShow: function (v) { mbShow(v); },
+    mbOpen: function (v) { mbOpen(v); },
     creditRoll: function () { creditRoll(); },
     credPage: function (v) {
       var m = M(v); if (!m || !m.cred || !/^https?:\/\//.test(m.cred.page || '')) return;

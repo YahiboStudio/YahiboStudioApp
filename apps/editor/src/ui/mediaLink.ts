@@ -1,10 +1,10 @@
 // @ts-nocheck
 /* Yahibo Media Browser との連携（docs/media-browser-plan.md の MB4）
    - メディアのページの「素材サイト」：
-     - デスクトップ版：Media Browser を開く。開いたあとに Media Browser でダウンロードした素材は、記録（素材の元）つきでメディアに入る
+     - デスクトップ版：Media Browser を開く。開いたあとに Media Browser でダウンロードした素材は、記録（ダウンロード元）つきでメディアに入る
      - ブラウザ版：登録した素材サイトの一覧を出して、新しいタブで開く
    - 「ダウンロードした素材」（デスクトップ版）：Media Browser のダウンロードの記録から選んで読み込む
-   - 素材の詳細の「素材の元」：登録した素材サイトから選んで、素材に記録する（cred）
+   - 素材の詳細の「ダウンロード元」：登録した素材サイトから選んで、素材に記録する（cred）
    - 出力のページの「クレジット一覧」：使った素材のクレジットを、説明欄に貼る文と CSV で出す
    素材サイトの一覧は、Media Browser と同じ場所から読む（ログインしていればサイトの API、していなければこのブラウザの ymb.sites） */
 import { S } from './state';
@@ -35,7 +35,7 @@ function api(path) {
     return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; });
   });
 }
-function mediaUrl() { return HOST ? SITE + '/media/' : base() ? location.origin + '/media/' : SITE + '/media/'; }
+export function mediaUrl() { return HOST ? SITE + '/media/' : base() ? location.origin + '/media/' : SITE + '/media/'; }
 
 /* ---------- 素材サイトの一覧（自分の一覧と、チームのプロジェクトの一覧） ---------- */
 function clean(s, id) {
@@ -200,7 +200,7 @@ export function termsOk(i) {
   if (TERMS.list.length) termsDlg(); else { close(); toast('規約の確認を記録しました'); }
 }
 
-/* ---------- 素材の元を自動で付ける（デスクトップ版） ----------
+/* ---------- ダウンロード元を自動で付ける（デスクトップ版） ----------
    読み込んだ素材を、Media Browser のダウンロードの記録と、ほかの保存先の記録（.ymeta.json）に照らし合わせる。
    場所が同じ・名前と大きさが同じなら自動で付け、名前だけ同じなら候補として素材の詳細に出す（候補はプロジェクトに保存しない） */
 var CAND = {};
@@ -224,7 +224,7 @@ export function autoCred(added) {
       if (hit.sure) { m.cred = c; m.src = c.name; if (m.r === 'wn') m.r = 'free'; n++; }
       else CAND[m.id] = c;
     });
-    if (n) { saveP(); toast(n + '件の素材に素材の元を付けました'); }
+    if (n) { saveP(); toast(n + '件の素材にダウンロード元を付けました'); }
     draw();
   });
 }
@@ -232,7 +232,7 @@ export function credCand(mid) {
   var m = M(mid), c = CAND[mid];
   if (!m || !c) return;
   mark(); m.cred = c; m.src = c.name; if (m.r === 'wn') m.r = 'free'; delete CAND[mid]; changed();
-  toast('素材の元を「' + c.name + '」にしました');
+  toast('ダウンロード元を「' + c.name + '」にしました');
 }
 export function initMediaLink() {
   if (!HOST || !HOST.mbDownloads) return;
@@ -241,12 +241,12 @@ export function initMediaLink() {
   setInterval(function () { if (!document.hidden) mbPoll(); }, 5000);
 }
 
-/* ---------- 素材の元（素材の詳細） ---------- */
+/* ---------- ダウンロード元（素材の詳細） ---------- */
 var PICK = null;
 export function credPick(mid) {
   if (!M(mid)) return;
   PICK = { mid: mid, flat: [] };
-  dlg('素材の元を選ぶ', '<p class="mu">読み込んでいます…</p>', btn('閉じる', 'dlgNo', '', 'sec'));
+  dlg('ダウンロード元を選ぶ', '<p class="mu">読み込んでいます…</p>', btn('閉じる', 'dlgNo', '', 'sec'));
   loadGroups().then(function (g) {
     var flat = [];
     var body = g.map(function (x) {
@@ -257,8 +257,8 @@ export function credPick(mid) {
         }).join('') + '</div>' : '<p class="mu">素材サイトがありません</p>');
     }).join('');
     PICK.flat = flat;
-    dlg('素材の元を選ぶ', body, '<a class="b sec" href="' + h(mediaUrl()) + '" target="_blank" rel="noopener">Media Browser を開く</a>' + btn('閉じる', 'dlgNo', '', 'pri'));
-  }).catch(function (e) { dlg('素材の元を選ぶ', '<p class="t-er">' + h(e.message) + '</p>', btn('閉じる', 'dlgNo', '', 'pri')); });
+    dlg('ダウンロード元を選ぶ', body, '<a class="b sec" href="' + h(mediaUrl()) + '" target="_blank" rel="noopener">Media Browser を開く</a>' + btn('閉じる', 'dlgNo', '', 'pri'));
+  }).catch(function (e) { dlg('ダウンロード元を選ぶ', '<p class="t-er">' + h(e.message) + '</p>', btn('閉じる', 'dlgNo', '', 'pri')); });
 }
 export function credSet(i) {
   var x = PICK && PICK.flat[+i], m = PICK && M(PICK.mid);
@@ -270,7 +270,7 @@ export function credSet(i) {
   m.src = x.s.name;
   if (m.r === 'wn') m.r = 'free';
   changed();
-  toast('素材の元を「' + x.s.name + '」にしました');
+  toast('ダウンロード元を「' + x.s.name + '」にしました');
 }
 export function credOff(mid) {
   var m = M(mid);
@@ -296,7 +296,7 @@ export function credits() {
     return '<div class="odr"><div class="odn"><b>' + h(r.credit) + '</b><span class="mu">' + h(r.items.join('、')) + '</span></div><span class="mu" style="white-space:nowrap">' + (r.tat ? '規約の写し ' + h(ymd(r.tat)) : '規約の写しなし') + '</span></div>';
   }).join('') + '</div>' +
     seg + '<label class="vh" for="crTxt">文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:150px;resize:vertical;margin-bottom:14px">' + h(txt) + '</textarea>'
-    : '<p class="mu">素材の元が記録された素材を、タイムラインで使っていません</p>';
+    : '<p class="mu">ダウンロード元が記録された素材を、タイムラインで使っていません</p>';
   var hasRoll = P.clips.some(function (c) { return c.type === 'title' && c.roll; });
   dlg('クレジット一覧', table, (rows.length ? btn(hasRoll ? 'エンドロールを更新' : 'エンドロールに追加', 'creditRoll', '', 'sec') + btn('文をコピー', 'creditCopy', '', 'sec') + btn('CSV を保存', 'creditCsv', '', 'sec') : '') + btn('閉じる', 'dlgNo', '', 'pri'), 640);
 }
@@ -319,6 +319,12 @@ export function creditSave() {
 export function mbShow(id) {
   var m = M(id); if (!m || !m.path || !HOST || !HOST.mbFind) return;
   HOST.mbFind({ show: m.path }).then(function () { return HOST.openApp('media'); }).catch(function (e) { toast(String(e)); });
+}
+/** 素材の詳細の「Media Browser で開く」：デスクトップ版で場所がわかる素材は、その素材を選んだ状態で開く */
+export function mbOpen(id) {
+  var m = M(id);
+  if (HOST) { if (m && m.path) mbShow(id); else HOST.openApp('media').catch(function (e) { toast(String(e)); }); return; }
+  window.open(mediaUrl(), '_blank', 'noopener');
 }
 export function mbFind(id) {
   var m = M(id); if (!m) return;

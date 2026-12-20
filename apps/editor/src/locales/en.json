@@ -2069,7 +2069,7 @@
  "確認が必要な素材はありません": "No media need review",
  "一覧を見る": "View list",
  "確認が必要な素材": "Media that need review",
- "素材の元を設定": "Set source",
+ "ダウンロード元を設定": "Set download source",
  "メディアで表示": "Show in Media",
  "Media Browser で確認": "Check in Media Browser",
  "タイムラインで表示": "Show in timeline",
@@ -2095,5 +2095,7 @@
  "素材提供": "Media provided by",
  "文も保存する": "Also save the text",
  "クレジットの文を保存できませんでした：{0}": "Could not save the credit text: {0}",
- "使ったプロジェクト": "Used in projects"
+ "使ったプロジェクト": "Used in projects",
+ "Media Browser で開く": "Open in Media Browser",
+ "ダウンロード元": "Download source"
 }

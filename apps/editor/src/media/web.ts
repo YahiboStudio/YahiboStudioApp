@@ -366,7 +366,7 @@ function matState(x) {
 const EXT = (n) => ((/\.([a-z0-9]+)$/i.exec(n) || [])[1] || '').toUpperCase().slice(0, 4);
 function matTable(L) {
   if (!L.length) return '<div class="empty">' + (st.q ? '該当する素材はありません' : '素材はありません') + '</div>';
-  return '<table class="tbl mt"><thead><tr><th class="c-nm">名前</th><th class="c-wf hide-s"><span class="vh">波形</span></th><th class="c-by">素材の元</th><th class="c-by hide-s">保存先</th><th class="c-by">ダウンロード</th><th class="c-t">状態</th><th class="c-sz hide-s">サイズ</th></tr></thead><tbody>' +
+  return '<table class="tbl mt"><thead><tr><th class="c-nm">名前</th><th class="c-wf hide-s"><span class="vh">波形</span></th><th class="c-by">ダウンロード元</th><th class="c-by hide-s">保存先</th><th class="c-by">ダウンロード</th><th class="c-t">状態</th><th class="c-sz hide-s">サイズ</th></tr></thead><tbody>' +
     L.map((x) => {
       const stt = matState(x);
       const au = x.kind === '音声', star = !!x.meta.star, tags = (x.meta.tags || []).concat(x.meta.col ? [x.meta.col] : []);
@@ -440,7 +440,7 @@ function matPanel() {
       '<button class="pl" data-a="matPlay" data-v="' + h(x.key) + '" title="再生" aria-label="再生">' + svg('play') + '</button></div>'
       : '<div class="mprev k-' + catOf(x) + '">' + svg(catOf(x) === 'visual' ? 'image' : catOf(x) === 'se' ? 'bell' : 'note') + '<span>' + h(EXT(x.name)) + '</span></div>') +
     '<div><div class="mnm">' + h(x.name) + '</div><div class="mu">' + h([x.kind, fmtSize(x.size)].filter(Boolean).join('・')) + '</div></div>' +
-    '<div class="kvg">' + kv('素材の元', x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
+    '<div class="kvg">' + kv('ダウンロード元', x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
     kv('クレジット', h(x.ctx.credit || (s && s.credit) || '')) + kv('規約の写し', (l ? h(fmtDay(l)) : '—') + (chg ? '・<span class="t-wn">変更あり</span>' : '')) +
     kv('保存先', h(x.where.filter(Boolean).join('・'))) + kv('使ったプロジェクト', usedIn(x)) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
     (x.old ? kv('規約', '<span class="t-wn">写しが 90 日以上前</span>') : '') +
@@ -515,7 +515,7 @@ function main() {
 function allowView(p, ed) {
   const L = (st.allow[p.id] || []).slice().sort((a, b) => b.at - a.at);
   return '<section class="sec" style="margin-top:28px"><div class="sh"><h2>使ってよい素材</h2><span class="mu">' + L.length + ' 件</span></div>' +
-    (L.length ? '<table class="tbl"><thead><tr><th class="c-nm">名前</th><th class="c-by">素材の元</th><th class="c-by hide-s">許可した人</th><th class="c-t">日付</th>' + (ed ? '<th class="c-op"></th>' : '') + '</tr></thead><tbody>' +
+    (L.length ? '<table class="tbl"><thead><tr><th class="c-nm">名前</th><th class="c-by">ダウンロード元</th><th class="c-by hide-s">許可した人</th><th class="c-t">日付</th>' + (ed ? '<th class="c-op"></th>' : '') + '</tr></thead><tbody>' +
       L.map((a) => '<tr><td class="c-nm"><span class="nmw"><b>' + h(a.name) + '</b><span class="mu">' + h(fmtSize(a.size)) + '</span></span></td><td class="c-by">' + h(a.siteName || '—') + '</td><td class="c-by hide-s">' + h(a.by) + '</td><td class="c-t mu">' + h(fmtDay(a.at)) + '</td>' +
         (ed ? '<td class="c-op">' + ib('allowDel', a.id, 'x', '許可を解除') + '</td>' : '') + '</tr>').join('') + '</tbody></table>' : '<div class="empty" style="padding:20px">なし</div>') + '</section>';
 }
@@ -767,7 +767,7 @@ function login(pv) {
     setTimeout(tick, 2000);
   });
 }
-/** ダウンロードが終わったら、選んだクラウドに API で送る（素材の元の記録も一緒に） */
+/** ダウンロードが終わったら、選んだクラウドに API で送る（ダウンロード元の記録も一緒に） */
 async function apiSend(r, only) {
   const L = ['od', 'gd'].filter((pv) => (only ? pv === only : st.api[pv]) && cloudOn(pv) && cloudUser(pv));
   if (!L.length) return;
@@ -1109,7 +1109,7 @@ document.addEventListener('change', (e) => {
   else if (k === 'mallow') { allowSet(el.value, x, el.checked); return; }
   draw();
 });
-/** Web 版：クラウドの「Yahibo Media/<素材サイトの名前>」にアップロードする（横に素材の元の記録を置く） */
+/** Web 版：クラウドの「Yahibo Media/<素材サイトの名前>」にアップロードする（横にダウンロード元の記録を置く） */
 async function upload(files) {
   const pv = st.up.pv, [sc, sid] = (st.up.site || '').split('|'), s = sid ? siteIn(sc, sid) : null;
   st.dlg = ''; draw();
