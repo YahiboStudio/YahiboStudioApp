@@ -2,4 +2,5 @@
 import './ui/styles.css';
 import './ui/skin98.css';
 import './ui/skinSpectrum.css';
+import './ui/skinFlat.css';
 import './ui/main';

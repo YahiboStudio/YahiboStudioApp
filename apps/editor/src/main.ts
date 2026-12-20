@@ -10,6 +10,7 @@ import '@fontsource/dotgothic16/400.css';
 import './ui/styles.css';
 import './ui/skin98.css';
 import './ui/skinSpectrum.css';
+import './ui/skinFlat.css';
 // タイトルバーと上の帯を一体にする（デスクトップ版だけ動く）
 import './titlebar.js';
 import { host, initHost, isTauri, type Host } from './host';
