@@ -242,7 +242,8 @@ export function fxColorOf(id: string): string | null {
 }
 let fxB: HTMLCanvasElement | null = null, fxC: HTMLCanvasElement | null = null;
 function fxMix(cx: CanvasRenderingContext2D, id: string, a: CanvasImageSource, b: CanvasImageSource, p: number, W: number, H: number, color?: string): void {
-  const mw = Math.max(16, Math.round(Math.min(W, 640) / 2)), mh = Math.max(9, Math.round((mw * H) / W)), r = W / H;
+  /* 端がギザギザにならないよう、細かめの濃さを作り、端の点は 5 か所を調べて、かかる割合で濃さを決める */
+  const mw = Math.max(16, Math.round(Math.min(W, 480))), mh = Math.max(9, Math.round((mw * H) / W)), r = W / H;
   if (!fxB) fxB = document.createElement('canvas');
   if (!fxC) fxC = document.createElement('canvas');
   for (const c of [fxB, fxC]) if (c.width !== mw || c.height !== mh) { c.width = mw; c.height = mh; }
@@ -262,10 +263,24 @@ function fxMix(cx: CanvasRenderingContext2D, id: string, a: CanvasImageSource, b
     return;
   }
   const col = hexRgb(color) || FX_COLOR[id] || [0, 0, 0];
+  /* まず各点の中心を調べ、となりと違う点（端）だけ、さらに 4 か所を調べる */
+  const gs = new Uint8Array(mw * mh), gl = new Float32Array(mw * mh);
   for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
-    const k = (y * mw + x) * 4, st = fxState(id, (x + 0.5) / mw, (y + 0.5) / mh, p, r);
-    db[k + 3] = st[0] === 1 ? 255 : 0;
-    if (st[0] === 2) { dc[k] = col[0] * st[1]; dc[k + 1] = col[1] * st[1]; dc[k + 2] = col[2] * st[1]; dc[k + 3] = 255; }
+    const st = fxState(id, (x + 0.5) / mw, (y + 0.5) / mh, p, r), g = y * mw + x;
+    gs[g] = st[0]; gl[g] = st[1];
+  }
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+    const g = y * mw + x, k = g * 4, s0 = gs[g];
+    let n1 = s0 === 1 ? 1 : 0, n2 = s0 === 2 ? 1 : 0, l2 = n2 ? gl[g] : 0, n = 1;
+    if ((x > 0 && gs[g - 1] !== s0) || (x < mw - 1 && gs[g + 1] !== s0) || (y > 0 && gs[g - mw] !== s0) || (y < mh - 1 && gs[g + mw] !== s0)) {
+      n = 5;
+      for (let j = 0; j < 4; j++) {
+        const st = fxState(id, (x + 0.25 + 0.5 * (j & 1)) / mw, (y + 0.25 + 0.5 * (j >> 1)) / mh, p, r);
+        if (st[0] === 1) n1++; else if (st[0] === 2) { n2++; l2 += st[1]; }
+      }
+    }
+    db[k + 3] = n1 === n ? 255 : Math.round((n1 / n) * 255);
+    if (n2) { const l = l2 / n2; dc[k] = col[0] * l; dc[k + 1] = col[1] * l; dc[k + 2] = col[2] * l; dc[k + 3] = Math.round((n2 / n) * 255); }
   }
   bc.putImageData(ib, 0, 0);
   cc.putImageData(ic, 0, 0);
