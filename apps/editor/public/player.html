@@ -5,17 +5,39 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>再生</title>
 <style>
-  html,body{margin:0;height:100%;background:#000;color:#c9ced6;font:13px/1.5 system-ui,-apple-system,"Segoe UI","Noto Sans JP",sans-serif;overflow:hidden}
+  /* 色はテーマ（Matsuko Editor の環境設定。localStorage の mskin・mtheme）に合わせる */
+  :root{--bg:#1c1c1c;--bg2:#232323;--bg4:#363636;--tx:#ebebeb;--tx2:#c8c8c8;--ac:#7bb1ba;--wt:#fff;--rad:0}
+  :root[data-theme="light"]{--bg:#f5f5f5;--bg2:#ececec;--bg4:#d0d0d0;--tx:#222;--tx2:#555;--wt:#fff}
+  :root[data-skin="adobe"]{--ac:#4b75ff;--rad:50%}
+  :root[data-skin="mac"]{--ac:#0a84ff;--rad:50%}
+  :root[data-skin="hc"]{--bg:#000;--bg2:#000;--bg4:#fff;--tx:#fff;--tx2:#fff;--ac:#ffff00}
+  :root[data-skin="win95"]{--bg:#c0c0c0;--bg2:#c0c0c0;--bg4:#fff;--tx:#000;--tx2:#000;--ac:#000080}
+  html,body{margin:0;height:100%;background:#000;color:var(--tx);font:12px/1.5 "Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  #st{flex:1;min-height:0;position:relative}
   #v{width:100%;height:100%;object-fit:contain;background:#000;display:block}
-  #a{display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;height:100%;padding:0 20px;box-sizing:border-box;background:#1e2025}
-  #a audio{width:100%}
-  #n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #a{display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;height:100%;padding:0 20px;box-sizing:border-box;background:var(--bg)}
+  #n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx2)}
   body.aud #v{display:none}body.aud #a{display:flex}
+  .mpc{flex:none;height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--bg2);box-sizing:border-box}
+  .mpc button{width:26px;height:26px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--tx);background:transparent;border:0;padding:0;cursor:pointer}
+  .mpc button:hover{background:var(--bg4)}
+  :root[data-skin="win95"] .mpc button{background:#c0c0c0;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf}
+  .mpc svg{width:14px;height:14px}
+  .mpct{flex:none;font-variant-numeric:tabular-nums;color:var(--tx2);font-size:11px;min-width:34px;text-align:center}
+  .mpcs{flex:1;min-width:60px}.mpcv{flex:none;width:70px}
+  .mpc input[type=range]{-webkit-appearance:none;appearance:none;height:16px;background:transparent;margin:0;--pcf:0%}
+  .mpc input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--ac) var(--pcf),var(--bg4) var(--pcf))}
+  .mpc input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:8px;height:14px;margin-top:-5px;border-radius:var(--rad);background:var(--ac)}
+  :root[data-skin="adobe"] .mpc input[type=range]::-webkit-slider-thumb,:root[data-skin="mac"] .mpc input[type=range]::-webkit-slider-thumb{width:12px;height:12px;margin-top:-4px;background:var(--wt);border:2px solid var(--ac)}
+  :root[data-skin="hc"] .mpc input[type=range]::-webkit-slider-thumb{background:#000;border:2px solid #ffff00}
+  :root[data-skin="win95"] .mpc input[type=range]::-webkit-slider-thumb{width:10px;height:18px;margin-top:-7px;background:#c0c0c0;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080}
 </style>
 </head>
 <body>
-<video id="v" controls autoplay playsinline></video>
-<div id="a"><div id="n"></div><audio id="au" controls autoplay></audio></div>
+<div id="st"><video id="v" autoplay playsinline></video>
+<div id="a"><div id="n"></div><audio id="au" autoplay></audio></div></div>
+<div class="mpc"><button class="mpcp" aria-label="再生" title="再生（Space）"></button><span class="mpct">0:00</span><input class="mpcs" type="range" min="0" max="1000" value="0" aria-label="再生位置"><span class="mpct mpcd">0:00</span><button class="mpcm" aria-label="消音" title="消音"></button><input class="mpcv" type="range" min="0" max="100" value="100" aria-label="音量"></div>
 <script src="player.js"></script>
 </body>
 </html>

@@ -10,6 +10,7 @@ import { h } from './util';
 import { stopAll } from './source';
 import { toast } from './menus';
 import { HOST } from './desktop';
+import { playerCtlHtml, bindPlayerCtl } from './playerCtl';
 
 /* デスクトップ版：別の OS のウィンドウ（Rust の player.rs）で開く。最後に開いた素材を覚えておき、同じ素材ならスペースで再生／一時停止 */
 var LAST = null;
@@ -38,11 +39,11 @@ export function openPlayer(id, key) {
   W = document.createElement('div'); W.className = 'mpw'; W.dataset.mid = id; W.setAttribute('role', 'dialog'); W.setAttribute('aria-label', m.n + 'の再生');
   W.innerHTML = '<div class="mpwh"><span class="mpwt" title="' + h(m.n) + '">' + h(m.n) + '</span><button class="ib mpwx" aria-label="閉じる" title="閉じる（Esc）">' +
     '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button></div>' +
-    '<div class="mpwb' + (vid ? '' : ' aud') + '">' + (vid ? '<video controls autoplay playsinline></video>' : '<div class="mpwn">♪ ' + h(m.n) + '</div><audio controls autoplay></audio>') + '</div>';
+    '<div class="mpwb' + (vid ? '' : ' aud') + '">' + (vid ? '<video autoplay playsinline></video>' : '<div class="mpwn">♪ ' + h(m.n) + '</div><audio autoplay></audio>') + '</div>' + playerCtlHtml();
   document.body.appendChild(W);
-  var el = W.querySelector('video,audio'); el.src = m.url; el.play().catch(function () {});
+  var el = W.querySelector('video,audio'); el.src = m.url; bindPlayerCtl(W, el); el.play().catch(function () {});
   if (pos && pos.l) { W.style.left = pos.l; W.style.top = pos.t; if (vid && pos.w) { W.style.width = pos.w; W.style.height = pos.h; } }
-  else { var w = vid ? Math.min(720, innerWidth * 0.6) : 420; W.style.width = w + 'px'; if (vid) W.style.height = (w * 9 / 16 + 34) + 'px'; W.style.left = (innerWidth - w) / 2 + 'px'; W.style.top = Math.max(40, innerHeight * 0.18) + 'px'; }
+  else { var w = vid ? Math.min(720, innerWidth * 0.6) : 420; W.style.width = w + 'px'; if (vid) W.style.height = (w * 9 / 16 + 34 + 36) + 'px'; W.style.left = (innerWidth - w) / 2 + 'px'; W.style.top = Math.max(40, innerHeight * 0.18) + 'px'; }
   if (!vid) W.style.height = '';
   W.querySelector('.mpwx').addEventListener('click', closePlayer);
   /* 見出しをドラッグして動かす */

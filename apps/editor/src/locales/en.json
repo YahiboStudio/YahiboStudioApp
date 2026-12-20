@@ -1952,5 +1952,8 @@
  "ニュース・横いっぱい": "News: full width",
  "帯の色": "Band color",
  "アクセントの色": "Accent color",
- "札の文字": "Label text"
+ "札の文字": "Label text",
+ "消音": "Mute",
+ "再生（Space）": "Play (Space)",
+ "一時停止（Space）": "Pause (Space)"
 }
