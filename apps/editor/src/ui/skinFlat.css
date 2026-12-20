@@ -7,7 +7,7 @@
 :root[data-skin="default"] .b.s{height:22px;padding:0 8px}
 :root[data-skin="default"] .ib{box-shadow:none}
 :root[data-skin="default"] .inp,:root[data-skin="default"] .spk{height:24px;padding:0 7px;box-shadow:none}
-:root[data-skin="default"] .dlg,:root[data-skin="default"] .spkpop,:root[data-skin="default"] .cpkpop,:root[data-skin="default"] .ctx,:root[data-skin="default"] .menu{box-shadow:0 2px 8px rgba(0,0,0,.35)}
+:root[data-skin="default"] .dlg,:root[data-skin="default"] .spkpop,:root[data-skin="default"] .cpkpop,:root[data-skin="default"] .ctx,:root[data-skin="default"] .menu,:root[data-skin="default"] .dd,:root[data-skin="default"] .atl-pop,:root[data-skin="default"] #tip,:root[data-skin="default"] #toast{box-shadow:none}
 :root[data-skin="default"] .card,:root[data-skin="default"] .npc,:root[data-skin="default"] .tsl,:root[data-skin="default"] .fxb{box-shadow:none}
 :root[data-skin="default"] .fg{min-height:26px}
 /* ダイアログ（環境設定・プロジェクト設定・保存と開くなど）も、平らで詰めた見た目にそろえる */
