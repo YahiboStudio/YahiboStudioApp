@@ -13,4 +13,4 @@
 /* ダイアログ（環境設定・プロジェクト設定・保存と開くなど）も、平らで詰めた見た目にそろえる */
 :root[data-skin="default"] .ov button,:root[data-skin="default"] .ov .sw,:root[data-skin="default"] .ov .sw::after,:root[data-skin="default"] .ov [class^="sk"],:root[data-skin="default"] .ov i{border-radius:0!important}
 :root[data-skin="default"] .ov .b{min-height:0;height:24px;padding-top:0;padding-bottom:0}
-:root[data-skin="default"] .ov .dlg{box-shadow:0 6px 20px rgba(0,0,0,.35)}
+:root[data-skin="default"] .ov .dlg,:root[data-skin="default"] .ov .npd,:root[data-skin="default"] .ov .fdg,:root[data-skin="default"] .mpw{box-shadow:none}
