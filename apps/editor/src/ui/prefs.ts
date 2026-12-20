@@ -15,7 +15,7 @@ export var PREF;
 export function savePref(){try{localStorage.setItem('matsuko.pref',JSON.stringify(PREF));}catch(e){}}
 export function openPrefs(tab){closeMenu();S.ptab=tab||S.ptab||'general';S.capture=null;renderPrefs();}
 /* テーマ（見た目の種類）：小さな画面の見本つきで選ぶ。色は styles.css の data-skin と同じ */
-var SKINS=[['default','標準',{dark:['#1c1c1c','#232323','#0d0d0d','#5a5a5a','#ebebeb','#4f4f4f',0],light:['#f5f5f5','#eeeeee','#9dc5cc','#9dc5cc','#2c2c2c','#000000',0]}],
+var SKINS=[['default','標準',{dark:['#1c1c1c','#232323','#0d0d0d','#5a5a5a','#ebebeb','#4f4f4f',0],light:['#f5f5f5','#eeeeee','#9dc5cc','#9dc5cc','#2c2c2c','#595959',0]}],
   ['adobe','モダン',{dark:['#222222','#2c2c2c','#1b1b1b','#393939','#dbdbdb','#4069fd',10],light:['#ffffff','#e9e9e9','#f8f8f8','#dadada','#292929','#3b63fb',10]}],
   ['win95','レトロ',{dark:['#c0c0c0','#c0c0c0','#808080','#808080','#000000','#000080',0,1],light:['#c0c0c0','#c0c0c0','#808080','#808080','#000000','#000080',0,1]}],
   ['mac','ガラス',{dark:['rgba(36,38,48,.6)','rgba(60,62,76,.55)','linear-gradient(160deg,#20242c,#262229 55%,#28241f)','rgba(255,255,255,.2)','#ebebeb','#0a84ff',10,0,1],light:['rgba(255,255,255,.55)','rgba(255,255,255,.45)','linear-gradient(160deg,#e6ecf5,#efeaf3 55%,#f3ece6)','rgba(255,255,255,.8)','#2c2c2c','#007aff',10,0,1]}],
