@@ -19,6 +19,14 @@ export var SHAPES = [
 var LINES = { ln: ['n', 'n'], lnA: ['n', 'a'], lnAA: ['a', 'a'], lnD: ['n', 'd'], lnDD: ['d', 'd'], lnDA: ['d', 'a'] };
 export function isLine(k) { return !!LINES[k]; }
 export var SHAPE_DEF = { spK: 'rect', spW: 420, spH: 420, spR: 0, spSW: 0, spFill: '#ffffff', spStroke: '#ffffff', spFillOn: 1, spN: 5, spIn: 45, spStT: 'color', spStroke2: '#ff8a00', spStAng: 90, spStImg: '' };
+/** 形を変える。線・矢印・そのほかで大きさの意味が違う（線は高さが太さ）ので、種類が変わったら幅・高さを、その種類の初めの大きさにする */
+export function setShapeKind(c, k) {
+  var grp = function (x) { return LINES[x] ? 'ln' : x === 'arU' ? 'arU' : /^ar/.test(x) ? 'ar' : 'o'; }, was = grp(sv(c, 'spK'));
+  c.spK = k;
+  if (grp(k) === was && c.spW != null) return;
+  var g = grp(k);
+  if (g === 'ln') { c.spW = 600; c.spH = 14; } else if (g === 'ar') { c.spW = 520; c.spH = 300; } else if (g === 'arU') { c.spW = 300; c.spH = 520; } else { c.spW = 420; c.spH = 420; }
+}
 export function sv(c, k) { var v = c && c[k]; return v == null || v === '' ? SHAPE_DEF[k] : v; }
 export function isShape(c) { return !!c && c.type === 'title' && c.st === 'shape'; }
 
