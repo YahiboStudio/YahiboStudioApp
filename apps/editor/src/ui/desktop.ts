@@ -18,7 +18,7 @@ import { draw, go, head } from './render';
 import { resetProject, toast } from './menus';
 import { bytes, progressHide, progressOn, progressSet, progressShow } from './progressDlg';
 import { ACT } from './actions';
-import { odOn, gdOn, openById, openShare, shareOk } from './onedrive';
+import { odOn, gdOn, openById, openShare, openTeamFile, shareOk } from './onedrive';
 
 /* ================================================================
    デスクトップ版（Tauri）：window.MatsukoHost があるときだけ使う。
@@ -181,7 +181,7 @@ export function watchPackageProgress(){if(!HOST||!HOST.project.onPackageProgress
 /** OS から開くように頼まれた .matsuko があれば開く（あれば true） */
 export function openPending(){return HOST.project.takePending().then(function(p){if(p){unpackProject(p);return true;}
   /* Yahibo Studio の「最近のプロジェクト」から開くように頼まれたとき */
-  return HOST.project.takeGd().then(function(g){if(g){if(/^share:[A-Za-z0-9_-]{1,40}$/.test(g[1]||''))openShare(g[1].slice(6),'gd',g[0]);else if(g[0].indexOf('od:')===0)openById('od',g[0].slice(3));else openById('gd',g[0]);return true;}
+  return HOST.project.takeGd().then(function(g){if(g){if(g[0].indexOf('tm:')===0&&/^tm:[a-z0-9]{1,40}$/.test(g[1]||''))openTeamFile(g[1].slice(3),g[0].slice(3));else if(/^share:[A-Za-z0-9_-]{1,40}$/.test(g[1]||''))openShare(g[1].slice(6),'gd',g[0]);else if(g[0].indexOf('od:')===0)openById('od',g[0].slice(3));else openById('gd',g[0]);return true;}
   return HOST.project.takePortal().then(function(dir){if(!dir)return false;if(HOST.project.current&&HOST.project.current.dir===dir)return true;openProject(function(){return HOST.project.openRecent(dir);});return true;});});}).catch(function(){return false;});}
 
 /* ---------- 閉じるとき：プロジェクトファイルに保存していない変更があれば聞く ----------

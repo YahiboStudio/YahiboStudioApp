@@ -449,9 +449,9 @@ function fromPortal() {
   history.replaceState(null, '', u.pathname + u.search + u.hash);
   if (pv === 'tm') openTeamFile(pj, id); else if (pj) openShare(pj, pv, id); else openById(pv, id);
 }
-/** チームの保存先のファイルを開く（Portal の「チームで共有」から。ブラウザ版） */
-function openTeamFile(pj, id) {
-  if (HOST || !/^[a-z0-9]{1,40}$/.test(pj) || !/^[A-Za-z0-9_-]{1,200}$/.test(id)) return;
+/** チームの保存先のファイルを開く（Portal の「チームで共有」から。ブラウザ版・デスクトップ版） */
+export function openTeamFile(pj, id) {
+  if (!/^[a-z0-9]{1,40}$/.test(pj) || !/^[A-Za-z0-9_-]{1,200}$/.test(id)) return;
   if (!TM_ON()) { toast('Yahibo Studio にログインしてください'); return; }
   progressShow('チームの保存先から読み込んでいます'); progressSet(null);
   tmList(true).then(function () {

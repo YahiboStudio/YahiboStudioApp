@@ -97,8 +97,8 @@ function places() {
   if (odOn()) L.push({ g: '場所', id: 'od', name: 'OneDrive', icon: IC.od, pv: 'od' });
   if (gdOn()) L.push({ g: '場所', id: 'gd', name: 'Google ドライブ', icon: IC.gd, pv: 'gd' });
   if (FD.mode === 'open' && shareOk()) L.push({ g: 'チーム', id: 'team', name: 'チームで共有', icon: IC.team });
-  /* チームの保存先（管理者がつないだ Google ドライブ。ブラウザ版） */
-  if (!HOST && tmOn()) tmCached().filter(function (t) { return !ex || cloudBack('tm:' + t.id).canWrite(); }).forEach(function (t) { L.push({ g: 'チームの保存先', id: 'tm:' + t.id, name: t.name, icon: IC.team, pv: 'tm:' + t.id }); });
+  /* チームの保存先（管理者がつないだ Google ドライブ。ブラウザ版・デスクトップ版） */
+  if (tmOn()) tmCached().filter(function (t) { return !ex || cloudBack('tm:' + t.id).canWrite(); }).forEach(function (t) { L.push({ g: 'チームの保存先', id: 'tm:' + t.id, name: t.name, icon: IC.team, pv: 'tm:' + t.id }); });
   return L;
 }
 function placeOf(id) { return places().filter(function (p) { return p.id === id; })[0] || null; }
@@ -132,7 +132,7 @@ export function fileDlg(mode, place) {
   FD = { mode: mode, id: '', dir: null, root: '', parent: null, exists: true, items: [], st: 'load', err: '', sel: -1, q: '', name: clean(nm) || '無題のプロジェクト', share: false, hist: [], fwd: [], fp: [], sf: [], ow: null, mk: false };
   var start = place ? { id: place } : defPlace();
   draw();
-  (HOST ? Promise.all([HOST.sys.fsPlaces().catch(function () { return []; }), HOST.sys.cloudFolders().catch(function () { return []; })]) : tmList().catch(function () { return []; }).then(function () { return [[], []]; })).then(function (r) {
+  (HOST ? Promise.all([HOST.sys.fsPlaces().catch(function () { return []; }), HOST.sys.cloudFolders().catch(function () { return []; }), tmList().catch(function () { return []; })]) : tmList().catch(function () { return []; }).then(function () { return [[], []]; })).then(function (r) {
     if (!FD) return;
     FD.fp = r[0] || []; FD.sf = r[1] || [];
     if (!placeOf(start.id)) start = { id: HOST ? 'pc' : 'web' };
@@ -145,7 +145,7 @@ export function exportDlg(o) {
   FD = { mode: 'export', ex: o, fmt: o.fmt || o.formats[0].id, id: '', dir: null, root: '', parent: null, exists: true, items: [], st: 'load', err: '', sel: -1, q: '', name: '', share: false, hist: [], fwd: [], fp: [], sf: [], ow: null, mk: false };
   FD.name = clean(o.name) || 'export';
   draw();
-  (HOST ? Promise.all([HOST.sys.fsPlaces().catch(function () { return []; }), HOST.sys.cloudFolders().catch(function () { return []; })]) : tmList().catch(function () { return []; }).then(function () { return [[], []]; })).then(function (r) {
+  (HOST ? Promise.all([HOST.sys.fsPlaces().catch(function () { return []; }), HOST.sys.cloudFolders().catch(function () { return []; }), tmList().catch(function () { return []; })]) : tmList().catch(function () { return []; }).then(function () { return [[], []]; })).then(function (r) {
     if (!FD) return;
     FD.fp = r[0] || []; FD.sf = r[1] || [];
     var start = defPlace();

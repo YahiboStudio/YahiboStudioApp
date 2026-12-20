@@ -614,7 +614,7 @@ document.addEventListener('click', (e) => {
   const es = t.closest('[data-esh]') as HTMLElement | null;
   if (es) {
     const x = st.esh[+(es.dataset.esh || 0)];
-    if (x && x.prov === 'tm') openSite('editor/?share=' + encodeURIComponent(x.pj) + '&cloud=tm&id=' + encodeURIComponent(x.fid));
+    if (x && x.prov === 'tm') invoke('app_open_gd', { id: 'tm:' + x.fid, name: 'tm:' + x.pj }).catch((y) => alert(String(y)));
     else if (x && x.prov === 'gd') invoke('app_open_gd', { id: x.fid, name: 'share:' + x.pj }).catch((y) => alert(String(y)));
     else if (x) openSite('editor/?share=' + encodeURIComponent(x.pj) + '&cloud=od&id=' + encodeURIComponent(x.fid));
     return;

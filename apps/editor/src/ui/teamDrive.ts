@@ -4,16 +4,20 @@
    - チームのプロジェクト（Scenario Writer）の管理者がつないだ Google ドライブに、サーバーの中継（/api/p/<id>/gdr）で保存する
    - メンバーは Google にログインしない。Yahibo Studio のログイン（ysw.team）だけで使う
    - 読み書きの処理は gdrive.ts の driveCore と同じ。フォルダーは、プロジェクトごとに 1 つ（appProperties の yteam で見分ける）
-   - ブラウザ版（Yahibo Studio のサイトの /editor/）だけ
+   - ブラウザ版（Yahibo Studio のサイトの /editor/）と、デスクトップ版（ログインは yahibo.acct、API はサイト）
    ================================================================ */
 import { driveCore } from './gdrive';
 import { GA, gaInit } from '../core/gauth';
+import { SITE } from '../core/site';
+
+/* デスクトップ版（Tauri）。desktop.ts を読むと読み込みの順が回るので、ここで直接見る */
+var DESK = !!(window as any).__TAURI_INTERNALS__;
 
 var GAPI = 'https://www.googleapis.com';
 
-function who() { var t = null; try { t = JSON.parse(localStorage.getItem('ysw.team') || 'null'); } catch (e) { } return t && t.pid && t.tok ? t : null; }
-function base() { return /^https?:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : ''; }
-/** 使えるか（サイトのブラウザ版で、ログインしている） */
+function who() { var t = null; try { t = JSON.parse(localStorage.getItem(DESK ? 'yahibo.acct' : 'ysw.team') || 'null'); } catch (e) { } return t && t.pid && t.tok ? t : null; }
+function base() { if (DESK) return SITE.replace(/\/$/, ''); return /^https?:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : ''; }
+/** 使えるか（サイトのブラウザ版かデスクトップ版で、ログインしている） */
 export function tmOn() { return !!(base() && who()); }
 
 /** チームのプロジェクトの一覧（{ id, name, store, admin }）。保存先がある・管理者のものだけ */

@@ -61,7 +61,7 @@ export function openNewProject(cat) {
   render();
   loadThumbs();
   var all = function () { if (NP) openPlaces().forEach(function (x) { loadPlace(x.id); }); if (NP) render(); };
-  all(); if (!HOST && tmOn()) tmList().then(all).catch(function () { });
+  all(); if (tmOn()) tmList().then(all).catch(function () { });
   var i = document.getElementById('npName'); if (i) i.focus();
   loadTeam();
 }
@@ -87,7 +87,7 @@ function openPlaces() {
   if (odOn()) L.push({ id: 'od', n: 'OneDrive' });
   if (gdOn()) L.push({ id: 'gd', n: 'Google ドライブ' });
   if (shareOk()) L.push({ id: 'team', n: 'チームで共有' });
-  if (!HOST && tmOn()) tmCached().forEach(function (t) { L.push({ id: 'tm:' + t.id, n: t.name }); });
+  if (tmOn()) tmCached().forEach(function (t) { L.push({ id: 'tm:' + t.id, n: t.name }); });
   return L;
 }
 /** 保存先 */
@@ -95,7 +95,7 @@ function destPlaces() {
   var L = [HOST ? { id: 'pc', n: 'この PC' } : { id: 'web', n: 'このブラウザ' }];
   if (odOn()) L.push({ id: 'od', n: 'OneDrive' });
   if (gdOn()) L.push({ id: 'gd', n: 'Google ドライブ' });
-  if (!HOST && tmOn()) tmCached().forEach(function (t) { L.push({ id: 'tm:' + t.id, n: 'チームの保存先：' + t.name }); });
+  if (tmOn()) tmCached().forEach(function (t) { L.push({ id: 'tm:' + t.id, n: 'チームの保存先：' + t.name }); });
   return L;
 }
 function ready(pv) { var b = cloudBack(pv); return b.ready() ? 'ok' : b.user() ? 'expired' : 'login'; }
