@@ -1,3 +1,4 @@
+import './imeGuard';
 import { init as iI18n } from './i18n';
 import { init as initPanels } from './panels';
 // 画面本体の入り口。各モジュールの準備（init）を、元の1ファイルのときと同じ順番で行う

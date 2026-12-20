@@ -1,3 +1,4 @@
+import '../ui/imeGuard';
 // Yahibo Studio（docs/suite-plan.md）
 // S1：アプリを開くホームと版の表示。S3：最近のプロジェクト、更新の確認とインストール
 // 形は Creative Cloud 風（docs/mockups/suite-design/portal.html）。アプリはデスクトップ版と Web 版に分ける
