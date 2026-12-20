@@ -1214,6 +1214,8 @@ const FIND_CAT = { music: 'm:music', se: 'm:se', image: 'm:visual', video: 'm:vi
 const FIND_WORD = { music: 'フリー BGM', se: 'フリー 効果音', image: 'フリー素材 画像', video: 'フリー素材 動画' };
 function applyFind(q) {
   if (!q || typeof q !== 'object') return;
+  /* Matsuko Editor の環境設定「Media Browser からフォントを追加」 */
+  if (q.view === 'fonts') { st.view = 'fonts'; st.tab = 'home'; draw(); return; }
   /* Matsuko Editor の「素材サイトのページを開く」：Media Browser の中で開く */
   if (DESK && typeof q.page === 'string' && /^https?:\/\//.test(q.page)) { openWeb(q.page, String(q.sc || 'me'), String(q.site || '')); draw(); return; }
   /* Matsuko Editor の「Media Browser で表示」：素材の場所（show）の素材を選ぶ */

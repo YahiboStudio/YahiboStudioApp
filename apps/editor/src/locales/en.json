@@ -2106,5 +2106,6 @@
   "見本の文": "Sample text",
   "PC のフォントを読み込む": "Load PC fonts",
   "星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。": "Click a star to add a font to favorites. Favorites appear at the top of the caption font list.",
-  "非表示": "Hide"
+  "非表示": "Hide",
+  "Media Browser からフォントを追加": "Add fonts from Media Browser"
 }

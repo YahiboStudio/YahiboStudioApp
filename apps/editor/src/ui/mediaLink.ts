@@ -320,6 +320,12 @@ export function mbShow(id) {
   var m = M(id); if (!m || !m.path || !HOST || !HOST.mbFind) return;
   HOST.mbFind({ show: m.path }).then(function () { return HOST.openApp('media'); }).catch(function (e) { toast(String(e)); });
 }
+/** 環境設定のフォント：Media Browser の「フォント」を開く */
+export function mbFonts() {
+  var q = { view: 'fonts' };
+  if (HOST) { if (!HOST.mbFind) return; S.mbSince = Date.now(); HOST.mbFind(q).then(function () { return HOST.openApp('media'); }).catch(function (e) { toast(String(e)); }); return; }
+  window.open(mediaUrl() + '?find=' + encodeURIComponent(JSON.stringify(q)), '_blank', 'noopener');
+}
 export function mbFind(id) {
   var m = M(id); if (!m) return;
   var kind = m.k === '音声' ? (m.d && m.d < 10 ? 'se' : 'music') : m.k === '画像' ? 'image' : 'video';
