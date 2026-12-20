@@ -224,7 +224,7 @@ function plugParams(sid, f) {
   return o;
 }
 function plugInspector(sid, f) {
-  var o = row('名前', '<span>' + h(f.n || '—') + '</span>') + row('作った人', '<span>' + h(f.v || '—') + '</span>') + row('形式', '<span>' + h(String(f.fmt || '').toUpperCase()) + '</span>');
+  var o = row('名称', '<span>' + h(f.n || '—') + '</span>') + row('発行元', '<span>' + h(f.v || '—') + '</span>') + row('形式', '<span>' + h(String(f.fmt || '').toUpperCase()) + '</span>');
   o += row('場所', '<span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="' + h(f.path || '') + '">' + h(String(f.path || '').split(/[\\/]/).pop()) + '</span>');
   if (!HOST) return o + '<div class="mxnote t-wn">ブラウザ版では鳴りません</div>';
   if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">クラッシュしたことがあるため無効にしています</span>' + btn('解除', 'plugUnblock', f.path, 's') + '</div>';

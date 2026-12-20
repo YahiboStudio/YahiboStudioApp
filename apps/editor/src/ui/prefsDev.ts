@@ -186,7 +186,7 @@ function plugTab() {
     dirs.map(function (d, i) { return '<div class="pdrow"><span class="pdpath" title="' + h(d.path) + '">' + h(d.path) + '</span>' + (d.std ? '<span class="pdtag">標準</span>' : '<button class="ib" aria-label="フォルダーを削除" title="フォルダーを削除"' + A('pdDirDel', i - D.dirs.length) + '>' + ic('close', 14) + '</button>') + '</div>'; }).join('') + '</div>' +
     '<div class="row" style="gap:10px;margin:10px 0 4px">' + btn('＋ フォルダーを追加', 'pdDirAdd', '', 's') + btn('今すぐ探す', 'pdScan', '', 's') +
     '<span class="mu">' + (D.scanning ? '探しています…' : pl.list ? list.length + ' 個　前回 ' + two(at.getMonth() + 1) + '/' + two(at.getDate()) + ' ' + two(at.getHours()) + ':' + two(at.getMinutes()) : '') + '</span></div>' +
-    (list.length ? '<div class="pgrp">見つかったプラグイン</div><div class="pdtab"><div class="pdtr pdth"><span>使う</span><span>名前</span><span>形式</span><span>作った人</span></div>' +
+    (list.length ? '<div class="pgrp">見つかったプラグイン</div><div class="pdtab"><div class="pdtr pdth"><span>使用</span><span>名称</span><span>形式</span><span>発行元</span></div>' +
       list.map(function (p) { return '<div class="pdtr"><span><input type="checkbox" data-in="pdPlugOn" data-path="' + h(plugKey(p)) + '" aria-label="' + h(p.n) + 'を使う"' + (pl.off.indexOf(plugKey(p)) < 0 ? ' checked' : '') + '></span><span title="' + h(p.path + (p.id ? '\n' + p.id : '')) + '">' + h(p.n) + (p.ver ? ' <span class="mu">' + h(p.ver) + '</span>' : '') + '</span><span class="mu">' + p.f + '</span>' + (p.err ? '<span class="t-wn" title="' + h(p.err) + '">開けません</span>' : '<span class="mu">' + h(p.v || '—') + '</span>') + '</div>'; }).join('') + '</div>' : '');
 }
 
