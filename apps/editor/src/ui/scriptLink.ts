@@ -78,32 +78,40 @@ function inflateRaw(d) {
   return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
 }
 /* 紐づけてある連携ファイルを読み直す（ブラウザ版は、毎回選ぶ） */
-export function importScript() {
+/* auto：更新を見張っていて、自動で取り込むとき（デスクトップ版） */
+export function importScript(auto) {
   var st = scriptSettings();
-  if (!HOST || !st.path) return pickScriptFile();
-  HOST.script.read(st.path).then(function (t) { importText(t, st.name || st.path); }).catch(function (e) { toast(String(e)); });
+  if (!HOST || !st.path) { if (!auto) pickScriptFile(); return; }
+  HOST.script.read(st.path).then(function (t) { importText(t, st.name || st.path, auto); }).catch(function (e) { toast(String(e)); });
 }
-export function importText(text, name) {
+export function importText(text, name, auto) {
   var f, cards = null;
-  try { f = JSON.parse(text); } catch (e) { return toast('連携ファイルを読めませんでした（JSON ではありません）'); }
+  try { f = JSON.parse(text); } catch (e) { return auto ? undefined : toast('連携ファイルを読めませんでした（JSON ではありません）'); }
   /* 台本アプリのプロジェクトファイル（.swdx）：連携ファイルの形に直し、絵コンテの画像を縮めて持つ（core/swdx.ts） */
   if (isSwdxProject(f)) {
     var r; try { r = swdxToLink(f); } catch (e) { return toast(e.message); }
-    return shrinkCards(r.cards).then(function (cs) { importFile(r.file, name, cs); });
+    return shrinkCards(r.cards).then(function (cs) { importFile(r.file, name, cs, auto); });
   }
-  importFile(f, name, null);
+  importFile(f, name, null, auto);
 }
 /** 文字起こしで作った台本（台本アプリの台本を取り込むときは、置き換える） */
 export function asrScript() { return !!(P.script && String(P.script.projectId || '').indexOf('asr-') === 0); }
 function prevScript() { return asrScript() ? null : P.script; }
-function importFile(f, name, cards) {
+function importFile(f, name, cards, auto) {
   var d = diffLink(prevScript(), f);
   S.scrNotice = false;
   if (d.same) {
     if (cards && JSON.stringify(cards) !== JSON.stringify(P.script.cards || [])) { P.script.cards = cards; saveP(); }
-    draw(); return toast('台本の更新はありません');
+    draw(); return auto ? undefined : toast('台本の更新はありません');
   }
-  S.imp = { file: f, diff: d, name: name, accept: {}, relink: {}, force: false, cards: cards };
+  S.imp = { file: f, diff: d, name: name, accept: {}, relink: {}, force: false, cards: cards, auto: !!auto };
+  if (auto) {
+    /* 確認の要らない変更（追加・分割・複製・並べ替え）だけなら、そのまま反映する。確認が要るときは、確認の画面を出す（ほかの画面を開いているときは知らせだけ） */
+    var all = !!scriptSettings().confirmAll, ask = d.block || d.changes.some(function (c) { return !CHANGE_AUTO[c.kind] || all; });
+    if (!ask) return applyImport();
+    var dl = document.getElementById('dlg');
+    if (dl && !dl.hidden) { S.imp = null; S.scrNotice = true; toast('台本が更新されました。確認が必要な変更があります。台本ページの「取り込む」から反映できます'); if (S.page === 'script') draw(); return; }
+  }
   renderImport();
 }
 /* 絵コンテ（Project.script.cards）：.swdx の画像は、長い辺 320px の JPEG に縮める。連携ファイル（画像なし）のときは、前の画像を id で引き継ぐ */
@@ -178,7 +186,7 @@ export function applyImport() {
   closeImport();
   changed();
   var n = Object.keys(acc).filter(function (k) { return !acc[k]; }).length;
-  toast('台本を取り込みました（書き出し #' + f.exportSeq + '）' + (n ? '。反映しなかった変更 ' + n + ' 件は、次の取り込みでまた表示します' : ''));
+  toast((im.auto ? '台本の更新を自動で取り込みました（書き出し #' : '台本を取り込みました（書き出し #') + f.exportSeq + '）' + (n ? '。反映しなかった変更 ' + n + ' 件は、次の取り込みでまた表示します' : ''));
 }
 /* 取り込みを元に戻す（取り込む前の控えと紐づけに戻す） */
 export function undoImport() {
@@ -259,6 +267,8 @@ export function init() {
   S.imp = null; S.scrNotice = false; S.scrFilter = 'all'; S.scrRow = null;
   if (HOST && HOST.script) HOST.script.onChanged(function (p) {
     if (p !== scriptSettings().path) return;
+    /* 自動で取り込む（決まりは「自動で取り込む」を切っていないとき。取り込みの画面を開いているときは知らせだけ） */
+    if (scriptSettings().auto !== false && !S.imp) return importScript(true);
     S.scrNotice = true;
     toast('台本が更新されました。台本ページの「取り込む」から反映できます');
     if (S.page === 'script') draw();

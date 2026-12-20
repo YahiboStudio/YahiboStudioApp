@@ -252,5 +252,6 @@ document.addEventListener('change',function(e){var t=e.target,d=t&&t.dataset;if(
   if(d.impc!==undefined&&S.imp){S.imp.accept[d.impc]=t.checked;return;}
   if(d.impr!==undefined&&S.imp){S.imp.relink[d.impr]=t.value==='1';return;}
   if(d.impf!==undefined&&S.imp){S.imp.force=t.checked;renderImport();return;}
-  if(d.pss==='watch'){setScriptSetting('watch',t.checked?null:false);syncScriptWatch(true);return;}
+  if(d.pss==='watch'){setScriptSetting('watch',t.checked?null:false);syncScriptWatch(true);draw();return;}
+  if(d.pss==='auto'){setScriptSetting('auto',t.checked?null:false);return;}
   if(d.pss==='confirmAll'){setScriptSetting('confirmAll',t.value==='all'?true:null);return;}});

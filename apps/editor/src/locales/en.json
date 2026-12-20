@@ -2116,5 +2116,9 @@
   "ブラウザ版では、再生しながら RNNoise で処理します（デスクトップ版の DeepFilterNet3 とは仕上がりが異なります）": "In the browser version, RNNoise processes audio during playback (results differ from DeepFilterNet3 in the desktop version)",
   "ノイズ除去を準備しています…": "Preparing noise reduction…",
   "ノイズ除去を準備できませんでした：": "Could not prepare noise reduction: ",
-  "このブラウザでは使えません": "Not available in this browser"
+  "このブラウザでは使えません": "Not available in this browser",
+  "自動で取り込む": "Auto import",
+  "更新されたら差分を自動で取り込む（確認が必要な変更は、確認の画面を表示）": "Automatically import changes when updated (changes that need review open the review screen)",
+  "台本の更新を自動で取り込みました（書き出し #": "Script changes imported automatically (Export #",
+  "台本が更新されました。確認が必要な変更があります。台本ページの「取り込む」から反映できます": "Script updated. Some changes need review. Import them from the Script page"
 }

@@ -75,6 +75,7 @@ export function renderProjectSettings() {
     body = '<h3>台本連携</h3>' +
       prefRow('連携ファイル', '<span class="row" style="gap:8px;min-width:0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + h(sc.path || sc.name || '') + '">' + h(sc.name || 'なし') + '</span>' + btn(sc.name ? '変更…' : '選ぶ…', 'psScriptPick', '', 's') + (sc.path || sc.name ? btn('解除', 'psScriptOff', '', 's') : '') + '</span>') +
       (HOST ? prefRow('更新の監視', '<label class="row" style="gap:6px"><input type="checkbox" data-pss="watch"' + (sc.watch === false ? '' : ' checked') + '>連携ファイルが更新されたら通知する</label>') : '') +
+      (HOST ? prefRow('自動で取り込む', '<label class="row" style="gap:6px"><input type="checkbox" data-pss="auto"' + (sc.auto === false ? '' : ' checked') + (sc.watch === false ? ' disabled' : '') + '>更新されたら差分を自動で取り込む（確認が必要な変更は、確認の画面を表示）</label>') : '') +
       prefRow('反映方法', '<span class="col" style="display:flex;flex-direction:column;gap:6px"><label class="row" style="gap:6px"><input type="radio" name="pssc" data-pss="confirmAll" value="auto"' + (conf ? '' : ' checked') + '>追加・並べ替え・移動は自動、変更・削除は確認</label><label class="row" style="gap:6px"><input type="radio" name="pssc" data-pss="confirmAll" value="all"' + (conf ? ' checked' : '') + '>すべて確認してから反映</label></span>') +
       prefRow('前回の取り込み', P.script ? '書き出し #' + P.script.exportSeq + '　' + h(new Date(P.script.importedAt).toLocaleString('ja-JP')) : '<span class="mu">なし</span>');
   }
