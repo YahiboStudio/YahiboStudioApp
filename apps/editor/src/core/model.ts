@@ -241,7 +241,7 @@ export interface Project {
   bins?: Bin[];
   /** ミキサー：バス、マスターの音量（dB）、ラウドネスの目標（LUFS） */
   buses?: Bus[];
-  master?: { vol?: number; fx?: Fx[] };
+  master?: { vol?: number; fx?: Fx[]; au?: Auto };
   lufs?: number;
   /** マーカー（オーディオページの音声タイムライン。時間順） */
   marks?: TimeMark[];

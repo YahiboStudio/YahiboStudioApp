@@ -116,6 +116,9 @@ pub struct Master {
     /// マスターのエフェクトは、フェーダーの後にかける
     #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<Fx>,
+    /// オートメーション（音量だけ使う。トラック・バスと同じ形）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub au: Option<Auto>,
 }
 
 /// エフェクト：id・種類（eq・comp・lim・gate・dess・rev・dly・dn・duck）・止めているか・項目（fxdefs.json）。

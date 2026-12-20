@@ -2,7 +2,9 @@
 /* プラグインのパラメーターの一覧（デスクトップ版。Rust の plug_params から）。ミキサーと音声タイムラインで使う。
    key は "トラックの id/エフェクトの id" */
 import { plugAutoOf } from '../core/mix';
-import { T } from './project';
+import { P, T } from './project';
+/** トラック・バス・マスター（'master'） */
+export function stripById(id) { return id === 'master' ? P.master : T(id) || (P.buses || []).filter(function (b) { return b.id === id; })[0]; }
 
 export var PLC = {};
 export function plugParam(track, fx, id) {
@@ -14,7 +16,7 @@ function num(v) { return String(+(+v).toFixed(3)); }
 /** オートメーションの対象（'p:…'）の名前 */
 export function plugAutoName(key) {
   var q = plugAutoOf(key); if (!q) return '';
-  var tr = T(q.track), f = tr && (tr.fx || []).filter(function (x) { return x.id === q.fx; })[0], p = plugParam(q.track, q.fx, q.param);
+  var tr = stripById(q.track), f = tr && (tr.fx || []).filter(function (x) { return x.id === q.fx; })[0], p = plugParam(q.track, q.fx, q.param);
   return (f ? (f.n || 'プラグイン') + ' ' : '') + (p ? p.name : 'パラメーター ' + q.param);
 }
 /** 割合（0〜1）→ 値の文字 */
@@ -27,7 +29,7 @@ export function plugAutoText(key, v) {
 /** オートメーションがないときの線の高さ（割合）：画面で変えた値か、プラグインの今の値 */
 export function plugAutoBase(key) {
   var q = plugAutoOf(key), p = q && plugParam(q.track, q.fx, q.param); if (!p || p.max <= p.min) return 0.5;
-  var tr = T(q.track), f = tr && (tr.fx || []).filter(function (x) { return x.id === q.fx; })[0];
+  var tr = stripById(q.track), f = tr && (tr.fx || []).filter(function (x) { return x.id === q.fx; })[0];
   var v = f && f.pv && f.pv[p.id] != null ? f.pv[p.id] : p.v;
   return (v - p.min) / (p.max - p.min);
 }

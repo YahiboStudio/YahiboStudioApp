@@ -6,7 +6,7 @@
    トラック・バスはフェーダーの前、マスターはフェーダーの後。ダッキングのきっかけは、そのトラックのフェーダーの後の音 */
 import { E } from './engine';
 import { P } from './project';
-import { dbGain, panGains, stripGains } from '../core/mix';
+import { dbGain, panGains, stripGains, stripVal } from '../core/mix';
 import { fxSpecs } from '../core/fx';
 import { fxFactory, workletSource } from '../core/fxdsp';
 
@@ -117,7 +117,7 @@ export function mixAt(t, smooth) {
   P.tracks.forEach(function (tr) { var s = G.tracks[tr.id]; if (!s) return; setLR(s, stripGains(tr, t), smooth);
     (tr.sends || []).forEach(function (x, i) { var g = s.sends.filter(function (n) { return n._b === x.b; })[0]; if (g) g.gain.value = dbGain(x.v); }); });
   (P.buses || []).forEach(function (b) { var s = G.buses[b.id]; if (!s) return; setLR(s, b.mute ? [0, 0] : stripGains(b, t), smooth); });
-  var mv = dbGain(P.master && P.master.vol);
+  var mv = dbGain(stripVal(P.master || {}, 'vol', t));
   if (E.master.gain.value !== mv) { try { E.master.gain.setTargetAtTime(mv, E.ctx.currentTime, 0.02); } catch (e) { E.master.gain.value = mv; } }
 }
 

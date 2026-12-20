@@ -93,7 +93,8 @@ export function autoRange(p: AutoKey): [number, number] {
 /** プラグインのパラメーターのとき、そのエフェクト（このトラックのものでなければ null） */
 export function autoFx(s: Strip, p: AutoKey) {
   const q = plugAutoOf(p);
-  if (!q || (s.id != null && s.id !== q.track)) return null;
+  /* id のないもの（マスター）は 'master' として比べる */
+  if (!q || (s.id ?? 'master') !== q.track) return null;
   return (s.fx || []).find((f) => f.id === q.fx && f.k === 'plug') || null;
 }
 

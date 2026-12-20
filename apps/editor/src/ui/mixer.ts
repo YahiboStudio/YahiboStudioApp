@@ -205,7 +205,7 @@ function plugPos(p, v) { return p.max > p.min ? Math.max(0, Math.min(100, (v - p
 function plugParams(sid, f) {
   var key = sid + '/' + f.id;
   if (PLP.key !== key || !PLP.list) return '';
-  var pv = f.pv || {}, q = PLP.find.toLowerCase(), track = !!T(sid);
+  var pv = f.pv || {}, q = PLP.find.toLowerCase(), track = true;
   var L = PLP.list.filter(function (p) { return !q || (p.name + ' ' + p.module).toLowerCase().indexOf(q) >= 0; });
   var o = '<div class="mxl" style="padding:10px 16px 2px">パラメーター <span class="mu">' + PLP.list.length + '</span></div>';
   if (PLP.list.length > 12) o += '<div style="padding:4px 16px"><input class="inp" data-in="plugFind" value="' + h(PLP.find) + '" placeholder="パラメーターを探す" aria-label="パラメーターを探す" style="width:100%;box-sizing:border-box"></div>';
@@ -358,12 +358,12 @@ function onDown(e) {
     if (e.detail === 2) { delAuto(tr, p, i); S.apSel = null; MD = { k: 'apt', moved: true }; paintTrack(q[0]); return; }
     S.apSel = { tr: q[0], p: p, i: i }; MD = { k: 'apt', tr: q[0], x0: e.clientX, y0: e.clientY, moved: false }; paintTrack(q[0]); return;
   }
-  var t2 = stripOf(al.dataset.alane); if (!t2) return;
+  var aid = al.dataset.alane, t2 = stripOf(aid); if (!t2) return;
   var t = S.snap ? snapT(tAt(e)) : Math.max(0, tAt(e));
-  setAuto(t2, p, t, autoValAt(yAt(e, t2.id), p));
+  setAuto(t2, p, t, autoValAt(yAt(e, aid), p));
   var L = autoList(t2, p), idx = L.findIndex(function (k) { return Math.abs(k.t - Math.round(t * 1000) / 1000) < 0.004; });
-  S.apSel = { tr: t2.id, p: p, i: idx }; MD = { k: 'apt', tr: t2.id, x0: e.clientX, y0: e.clientY, moved: true };
-  paintTrack(t2.id);
+  S.apSel = { tr: aid, p: p, i: idx }; MD = { k: 'apt', tr: aid, x0: e.clientX, y0: e.clientY, moved: true };
+  paintTrack(aid);
 }
 function onMove(e) {
   if (!MD) return;
@@ -376,8 +376,8 @@ function onMove(e) {
     var t = S.snap ? snapT(t0) : Math.max(0, t0), a = i > 0 ? L[i - 1].t + 0.01 : 0, b = i < L.length - 1 ? L[i + 1].t - 0.01 : 1e9;
     L[i].t = Math.round(Math.max(a, Math.min(b, t)) * 1000) / 1000;
     var rg = autoRange(p), lo = rg[0], hi = rg[1], k = plugAutoOf(p) ? 1000 : 10;
-    L[i].v = Math.round(Math.max(lo, Math.min(hi, autoValAt(yAt(e, tr.id), p))) * k) / k;
-    paintTrack(tr.id);
+    L[i].v = Math.round(Math.max(lo, Math.min(hi, autoValAt(yAt(e, S.apSel.tr), p))) * k) / k;
+    paintTrack(S.apSel.tr);
   }
 }
 function onUp() {

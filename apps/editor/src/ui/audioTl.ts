@@ -71,7 +71,7 @@ function autoChoices() {
   var o = [['', 'なし'], ['vol', '音量'], ['pan', 'パン']];
   if (!HOST) return o;
   var add = function (k) { if (o.every(function (x) { return x[0] !== k; })) o.push([k, plugAutoName(k)]); };
-  aTracks().forEach(function (tr) { (tr.fx || []).forEach(function (f) { if (f.k === 'plug' && f.pa) Object.keys(f.pa).forEach(function (id) { add('p:' + tr.id + ':' + f.id + ':' + id); }); }); });
+  aTracks().concat(P.buses || [], P.master ? [P.master] : []).forEach(function (tr) { (tr.fx || []).forEach(function (f) { if (f.k === 'plug' && f.pa) Object.keys(f.pa).forEach(function (id) { add('p:' + sid(tr) + ':' + f.id + ':' + id); }); }); });
   if (S.auto && plugAutoOf(S.auto)) add(S.auto);
   return o;
 }
@@ -117,13 +117,21 @@ function mixerPart() {
     (open ? '<div class="atl-mx" data-atlmx style="height:' + H + 'px"><div class="atl-mxrs" data-atlmxrs role="separator" aria-orientation="horizontal" aria-label="ミキサーの高さ" title="ドラッグで高さを変える"></div><div class="mxwrap">' + strips() + '</div></div>' : '');
 }
 /* バスの行：音量・パンのオートメーションを出しているときだけ、トラックの下に出す（線だけ。クリップは置かない） */
-export function busRows() { return S.auto === 'vol' || S.auto === 'pan' ? (P.buses || []) : []; }
-function busOf(id) { return (P.buses || []).filter(function (b) { return b.id === id; })[0] || null; }
+/* マスターの行：音量のオートメーションと、マスターのプラグインのパラメーターのとき */
+export function busRows() {
+  var p = S.auto, q = p && plugAutoOf(p), L = P.buses || [];
+  if (p === 'vol' || p === 'pan') { if (p === 'vol') P.master = P.master || {}; return L.concat(p === 'vol' ? [P.master] : []); }
+  if (!q) return [];
+  return q.track === 'master' ? (P.master ? [P.master] : []) : L.filter(function (b) { return b.id === q.track; });
+}
+/** 行の id（マスターは id を持たないので 'master'） */
+function sid(s) { return s === P.master ? 'master' : s.id; }
+function busOf(id) { return id === 'master' ? P.master || null : (P.buses || []).filter(function (b) { return b.id === id; })[0] || null; }
 function busRow(b) {
-  var H = trH(b), v = stripVal(b, 'vol', S.t.edit), sel = S.mxSel === b.id;
-  return '<div class="atl-row atl-bus" data-atlbusrow="' + h(b.id) + '" style="height:' + (H + 1) + 'px"><div class="atl-hd' + (b.mute ? ' off' : '') + (sel ? ' atl-cur' : '') + '">' +
-    '<div class="atl-hn"><button class="atl-nm"' + A('mxSel', b.id) + ' title="' + h(b.id + (b.name ? ' ' + b.name : '')) + '"><b>' + h(b.id) + '</b><span>' + h(b.name || 'バス') + '</span></button></div>' +
-    '<span class="mu atl-bv">' + dbText(v) + ' dB</span></div><div class="atl-ln atl-bln' + (b.mute ? ' off' : '') + '" data-atlbl="' + h(b.id) + '"></div></div>';
+  var id = sid(b), H = trH(b), v = stripVal(b, 'vol', S.t.edit), sel = S.mxSel === id, m = id === 'master';
+  return '<div class="atl-row atl-bus" data-atlbusrow="' + h(id) + '" style="height:' + (H + 1) + 'px"><div class="atl-hd' + (b.mute ? ' off' : '') + (sel ? ' atl-cur' : '') + '">' +
+    '<div class="atl-hn"><button class="atl-nm"' + A('mxSel', id) + ' title="' + h(m ? 'マスター' : id + (b.name ? ' ' + b.name : '')) + '"><b>' + h(m ? 'M' : id) + '</b><span>' + h(m ? 'マスター' : b.name || 'バス') + '</span></button></div>' +
+    '<span class="mu atl-bv">' + dbText(v) + ' dB</span></div><div class="atl-ln atl-bln' + (b.mute ? ' off' : '') + '" data-atlbl="' + h(id) + '"></div></div>';
 }
 function paintBus(b, el) { var a = atl(); if (!G.W || !a) return; el.innerHTML = autoLane(b, G.W, trH(b)); }
 
@@ -166,7 +174,7 @@ export function paintAtl() {
   G.W = W; clampView(W);
   paintRuler(); paintVideo();
   aTracks().forEach(function (tr) { var el = v.querySelector('[data-atlln="' + tr.id + '"]'); if (el) paintLane(tr, el); });
-  busRows().forEach(function (b) { var el = v.querySelector('[data-atlbl="' + b.id + '"]'); if (el) paintBus(b, el); });
+  busRows().forEach(function (b) { var el = v.querySelector('[data-atlbl="' + sid(b) + '"]'); if (el) paintBus(b, el); });
   paintHead(); paintSel();
   /* 横のスクロールバー */
   var a = atl(), hs = v.querySelector('[data-atlhs]');
@@ -177,7 +185,7 @@ export function onHScroll(el) { if (G.quiet) return; var a = atl(); a.t0 = el.sc
 function paintAtlNoBar() {
   var v = document.querySelector('[data-atlv]'); if (!v) return; var W = laneW(); if (W < 20) return; G.W = W; clampView(W);
   paintRuler(); paintVideo(); aTracks().forEach(function (tr) { var el = v.querySelector('[data-atlln="' + tr.id + '"]'); if (el) paintLane(tr, el); });
-  busRows().forEach(function (b) { var el = v.querySelector('[data-atlbl="' + b.id + '"]'); if (el) paintBus(b, el); });
+  busRows().forEach(function (b) { var el = v.querySelector('[data-atlbl="' + sid(b) + '"]'); if (el) paintBus(b, el); });
   paintHead(); paintSel();
 }
 
@@ -347,10 +355,10 @@ function autoLane(tr, W, H) {
   var a = atl(), l = autoList(tr, p), pts, dots = '';
   if (l) {
     pts = '0,' + autoY(l[0].v, p, H).toFixed(1) + ' ' + l.map(function (k) { return xOf(k.t).toFixed(1) + ',' + autoY(k.v, p, H).toFixed(1); }).join(' ') + ' ' + W + ',' + autoY(l[l.length - 1].v, p, H).toFixed(1);
-    dots = l.map(function (k, i) { var x = xOf(k.t); if (x < -6 || x > W + 6) return ''; var on = S.apSel && S.apSel.tr === tr.id && S.apSel.p === p && S.apSel.i === i; return '<span class="apt' + (on ? ' on' : '') + '" data-apt="' + h(tr.id) + '|' + i + '" style="left:' + x.toFixed(1) + 'px;top:' + autoY(k.v, p, H).toFixed(1) + 'px" title="' + timeText(k.t) + '　' + vt(k.v) + '"></span>'; }).join('');
+    dots = l.map(function (k, i) { var x = xOf(k.t); if (x < -6 || x > W + 6) return ''; var on = S.apSel && S.apSel.tr === sid(tr) && S.apSel.p === p && S.apSel.i === i; return '<span class="apt' + (on ? ' on' : '') + '" data-apt="' + h(sid(tr)) + '|' + i + '" style="left:' + x.toFixed(1) + 'px;top:' + autoY(k.v, p, H).toFixed(1) + 'px" title="' + timeText(k.t) + '　' + vt(k.v) + '"></span>'; }).join('');
   } else { var y = autoY(plug ? plugAutoBase(p) : tr[p] || 0, p, H).toFixed(1); pts = '0,' + y + ' ' + W + ',' + y; }
   var on2 = tr.kind === 'a' ? audible(tr) : !tr.mute;
-  return '<div class="alane' + (on2 ? '' : ' off') + '" data-alane="' + h(tr.id) + '" style="top:0;height:' + H + 'px;width:' + W + 'px"><svg width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? '' : ' stroke-dasharray="5 4" opacity=".7"') + '/></svg>' + dots + '</div>';
+  return '<div class="alane' + (on2 ? '' : ' off') + '" data-alane="' + h(sid(tr)) + '" style="top:0;height:' + H + 'px;width:' + W + 'px"><svg width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? '' : ' stroke-dasharray="5 4" opacity=".7"') + '/></svg>' + dots + '</div>';
 }
 /** マウスの位置 → タイムラインの秒（画面の縮小を考える） */
 export function tAt(e) {

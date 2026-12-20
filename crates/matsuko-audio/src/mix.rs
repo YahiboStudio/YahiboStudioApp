@@ -293,8 +293,9 @@ pub struct Mix {
     pub items: Vec<Item>,
     pub tracks: Vec<Strip>,
     pub buses: Vec<Strip>,
-    /// マスターの音量（倍）とエフェクト
+    /// マスターの音量（倍）とエフェクト。master_au があれば、音量はそちら（dB の線）を使う
     pub master: f32,
+    pub master_au: Vec<Kf>,
     pub master_fx: Vec<Spec>,
     /// 全体の遅れ（サンプル）。この分だけ先の音を混ぜて、出る音をタイムラインに合わせる
     pub lat: usize,
@@ -307,6 +308,7 @@ impl Default for Mix {
             tracks: vec![],
             buses: vec![],
             master: 1.0,
+            master_au: vec![],
             master_fx: vec![],
             lat: 0,
         }
@@ -542,11 +544,18 @@ impl Mix {
         }
         let master = db_gain(p.master.as_ref().and_then(|m| m.vol).unwrap_or(0.0));
         let master_fx = p.master.as_ref().map(|m| specs(&m.fx)).unwrap_or_default();
+        let master_au = p
+            .master
+            .as_ref()
+            .and_then(|m| m.au.as_ref())
+            .map(|a| a.vol.clone())
+            .unwrap_or_default();
         Self {
             items,
             tracks,
             buses,
             master,
+            master_au,
             master_fx,
             lat: 0,
         }
@@ -877,7 +886,26 @@ impl Mixer {
                 *d += s;
             }
         }
-        if (mix.master - 1.0).abs() > 1e-9 {
+        if !mix.master_au.is_empty() {
+            /* マスターの音量のオートメーション：32 フレームごとに求め、その間は直線でつなぐ */
+            let n = out.len() / 2;
+            let sr = SR as f64;
+            let g = |t: f64| db_gain(interp(&mix.master_au, t));
+            let mut i = 0;
+            let mut g0 = g(t0);
+            while i < n {
+                let j = (i + 32).min(n);
+                let g1 = g(t0 + j as f64 / sr);
+                for k in i..j {
+                    let f = (k - i) as f32 / (j - i) as f32;
+                    let m = g0 + (g1 - g0) * f;
+                    out[k * 2] *= m;
+                    out[k * 2 + 1] *= m;
+                }
+                g0 = g1;
+                i = j;
+            }
+        } else if (mix.master - 1.0).abs() > 1e-9 {
             for v in out.iter_mut() {
                 *v *= mix.master;
             }
@@ -1075,6 +1103,40 @@ mod tests {
             ..Default::default()
         });
         p.tracks[1].out = Some("B1".into());
+        let out = render(&p, ones(5.0), 4.0);
+        assert!((at(&out, 0.5).0 - 1.0).abs() < 1e-3);
+        assert!(
+            (at(&out, 2.0).0 - db_gain(-6.0)).abs() < 2e-3,
+            "{}",
+            at(&out, 2.0).0
+        );
+        assert!((at(&out, 3.5).0 - db_gain(-12.0)).abs() < 1e-3);
+    }
+
+    /// マスターのオートメーション：マスターの音量の線どおりに、全体の音が変わる（固定の音量より優先）
+    #[test]
+    fn master_automation() {
+        let mut p = project();
+        p.clips.push(clip("a", "A1", 0.0, 0.0, 4.0));
+        p.master = Some(Master {
+            vol: Some(-20.0),
+            au: Some(Auto {
+                vol: vec![
+                    Kf {
+                        t: 1.0,
+                        v: 0.0,
+                        e: None,
+                    },
+                    Kf {
+                        t: 3.0,
+                        v: -12.0,
+                        e: None,
+                    },
+                ],
+                pan: vec![],
+            }),
+            ..Default::default()
+        });
         let out = render(&p, ones(5.0), 4.0);
         assert!((at(&out, 0.5).0 - 1.0).abs() < 1e-3);
         assert!(
