@@ -59,7 +59,7 @@ export function fxLib() {
     ['ぼかし・モザイク', [['blur', 'ぼかし', 'radial-gradient(circle,#9ab 0,#cde 70%)'], ['mosaic', 'モザイク', 'repeating-conic-gradient(#889 0 25%,#bbc 0 50%) 0 0/8px 8px'], ['face', '顔を隠す', 'radial-gradient(ellipse 26% 34% at 50% 48%,transparent 96%,#bbb 100%),repeating-conic-gradient(#c9a58a 0 25%,#e6c8ad 0 50%) 50% 50%/6px 6px']]],
     ['スタイル', [['vig', '周辺を暗く', 'radial-gradient(circle,#ddd 30%,#222 100%)'], ['st:border', '縁取り', 'linear-gradient(#888,#888) padding-box,#fff'], ['st:shadow', 'シャドー', 'linear-gradient(#aaa,#aaa) 0 0/70% 70% no-repeat,#333'],
       ['st:crop', 'クリッピング', 'linear-gradient(90deg,transparent 0 20%,#8ab 20% 80%,transparent 80%)'], ['dclip', '斜めクリッピング', 'linear-gradient(135deg,#8ab 0 55%,transparent 55%)'], ['st:mask', 'マスク', 'linear-gradient(#8ab,#8ab) center/60% 60% no-repeat,#222'],
-      ['st:grad', 'グラデーション', 'linear-gradient(90deg,#ff8a00,#6a00ff)'], ['st:bevel', '凸エッジ', 'linear-gradient(135deg,#eee 0 20%,#999 20% 80%,#444 80%)']]],
+      ['st:grad', 'グラデーション', 'linear-gradient(90deg,#ffffff,#000000)'], ['st:bevel', '凸エッジ', 'linear-gradient(135deg,#eee 0 20%,#999 20% 80%,#444 80%)']]],
     ['テロップの登場', TITLE_IN.slice(1).map(function (x) { return ['ti:' + x[0], x[1], 'linear-gradient(90deg,transparent 0 20%,var(--ac) 20% 80%,transparent 80%),var(--bg4)']; })],
     ['テロップの退場', TITLE_OUT.slice(1).map(function (x) { return ['to:' + x[0], x[1], 'linear-gradient(90deg,var(--ac) 0 60%,transparent 60%),var(--bg4)']; })],
     ['動き（キーフレーム）', MOTION_PRESETS.map(function (p) { return ['mo:' + p.id, p.name, 'linear-gradient(90deg,var(--bg4) 0 38%,var(--ac) 38% 62%,var(--bg4) 62%)']; })],
