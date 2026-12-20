@@ -1506,3 +1506,10 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .lictm{margin:14px 0 0;font-size:12px;line-height:1.7}
 .pnav button{display:flex;align-items:center;gap:8px}.pnav button svg{width:16px;height:16px;flex:none;opacity:.85}.pnav button[aria-current=true] svg{opacity:1}
 .tsh{font-size:12px;font-weight:600;color:var(--tx2);margin:14px 0 8px}.tsh:first-child{margin-top:0}
+/* テーマ「レトロ」：保存・開く・書き出しのダイアログの見出しも、ほかのダイアログと同じ紺のタイトルバーにする */
+:root[data-skin="win95"] .dlg.fdg{padding:3px}
+:root[data-skin="win95"] .dlg.fdg>.fd-top{margin:0;background:var(--w98title);color:#fff;padding:3px 3px 3px 6px;min-height:22px;border:0}
+:root[data-skin="win95"] .dlg.fdg>.fd-top h2{color:#fff;font-size:12px;font-weight:700;margin:0}
+:root[data-skin="win95"] .dlg.fdg>.fd-top [data-a="fdNo"]{margin-left:auto;width:16px;min-width:16px;height:14px;padding:0;border:0;border-radius:0;background:silver;color:#000;box-shadow:var(--w98raised)}
+:root[data-skin="win95"] .dlg.fdg>.fd-top [data-a="fdNo"] svg{width:8px;height:8px}
+:root[data-skin="win95"] .dlg.fdg *{border-radius:0!important}
