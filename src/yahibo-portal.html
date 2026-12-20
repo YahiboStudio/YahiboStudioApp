@@ -401,13 +401,16 @@ scoped to :root[data-skin="adobe"]. Drop shadow tokens are combined into CSS box
 .b:active,.ni:active,.na:active{transform:scale(.97)}
 .srch:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 25%,transparent)}
 /* 左のメニューの選んでいる項目：前の位置から滑る（look.ts が --from を入れる） */
-.ni.on.slide{animation:yp-slide .34s cubic-bezier(.3,1.2,.45,1)}
+.nav{position:relative}
+.nav>.ni{position:relative;z-index:1}
+.ni-ind{position:absolute;z-index:0;border-radius:10px;background:var(--sel);pointer-events:none;animation:yp-slide .3s cubic-bezier(.25,.9,.35,1) both}
+.ni.on.slide{background:transparent!important;box-shadow:none!important}
 @keyframes yp-slide{from{transform:translateY(var(--from,0))}to{transform:none}}
 /* 確認の窓・ようこそ画面を開いたとき */
 .ov.pop{animation:yp-fade .2s ease both}
 .ov.pop>.dlg,.ov.pop>.wl{animation:yp-pop .26s cubic-bezier(.2,.8,.3,1.1) both}
 @media (prefers-reduced-motion:reduce){
-  .cont.enter>*,.cont.enter .apps>*,.cont.enter .files>*,.ni.on.slide,.ov.pop,.ov.pop>*{animation:none!important}
+  .cont.enter>*,.cont.enter .apps>*,.cont.enter .files>*,.ni-ind,.ov.pop,.ov.pop>*{animation:none!important}
   .app:not(.note):hover,.file:hover .th{transform:none}
 }
 
@@ -442,7 +445,7 @@ scoped to :root[data-skin="adobe"]. Drop shadow tokens are combined into CSS box
 :root[data-skin="mac"] .empty{border-radius:20px}
 :root[data-skin="mac"] .ov{background:rgba(0,0,0,.25)}
 :root[data-skin="mac"] .dlg,:root[data-skin="mac"] .wl{border-radius:26px;background:color-mix(in srgb,var(--bg0) 88%,transparent);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%)}
-:root[data-skin="mac"] .ni.on.slide{animation-duration:.42s}
+:root[data-skin="mac"] .ni-ind{animation-duration:.36s}
 @media (prefers-reduced-transparency:reduce){
   :root[data-skin="mac"] .srch,:root[data-skin="mac"] .nav,:root[data-skin="mac"] .dlg,:root[data-skin="mac"] .wl{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg0)}
 }
@@ -588,8 +591,23 @@ function afterRender(app, page) {
     app.querySelector(".cont")?.classList.add("enter");
     const on = app.querySelector(".nav .ni.on");
     if (!first && on && navTop !== null && navTop !== on.offsetTop) {
-      on.style.setProperty("--from", navTop - on.offsetTop + "px");
+      const nav = on.parentElement;
+      const ind = document.createElement("div");
+      ind.className = "ni-ind";
+      ind.style.cssText = "top:" + on.offsetTop + "px;left:" + on.offsetLeft + "px;width:" + on.offsetWidth + "px;height:" + on.offsetHeight + "px";
+      const cs = getComputedStyle(on);
+      ind.style.background = cs.backgroundColor;
+      ind.style.borderRadius = cs.borderRadius;
+      ind.style.boxShadow = cs.boxShadow;
+      ind.style.setProperty("--from", navTop - on.offsetTop + "px");
+      nav.insertBefore(ind, nav.firstChild);
       on.classList.add("slide");
+      const done = () => {
+        ind.remove();
+        on.classList.remove("slide");
+      };
+      ind.addEventListener("animationend", done);
+      setTimeout(done, 700);
     }
   }
   const ovs = Array.from(app.querySelectorAll(".ov"));

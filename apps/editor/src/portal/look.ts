@@ -22,8 +22,18 @@ export function afterRender(app: HTMLElement, page: string): void {
     app.querySelector('.cont')?.classList.add('enter');
     const on = app.querySelector('.nav .ni.on') as HTMLElement | null;
     if (!first && on && navTop !== null && navTop !== on.offsetTop) {
-      on.style.setProperty('--from', (navTop - on.offsetTop) + 'px');
+      /* 文字は動かさず、選んだ色の帯だけを前の位置から滑らせる（文字が重ならないように） */
+      const nav = on.parentElement as HTMLElement;
+      const ind = document.createElement('div');
+      ind.className = 'ni-ind';
+      ind.style.cssText = 'top:' + on.offsetTop + 'px;left:' + on.offsetLeft + 'px;width:' + on.offsetWidth + 'px;height:' + on.offsetHeight + 'px';
+      const cs = getComputedStyle(on);
+      ind.style.background = cs.backgroundColor; ind.style.borderRadius = cs.borderRadius; ind.style.boxShadow = cs.boxShadow;
+      ind.style.setProperty('--from', (navTop - on.offsetTop) + 'px');
+      nav.insertBefore(ind, nav.firstChild);
       on.classList.add('slide');
+      const done = () => { ind.remove(); on.classList.remove('slide'); };
+      ind.addEventListener('animationend', done); setTimeout(done, 700);
     }
   }
   const ovs = Array.from(app.querySelectorAll('.ov')) as HTMLElement[];

@@ -37,9 +37,9 @@
     ':root[data-skin="mac"] .mtb-ctl button>svg:not(.mtb-g){display:none}' +
     ':root[data-skin="mac"] .mtb-ctl .mtb-g{display:block;width:calc(12px / var(--mtbz,1));height:calc(12px / var(--mtbz,1));opacity:0;transition:opacity .12s ease-out}' +
     ':root[data-skin="mac"] .mtb-ctl:hover .mtb-g,:root[data-skin="mac"] .mtb-ctl:has(:focus-visible) .mtb-g{opacity:1}' +
-    ':root[data-skin="mac"] .mtb-ctl [data-mtb="close"],:root[data-skin="mac"] .mtb-ctl [data-mtb="close"]:hover{order:0;background:#ff5f57;color:#8c1a10}' +
-    ':root[data-skin="mac"] .mtb-ctl [data-mtb="min"],:root[data-skin="mac"] .mtb-ctl [data-mtb="min"]:hover{order:1;background:#febc2e;color:#985712}' +
-    ':root[data-skin="mac"] .mtb-ctl [data-mtb="max"],:root[data-skin="mac"] .mtb-ctl [data-mtb="max"]:hover{order:2;background:#28c840;color:#0a5d0c}' +
+    ':root[data-skin="mac"] .mtb-ctl [data-mtb="close"],:root[data-skin="mac"] .mtb-ctl [data-mtb="close"]:hover{order:0;background:var(--ac,#595959);color:#fff}' +
+    ':root[data-skin="mac"] .mtb-ctl [data-mtb="min"],:root[data-skin="mac"] .mtb-ctl [data-mtb="min"]:hover{order:1;background:var(--ac,#595959);color:#fff}' +
+    ':root[data-skin="mac"] .mtb-ctl [data-mtb="max"],:root[data-skin="mac"] .mtb-ctl [data-mtb="max"]:hover{order:2;background:var(--ac,#595959);color:#fff}' +
     ':root[data-skin="mac"] .mtb-ctl button:active{filter:brightness(.82)}' +
     ':root[data-skin="mac"] .mtb-ctl button:focus-visible{outline:2px solid var(--ac,#007aff);outline-offset:2px}' +
     ':root[data-skin="mac"] .mtb-blur .mtb-ctl:not(:hover) button{background:#dcdcdc;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}' +
