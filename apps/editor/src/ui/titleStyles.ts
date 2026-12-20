@@ -105,7 +105,7 @@ export const TITLE_PRESETS: TitlePreset[] = [
     ['news-live', 'ニュース・中継', { k: 'live', c: '#111111', c2: '#e0201b', label: 'LIVE' }, '#ffffff'],
     ['news-yellow', 'ニュース・黄色帯', { k: 'yellow', c: '#ffd400', c2: '#111111' }, '#111111'],
     ['news-wide', 'ニュース・横いっぱい', { k: 'wide', c: '#080e1c', c2: '#2f8cff' }, '#ffffff'],
-  ] as [string, string, TitleLook['news'], string][]).map(([id, name, n, fill]) => ({ id, name, cat: 'ニュース風', font: 'gothic', st: n && n.label ? 'tl' : 'name', look: { fill, news: n } as TitleLook })),
+  ] as [string, string, TitleLook['news'], string][]).map(([id, name, n, fill]) => ({ id, name, cat: 'ニュース風', font: 'gothic', st: n && n.k === 'live' ? 'tl' : 'name', look: { fill, news: n } as TitleLook })),
 ];
 
 /** クリップで変えた帯の色・札の文字（nwC・nwC2・nwL）を重ねた帯 */
@@ -141,6 +141,19 @@ export function drawNews(cx: CanvasRenderingContext2D, r: number[], fs: number, 
   cx.restore();
 }
 
+/** テロップのクリップにスタイルを付ける（見た目と、ニュース風なら置き場所。帯の色は戻す） */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function applyPreset(c: any, pr: TitlePreset): void {
+  c.look = JSON.parse(JSON.stringify(pr.look));
+  c.lookId = pr.id;
+  delete c.nwC;
+  delete c.nwC2;
+  if (pr.st) {
+    c.st = pr.st;
+    if (!(c.kf && c.kf.x && c.kf.x.length)) c.x = 0;
+    if (!(c.kf && c.kf.y && c.kf.y.length)) c.y = 0;
+  }
+}
 export function presetById(id: string | undefined): TitlePreset | undefined {
   return TITLE_PRESETS.find((p) => p.id === id);
 }

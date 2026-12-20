@@ -4,7 +4,7 @@ import { fxClip } from './pages/fx';
 import { wheelPx, wheelZoom } from './wheel';
 import { placeTemplate, templateName } from './myTemplates';
 import { relabel } from './richText';
-import { SYS_PREFIX, canQueryLocalFonts, fontById, presetById, queryLocalFonts, systemFontsState } from './titleStyles';
+import { SYS_PREFIX, canQueryLocalFonts, fontById, presetById, applyPreset, queryLocalFonts, systemFontsState } from './titleStyles';
 import { transitionById } from './transitions';
 import { focusBinName, moveToBin, renameBin } from './bins';
 import { linkClips, linksOfRow, relink, renderImport, scriptSettings, setScriptSetting, syncScriptWatch } from './scriptLink';
@@ -63,7 +63,7 @@ export function dropMyTpl(e,id){var g=document.querySelector('[data-ghost]');if(
 export function dropShape(e,k){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var i=dropInfo(e);if(!i.row||i.row.kind!=='v'||S.dropT==null)return;
   addTitle('shape',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.st==='shape'){c.spK=k;delete c.label;changed();}}
 export function dropTitle(e,id){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var pr=presetById(id),i=dropInfo(e);if(!pr||!i.row||i.row.kind!=='v'||S.dropT==null)return;
-  addTitle('center',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.type==='title'){c.look=JSON.parse(JSON.stringify(pr.look));c.lookId=pr.id;if(pr.font){c.font=pr.font;delete c.weight;}changed();}}
+  addTitle('center',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.type==='title'){applyPreset(c,pr);if(pr.font){c.font=pr.font;delete c.weight;}changed();}}
 /* トランジション：近いつなぎ目（同じ映像トラックで、前のクリップとくっついているところ）に付ける */
 export function cutNear(e){var i=dropInfo(e),pps=S.pps||10;if(!i.row||i.row.kind!=='v')return null;var best=null,lim=Math.max(0.4,24/pps);
   P.clips.forEach(function(b){if(b.tr!==i.row.id||!isCutB(b))return;var d=Math.abs(b.start-i.t);if(d<=lim&&(!best||d<Math.abs(best.start-i.t)))best=b;});return best?{b:best,row:i.row}:null;}
