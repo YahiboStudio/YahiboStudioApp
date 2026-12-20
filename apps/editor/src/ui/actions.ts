@@ -69,7 +69,7 @@ export function jump(dir){var pts=[0,progDur()];P.clips.forEach(function(c){pts.
 export function init(){
 ACT={
   go:go,
-  bin:function(v){S.bin=v;draw();},mrow:function(v){S.media=v;draw();},mview:function(v){S.mview=v;draw();},
+  bin:function(v){S.bin=v;S.asrc='proj';draw();},mrow:function(v){S.media=v;draw();},mview:function(v){S.mview=v;draw();},
   imp:openPicker,addtl:function(v){var m=M(v);if(m)addToTimeline(m);},
   mdel:function(v){var m=M(v);if(!m)return;if(isUsed(m))return toast('タイムラインで使用中のため削除できません。先にクリップを削除してください');
     ask('素材を削除','「'+m.n+'」をプロジェクトから削除します。元のファイルはパソコンに残ります。','削除',function(){if(HOST){HOST.media.cancel([m.id]);delete JOBS[m.id];}else{if(m.url)URL.revokeObjectURL(m.url);IDB.del('files',m.id);}delete E.imgs[m.id];P.media=P.media.filter(function(x){return x!==m;});S.media=P.media[0]?P.media[0].id:null;if(S.src===m.id)S.src=null;saveP();draw();});},
