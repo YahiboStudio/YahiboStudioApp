@@ -1632,7 +1632,7 @@ function fontsView() {
   var kinds = '<select data-ch="fontKind" aria-label="分類"><option value="">すべての分類</option>' + Object.keys(KIND).map(function(k) {
     return '<option value="' + k + '"' + (F.kind === k ? " selected" : "") + ">" + KIND[k] + "</option>";
   }).join("") + "</select>";
-  return '<main class="main fonts"><div class="hd"><h1>フォント</h1>' + btn2("fontFile", null, "ファイルから追加…") + '</div><p class="mu fnote">追加したフォントは、Matsuko Editor のテロップで使えます。「探す」の一覧は Fontsource（Google Fonts と同じ SIL Open Font License などのフォント）です。</p><div class="ftool"><input data-in="fontQ" placeholder="フォントを検索" aria-label="フォントを検索" value="' + h2(F.q) + '"><input data-in="fontS" placeholder="見本の文" aria-label="見本の文" value="' + h2(F.sample) + '">' + kinds + '<label class="ck"><input type="checkbox" data-ch="fontJp"' + (F.jp ? " checked" : "") + ">日本語のフォントだけ</label></div>" + mine + '<section class="fsec"><h2>探す</h2>' + cat + "</section></main>";
+  return '<main class="main fonts"><div class="hd"><h1>フォント</h1>' + btn2("fontFile", null, "ファイルから追加…") + '</div><p class="mu fnote">追加したフォントは、Matsuko Editor で使用できます。「探す」の一覧は Fontsource（Google Fonts と同じ SIL Open Font License などのフォント）です。</p><div class="ftool"><input data-in="fontQ" placeholder="フォントを検索" aria-label="フォントを検索" value="' + h2(F.q) + '"><input data-in="fontS" placeholder="見本の文" aria-label="見本の文" value="' + h2(F.sample) + '">' + kinds + '<label class="ck"><input type="checkbox" data-ch="fontJp"' + (F.jp ? " checked" : "") + ">日本語のフォントだけ</label></div>" + mine + '<section class="fsec"><h2>探す</h2>' + cat + "</section></main>";
 }
 function fontsAfter() {
   if (!F.cat) return;
