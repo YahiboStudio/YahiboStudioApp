@@ -1,0 +1,16 @@
+/* Media Browser のテーマ。色は portal/skinVars.css（Matsuko Editor と同じ）を使い、Media Browser の名前に合わせる */
+:root[data-theme]{--bg:var(--bg0);--acs:color-mix(in srgb,var(--ac) 16%,var(--bg0));--dn:var(--er)}
+:root[data-skin="default"][data-accent="blue"],:root[data-skin="hc"]{--act:var(--tx)}
+:root[data-skin="default"][data-accent="blue"] .nv.on{background:var(--bg3)}
+/* 標準・レトロ・ハイコントラスト：角を四角にする（丸いもの（アイコン・印）はそのまま） */
+:root[data-skin="default"] :not(.acct):not(.pl),:root[data-skin="win95"] :not(.acct):not(.pl),:root[data-skin="hc"] :not(.acct):not(.pl){border-radius:0!important}
+/* レトロ：98 風の立体のボタン */
+:root[data-skin="win95"] body{font-family:"Pixelated MS Sans Serif","MS UI Gothic","Noto Sans JP",sans-serif}
+:root[data-skin="win95"] .btn{background:#c0c0c0;border:0!important;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf;color:#000}
+:root[data-skin="win95"] .tabs{background:linear-gradient(90deg,#000080,#1084d0);color:#fff}
+:root[data-skin="win95"] input,:root[data-skin="win95"] textarea{box-shadow:inset -1px -1px #fff,inset 1px 1px #808080,inset -2px -2px #dfdfdf,inset 2px 2px #0a0a0a;border:0!important;background:#fff}
+/* ハイコントラスト：黄色の選択 */
+:root[data-skin="hc"] .nv.on{background:#ffff00;color:#000}
+/* ガラス：パネルをすりガラスにする */
+:root[data-skin="mac"] .nav,:root[data-skin="mac"] .tabs{backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6)}
+:root[data-skin="hc"] .btn.pri,:root[data-skin="hc"] .acct,:root[data-skin="hc"] .nv .dot,:root[data-skin="hc"] .mprev .pl{color:#000}

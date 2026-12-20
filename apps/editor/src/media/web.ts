@@ -9,6 +9,7 @@
 // - 素材サイトは、アプリの中のタブ（Rust の mediabrowser.rs が作る子のウェブ）で開く。ダウンロードは保存の場所に置いて記録する
 // - 「規約を保存」：開いているページの文と画面の画像を取る。文はサーバーへ、画像はこの PC の保存の場所へ
 import './media.css';
+import './look';
 import { SITE as SITE0 } from '../core/site';
 import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel, mark, newSiteId, siteData } from '../core/mediaSites';
 import { diffCount, diffLines, foldSame, sideBySide, splitLines } from '../core/mediaTerms';

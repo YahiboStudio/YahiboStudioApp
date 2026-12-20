@@ -1,0 +1,10 @@
+/* Scenario Writer のテーマ。色は Matsuko Editor と同じ（skinVars.css）で、Scenario Writer の名前に合わせる */
+:root[data-theme]{--bg:var(--bg0);--p:var(--bg1);--bar:var(--bg2);--fld:var(--bg0);--th:var(--bg3);--chipt:var(--tx2);--sel:color-mix(in srgb,var(--ac) 22%,var(--bg0));--lb:var(--act,var(--ac))}
+:root[data-skin="default"][data-accent="blue"],:root[data-skin="hc"]{--act:var(--tx)}
+:root[data-skin="default"] :not(.av):not(.dot),:root[data-skin="win95"] :not(.av):not(.dot),:root[data-skin="hc"] :not(.av):not(.dot){border-radius:0!important}
+:root[data-skin="win95"] body{font-family:"Pixelated MS Sans Serif","MS UI Gothic","Noto Sans JP",sans-serif}
+:root[data-skin="win95"] .b{background:#c0c0c0;color:#000;border:0!important;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf}
+:root[data-skin="win95"] input,:root[data-skin="win95"] textarea,:root[data-skin="win95"] select{background:#fff;color:#000;border:0!important;box-shadow:inset -1px -1px #fff,inset 1px 1px #808080,inset -2px -2px #dfdfdf,inset 2px 2px #0a0a0a}
+:root[data-skin="win95"] #mb{background:#c0c0c0;color:#000}
+:root[data-skin="hc"] .b.pri,:root[data-skin="hc"] .pri{color:#000}
+:root[data-skin="mac"] #mb,:root[data-skin="mac"] .card,:root[data-skin="mac"] .wrap{backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6)}
