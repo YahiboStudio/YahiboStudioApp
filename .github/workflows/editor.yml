@@ -22,6 +22,11 @@ on:
         description: "リリースする版のタグ（例 v0.2.0）。空ならリリースしない"
         required: false
         default: ""
+      store:
+        description: "Microsoft Store 版（MSIX）も作る"
+        type: boolean
+        required: false
+        default: false
 
 # 同じブランチの新しい push は、前の確認を取り消す。手動の実行（リリース）は別の組にして、あとの push に取り消されないようにする
 concurrency:
@@ -303,6 +308,35 @@ jobs:
             export GGML_SSE42=ON GGML_AVX=ON GGML_AVX2=ON GGML_FMA=ON GGML_F16C=ON GGML_BMI2=ON
           fi
           npx tauri build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$RUNNER_TEMP/tauri-overlay.json"
+
+      # Microsoft Store 版（MSIX）：自動更新のないビルド（YAHIBO_CHANNEL=store）を作り直し、MSIX に固める（distribution-plan の段階 D3）。
+      # パッケージの名前と発行元は、パートナーセンターの値を Variables に入れておく。できた MSIX は署名しない（Microsoft が署名する）
+      - name: Microsoft Store 版（MSIX）を作る
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && inputs.store
+        working-directory: apps/editor
+        shell: pwsh
+        env:
+          YAHIBO_CHANNEL: store
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+        run: |
+          if (-not $env:STORE_IDENTITY_NAME -or -not $env:STORE_PUBLISHER) { throw 'Variables の STORE_IDENTITY_NAME・STORE_PUBLISHER がありません（パートナーセンターの製品 ID のページの値）' }
+          $env:MATSUKO_UPDATER_PUBKEY = ''
+          npx tauri build --ci --target ${{ matrix.target }} --no-bundle --config "$env:RUNNER_TEMP/tauri-overlay.json"
+          $ver = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:RELEASE_TAG -like 'v*') { $ver = $env:RELEASE_TAG.Substring(1) }
+          $pn = if ($env:STORE_PUBLISHER_NAME) { $env:STORE_PUBLISHER_NAME } else { 'Yahibo Studio' }
+          ./scripts/make-msix.ps1 -Target ${{ matrix.target }} -Version $ver -Name $env:STORE_IDENTITY_NAME -Publisher $env:STORE_PUBLISHER -PublisherName $pn
+
+      - name: Microsoft Store 版（MSIX）を保存する
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && inputs.store
+        uses: actions/upload-artifact@v4
+        with:
+          name: matsuko-editor-store-msix
+          path: target/${{ matrix.target }}/release/msix/*.msix
+          if-no-files-found: error
+          retention-days: 30
 
       # Mac：Scenario Writer.app・Yahibo Studio.app を足して dmg を作り直す（docs/suite-plan.md の段階 S2）
       - name: Mac：別々のアプリを入れて、dmg と更新のファイルを作り直す

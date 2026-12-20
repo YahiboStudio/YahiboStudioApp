@@ -731,6 +731,10 @@ mod win {
     }
 
     pub fn set_app_id(kind: Kind) {
+        // ストア版（MSIX）は、パッケージのアプリごとに Windows が ID を付けるので、ここでは付けない
+        if crate::update::is_store() {
+            return;
+        }
         let w = wide(id(kind));
         unsafe {
             SetCurrentProcessExplicitAppUserModelID(w.as_ptr());

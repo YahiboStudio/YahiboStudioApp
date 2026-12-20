@@ -22,8 +22,17 @@ const PUBKEY_RAW: &str = match option_env!("MATSUKO_UPDATER_PUBKEY") {
     None => "",
 };
 
-/// 公開鍵（前後の空白・改行を除いたもの）
+/// Microsoft Store 版のビルドか（ビルドのときに YAHIBO_CHANNEL=store を付ける）。
+/// ストア版は、アプリの自動更新を使わない（ストアが更新する）。
+pub fn is_store() -> bool {
+    option_env!("YAHIBO_CHANNEL") == Some("store")
+}
+
+/// 公開鍵（前後の空白・改行を除いたもの）。ストア版では空にして、更新の機能をなくす
 pub fn pubkey() -> &'static str {
+    if is_store() {
+        return "";
+    }
     PUBKEY_RAW.trim()
 }
 

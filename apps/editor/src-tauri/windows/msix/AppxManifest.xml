@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microsoft Store 版（MSIX）のマニフェスト。scripts/make-msix.ps1 が {{...}} を埋める。
+     Name・Publisher・PublisherDisplayName は、パートナーセンターの「製品 ID」のページの値を使う（GitHub の Variables：STORE_IDENTITY_NAME・STORE_PUBLISHER・STORE_PUBLISHER_NAME）。
+     4 つのアプリ（Matsuko Editor・Scenario Writer・Yahibo Studio・Media Browser）を 1 つのパッケージに入れる。プログラムは同じもので、ファイル名でアプリが決まる（src/apps.rs）。 -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+  <Identity Name="{{NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Yahibo Studio</DisplayName>
+    <PublisherDisplayName>{{PUBLISHER_NAME}}</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22631.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="ja-JP" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="MatsukoEditor" Executable="Matsuko Editor.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Matsuko Editor" Description="Matsuko Editor" BackgroundColor="transparent"
+        Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png" />
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="matsuko">
+            <uap:SupportedFileTypes><uap:FileType>.matsuko</uap:FileType></uap:SupportedFileTypes>
+            <uap:Logo>assets\document.png</uap:Logo>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+    <Application Id="ScenarioWriter" Executable="Scenario Writer.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Scenario Writer" Description="Scenario Writer" BackgroundColor="transparent"
+        Square150x150Logo="assets\scenario-150.png" Square44x44Logo="assets\scenario-44.png" />
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="swdx">
+            <uap:SupportedFileTypes><uap:FileType>.swdx</uap:FileType></uap:SupportedFileTypes>
+            <uap:Logo>assets\scenario-document.png</uap:Logo>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+    <Application Id="YahiboStudio" Executable="Yahibo Studio.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Yahibo Studio" Description="Yahibo Studio" BackgroundColor="transparent"
+        Square150x150Logo="assets\portal-150.png" Square44x44Logo="assets\portal-44.png" />
+    </Application>
+    <Application Id="MediaBrowser" Executable="Yahibo Media Browser.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Yahibo Media Browser" Description="Yahibo Media Browser" BackgroundColor="transparent"
+        Square150x150Logo="assets\media-150.png" Square44x44Logo="assets\media-44.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
