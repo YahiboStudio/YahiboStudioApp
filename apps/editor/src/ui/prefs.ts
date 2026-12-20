@@ -45,7 +45,7 @@ function fontsTab(){
   var row=function(f){var fv=isFav(f.id),hd=isHidden(f.id);
     return '<div class="fprow'+(hd?' hid':'')+'" data-fn="'+h(f.name.toLowerCase())+'"><button class="b s ico fpst'+(fv?' fav':'')+'" aria-pressed="'+fv+'" aria-label="'+(fv?'お気に入りから削除':'お気に入りに追加')+'" title="'+(fv?'お気に入りから削除':'お気に入りに追加')+'"'+A('fontFav',f.id)+'>'+STAR+'</button>'+
       '<div class="fpb"><div class="fps" style="font:'+h(f.css)+'">'+h(smp)+'</div><div class="mu">'+h(f.name)+'</div></div>'+
-      '<button class="b s ico" aria-pressed="'+hd+'" aria-label="'+(hd?'選ぶ欄に表示する':'選ぶ欄から隠す')+'" title="'+(hd?'選ぶ欄に表示する':'選ぶ欄から隠す')+'"'+A('fontHide',f.id)+'>'+(hd?EYEX:EYE)+'</button></div>';};
+      '<button class="b s ico" aria-pressed="'+hd+'" aria-label="'+(hd?'表示':'非表示')+'" title="'+(hd?'表示':'非表示')+'"'+A('fontHide',f.id)+'>'+(hd?EYEX:EYE)+'</button></div>';};
   var grp=function(g,label){var M=L.filter(function(f){return f.group===g&&(!q||f.name.toLowerCase().indexOf(q)>=0);});return M.length?'<div class="pgrp">'+label+'（'+M.length+'）</div>'+M.map(row).join(''):'';};
   var sysNote=!HOST&&systemFontsState()==='none'&&canQueryLocalFonts()?'<div class="row" style="margin:8px 0">'+btn('PC のフォントを読み込む','fontSysLoad','','s')+'</div>':'';
   return '<h3>フォント</h3>'+prefRow('新しいテロップのフォント','<select class="inp" data-in="pFontDef" aria-label="新しいテロップのフォント">'+opts+'</select>')+
