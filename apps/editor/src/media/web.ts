@@ -18,6 +18,7 @@ import { kindOfName, dayLabel, dupKey, findDups, sameAs, expState, termsOld, par
 import { parseLib, mergeLib, setLibMeta, hasMeta, relOf, folderName } from '../core/cloudLib';
 import { odSet, CL, NAMES, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
 import { convertFileSrc } from '@tauri-apps/api/core';
+import { FONT_ACT, fontsAfter, fontsChange, fontsCount, fontsDlg, fontsInit, fontsInput, fontsView } from './fonts';
 import { gaSet, handCode, handKey, unseal } from '../core/gauth';
 import { listen } from '@tauri-apps/api/event';
 
@@ -191,6 +192,7 @@ async function delSite(id) {
 
 /* ---------- 画面 ---------- */
 const I = {
+  font: '<path d="M3 16L8 4l5 12M4.8 11.8h6.4M13.5 16v-5.2a2.5 2.5 0 0 1 5 0V16M13.5 13.2h5"/>',
   star: '<path d="m10 3 2.1 4.4 4.8.6-3.5 3.3.9 4.7L10 13.7 5.7 16l.9-4.7L3.1 8l4.8-.6z"/>',
   team: '<circle cx="7.5" cy="7" r="2.5"/><circle cx="13.5" cy="8" r="2"/><path d="M3 16c.5-2.8 2.3-4 4.5-4s4 1.2 4.5 4M12 12.2c2 0 3.5 1 4 3.3"/>',
   plus: '<path d="M10 4v12M4 10h12"/>',
@@ -258,6 +260,7 @@ function nav() {
       '<button class="nva" data-a="view" data-v="dl">' + svg('plus') + '保存先を追加</button>';
   }
   if (logged()) s += hd('チームのプロジェクト') + (st.projects.length ? st.projects.map((p) => n(p.id, 'team', p.name || '無題のプロジェクト', st.team[p.id] ? st.team[p.id].length : '')).join('') : '<div class="nve">なし</div>');
+  s += n('fonts', 'font', 'フォント', fontsCount() || '');
   s += hd('素材サイト') + n('mine', 'star', '登録したサイト', st.mine.length || '') + (logged() ? n('terms', 'doc', '規約の写し') : '');
   return '<nav class="nav" aria-label="一覧">' + s + '</nav>';
 }
@@ -646,14 +649,15 @@ function draw() {
   const t = st.tabsList.find((x) => x.id === st.tab);
   if (!t) st.tab = 'home';
   const v = st.view, isMat = v.startsWith('m:') || v.startsWith('dest:') || v.startsWith('cloud:') || v === 'star' || v.startsWith('col:');
-  const center = v === 'dl' ? dlView() : v === 'home' ? homeView() + matPanel() : isMat ? matView() + matPanel() : v === 'terms' ? termsView() : main() + panel();
+  const center = v === 'dl' ? dlView() : v === 'home' ? homeView() + matPanel() : isMat ? matView() + matPanel() : v === 'terms' ? termsView() : v === 'fonts' ? fontsView() : main() + panel();
   const has = ((v === 'home' || isMat) && st.msel) || (st.sel && (v === 'mine' || isProj(v)));
   const home = () => '<div class="body' + (has ? ' has-sel' : '') + '">' + nav() + center + '</div>';
-  document.getElementById('app').innerHTML = tabs() + (t ? '<div class="body">' + (t.web ? webView(t) : compareView(t)) + '</div>' : home()) + dlg();
+  document.getElementById('app').innerHTML = tabs() + (t ? '<div class="body">' + (t.web ? webView(t) : compareView(t)) + '</div>' : home()) + dlg() + fontsDlg();
   if (DESK) { if (window.MTB) window.MTB.init(document.getElementById('bar')); place(); }
   if (keep != null) { const q = document.querySelector('[data-in="' + kin + '"]'); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
   const f = document.querySelector('.sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])'); if (f && st.dlg && st.dlg !== 'menu' && !document.querySelector('.sheet :focus')) f.focus();
   wfFill();
+  if (v === 'fonts') fontsAfter();
 }
 
 
@@ -960,6 +964,7 @@ async function run(fn) {
   st.busy = false; draw();
 }
 const ACT = {
+  ...FONT_ACT,
   view: async (v) => {
     st.view = v; st.sel = ''; st.msel = ''; st.err = '';
     if (v === 'dl' || v === 'home' || v.startsWith('m:') || v.startsWith('dest:') || v.startsWith('cloud:') || v === 'star' || v.startsWith('col:')) {
@@ -1078,6 +1083,7 @@ async function submit() {
   if (!st.err) ACT.sel(s.id);
 }
 
+fontsInit({ h, btn: (a, v, label, cls) => btn(a, v, label, cls), draw: () => draw(), toast, web: (url, label) => openLink(url, label, 'sm'), isView: () => st.view === 'fonts' });
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-a]');
   if (!el || el.disabled) return;
@@ -1087,6 +1093,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('input', (e) => {
   const el = e.target, k = el.dataset && el.dataset.in;
+  if (k && fontsInput(k, el)) return;
   if (k === 'q' || k === 'tq') { st.q = el.value; if (k === 'tq' && DESK && st.tab !== 'home') st.tab = 'home'; if (k === 'tq' && !DESK && st.view === 'home') st.view = 'mine'; else if (k === 'tq' && st.view !== 'home' && !st.view.startsWith('m:') && !st.view.startsWith('dest:') && st.view !== 'star' && !st.view.startsWith('col:') && st.view !== 'mine' && !isProj(st.view)) st.view = DESK ? 'm:all' : 'mine'; draw(); }
   else if (k === 'f') st.form[el.name] = el.value;
   else if (k === 'fk') { const L = st.form.kinds.filter((x) => x !== el.value); if (el.checked) L.push(el.value); st.form.kinds = L; }
@@ -1097,6 +1104,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target, k = el.dataset && el.dataset.ch; if (!k) return;
+  if (fontsChange(k, el)) return;
   const x = mats().find((m) => m.key === st.msel);
   if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }
   if (k === 'upPv') { st.up.pv = el.value; return; }

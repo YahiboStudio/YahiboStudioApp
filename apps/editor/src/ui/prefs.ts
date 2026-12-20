@@ -51,7 +51,7 @@ function fontsTab(){
   return '<h3>フォント</h3>'+prefRow('新しいテロップのフォント','<select class="inp" data-in="pFontDef" aria-label="新しいテロップのフォント">'+opts+'</select>')+
     '<div class="row" style="gap:8px;margin:12px 0"><input class="inp grow" type="search" data-in="pFontQ" placeholder="フォントを検索" aria-label="フォントを検索" value="'+h(FQ.q)+'"><input class="inp grow" data-in="pFontSample" placeholder="見本の文" aria-label="見本の文" value="'+h(FQ.sample)+'"></div>'+
     '<div class="mu" style="margin-bottom:6px">星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。</div>'+
-    ['ゴシック','明朝','丸ゴシック','デザイン','手書き風'].map(function(c){return grp('app:'+c,c);}).join('')+grp('sys','PC のフォント')+sysNote;}
+    ['ゴシック','明朝','丸ゴシック','デザイン','手書き風'].map(function(c){return grp('app:'+c,c);}).join('')+grp('add','追加したフォント')+grp('sys','PC のフォント')+sysNote;}
 export function prefRow(label,ctl){return '<div class="prow"><div><div>'+label+'</div></div><div>'+ctl+'</div></div>';}
 export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body='';
   var dv=devTab(t);

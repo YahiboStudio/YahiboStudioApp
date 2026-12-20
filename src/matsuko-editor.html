@@ -4724,8 +4724,8 @@ function fades(c) {
   return [fi, fo];
 }
 var GAIN_MAX = 15, GAIN_MIN = -60;
-function gainFrac(db) {
-  return (GAIN_MAX - Math.max(GAIN_MIN, Math.min(GAIN_MAX, db || 0))) / (GAIN_MAX - GAIN_MIN);
+function gainFrac(db2) {
+  return (GAIN_MAX - Math.max(GAIN_MIN, Math.min(GAIN_MAX, db2 || 0))) / (GAIN_MAX - GAIN_MIN);
 }
 function gainFromFrac(f2) {
   return GAIN_MAX - Math.max(0, Math.min(1, f2)) * (GAIN_MAX - GAIN_MIN);
@@ -5030,12 +5030,12 @@ function presetThumb(p, font, weight) {
   if (p.look.news) {
     cx.fillStyle = "#000000";
     cx.fillRect(0, 0, 256, 160);
-    const f2 = 26, tx = 26, ty = p.st === "tl" ? 46 : 128;
+    const f2 = 26, tx2 = 26, ty = p.st === "tl" ? 46 : 128;
     cx.font = titleFont(fid, fw, f2);
     cx.textAlign = "left";
     const m = cx.measureText("あアテロップ").width;
-    drawNews(cx, [tx, ty - f2 * 0.5, m, f2], f2, p.look.news, 256);
-    drawLookText(cx, "あアテロップ", tx, ty, f2, p.look);
+    drawNews(cx, [tx2, ty - f2 * 0.5, m, f2], f2, p.look.news, 256);
+    drawLookText(cx, "あアテロップ", tx2, ty, f2, p.look);
   } else drawLookText(cx, "あア", 128, 82, fs, p.look);
   const url = c.toDataURL("image/png");
   if (fontReady[fk]) thumbs$1[key] = url;
@@ -5115,6 +5115,20 @@ async function queryLocalFontsIfGranted() {
 function quoteFamily(name) {
   return '"' + name.replace(/["\\\n\r]/g, "") + '"';
 }
+const ADD_PREFIX = "add:";
+let addedFonts = [];
+function setAddedFonts(v) {
+  addedFonts = v || [];
+}
+function getAddedFonts() {
+  return addedFonts;
+}
+function isAddedFont(id) {
+  return !!id && id.startsWith(ADD_PREFIX);
+}
+function hasAddedFont(id) {
+  return addedFonts.some((x) => ADD_PREFIX + x.id === id);
+}
 function isSystemFont(id) {
   return !!id && id.startsWith(SYS_PREFIX);
 }
@@ -5124,11 +5138,16 @@ function fontById(id) {
     const f2 = sysFonts.find((x) => x.family === family);
     return { id, name: f2 ? f2.name : family, family: quoteFamily(family) };
   }
+  if (id && isAddedFont(id)) {
+    const rid = id.slice(ADD_PREFIX.length);
+    const f2 = addedFonts.find((x) => x.id === rid);
+    return { id, name: f2 ? f2.name : rid, family: quoteFamily("YF-" + rid), weight: f2 ? f2.weight : void 0 };
+  }
   return TITLE_FONTS.find((f2) => f2.id === id) || TITLE_FONTS[0];
 }
 function titleFont(font, weight, px) {
   const f2 = fontById(font);
-  return (f2.weight || weight || 700) + " " + px + "px " + f2.family + (isSystemFont(f2.id) ? "," + TITLE_FONTS[0].family : "") + ",sans-serif";
+  return (f2.weight || weight || 700) + " " + px + "px " + f2.family + (isSystemFont(f2.id) || isAddedFont(f2.id) ? "," + TITLE_FONTS[0].family : "") + ",sans-serif";
 }
 const requested = {};
 function loadFont(font, weight, done2) {
@@ -5283,10 +5302,10 @@ function hblurred(img, W2, H, size2) {
   const sw = Math.max(1, Math.round(W2 / size2));
   blurCanvas.width = sw;
   blurCanvas.height = H;
-  const bc = blurCanvas.getContext("2d");
-  if (!bc) return img;
-  bc.imageSmoothingEnabled = true;
-  bc.drawImage(img, 0, 0, sw, H);
+  const bc2 = blurCanvas.getContext("2d");
+  if (!bc2) return img;
+  bc2.imageSmoothingEnabled = true;
+  bc2.drawImage(img, 0, 0, sw, H);
   return blurCanvas;
 }
 const fr = (x) => x - Math.floor(x);
@@ -5364,9 +5383,9 @@ function fxMix(cx, id, a, b3, p, W2, H, color) {
     c.width = mw;
     c.height = mh;
   }
-  const bc = fxB.getContext("2d"), cc = fxC.getContext("2d"), t2 = tmp(W2, H), tc2 = t2.getContext("2d");
-  if (!bc || !cc || !tc2) return;
-  const ib2 = bc.createImageData(mw, mh), ic2 = cc.createImageData(mw, mh), db = ib2.data, dc = ic2.data;
+  const bc2 = fxB.getContext("2d"), cc = fxC.getContext("2d"), t2 = tmp(W2, H), tc2 = t2.getContext("2d");
+  if (!bc2 || !cc || !tc2) return;
+  const ib2 = bc2.createImageData(mw, mh), ic2 = cc.createImageData(mw, mh), db2 = ib2.data, dc = ic2.data;
   if (id === "lightleak") {
     const s = sm3(Math.max(0, Math.min(1, (p - 0.35) / 0.3)));
     cx.drawImage(a, 0, 0, W2, H);
@@ -5393,7 +5412,7 @@ function fxMix(cx, id, a, b3, p, W2, H, color) {
   const col = hexRgb$1(color) || FX_COLOR[id] || [0, 0, 0];
   for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
     const k = (y * mw + x) * 4, st = fxState(id, (x + 0.5) / mw, (y + 0.5) / mh, p, r);
-    db[k + 3] = st[0] === 1 ? 255 : 0;
+    db2[k + 3] = st[0] === 1 ? 255 : 0;
     if (st[0] === 2) {
       dc[k] = col[0] * st[1];
       dc[k + 1] = col[1] * st[1];
@@ -5401,7 +5420,7 @@ function fxMix(cx, id, a, b3, p, W2, H, color) {
       dc[k + 3] = 255;
     }
   }
-  bc.putImageData(ib2, 0, 0);
+  bc2.putImageData(ib2, 0, 0);
   cc.putImageData(ic2, 0, 0);
   cx.drawImage(a, 0, 0, W2, H);
   tc2.save();
@@ -5700,6 +5719,93 @@ function transitionThumb(id) {
   mixTransition(cx, id, card$2("A", "#4a4a4a", "#2e2e2e", W2, H), card$2("B", "#a3a3a3", "#7a7a7a", W2, H), THUMB_P[id] || 0.4, W2, H);
   return thumbs[id] = c.toDataURL("image/png");
 }
+var DB = "yahibo-fonts", ST = "fonts", CH$1 = "yahibo-fonts";
+var dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise(function(ok2, ng) {
+    if (typeof indexedDB === "undefined") return ng(new Error("IndexedDB を使えません"));
+    var r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = function() {
+      if (!r.result.objectStoreNames.contains(ST)) r.result.createObjectStore(ST, { keyPath: "id" });
+    };
+    r.onsuccess = function() {
+      ok2(r.result);
+    };
+    r.onerror = function() {
+      ng(r.error);
+    };
+  });
+  return dbp;
+}
+function tx(mode, fn) {
+  return db().then(function(d) {
+    return new Promise(function(ok2, ng) {
+      var t2 = d.transaction(ST, mode), s = t2.objectStore(ST), out = fn(s);
+      t2.oncomplete = function() {
+        ok2(out && out.result !== void 0 ? out.result : void 0);
+      };
+      t2.onerror = function() {
+        ng(t2.error);
+      };
+      t2.onabort = function() {
+        ng(t2.error || new Error("保存できませんでした"));
+      };
+    });
+  });
+}
+function fontList() {
+  return tx("readonly", function(s) {
+    return s.getAll();
+  }).then(function(L2) {
+    return (L2 || []).map(meta$1).sort(function(a, b3) {
+      return a.name.localeCompare(b3.name, "ja");
+    });
+  }, function() {
+    return [];
+  });
+}
+function meta$1(r) {
+  return { id: r.id, name: r.name, family: r.family, weight: r.weight || 400, license: r.license || "", licenseUrl: r.licenseUrl || "", source: r.source, fsId: r.fsId || "", at: r.at || 0, size: r.size || 0 };
+}
+function familyOf(id) {
+  return "YF-" + id;
+}
+var REG = {};
+function fontRegisterAll() {
+  if (typeof document === "undefined" || !document.fonts || typeof FontFace === "undefined") return fontList();
+  return tx("readonly", function(s) {
+    return s.getAll();
+  }).then(function(L2) {
+    (L2 || []).forEach(function(r) {
+      if (REG[r.id]) return;
+      REG[r.id] = (r.parts || []).map(function(p) {
+        try {
+          var f2 = new FontFace(familyOf(r.id), p.data, p.range ? { unicodeRange: p.range, weight: String(r.weight || 400) } : { weight: String(r.weight || 400) });
+          document.fonts.add(f2);
+          f2.load().catch(function() {
+          });
+          return f2;
+        } catch (e) {
+          return null;
+        }
+      }).filter(Boolean);
+    });
+    return (L2 || []).map(meta$1);
+  }, function() {
+    return [];
+  });
+}
+var bc = null;
+function chan() {
+  if (!bc && typeof BroadcastChannel !== "undefined") bc = new BroadcastChannel(CH$1);
+  return bc;
+}
+function onFontsChanged(f2) {
+  var c = chan();
+  if (c) c.addEventListener("message", function() {
+    f2();
+  });
+}
 const SITE$1 = "https://yahibostudio.com";
 const KEY$3 = "matsuko.gd";
 const AUTH$1 = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -5981,7 +6087,10 @@ function setDefFont(id) {
 function allFonts() {
   return TITLE_FONTS.map(function(f2) {
     return { id: f2.id, name: f2.name, css: titleFont(f2.id, f2.weight, 22), group: "app", cat: f2.cat || "ゴシック" };
-  }).concat(systemFonts().map(function(f2) {
+  }).concat(getAddedFonts().map(function(f2) {
+    var id = ADD_PREFIX + f2.id;
+    return { id, name: f2.name, css: titleFont(id, f2.weight, 22), group: "add" };
+  }), systemFonts().map(function(f2) {
     var id = SYS_PREFIX + f2.family;
     return { id, name: f2.name, css: titleFont(id, 400, 22), group: "sys" };
   }));
@@ -6342,9 +6451,9 @@ function applyMotionPreset(c, id) {
 }
 const FADER_MIN = -60;
 const FADER_MAX = 12;
-function dbGain(db) {
-  if (db == null) return 1;
-  return db <= FADER_MIN ? 0 : Math.pow(10, db / 20);
+function dbGain(db2) {
+  if (db2 == null) return 1;
+  return db2 <= FADER_MIN ? 0 : Math.pow(10, db2 / 20);
 }
 function panGains(p) {
   const q2 = Math.max(-1, Math.min(1, (p || 0) / 100));
@@ -6360,14 +6469,14 @@ const FPTS = [
   [6, 0.875],
   [FADER_MAX, 1]
 ];
-function faderPos(db) {
-  if (!(db > FADER_MIN)) return 0;
-  if (db >= FADER_MAX) return 1;
+function faderPos(db2) {
+  if (!(db2 > FADER_MIN)) return 0;
+  if (db2 >= FADER_MAX) return 1;
   for (let i = 1; i < FPTS.length; i++) {
     const [d1, p1] = FPTS[i];
-    if (db <= d1) {
+    if (db2 <= d1) {
       const [d0, p0] = FPTS[i - 1];
-      return p0 + (db - d0) / (d1 - d0) * (p1 - p0);
+      return p0 + (db2 - d0) / (d1 - d0) * (p1 - p0);
     }
   }
   return 1;
@@ -8643,16 +8752,16 @@ function init$M() {
 }
 var RC = { on: false, count: 0, t: 0, lv: [0, 0], devs: null, dev: "", at: null, row: null, play: null, playId: null, web: null };
 var REC_PREF = { dev: "", ofs: 0, gain: 0, onDevs: null };
-function gainLabel(db) {
-  db = +db || 0;
-  return (db > 0 ? "+" : db < 0 ? "−" : "") + Math.abs(db).toFixed(1) + " dB";
+function gainLabel(db2) {
+  db2 = +db2 || 0;
+  return (db2 > 0 ? "+" : db2 < 0 ? "−" : "") + Math.abs(db2).toFixed(1) + " dB";
 }
 function gainSlider(w) {
   var p = (REC_PREF.gain + 20) / 40 * 100;
   return '<span class="row" style="gap:8px;min-width:0;width:100%"><input type="range" class="rg" min="-20" max="20" step="0.5" value="' + REC_PREF.gain + '" style="--p:' + p + "%;" + (w ? "width:" + w + "px" : "flex:1;min-width:0") + '" data-in="recGain" aria-label="入力のゲイン" title="入力のゲイン（ダブルクリックで 0 dB）"><span class="mu" data-recgain style="min-width:58px;text-align:right;font-variant-numeric:tabular-nums">' + gainLabel(REC_PREF.gain) + "</span></span>";
 }
-function setRecGain(db) {
-  REC_PREF.gain = Math.max(-20, Math.min(20, +db || 0));
+function setRecGain(db2) {
+  REC_PREF.gain = Math.max(-20, Math.min(20, +db2 || 0));
   if (HOST && HOST.rec.gain) HOST.rec.gain(REC_PREF.gain).catch(function() {
   });
   if (RC.web && RC.web.g) RC.web.g.gain.value = Math.pow(10, REC_PREF.gain / 20);
@@ -10211,8 +10320,8 @@ function chromaKey(d, o) {
   const [kr, kg, kb] = o.key, ib2 = o.blend > 0 ? 1 / o.blend : 0, blue = blueKey(o), am = o.spill;
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i], g2 = d[i + 1], b3 = d[i + 2];
-    const dr = r - kr, dg = g2 - kg, db = b3 - kb;
-    const diff = Math.sqrt((dr * dr + dg * dg + db * db) / (255 * 255 * 3));
+    const dr = r - kr, dg = g2 - kg, db2 = b3 - kb;
+    const diff = Math.sqrt((dr * dr + dg * dg + db2 * db2) / (255 * 255 * 3));
     const ka = ib2 ? Math.trunc(Math.max(0, Math.min(1, (diff - o.sim) * ib2)) * 255) : diff > o.sim ? 255 : 0;
     d[i + 3] = Math.round(d[i + 3] * ka / 255);
     if (am > 0) {
@@ -12961,10 +13070,10 @@ var SKINS = [
   ["hc", "ハイコントラスト", { dark: ["#000000", "#000000", "#ffffff", "#ffffff", "#ffffff", "#ffff00", 0], light: ["#000000", "#000000", "#ffffff", "#ffffff", "#ffffff", "#ffff00", 0] }]
 ];
 function skinMock(c) {
-  var bg1 = c[0], bg2 = c[1], ln = c[2], bd = c[3], tx = c[4], ac = c[5], r = c[6] + "px", w95 = c[7], gl = c[8];
-  var top = w95 ? "background:linear-gradient(90deg,#000080,#1084d0);color:#fff" : "background:" + bg1 + ";color:" + tx;
+  var bg1 = c[0], bg2 = c[1], ln = c[2], bd = c[3], tx2 = c[4], ac = c[5], r = c[6] + "px", w95 = c[7], gl = c[8];
+  var top = w95 ? "background:linear-gradient(90deg,#000080,#1084d0);color:#fff" : "background:" + bg1 + ";color:" + tx2;
   var bt = w95 ? "background:#c0c0c0;border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset -1px -1px #808080" : "background:" + bg2 + ";border:1px solid " + bd + ";border-radius:" + r;
-  return '<span class="skm' + (gl ? " gl" : "") + '" style="background:' + ln + '"><span class="skt" style="' + top + '">Matsuko Editor</span><span class="skb"><span class="sks" style="background:' + bg2 + '"><i style="background:' + tx + '"></i><i style="background:' + tx + '"></i><i style="background:' + tx + '"></i></span><span class="skr" style="background:' + bg1 + '"><span class="skbt" style="' + bt + '"></span><span class="skbt pri" style="background:' + ac + ";border-radius:" + r + '"></span><span class="skl" style="background:' + bg2 + '"><span style="background:' + ac + ";border-radius:" + r + '"></span></span></span></span></span>';
+  return '<span class="skm' + (gl ? " gl" : "") + '" style="background:' + ln + '"><span class="skt" style="' + top + '">Matsuko Editor</span><span class="skb"><span class="sks" style="background:' + bg2 + '"><i style="background:' + tx2 + '"></i><i style="background:' + tx2 + '"></i><i style="background:' + tx2 + '"></i></span><span class="skr" style="background:' + bg1 + '"><span class="skbt" style="' + bt + '"></span><span class="skbt pri" style="background:' + ac + ";border-radius:" + r + '"></span><span class="skl" style="background:' + bg2 + '"><span style="background:' + ac + ";border-radius:" + r + '"></span></span></span></span></span>';
 }
 function skinCards() {
   var th = document.documentElement.dataset.theme === "light" ? "light" : "dark";
@@ -13000,7 +13109,7 @@ function fontsTab() {
   var sysNote = !HOST && systemFontsState() === "none" && canQueryLocalFonts() ? '<div class="row" style="margin:8px 0">' + btn("PC のフォントを読み込む", "fontSysLoad", "", "s") + "</div>" : "";
   return "<h3>フォント</h3>" + prefRow("新しいテロップのフォント", '<select class="inp" data-in="pFontDef" aria-label="新しいテロップのフォント">' + opts + "</select>") + '<div class="row" style="gap:8px;margin:12px 0"><input class="inp grow" type="search" data-in="pFontQ" placeholder="フォントを検索" aria-label="フォントを検索" value="' + h(FQ.q) + '"><input class="inp grow" data-in="pFontSample" placeholder="見本の文" aria-label="見本の文" value="' + h(FQ.sample) + '"></div><div class="mu" style="margin-bottom:6px">星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。</div>' + ["ゴシック", "明朝", "丸ゴシック", "デザイン", "手書き風"].map(function(c) {
     return grp("app:" + c, c);
-  }).join("") + grp("sys", "PC のフォント") + sysNote;
+  }).join("") + grp("add", "追加したフォント") + grp("sys", "PC のフォント") + sysNote;
 }
 function prefRow(label, ctl) {
   return '<div class="prow"><div><div>' + label + "</div></div><div>" + ctl + "</div></div>";
@@ -13762,7 +13871,7 @@ function buildProjectFile(cm) {
 }
 var CM = { get: null };
 function cmFill(o, z, src) {
-  var files = o.meta.files || (o.meta.files = {}), blobs = {}, db = src ? webDbOf(src) : null;
+  var files = o.meta.files || (o.meta.files = {}), blobs = {}, db2 = src ? webDbOf(src) : null;
   var L2 = (o.project.media || []).filter(function(m) {
     return m.cm && m.cm.id && !(files[m.id] && z.map[files[m.id]]);
   });
@@ -13770,7 +13879,7 @@ function cmFill(o, z, src) {
   if (!CM.get) return Promise.reject(new Error("クラウドに接続してから開いてください"));
   var reused = 0, done2 = 0, next2 = 0;
   function one(m) {
-    return Promise.resolve(db ? oldFile(db, m.id) : null).then(function(b3) {
+    return Promise.resolve(db2 ? oldFile(db2, m.id) : null).then(function(b3) {
       if (b3 && (!m.cm.size || b3.size === m.cm.size)) {
         reused++;
         return b3;
@@ -13967,12 +14076,12 @@ function openProjectFile() {
   });
   i.click();
 }
-function oldFile(db, id) {
+function oldFile(db2, id) {
   return new Promise(function(ok2) {
-    if (!db || !window.indexedDB) return ok2(null);
+    if (!db2 || !window.indexedDB) return ok2(null);
     var q2;
     try {
-      q2 = indexedDB.open(db);
+      q2 = indexedDB.open(db2);
     } catch (e) {
       return ok2(null);
     }
@@ -14023,7 +14132,7 @@ function openRemote(o, after) {
   }).then(function(ab) {
     pj = JSON.parse(new TextDecoder().decode(ab));
     if (!pj || !pj.project || !pj.meta || pj.meta.app !== "Matsuko Editor") throw new Error("Matsuko Editor のプロジェクトファイルではありません");
-    var files = pj.meta.files || {}, db = webDbOf(o.src);
+    var files = pj.meta.files || {}, db2 = webDbOf(o.src);
     var L2 = (pj.project.media || []).map(function(m) {
       var e = files[m.id] && z.map[files[m.id]];
       return e && e.method === 0 ? { id: m.id, e, n: m.f || m.n || e.name } : null;
@@ -14033,7 +14142,7 @@ function openRemote(o, after) {
     }, 0), done2 = 0, reused = 0, seq = Promise.resolve();
     L2.forEach(function(x, i) {
       seq = seq.then(function() {
-        return oldFile(db, x.id);
+        return oldFile(db2, x.id);
       }).then(function(b3) {
         if (b3 && b3.size === x.e.size) {
           blobs[x.e.name] = b3;
@@ -17206,9 +17315,9 @@ function fadeGain(a, s) {
   return g2;
 }
 function clipGain(a, s) {
-  const o = a.off || 0, db = (a.vol || 0) + envDb(a.env, s + o);
-  if (db <= -60) return 0;
-  return Math.pow(10, db / 20) * fadeGain(a, s) * silGain(a.sil, s + o);
+  const o = a.off || 0, db2 = (a.vol || 0) + envDb(a.env, s + o);
+  if (db2 <= -60) return 0;
+  return Math.pow(10, db2 / 20) * fadeGain(a, s) * silGain(a.sil, s + o);
 }
 function xfadeLen(d, aLen, bLen, aTail, bHead) {
   return Math.max(0, Math.min(d, aLen, bLen, 2 * Math.max(0, aTail), 2 * Math.max(0, bHead)));
@@ -17321,8 +17430,8 @@ function specColumn(pow, bins2, sr, out, at) {
     i1 = Math.max(i0 + 1, Math.min(half + 1, i1));
     let m = 0;
     for (let i = i0; i < i1; i++) if (pow[i] > m) m = pow[i];
-    const db = m > 0 ? 10 * Math.log10(m / ref) : -999;
-    out[at + k] = Math.round(Math.max(0, Math.min(1, (db + SPEC_RANGE) / SPEC_RANGE)) * 255);
+    const db2 = m > 0 ? 10 * Math.log10(m / ref) : -999;
+    out[at + k] = Math.round(Math.max(0, Math.min(1, (db2 + SPEC_RANGE) / SPEC_RANGE)) * 255);
   }
 }
 function spectrogram(mono, sr, a, b3, cols, bins2) {
@@ -18281,9 +18390,9 @@ function xTick() {
     else drawFrame(c.getContext("2d"), c.width, c.height, x.t);
   });
   heads();
-  var f2 = document.querySelector('[data-q="' + x.j.id + '"]'), tx = document.querySelector('[data-qt="' + x.j.id + '"]');
+  var f2 = document.querySelector('[data-q="' + x.j.id + '"]'), tx2 = document.querySelector('[data-qt="' + x.j.id + '"]');
   if (f2) f2.style.width = x.j.p + "%";
-  if (tx) tx.textContent = Math.round(x.j.p) + "%　残り約" + mmss(x.dur - x.t);
+  if (tx2) tx2.textContent = Math.round(x.j.p) + "%　残り約" + mmss(x.dur - x.t);
 }
 function xPause() {
   if (!X || X.prep) return;
@@ -18518,9 +18627,9 @@ function deskEvent(e) {
   var d = e.data || {};
   if (e.state === "progress") {
     j.p = e.p * 100;
-    var f2 = document.querySelector('[data-q="' + j.id + '"]'), tx = document.querySelector('[data-qt="' + j.id + '"]'), el = (Date.now() - j.t0) / 1e3;
+    var f2 = document.querySelector('[data-q="' + j.id + '"]'), tx2 = document.querySelector('[data-qt="' + j.id + '"]'), el = (Date.now() - j.t0) / 1e3;
     if (f2) f2.style.width = j.p + "%";
-    if (tx) tx.textContent = Math.round(j.p) + "%" + (e.p > 0.03 ? "　残り約" + mmss(el * (1 - e.p) / e.p) : "");
+    if (tx2) tx2.textContent = Math.round(j.p) + "%" + (e.p > 0.03 ? "　残り約" + mmss(el * (1 - e.p) / e.p) : "");
     return;
   }
   if (e.state === "done") {
@@ -22114,8 +22223,8 @@ function envSvg(c, w, hh, pps) {
   if (c.env && c.env.length) {
     var pts = [], n = Math.max(2, Math.min(400, Math.round(w / 3)));
     for (var i = 0; i <= n; i++) {
-      var px = w * i / n, db = (c.vol || 0) + envDb(c.env, c.in + px / pps);
-      pts.push(px.toFixed(1) + "," + (gainFrac(db) * hh).toFixed(1));
+      var px = w * i / n, db2 = (c.vol || 0) + envDb(c.env, c.in + px / pps);
+      pts.push(px.toFixed(1) + "," + (gainFrac(db2) * hh).toFixed(1));
     }
     o += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#ffd60a" stroke-width="1.2"/>';
     c.env.forEach(function(k) {
@@ -22447,9 +22556,12 @@ function fontRow(c) {
   var vis = function(id) {
     return id === cur2 || !isHidden(id);
   };
+  var add = getAddedFonts().map(function(f2) {
+    return [ADD_PREFIX + f2.id, f2.name];
+  });
   var fav = TITLE_FONTS.map(function(f2) {
     return [f2.id, f2.name];
-  }).concat(sys.map(function(f2) {
+  }).concat(add, sys.map(function(f2) {
     return [SYS_PREFIX + f2.family, f2.name];
   })).filter(function(x) {
     return isFav(x[0]);
@@ -22464,6 +22576,12 @@ function fontRow(c) {
       return opt(f2.id, f2.name);
     }).join("") + "</optgroup>" : "";
   }).join("");
+  var addV = add.filter(function(x) {
+    return vis(x[0]) && !isFav(x[0]);
+  }), addMiss = isAddedFont(cur2) && !hasAddedFont(cur2);
+  if (addV.length || addMiss) o += '<optgroup label="追加したフォント">' + (addMiss ? opt(cur2, fontById(cur2).name + "（この PC にありません）") : "") + addV.map(function(x) {
+    return opt(x[0], x[1]);
+  }).join("") + "</optgroup>";
   sys = sys.filter(function(f2) {
     var id = SYS_PREFIX + f2.family;
     return vis(id) && !isFav(id);
@@ -23356,13 +23474,13 @@ function init$q() {
         try {
           var r = indexedDB.open(name || LEGACY_DB, 3);
           r.onupgradeneeded = function() {
-            var db = r.result, has = function(n) {
-              return db.objectStoreNames.contains(n);
+            var db2 = r.result, has = function(n) {
+              return db2.objectStoreNames.contains(n);
             };
-            if (!has("files")) db.createObjectStore("files");
-            if (!has("kv")) db.createObjectStore("kv");
-            if (!has("ai")) db.createObjectStore("ai");
-            if (!has("history")) db.createObjectStore("history", { keyPath: "id", autoIncrement: true });
+            if (!has("files")) db2.createObjectStore("files");
+            if (!has("kv")) db2.createObjectStore("kv");
+            if (!has("ai")) db2.createObjectStore("ai");
+            if (!has("history")) db2.createObjectStore("history", { keyPath: "id", autoIncrement: true });
           };
           r.onsuccess = function() {
             IDB.db = r.result;
@@ -23380,11 +23498,11 @@ function init$q() {
       return new Promise(function(res) {
         if (!IDB.db) return res(null);
         try {
-          var tx = IDB.db.transaction(store2, mode), st = tx.objectStore(store2), rq = fn(st);
-          tx.oncomplete = function() {
+          var tx2 = IDB.db.transaction(store2, mode), st = tx2.objectStore(store2), rq = fn(st);
+          tx2.oncomplete = function() {
             res(rq && rq.result !== void 0 ? rq.result : true);
           };
-          tx.onerror = tx.onabort = function() {
+          tx2.onerror = tx2.onabort = function() {
             res(null);
           };
         } catch (e) {
@@ -25385,10 +25503,16 @@ const TRADEMARKS = [
   "Dropbox は、Dropbox, Inc. の商標または登録商標です。",
   "その他、記載されている会社名・製品名は、各社の商標または登録商標です。"
 ];
+function addedLic() {
+  var L2 = getAddedFonts();
+  return L2.length ? '<div class="pgrp" style="margin:12px 0 4px">追加したフォント</div>' + L2.map(function(f2) {
+    return '<div class="kv lic" style="padding:0"><span>' + h(f2.name) + '</span><span class="licr"><span>' + h(f2.license || (f2.source === "file" ? "ファイルから追加" : "")) + "</span>" + (f2.licenseUrl ? '<a class="b sec" href="' + h(f2.licenseUrl) + '" target="_blank" rel="noopener">全文</a>' : "") + "</span></div>";
+  }).join("") : "";
+}
 function openLicenses() {
   infoDlg("ライセンス", '<p class="mu" style="margin:0 0 10px">Matsuko Editor は、次のソフトウェア・モデル・フォントを使用しています。</p>' + LICENSES.map(function(x, i) {
     return '<div class="kv lic" style="padding:0"><span>' + h(x[0]) + '</span><span class="licr"><span>' + h(x[1]) + "</span>" + btn("全文", "licShow", String(i), "sec") + "</span></div>";
-  }).join("") + '<p class="mu lictm">' + TRADEMARKS.map(h).join("<br>") + "</p>");
+  }).join("") + addedLic() + '<p class="mu lictm">' + TRADEMARKS.map(h).join("<br>") + "</p>");
 }
 function showLicense(i) {
   var x = LICENSES[+i];
@@ -27148,7 +27272,7 @@ function init$k() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:32"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:39"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
@@ -30259,6 +30383,15 @@ function init$i() {
   } else queryLocalFontsIfGranted().then(function(ok2) {
     if (ok2 && S.page === "edit") draw();
   });
+  function addedLoad() {
+    fontRegisterAll().then(function(L2) {
+      setAddedFonts(L2);
+      clearFxCache();
+      draw();
+    });
+  }
+  addedLoad();
+  onFontsChanged(addedLoad);
 }
 function packProject(asNew, force, to) {
   if (!HOST.project.current) return ensureProject().then(function() {
@@ -30623,7 +30756,7 @@ function selAutoMask(q2, c, base2, m, w, h2, k) {
     x.drawImage(base2, m, m, w, h2, 0, 0, mw, mh);
     var im = x.getImageData(0, 0, mw, mh), d = im.data, rgb2 = hexRgb(dv(q2, "slC")), sim = Math.max(1e-3, (+dv(q2, "slT") || 0) / 100), s3 = 1 / (255 * 255 * 3);
     for (var p = 0; p < d.length; p += 4) {
-      var dr = d[p] - rgb2[0], dg = d[p + 1] - rgb2[1], db = d[p + 2] - rgb2[2], diff = Math.sqrt((dr * dr + dg * dg + db * db) * s3);
+      var dr = d[p] - rgb2[0], dg = d[p + 1] - rgb2[1], db2 = d[p + 2] - rgb2[2], diff = Math.sqrt((dr * dr + dg * dg + db2 * db2) * s3);
       var v = diff < sim ? 1 : Math.max(0, 1 - (diff - sim) / BLEND);
       d[p] = d[p + 1] = d[p + 2] = 255;
       d[p + 3] = Math.round(v * d[p + 3]);
@@ -31273,12 +31406,12 @@ function adjust(cx, W2, H, c, t2) {
         tm.width = W2;
         tm.height = H;
       }
-      var tx = tm.getContext("2d");
-      tx.setTransform(1, 0, 0, 1, 0, 0);
-      tx.globalCompositeOperation = "copy";
-      tx.drawImage(cz2, 0, 0, W2, H);
-      tx.globalCompositeOperation = "source-over";
-      var im = tx.getImageData(0, 0, W2, H), d = im.data, ccx = W2 / 2 + valueAt(c, "x", t2) * W2 / 100, ccy = H / 2 + valueAt(c, "y", t2) * H / 100, hw = Math.max(0.5, mw * W2 / 200), hh = Math.max(0.5, mh * H / 200), rr = valueAt(c, "rot", t2) * Math.PI / 180, co = Math.cos(rr), si = Math.sin(rr), ff = Math.max(1, (+c.maskF || 0) * H / 1080), el = c.maskS === "ellipse", pp = adjPath(c) ? c.maskP : null, mn = Math.min(hw, hh), inv2 = !!+c.maskI, pbu = 0, pbv = 0;
+      var tx2 = tm.getContext("2d");
+      tx2.setTransform(1, 0, 0, 1, 0, 0);
+      tx2.globalCompositeOperation = "copy";
+      tx2.drawImage(cz2, 0, 0, W2, H);
+      tx2.globalCompositeOperation = "source-over";
+      var im = tx2.getImageData(0, 0, W2, H), d = im.data, ccx = W2 / 2 + valueAt(c, "x", t2) * W2 / 100, ccy = H / 2 + valueAt(c, "y", t2) * H / 100, hw = Math.max(0.5, mw * W2 / 200), hh = Math.max(0.5, mh * H / 200), rr = valueAt(c, "rot", t2) * Math.PI / 180, co = Math.cos(rr), si = Math.sin(rr), ff = Math.max(1, (+c.maskF || 0) * H / 1080), el = c.maskS === "ellipse", pp = adjPath(c) ? c.maskP : null, mn = Math.min(hw, hh), inv2 = !!+c.maskI, pbu = 0, pbv = 0;
       if (pp) pp.forEach(function(q2) {
         pbu = Math.max(pbu, Math.abs(q2[0]) * hw + ff);
         pbv = Math.max(pbv, Math.abs(q2[1]) * hh + ff);
@@ -31289,7 +31422,7 @@ function adjust(cx, W2, H, c, t2) {
         if (inv2) al = 1 - al;
         d[(yy * W2 + xx) * 4 + 3] *= al;
       }
-      tx.putImageData(im, 0, 0);
+      tx2.putImageData(im, 0, 0);
       cx.save();
       cx.setTransform(1, 0, 0, 1, 0, 0);
       cx.globalAlpha = 1;
@@ -31495,12 +31628,12 @@ function drawTitleClip(cx, W2, H, c, t2) {
     tb.width = TW;
     tb.height = TH;
   }
-  var tx = tb.getContext("2d");
-  tx.setTransform(1, 0, 0, 1, 0, 0);
-  tx.clearRect(0, 0, TW, TH);
-  tx.scale(TW / W2, TH / H);
-  drawTitle(tx, W2, H, ti, t2);
-  tx.setTransform(1, 0, 0, 1, 0, 0);
+  var tx2 = tb.getContext("2d");
+  tx2.setTransform(1, 0, 0, 1, 0, 0);
+  tx2.clearRect(0, 0, TW, TH);
+  tx2.scale(TW / W2, TH / H);
+  drawTitle(tx2, W2, H, ti, t2);
+  tx2.setTransform(1, 0, 0, 1, 0, 0);
   var src = ord.length ? runUnits(tb, TW, TH, c, ord, colorOf(c), TH, true) : tb;
   if (ckT) src = ucPut(ckT, src, 0);
   cx.imageSmoothingQuality = "high";
@@ -31889,9 +32022,9 @@ function runUnits(src, fw, fh, c, ord, cp2, H, title) {
   };
   var close2 = function() {
     if (!grp) return;
-    var t2 = cvs2(1), tx = t2.getContext("2d");
-    tx.globalCompositeOperation = "copy";
-    tx.drawImage(UBUF, 0, 0);
+    var t2 = cvs2(1), tx2 = t2.getContext("2d");
+    tx2.globalCompositeOperation = "copy";
+    tx2.drawImage(UBUF, 0, 0);
     var mk = grp.slS === "auto" ? selAutoMask(grp, c, cvs2(0), m, w0, h0, k) : selCanvas(grp, w0, h0, k, false);
     if (!mk) {
       x.globalCompositeOperation = "copy";
@@ -31900,9 +32033,9 @@ function runUnits(src, fw, fh, c, ord, cp2, H, title) {
       grp = null;
       return;
     }
-    tx.globalCompositeOperation = "destination-in";
-    tx.drawImage(mk, m, m);
-    tx.globalCompositeOperation = "source-over";
+    tx2.globalCompositeOperation = "destination-in";
+    tx2.drawImage(mk, m, m);
+    tx2.globalCompositeOperation = "source-over";
     x.globalCompositeOperation = "copy";
     x.drawImage(cvs2(0), 0, 0);
     x.globalCompositeOperation = "source-over";
@@ -34428,8 +34561,8 @@ function paintMarks(g2, c, s0, s1, L2, top, wh) {
     g2.stroke();
   }
   if (c.env && c.env.length) {
-    var yOf = function(db) {
-      return top + gainFrac(db) * wh;
+    var yOf = function(db2) {
+      return top + gainFrac(db2) * wh;
     };
     g2.strokeStyle = "#ffd60a";
     g2.lineWidth = 1.4;
@@ -34679,22 +34812,22 @@ const span = (c, a, b3) => {
   const ta = Math.max(a, c.start), tb = Math.min(b3, cEnd$1(c));
   return { ta, tb, ua: c.in + ta - c.start, ub: c.in + tb - c.start, head: ta <= c.start + EPS$1, tail: tb >= cEnd$1(c) - EPS$1 };
 };
-function gainRange(p, tids, a, b3, db) {
+function gainRange(p, tids, a, b3, db2) {
   let n = 0;
   for (const c of clipsIn(p, tids, a, b3)) {
     if (!isAudio(c) || !unlocked(p, c.tr)) continue;
     const s = span(c, a, b3);
     if (s.head && s.tail) {
-      const v = r1(clamp((c.vol || 0) + db, ENV_MIN, ENV_MAX));
+      const v = r1(clamp((c.vol || 0) + db2, ENV_MIN, ENV_MAX));
       if (v) c.vol = v;
       else delete c.vol;
     } else {
       const e = (u) => envDb(c.env, u), R2 = Math.min(RAMP, (s.ub - s.ua) / 4), pts = [];
-      if (s.head) pts.push({ t: s.ua, v: e(s.ua) + db });
-      else pts.push({ t: s.ua, v: e(s.ua) }, { t: s.ua + R2, v: e(s.ua + R2) + db });
-      for (const q2 of c.env || []) if (q2.t > s.ua + R2 + 1e-4 && q2.t < s.ub - R2 - 1e-4) pts.push({ t: q2.t, v: q2.v + db });
-      if (s.tail) pts.push({ t: s.ub, v: e(s.ub) + db });
-      else pts.push({ t: s.ub - R2, v: e(s.ub - R2) + db }, { t: s.ub, v: e(s.ub) });
+      if (s.head) pts.push({ t: s.ua, v: e(s.ua) + db2 });
+      else pts.push({ t: s.ua, v: e(s.ua) }, { t: s.ua + R2, v: e(s.ua + R2) + db2 });
+      for (const q2 of c.env || []) if (q2.t > s.ua + R2 + 1e-4 && q2.t < s.ub - R2 - 1e-4) pts.push({ t: q2.t, v: q2.v + db2 });
+      if (s.tail) pts.push({ t: s.ub, v: e(s.ub) + db2 });
+      else pts.push({ t: s.ub - R2, v: e(s.ub - R2) + db2 }, { t: s.ub, v: e(s.ub) });
       envReplace(c, s.ua, s.ub, pts);
     }
     n++;
@@ -34991,12 +35124,12 @@ function opsActs() {
       var pk2 = peakIn(s);
       if (pk2 == null) return toast("音を読み込んでいます");
       if (!(pk2 > 1e-5)) return toast("範囲に音がありません");
-      var db = normDb(pk2);
-      if (Math.abs(db) < 0.05) return toast("すでにそろっています");
+      var db2 = normDb(pk2);
+      if (Math.abs(db2) < 0.05) return toast("すでにそろっています");
       mark();
-      gainRange(P, s.tr, s.a, s.b, db);
+      gainRange(P, s.tr, s.a, s.b, db2);
       done(true);
-      toast("ノーマライズしました（" + (db > 0 ? "+" : "") + db.toFixed(1) + " dB）");
+      toast("ノーマライズしました（" + (db2 > 0 ? "+" : "") + db2.toFixed(1) + " dB）");
     },
     atlGain: function() {
       if (!need()) return;
@@ -35012,13 +35145,13 @@ function opsActs() {
     atlGainGo: function() {
       var s = need();
       if (!s) return;
-      var a = atl(), el = document.querySelector('[data-in="atlGainDb"]'), db = el ? parseFloat(el.value) : a.gainDb;
-      if (!isFinite(db) || !db) {
+      var a = atl(), el = document.querySelector('[data-in="atlGainDb"]'), db2 = el ? parseFloat(el.value) : a.gainDb;
+      if (!isFinite(db2) || !db2) {
         a.gainPop = false;
         draw();
         return;
       }
-      a.gainDb = Math.max(-60, Math.min(15, db));
+      a.gainDb = Math.max(-60, Math.min(15, db2));
       a.gainPop = false;
       mark();
       if (!gainRange(P, s.tr, s.a, s.b, a.gainDb)) {
@@ -35460,7 +35593,7 @@ function init$9() {
       addTitle("center", t2, row2 && row2.kind === "v" ? row2.id : null);
       return;
     }
-    var tx = S.tool === "select" && e.target.closest("[data-trx]"), tb = tx && C(tx.dataset.trx);
+    var tx2 = S.tool === "select" && e.target.closest("[data-trx]"), tb = tx2 && C(tx2.dataset.trx);
     if (tb && tb.xin) {
       var te = e.target.closest("[data-tre]");
       S.sel = [tb.id];
@@ -35934,8 +36067,8 @@ function resync() {
 }
 function envGeo(c) {
   var tr = T$1(c.tr), H = trH(tr), wh = H - HB - 1;
-  return { wh, y: function(db) {
-    return HB + gainFrac(db) * wh;
+  return { wh, y: function(db2) {
+    return HB + gainFrac(db2) * wh;
   } };
 }
 function envHit(c, e) {
@@ -37043,8 +37176,8 @@ function lufsBox() {
 var MT = { raf: 0, busy: false, hold: {}, last: 0 };
 function meterPos(g2) {
   if (!(g2 > 0)) return 0;
-  var db = 20 * Math.log10(g2);
-  return Math.max(0, Math.min(1, (db + 60) / 66));
+  var db2 = 20 * Math.log10(g2);
+  return Math.max(0, Math.min(1, (db2 + 60) / 66));
 }
 function paintMeters(m) {
   var now2 = performance.now(), dt = Math.min(0.2, (now2 - (MT.last || now2)) / 1e3);

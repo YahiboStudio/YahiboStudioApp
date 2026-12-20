@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { fontRegisterAll, onFontsChanged } from '../fontStore';
+import { setAddedFonts } from './titleStyles';
 import { putThumb, thumbSoon } from './projThumb';
 import { ps } from './projectSettings';
 import { syncNativeMenu } from './menus';
@@ -10,7 +12,7 @@ import { queryLocalFontsIfGranted, setSystemFonts } from './titleStyles';
 import { btn, h, hm } from './util';
 import { saveP, saveTimer, setHIST, setREDO, syncUnsaved } from './store';
 import { IMP, nextCode } from './importWeb';
-import { E, clampProg, dropEl, redrawProg } from './engine';
+import { E, clampProg, clearFxCache, dropEl, redrawProg } from './engine';
 import { SRC, stopAll } from './source';
 import { draw, go, head } from './render';
 import { resetProject, toast } from './menus';
@@ -146,6 +148,9 @@ if(HOST){HOST.media.onJob(onJob);
       setTimeout(function(){importPaths(ps);if(ps.length&&S.page!=='media'&&S.page!=='edit'&&S.page!=='cut'&&S.page!=='audio')go('media');},0);}});
   addEventListener('pagehide',function(){saveNow();});}
 else queryLocalFontsIfGranted().then(function(ok){if(ok&&S.page==='edit')draw();});
+/* 追加したフォント（Media Browser で追加）を読み、変わったら読み直す */
+function addedLoad(){fontRegisterAll().then(function(L){setAddedFonts(L);clearFxCache();draw();});}
+addedLoad();onFontsChanged(addedLoad);
 }
 
 /* ---------- プロジェクトファイル（.matsuko）：素材ごと 1 つのファイルに保存する・開く（package.rs） ---------- */

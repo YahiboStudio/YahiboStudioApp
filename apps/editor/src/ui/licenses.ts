@@ -4,6 +4,7 @@
    全文は apps/editor/licenses/（と、リポジトリの LICENSE）を、必要になったときに読み込む。
    一覧を変えるときは、THIRD-PARTY-NOTICES.md も合わせて変える
    ================================================================ */
+import { getAddedFonts } from './titleStyles';
 import { h, btn } from './util';
 import { infoDlg } from './menus';
 
@@ -38,11 +39,18 @@ const TRADEMARKS = [
   'その他、記載されている会社名・製品名は、各社の商標または登録商標です。',
 ];
 
+/* 追加したフォント（Media Browser で追加）。全文はリンク先 */
+function addedLic() {
+  var L = getAddedFonts();
+  return L.length ? '<div class="pgrp" style="margin:12px 0 4px">追加したフォント</div>' + L.map(function (f) {
+    return '<div class="kv lic" style="padding:0"><span>' + h(f.name) + '</span><span class="licr"><span>' + h(f.license || (f.source === 'file' ? 'ファイルから追加' : '')) + '</span>' + (f.licenseUrl ? '<a class="b sec" href="' + h(f.licenseUrl) + '" target="_blank" rel="noopener">全文</a>' : '') + '</span></div>';
+  }).join('') : '';
+}
 export function openLicenses() {
   infoDlg('ライセンス', '<p class="mu" style="margin:0 0 10px">Matsuko Editor は、次のソフトウェア・モデル・フォントを使用しています。</p>' +
     LICENSES.map(function (x, i) {
       return '<div class="kv lic" style="padding:0"><span>' + h(x[0]) + '</span><span class="licr"><span>' + h(x[1]) + '</span>' + btn('全文', 'licShow', String(i), 'sec') + '</span></div>';
-    }).join('') +
+    }).join('') + addedLic() +
     '<p class="mu lictm">' + TRADEMARKS.map(h).join('<br>') + '</p>');
 }
 

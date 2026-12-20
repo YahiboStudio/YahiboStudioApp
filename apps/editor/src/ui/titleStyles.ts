@@ -359,6 +359,13 @@ export async function queryLocalFontsIfGranted(): Promise<boolean> {
 function quoteFamily(name: string): string {
   return '"' + name.replace(/["\\\n\r]/g, '') + '"';
 }
+/* 追加したフォント（fontStore.ts）。ID は 'add:<id>' */
+export const ADD_PREFIX = 'add:';
+let addedFonts: { id: string; name: string; weight?: number }[] = [];
+export function setAddedFonts(v: { id: string; name: string; weight?: number }[]): void { addedFonts = v || []; }
+export function getAddedFonts(): { id: string; name: string; weight?: number }[] { return addedFonts; }
+export function isAddedFont(id: string | undefined): boolean { return !!id && id.startsWith(ADD_PREFIX); }
+export function hasAddedFont(id: string): boolean { return addedFonts.some((x) => ADD_PREFIX + x.id === id); }
 export function isSystemFont(id: string | undefined): boolean {
   return !!id && id.startsWith(SYS_PREFIX);
 }
@@ -368,13 +375,18 @@ export function fontById(id: string | undefined): TitleFont {
     const f = sysFonts.find((x) => x.family === family);
     return { id, name: f ? f.name : family, family: quoteFamily(family) };
   }
+  if (id && isAddedFont(id)) {
+    const rid = id.slice(ADD_PREFIX.length);
+    const f = addedFonts.find((x) => x.id === rid);
+    return { id, name: f ? f.name : rid, family: quoteFamily('YF-' + rid), weight: f ? f.weight : undefined };
+  }
   return TITLE_FONTS.find((f) => f.id === id) || TITLE_FONTS[0];
 }
 /** canvas の font に入れる文字列 */
 export function titleFont(font: string | undefined, weight: number | undefined, px: number): string {
   const f = fontById(font);
   // 日本語の文字がないフォント（英字だけのものなど）でも、日本語はゴシックで出す
-  return (f.weight || weight || 700) + ' ' + px + 'px ' + f.family + (isSystemFont(f.id) ? ',' + TITLE_FONTS[0].family : '') + ',sans-serif';
+  return (f.weight || weight || 700) + ' ' + px + 'px ' + f.family + (isSystemFont(f.id) || isAddedFont(f.id) ? ',' + TITLE_FONTS[0].family : '') + ',sans-serif';
 }
 /* 使うフォントを読み込んでおく（読み込みが終わったら、描き直す関数を呼ぶ） */
 const requested: Record<string, Promise<unknown>> = {};
