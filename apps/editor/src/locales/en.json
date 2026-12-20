@@ -2095,5 +2095,7 @@
  "素材提供": "Media provided by",
  "文も保存する": "Also save the text",
  "クレジットの文を保存できませんでした：{0}": "Could not save the credit text: {0}",
- "使ったプロジェクト": "Used in projects"
+ "使ったプロジェクト": "Used in projects",
+  "位置を元に戻す": "Reset position",
+  "ヒントの位置を元に戻しました": "Tip position reset"
 }

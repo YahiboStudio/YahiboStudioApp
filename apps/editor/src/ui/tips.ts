@@ -124,17 +124,58 @@ function ensure() {
     else if (a === 'off') setTipsOn(false);
     else if (a === 'next') show(true);
   });
+  drag(box);
   box.addEventListener('mouseenter', function () { clearTimeout(hideT); });
   box.addEventListener('mouseleave', function () { clearTimeout(hideT); hideT = setTimeout(hide, 6000); });
   return box;
 }
+/* 位置：一番近い角からの距離（{ h:'l'|'r', v:'t'|'b', x, y }）。ウィンドウの大きさが変わっても、その角に付いたまま */
+var PK = 'matsuko.tipPos';
+function getPos() { try { var p = JSON.parse(localStorage.getItem(PK) || 'null'); return p && typeof p.x === 'number' && typeof p.y === 'number' ? p : null; } catch (e) { return null; } }
+function place() {
+  if (!box) return;
+  var p = getPos(), st = box.style;
+  st.left = st.right = st.top = st.bottom = '';
+  if (!p) return;
+  var w = box.offsetWidth || 300, hh = box.offsetHeight || 120, W = innerWidth, H = innerHeight;
+  var x = Math.max(0, Math.min(p.x, W - w)), y = Math.max(0, Math.min(p.y, H - hh));
+  st.left = p.h === 'l' ? x + 'px' : 'auto'; st.right = p.h === 'l' ? 'auto' : x + 'px';
+  st.top = p.v === 't' ? y + 'px' : 'auto'; st.bottom = p.v === 't' ? 'auto' : y + 'px';
+}
+function drag(b) {
+  var hd = b.querySelector('.tiph');
+  hd.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault();
+    var r = b.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    hd.setPointerCapture(e.pointerId); b.classList.add('drag'); clearTimeout(hideT);
+    function mv(ev) {
+      var W = innerWidth, H = innerHeight, w = r.width, hh = r.height;
+      var l = Math.max(0, Math.min(ev.clientX - dx, W - w)), tp = Math.max(0, Math.min(ev.clientY - dy, H - hh));
+      b.style.right = b.style.bottom = 'auto'; b.style.left = l + 'px'; b.style.top = tp + 'px';
+    }
+    function up() {
+      hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up);
+      b.classList.remove('drag');
+      var q = b.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+      var p = { h: q.left + q.width / 2 < W / 2 ? 'l' : 'r', v: q.top + q.height / 2 < H / 2 ? 't' : 'b' };
+      p.x = Math.round(p.h === 'l' ? q.left : W - q.right); p.y = Math.round(p.v === 't' ? q.top : H - q.bottom);
+      try { localStorage.setItem(PK, JSON.stringify(p)); } catch (e) {}
+      place();
+    }
+    hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+  });
+  addEventListener('resize', place);
+}
+/** 環境設定の「位置を元に戻す」 */
+export function resetTipPos() { try { localStorage.removeItem(PK); } catch (e) {} place(); }
 /** ヒントを 1 つ出す（force：止めていても出す。ヘルプのメニューと「次のヒント」） */
 export function show(force) {
   if (!force && !on()) return;
   var s = pick(S.page); if (!s) return;
   var b = ensure();
   b.querySelector('.tipb').innerHTML = s;
-  b.hidden = false; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
+  b.hidden = false; place(); b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
   clearTimeout(hideT); hideT = setTimeout(hide, 15000);
 }
 /** ページを開いたとき（ページごとに、1 回の起動で 1 回まで） */

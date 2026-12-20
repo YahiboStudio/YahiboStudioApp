@@ -40,7 +40,7 @@ export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body
     prefRow('カラーモード','<span class="seg">'+[['light','ライト'],['dark','ダーク'],['system','システムに合わせる']].map(function(x){return btn(x[1],'pTheme',x[0],'s'+(S.theme===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('表示サイズ','<span class="seg">'+[[0.9,'大'],[0.75,'デフォルト'],[0.65,'小']].map(function(x){return btn(x[1],'pUi',x[0],'s'+(PREF.ui===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('アクセントカラー','<span class="row" style="gap:8px">'+[['blue','黒','#000000'],['green','青','#000fe6'],['orange','赤','#fa0000'],['purple','紫','#b200d6']].map(function(x){return '<button class="sw'+(S.accent===x[0]?' on':'')+'" aria-label="'+x[1]+'" aria-pressed="'+(S.accent===x[0])+'" title="'+x[1]+'"'+A('pAcc',x[0])+' style="background:'+x[2]+'"></button>';}).join('')+accCustom(S.accent==='custom')+'</span>')+
-    prefRow('ヒント','<label class="row" style="gap:6px"><input type="checkbox" data-in="pTips"'+(tipsOn()?' checked':'')+'>ヒントを表示する</label>')+
+    prefRow('ヒント','<div class="row" style="gap:12px;flex-wrap:wrap"><label class="row" style="gap:6px"><input type="checkbox" data-in="pTips"'+(tipsOn()?' checked':'')+'>ヒントを表示する</label>'+btn('位置を元に戻す','tipReset')+'</div>')+
     (window.MatsukoHost&&window.MatsukoHost.desktop?prefRow('更新','<span class="row" style="gap:10px"><label class="row" style="gap:6px"><input type="checkbox" data-in="pAutoUpd"'+(PREF.autoUpdate?' checked':'')+'>起動したときに確認する</label>'+btn('今すぐ確認','updCheck','','s')+'</span>'):'');
   else if(t==='timeline')body='<h3>タイムライン</h3>'+
     prefRow('スナップ','<label class="row" style="gap:6px"><input type="checkbox" data-in="pSnap"'+(PREF.snap?' checked':'')+'>起動時にオンにする</label>')+

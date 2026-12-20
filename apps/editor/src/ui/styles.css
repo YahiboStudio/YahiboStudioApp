@@ -1591,3 +1591,4 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .mrv-b{gap:6px;flex:none}.mrv .odn{gap:4px}
 .mlibon [data-in="mq"],.mlibon [data-in="mtype"],.mlibon [data-in="msort"],.mlibon [data-a="mview"]{display:none}
 .mpl svg{flex:none;margin-right:9px;opacity:.85}
+#tip .tiph{cursor:move;touch-action:none;user-select:none}#tip.drag{opacity:.92;transition:none}
