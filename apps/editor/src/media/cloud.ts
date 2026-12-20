@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Media Browser の Web 版：OneDrive・Google ドライブの「Yahibo Media」フォルダー（デスクトップ版が写す場所・保存の場所）を使う。
 // - ログインの鍵は、同じサイトの Matsuko Editor と同じ（localStorage の matsuko.od・matsuko.gd）。どちらかでログインすれば両方で使える
-// - OneDrive：Files.ReadWrite。「Yahibo Media」を 2 段まで見る。横の .ymeta.json が素材の元
+// - OneDrive：Files.ReadWrite。「Yahibo Media」を 2 段まで見る。横の .ymeta.json がダウンロード元
 // - Google ドライブ：drive.file。このアプリが作ったファイルと、Picker で選んだファイル・フォルダーだけが見える
 // - 整理の記録（スター・タグなど）は「Yahibo Media/.yahibo-library.json」（core/cloudLib.ts）
 import { LIB_FILE, MEDIA_DIR, mergeLib, parseLib } from '../core/cloudLib';
@@ -272,7 +272,7 @@ function pair(files, metas) {
   return files.filter((x) => !/\.ymeta\.json$/i.test(x.name) && x.name[0] !== '.' && x.name.indexOf('~$') !== 0 && !/\.part$/i.test(x.name))
     .map((x) => Object.assign(x, { metaFile: M[x.rel] || null, meta: metas[x.rel] || null }));
 }
-/** 一覧：素材（素材の元つき）と整理の記録 */
+/** 一覧：素材（ダウンロード元つき）と整理の記録 */
 export async function cloudList(pv) {
   const lib = await cloudLib(pv);
   const files = pv === 'od' ? await odList() : await gList(lib);
@@ -297,7 +297,7 @@ export async function cloudLibSave(pv, lib) {
   else { const f = await gLibFile(); await gPut({ name: LIB_FILE, parents: [await gRoot(true)], mimeType: 'application/json' }, new Blob([text], { type: 'application/json' }), f ? f.id : '', null); }
   return m;
 }
-/** アップロード：「Yahibo Media/<フォルダー>/<名前>」と、横に素材の元の記録 */
+/** アップロード：「Yahibo Media/<フォルダー>/<名前>」と、横にダウンロード元の記録 */
 export async function cloudUpload(pv, folder, file, meta, onp) {
   let name = file.name;
   if (pv === 'od') {
@@ -312,7 +312,7 @@ export async function cloudUpload(pv, folder, file, meta, onp) {
   if (meta) await gPut({ name: name + '.ymeta.json', parents: [dir], mimeType: 'application/json' }, new Blob([JSON.stringify(Object.assign({}, meta, { name }), null, 2)], { type: 'application/json' }), '', null);
   return name;
 }
-/** 削除（OneDrive はごみ箱、Google ドライブはゴミ箱へ。素材の元の記録も一緒に） */
+/** 削除（OneDrive はごみ箱、Google ドライブはゴミ箱へ。ダウンロード元の記録も一緒に） */
 export async function cloudDelete(pv, x) {
   const del = pv === 'od' ? odDel : gTrash;
   await del(x.id);

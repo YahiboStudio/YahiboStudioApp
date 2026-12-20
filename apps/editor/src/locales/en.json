@@ -2069,7 +2069,7 @@
  "確認が必要な素材はありません": "No media need review",
  "一覧を見る": "View list",
  "確認が必要な素材": "Media that need review",
- "素材の元を設定": "Set source",
+ "ダウンロード元を設定": "Set download source",
  "メディアで表示": "Show in Media",
  "Media Browser で確認": "Check in Media Browser",
  "タイムラインで表示": "Show in timeline",
@@ -2107,5 +2107,7 @@
   "PC のフォントを読み込む": "Load PC fonts",
   "星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。": "Click a star to add a font to favorites. Favorites appear at the top of the caption font list.",
   "非表示": "Hide",
-  "Media Browser からフォントを追加": "Add fonts from Media Browser"
+  "Media Browser からフォントを追加": "Add fonts from Media Browser",
+  "Media Browser で管理": "Manage in Media Browser",
+  "ダウンロード元": "Download source"
 }

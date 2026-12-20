@@ -246,7 +246,7 @@ export var GD = {
 
 /* ---------- 素材ブラウザ（library.ts）：Google Picker で素材を選ぶ ----------
    drive.file の権限では、このアプリが作っていないファイル（デスクトップ版が同期フォルダーに写した素材など）は見えない。
-   Picker で選んだファイルだけが読めるようになるので、素材と、横の「名前.ymeta.json」（素材の元）を一緒に選んでもらう */
+   Picker で選んだファイルだけが読めるようになるので、素材と、横の「名前.ymeta.json」（ダウンロード元）を一緒に選んでもらう */
 var gapiP = null;
 function loadPicker() {
   if (gapiP) return gapiP;
