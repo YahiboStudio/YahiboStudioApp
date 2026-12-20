@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { setDefFont } from './fontPrefs';
 import { setTipsOn } from './tips';
 import { splittable } from './titleSplit';
 import { fxClip } from './pages/fx';
@@ -26,7 +27,7 @@ import { asrEdit, asrPick, asrRange, asrPickTrack, asrReady, asrSearch, asrSet, 
 function fitTa(t){t.style.height='auto';t.style.height=t.scrollHeight+'px';}
 import { closeMenu, mbOpen, menuAct, openCx, openMenu, toast } from './menus';
 import { KEY_GLOBAL, actionFor, comboOf, runKey } from './keys';
-import { PREF, assignKey, renderPrefs, savePref } from './prefs';
+import { PREF, assignKey, renderPrefs, savePref, setFontQ } from './prefs';
 import { ACT } from './actions';
 import { bodyPos, rowAt, snapBy, snapPts } from './pointer';
 import { SCALE } from './fit';
@@ -158,6 +159,8 @@ document.addEventListener('contextmenu',function(e){
   var g=row&&gapAt(row.id,t);S.cxGap=g?{tr:row.id,a:g[0],b:g[1]}:null;S.cxAt=t;S.cxRow=row&&(row.kind==='v'||row.kind==='a')?row.id:null;
   openCx(e.clientX,e.clientY,[['すき間を詰める','gapClose','','',!g||locked({tr:row.id})],['ここに貼り付け','pasteHere','','',!S.clipboard],'-',['映像トラックを追加','addV'],['音声トラックを追加','addA']]);});
 document.addEventListener('input',function(e){var k=e.target.dataset&&e.target.dataset.in;if(!k)return;
+  if(k==='pFontQ'||k==='pFontSample'){var v=e.target.value;setFontQ(k==='pFontQ'?'q':'sample',v);var q=v.trim().toLowerCase();
+    document.querySelectorAll('.fprow').forEach(function(r){if(k==='pFontSample')r.querySelector('.fps').textContent=v||'あいうえお 永 Abc 123';else r.hidden=!!q&&r.dataset.fn.indexOf(q)<0;});return;}
   if(k==='mq'){S.mq=e.target.value;draw();}else if(k==='eq'){S.eq=e.target.value;draw();}else if(k==='libq'){S.libq=e.target.value;draw();}
   else if(k==='memo'){var m=M(S.src);if(m){m.memo=e.target.value;saveP();}}else if(k==='xfile'){S.x.file=e.target.value;S.x.fileAuto=false;}
   else if(k==='zoom'){var v=+e.target.value;zoomTo(2*Math.pow(200,v/100));}
@@ -203,6 +206,7 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
   else if(k==='tfontname'){var tn=selTitle(),fn=e.target.value.replace(/["\\]/g,'').trim();if(tn&&fn){mark();tn.font=SYS_PREFIX+fn;changed();}}
   else if(k==='tst'||k==='tsz'||k==='tstart'||k==='tdur'){var ti=k==='tstart'||k==='tdur'?selTimed():selTitle();if(ti){mark();if(k==='tst')ti.st=e.target.value;else if(k==='tsz')ti.sz=e.target.value;else if(k==='tstart')ti.start=Math.max(0,+e.target.value||0);else ti.out=ti.in+Math.max(ti.type==='trans'?0.1:0.5,+e.target.value||0.5);var sk={};sk[ti.id]=1;carve(ti.tr,ti.start,cEnd(ti),sk);changed();}}
   else if(k==='ttext'||k==='cp'){drawTL();}
+  else if(k==='pFontDef'){setDefFont(e.target.value);}
   else if(k==='pSnap'){PREF.snap=e.target.checked;S.snap=PREF.snap;savePref();}else if(k==='pFollow'){PREF.follow=e.target.checked;savePref();}else if(k==='pTips'){setTipsOn(e.target.checked);}else if(k==='pAutoUpd'){PREF.autoUpdate=e.target.checked;savePref();}
   else if(k==='silthr'||k==='silmin'){S.sil[k==='silthr'?'thr':'min']=e.target.value;draw();}
   else if(k==='rights'){var m=M(S.media);if(m){mark();m.r=e.target.value;saveP();draw();}}

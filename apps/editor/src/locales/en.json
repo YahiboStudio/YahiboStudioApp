@@ -2097,5 +2097,15 @@
  "クレジットの文を保存できませんでした：{0}": "Could not save the credit text: {0}",
  "使ったプロジェクト": "Used in projects",
   "位置を元に戻す": "Reset position",
-  "ヒントの位置を元に戻しました": "Tip position reset"
+  "ヒントの位置を元に戻しました": "Tip position reset",
+  "お気に入り": "Favorites",
+  "お気に入りに追加": "Add to favorites",
+  "お気に入りから削除": "Remove from favorites",
+  "選ぶ欄に表示する": "Show in the font list",
+  "選ぶ欄から隠す": "Hide from the font list",
+  "新しいテロップのフォント": "Font for new captions",
+  "フォントを検索": "Search fonts",
+  "見本の文": "Sample text",
+  "PC のフォントを読み込む": "Load PC fonts",
+  "星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。": "Click a star to add a font to favorites. Favorites appear at the top of the caption font list."
 }

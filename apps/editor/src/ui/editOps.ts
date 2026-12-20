@@ -1,5 +1,7 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { defFont } from './fontPrefs';
+import { fontById } from './titleStyles';
 import { C, P, T, aTracks, activeAt, cEnd, cLen, hasAudio, onTrack, progDur, uid, v1End, vTracks } from './project';
 import { S } from './state';
 import { tc } from './util';
@@ -60,7 +62,7 @@ export function addToTimeline(m){if(!m.url&&!m.sample)return;if(m.loading)return
 export function reorderV1(id,toId,after){var c=C(id),tg=C(toId);if(!c||!tg||c===tg)return;var grp=[c].concat(linked(c)),len=cLen(c),a=c.start;mark();
   K.reorderV1(ctx(),c,tg,after);changed();}
 /* テロップ：再生ヘッドの位置の、空いている映像トラック（V1 より上）に置く。なければトラックを足す */
-export function addTitle(st,t,tid){mark();var c=K.addTitle(ctx(),st,t,tid),tr=T(c.tr);
+export function addTitle(st,t,tid){mark();var c=K.addTitle(ctx(),st,t,tid),tr=T(c.tr),df=defFont();if(df&&st!=='shape'){c.font=df;if(fontById(df).weight)delete c.weight;}
   S.sel=[c.id];S.open.clip=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();toast(st==='shape'?'図形を '+tr.id+' に追加しました':TST[st]+'を '+tr.id+' に追加しました。右側のインスペクタでテキストを入力してください');
   var ta=document.getElementById('ttext');if(ta){ta.focus();ta.select();}}
 /* トラックの追加・削除 */
