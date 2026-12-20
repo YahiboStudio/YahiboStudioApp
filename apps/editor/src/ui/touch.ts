@@ -10,7 +10,7 @@
    ================================================================ */
 import { TOUCH } from './wheel';
 import { panPv, pinchTarget, pinchZoom } from './trackpad';
-import { rotGesture } from './canvasEdit';
+import { overSel, rotGesture, scaleGesture } from './canvasEdit';
 import { unlockAudio } from './engine';
 
 var LONG_MS = 550, SLOP = 10;
@@ -89,6 +89,8 @@ function onTStart(e) {
   /* 1 本目の指で始まったドラッグ（クリップの移動など）は終わらせる */
   var a = e.touches[0]; endDrags({ pointerId: -1, pointerType: 'touch', isPrimary: true, clientX: a.clientX, clientY: a.clientY });
   var q = two(e); PZ = { g: g, q: q, a0: q.a, mode: null, s: 1 };
+  /* 選んでいるクリップの枠の上で始めたピンチは、クリップの大きさを変える */
+  if (g.k === 'mon' && overSel(g.el, q.x, q.y)) PZ.obj = true;
 }
 function onTMove(e) {
   if (!PZ || e.touches.length !== 2) return;
@@ -96,8 +98,9 @@ function onTMove(e) {
   var q = two(e), f = q.d / PZ.q.d, da = ((q.a - PZ.a0 + 540) % 360) - 180;
   PZ.s *= f;
   /* 回す動きが先に大きくなったら回転（プレビューで選んでいるクリップ）、そうでなければ拡大・縮小と移動 */
-  if (!PZ.mode) { if (PZ.g.k === 'mon' && Math.abs(da) > 10 && rotGesture('start')) PZ.mode = 'rot'; else if (Math.abs(Math.log(PZ.s)) > 0.05 || Math.hypot(q.x - PZ.q.x, q.y - PZ.q.y) > 8) PZ.mode = 'zoom'; }
+  if (!PZ.mode) { if (PZ.g.k === 'mon' && Math.abs(da) > 10 && rotGesture('start')) PZ.mode = 'rot'; else if (PZ.obj && Math.abs(Math.log(PZ.s)) > 0.05 && scaleGesture('start')) PZ.mode = 'scale'; else if (!PZ.obj && (Math.abs(Math.log(PZ.s)) > 0.05 || Math.hypot(q.x - PZ.q.x, q.y - PZ.q.y) > 8)) PZ.mode = 'zoom'; }
   if (PZ.mode === 'rot') rotGesture('move', da);
+  else if (PZ.mode === 'scale') scaleGesture('move', PZ.s);
   else if (PZ.mode === 'zoom') {
     if (Math.abs(f - 1) > 1e-4) pinchZoom(PZ.g, f, q.x, q.y);
     var dx = q.x - PZ.q.x, dy = q.y - PZ.q.y;
@@ -106,7 +109,7 @@ function onTMove(e) {
   }
   PZ.q = q;
 }
-function endPinch() { if (PZ && PZ.mode === 'rot') rotGesture('end'); PZ = null; }
+function endPinch() { if (PZ && PZ.mode === 'rot') rotGesture('end'); if (PZ && PZ.mode === 'scale') scaleGesture('end'); PZ = null; }
 function onTEnd(e) { TOUCH.n = e.touches.length; if (PZ && e.touches.length < 2) endPinch(); }
 
 export function init() {

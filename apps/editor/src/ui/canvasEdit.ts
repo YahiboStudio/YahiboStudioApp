@@ -309,3 +309,39 @@ export function rotGesture(phase, deg) {
   }
   if (RG.moved) changed(); RG = null; return true;
 }
+
+/* ---------- スクロール・ピンチで、選んでいるクリップの大きさを変える ----------
+   選んでいるクリップの枠の上でホイールを回す・ピンチすると、拡大率（テロップは文字サイズ）を変える。
+   枠の外では、今までどおりプレビューの表示の拡大・移動 */
+/** 画面の位置（clientX・Y）が、プレビュー mon の中の、選んでいるクリップの枠の上か */
+export function overSel(mon, x, y) {
+  if (!onPage() || ED || E.playing || S.trSel || S.selDraw || !GEO) return false;
+  var c = selClip(); if (!c || c.id !== GEO.id) return false;
+  var cv = mon && mon.querySelector('canvas[data-prog]'); if (!cv) return false;
+  var f = fracOf(cv, { clientX: x, clientY: y });
+  return inPoly(f.fx, f.fy, [0, 2, 4, 6].map(function (k) { return GEO.pts[k]; }), GEO.ar);
+}
+var SG = null;
+/** 'start'：選んでいるクリップを覚える（なければ false）、'move'：始めた時から k 倍、'end'：決める */
+export function scaleGesture(phase, k) {
+  if (phase === 'start') {
+    if (!onPage() || ED) return false; var c = selClip(); if (!c) return false;
+    var txt = c.type === 'title' && c.st !== 'shape';
+    SG = { c: c, txt: txt, v0: propVal(c, txt ? 'fsz' : 'scale'), moved: false }; return true;
+  }
+  if (!SG) return false;
+  if (phase === 'move') {
+    if (!SG.moved) { SG.moved = true; mark(); }
+    if (SG.txt) setProp(SG.c.id, 'fsz', Math.max(1, Math.round(SG.v0 * k)));
+    else setProp(SG.c.id, 'scale', +Math.max(1, SG.v0 * k).toFixed(1));
+    return true;
+  }
+  if (SG.moved) changed(); SG = null; return true;
+}
+/* ホイール：続けて回している間は 1 回の操作にまとめる（止めて 0.4 秒で決める） */
+var WS = null;
+export function wheelScale(f) {
+  if (!WS) { if (!scaleGesture('start')) return; WS = { k: 1, tm: 0 }; }
+  WS.k *= f; scaleGesture('move', WS.k);
+  clearTimeout(WS.tm); WS.tm = setTimeout(function () { WS = null; scaleGesture('end'); }, 400);
+}

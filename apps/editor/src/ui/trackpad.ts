@@ -5,13 +5,14 @@
      タイムライン・エフェクトページのタイムライン・プレビューの拡大・縮小。画面全体の拡大は止める
    - 2 本指スクロール：プレビューを拡大しているときは上下左右に動かす
    - 2 本指で回す（Mac のデスクトップ版）：プレビューで選んでいるクリップを回転
+   - 選んでいるクリップの枠の上でのスクロール・ピンチ：そのクリップの拡大率（テロップは文字サイズ）を変える
    プレビューの拡大は見るためだけ（書き出しには関係しない）。ダブルクリック・右下の倍率の表示を押すと全体表示に戻る
    ================================================================ */
 import { S } from './state';
 import { zoomTo } from './editOps';
 import { fxZoom } from './pages/fx';
 import { AFTER, redrawProg } from './engine';
-import { rotGesture } from './canvasEdit';
+import { rotGesture, overSel, scaleGesture, wheelScale } from './canvasEdit';
 import { TOUCH, wheelPx, wheelZoom } from './wheel';
 
 /* ---------- プレビューの拡大 ----------
@@ -66,6 +67,13 @@ export function panPv(mon, dx, dy) {
 function onWheel(e) {
   var mon = e.target.closest && e.target.closest('.mon');
   if (mon && mon.querySelector('canvas[data-prog]')) {
+    /* 選んでいるクリップの枠の上：スクロール・ピンチで、クリップの大きさを変える */
+    if (!e.shiftKey && overSel(mon, e.clientX, e.clientY)) {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) wheelScale(wheelZoom(e));
+      else { var dy0 = wheelPx(e, e.deltaY); if (dy0) wheelScale(Math.exp(-dy0 / 600)); }
+      return;
+    }
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomPv(mon, wheelZoom(e), e.clientX, e.clientY); return; }
     if (PV.z > 1.0001) { e.preventDefault(); var dx = wheelPx(e, e.deltaX), dy = wheelPx(e, e.deltaY); if (e.shiftKey && !dx) { dx = dy; dy = 0; } panPv(mon, dx, dy); }
     return;
@@ -96,16 +104,19 @@ function onGStart(e) {
   /* タッチ画面の 2 本指は touch.ts で扱う（Safari は gesture イベントも送ってくるので、ここでは何もしない） */
   if (TOUCH.n >= 2) { G = null; return; }
   G = { s: 1, mode: null, t: pinchTarget(e.target), x: e.clientX, y: e.clientY };
+  /* 選んでいるクリップの枠の上で始めたピンチは、クリップの大きさを変える */
+  if (G.t && G.t.k === 'mon' && overSel(G.t.el, e.clientX, e.clientY)) G.obj = true;
 }
 function onGChange(e) {
   e.preventDefault(); if (!G || TOUCH.n >= 2) return;
   var f = e.scale / G.s; G.s = e.scale;
   /* 回す動きが先に大きくなったら回転、そうでなければ拡大・縮小（両方が同時に動かないようにする） */
-  if (!G.mode) { if (G.t && G.t.k === 'mon' && Math.abs(e.rotation) > 8 && rotGesture('start')) G.mode = 'rot'; else if (Math.abs(Math.log(e.scale)) > 0.04) G.mode = 'zoom'; else return; }
+  if (!G.mode) { if (G.t && G.t.k === 'mon' && Math.abs(e.rotation) > 8 && rotGesture('start')) G.mode = 'rot'; else if (Math.abs(Math.log(e.scale)) > 0.04) G.mode = G.obj && scaleGesture('start') ? 'scale' : 'zoom'; else return; }
   if (G.mode === 'rot') { rotGesture('move', e.rotation); return; }
+  if (G.mode === 'scale') { scaleGesture('move', e.scale); return; }
   pinchZoom(G.t, f, G.x, G.y);
 }
-function onGEnd(e) { e.preventDefault(); if (G && G.mode === 'rot') rotGesture('end'); G = null; }
+function onGEnd(e) { e.preventDefault(); if (G && G.mode === 'rot') rotGesture('end'); if (G && G.mode === 'scale') scaleGesture('end'); G = null; }
 
 export function init() {
   /* Windows のデスクトップ版：トラックパッドのピンチを受け取るため WebView の拡大を有効にしている（tauri.windows.conf.json）。
