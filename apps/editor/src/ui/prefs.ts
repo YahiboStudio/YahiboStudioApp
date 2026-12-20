@@ -48,9 +48,8 @@ function fontsTab(){
       '<button class="b s ico" aria-pressed="'+hd+'" aria-label="'+(hd?'表示':'非表示')+'" title="'+(hd?'表示':'非表示')+'"'+A('fontHide',f.id)+'>'+(hd?EYEX:EYE)+'</button></div>';};
   var grp=function(g,label){var M=L.filter(function(f){return (g.indexOf('app:')===0?f.group==='app'&&f.cat===g.slice(4):f.group===g)&&(!q||f.name.toLowerCase().indexOf(q)>=0);});return M.length?'<div class="pgrp">'+label+'（'+M.length+'）</div>'+M.map(row).join(''):'';};
   var sysNote=!HOST&&systemFontsState()==='none'&&canQueryLocalFonts()?'<div class="row" style="margin:8px 0">'+btn('PC のフォントを読み込む','fontSysLoad','','s')+'</div>':'';
-  return '<h3>フォント</h3>'+prefRow('新しいテロップのフォント','<select class="inp" data-in="pFontDef" aria-label="新しいテロップのフォント">'+opts+'</select>')+
+  return '<div class="row" style="gap:12px;align-items:center;margin:10px 0 12px"><h3 style="margin:0">フォント</h3>'+btn('Media Browser からフォントを追加','mbFonts','','s')+'</div>'+prefRow('新しいテロップのフォント','<select class="inp" data-in="pFontDef" aria-label="新しいテロップのフォント">'+opts+'</select>')+
     '<div class="row" style="gap:8px;margin:12px 0"><input class="inp grow" type="search" data-in="pFontQ" placeholder="フォントを検索" aria-label="フォントを検索" value="'+h(FQ.q)+'"><input class="inp grow" data-in="pFontSample" placeholder="見本の文" aria-label="見本の文" value="'+h(FQ.sample)+'"></div>'+
-    '<div class="row" style="justify-content:flex-end;margin:-4px 0 10px">'+btn('Media Browser からフォントを追加','mbFonts','','s')+'</div>'+
     '<div class="mu" style="margin-bottom:6px">星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。</div>'+
     ['ゴシック','明朝','丸ゴシック','デザイン','手書き風'].map(function(c){return grp('app:'+c,c);}).join('')+grp('add','追加したフォント')+grp('sys','PC のフォント')+sysNote;}
 export function prefRow(label,ctl){return '<div class="prow"><div><div>'+label+'</div></div><div>'+ctl+'</div></div>';}

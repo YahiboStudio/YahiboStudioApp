@@ -8082,7 +8082,7 @@ function fontsTab() {
     return M2.length ? '<div class="pgrp">' + label + "（" + M2.length + "）</div>" + M2.map(row2).join("") : "";
   };
   var sysNote = !HOST && systemFontsState() === "none" && canQueryLocalFonts() ? '<div class="row" style="margin:8px 0">' + btn("PC のフォントを読み込む", "fontSysLoad", "", "s") + "</div>" : "";
-  return "<h3>フォント</h3>" + prefRow("新しいテロップのフォント", '<select class="inp" data-in="pFontDef" aria-label="新しいテロップのフォント">' + opts + "</select>") + '<div class="row" style="gap:8px;margin:12px 0"><input class="inp grow" type="search" data-in="pFontQ" placeholder="フォントを検索" aria-label="フォントを検索" value="' + h(FQ.q) + '"><input class="inp grow" data-in="pFontSample" placeholder="見本の文" aria-label="見本の文" value="' + h(FQ.sample) + '"></div><div class="row" style="justify-content:flex-end;margin:-4px 0 10px">' + btn("Media Browser からフォントを追加", "mbFonts", "", "s") + '</div><div class="mu" style="margin-bottom:6px">星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。</div>' + ["ゴシック", "明朝", "丸ゴシック", "デザイン", "手書き風"].map(function(c) {
+  return '<div class="row" style="gap:12px;align-items:center;margin:10px 0 12px"><h3 style="margin:0">フォント</h3>' + btn("Media Browser からフォントを追加", "mbFonts", "", "s") + "</div>" + prefRow("新しいテロップのフォント", '<select class="inp" data-in="pFontDef" aria-label="新しいテロップのフォント">' + opts + "</select>") + '<div class="row" style="gap:8px;margin:12px 0"><input class="inp grow" type="search" data-in="pFontQ" placeholder="フォントを検索" aria-label="フォントを検索" value="' + h(FQ.q) + '"><input class="inp grow" data-in="pFontSample" placeholder="見本の文" aria-label="見本の文" value="' + h(FQ.sample) + '"></div><div class="mu" style="margin-bottom:6px">星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。</div>' + ["ゴシック", "明朝", "丸ゴシック", "デザイン", "手書き風"].map(function(c) {
     return grp("app:" + c, c);
   }).join("") + grp("add", "追加したフォント") + grp("sys", "PC のフォント") + sysNote;
 }
@@ -27302,7 +27302,7 @@ function init$k() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:47"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:49"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
