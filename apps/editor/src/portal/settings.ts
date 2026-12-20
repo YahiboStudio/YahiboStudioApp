@@ -11,7 +11,7 @@ export function settingsPage(): string {
     '<div class="sec"><h2>カラーモード</h2></div><div class="seg yseg">' + MODES.map(([id, nm]) =>
       '<button aria-pressed="' + (mode === id) + '" data-a="ys-mode" data-v="' + id + '">' + nm + '</button>').join('') + '</div>' +
     '<div class="sec"><h2>アクセントカラー</h2></div><div class="yssw">' + ACCENTS.map(([id, nm, col]) =>
-      '<button class="sw' + (acc === id ? ' on' : '') + '" aria-label="' + nm + '" title="' + nm + '" aria-pressed="' + (acc === id) + '" data-a="ys-acc" data-v="' + id + '" style="background:' + col + '"></button>').join('') + '</div>' +
+      '<button class="sw' + (acc === id ? ' on' : '') + '" aria-label="' + nm + '" title="' + nm + '" aria-pressed="' + (acc === id) + '" data-a="ys-acc" data-v="' + id + '" style="background:' + col + '"></button>').join('') + accCustomP(acc === 'custom') + '</div>' +
     '<p class="mu ysnote">テーマは Yahibo Studio 全体で適用されます。</p>';
 }
 
@@ -22,4 +22,10 @@ export function settingsAction(a: string | undefined, v: string): boolean {
   try { localStorage.setItem(k, v); } catch { /* 保存できなくても、この画面には反映する */ }
   applyLook();
   return true;
+}
+
+/** 自分で選んだ色の丸（押すと色を選ぶ欄が開く） */
+function accCustomP(on: boolean): string {
+  let c = get('maccentc', ''); if (!/^#[0-9a-f]{6}$/i.test(c)) c = '#7bb1ba';
+  return '<label class="sw acc-c' + (on ? ' on' : '') + '" title="自分で選んだ色" aria-label="自分で選んだ色" style="background:' + (on ? c : 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)') + '"><input type="color" class="acc-pick" value="' + c + '"></label>';
 }

@@ -38,7 +38,7 @@ export function renderPrefs(){var d=document.getElementById('dlg'),t=S.ptab,body
     '<div class="prow skrow"><div><div>テーマ</div></div><div>'+skinCards()+'</div></div>'+
     prefRow('カラーモード','<span class="seg">'+[['light','ライト'],['dark','ダーク'],['system','システムに合わせる']].map(function(x){return btn(x[1],'pTheme',x[0],'s'+(S.theme===x[0]?' on':''));}).join('')+'</span>')+
     prefRow('表示サイズ','<span class="seg">'+[[0.9,'大'],[0.75,'デフォルト'],[0.65,'小']].map(function(x){return btn(x[1],'pUi',x[0],'s'+(PREF.ui===x[0]?' on':''));}).join('')+'</span>')+
-    prefRow('アクセントカラー','<span class="row" style="gap:8px">'+[['blue','青','#378ef0'],['green','緑','#2d9d78'],['orange','オレンジ','#e68619'],['purple','紫','#9256d9']].map(function(x){return '<button class="sw'+(S.accent===x[0]?' on':'')+'" aria-label="'+x[1]+'" aria-pressed="'+(S.accent===x[0])+'" title="'+x[1]+'"'+A('pAcc',x[0])+' style="background:'+x[2]+'"></button>';}).join('')+'</span>')+
+    prefRow('アクセントカラー','<span class="row" style="gap:8px">'+[['blue','青','#378ef0'],['green','緑','#2d9d78'],['orange','オレンジ','#e68619'],['purple','紫','#9256d9']].map(function(x){return '<button class="sw'+(S.accent===x[0]?' on':'')+'" aria-label="'+x[1]+'" aria-pressed="'+(S.accent===x[0])+'" title="'+x[1]+'"'+A('pAcc',x[0])+' style="background:'+x[2]+'"></button>';}).join('')+accCustom(S.accent==='custom')+'</span>')+
     (window.MatsukoHost&&window.MatsukoHost.desktop?prefRow('更新','<span class="row" style="gap:10px"><label class="row" style="gap:6px"><input type="checkbox" data-in="pAutoUpd"'+(PREF.autoUpdate?' checked':'')+'>起動したときに確認する</label>'+btn('今すぐ確認','updCheck','','s')+'</span>'):'');
   else if(t==='timeline')body='<h3>タイムライン</h3>'+
     prefRow('スナップ','<label class="row" style="gap:6px"><input type="checkbox" data-in="pSnap"'+(PREF.snap?' checked':'')+'>起動時にオンにする</label>')+
@@ -67,3 +67,7 @@ try{var pf=JSON.parse(localStorage.getItem('matsuko.pref')||'{}');loadDevPref(pf
   else if(typeof pf.ui==='number')PREF.ui=pf.ui>=1.2?0.9:pf.ui>=0.95?0.75:0.65;}catch(e){}
 S.snap=PREF.snap;
 }
+/* アクセントカラー「自分で選んだ色」：虹色の丸を押すと、色を選ぶ欄が開く（選んだ色は maccentc に保存） */
+export function accCustom(on){var c='';try{c=localStorage.getItem('maccentc')||'';}catch(e){}if(!/^#[0-9a-f]{6}$/i.test(c))c='#7bb1ba';
+  return '<label class="sw acc-c'+(on?' on':'')+'" title="自分で選んだ色" aria-label="自分で選んだ色" style="background:'+(on?c:'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)')+'"><input type="color" class="acc-pick" value="'+c+'"></label>';}
+(window as any).__accDone=function(){renderPrefs();};
