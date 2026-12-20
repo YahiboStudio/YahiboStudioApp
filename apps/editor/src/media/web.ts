@@ -1,4 +1,5 @@
 // @ts-nocheck
+import '../ui/imeGuard';
 // Yahibo Media Browser の Web 版（docs/media-browser-plan.md の MB1）。サイトの /media/ に置く。
 // - 素材サイトの登録・編集・削除、おすすめからの追加、種類での絞り込み
 // - 自分の一覧：ログインしているときはサーバー（/api/media/sites）、していないときはこのブラウザの中（localStorage の ymb.sites）

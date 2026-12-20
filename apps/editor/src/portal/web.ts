@@ -1,3 +1,4 @@
+import '../ui/imeGuard';
 // Yahibo Studio の Web 版
 // - Yahibo Studio のサイト（YahiboStudio/YahiboStudio）の /app/ に置く。docs/web-suite-plan.md
 //   同じサイトの /scenario/・/editor/・/downloads/ と、ログイン（localStorage の ysw.team）・API（/api/）を共有する
