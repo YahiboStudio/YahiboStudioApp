@@ -3571,7 +3571,7 @@ const en = {
   "演出": "Effects",
   "黒い帯（上下）": "Black bars (top and bottom)",
   "円で暗転": "Iris to black",
-  "幕": "Curtain",
+  "扉": "Doors",
   "波": "Wave",
   "ブラインド": "Blinds",
   "色の円": "Color circle",
@@ -4135,7 +4135,7 @@ const TRANSITIONS = [
   { id: "hlwind", name: "風（左へ）", ff: "hlwind" },
   { id: "matte", name: "黒い帯（上下）", ff: "custom" },
   { id: "iris", name: "円で暗転", ff: "custom" },
-  { id: "curtain", name: "幕", ff: "custom" },
+  { id: "curtain", name: "扉", ff: "custom" },
   { id: "wave", name: "波", ff: "custom" },
   { id: "blinds", name: "ブラインド", ff: "custom" },
   { id: "colorcircle", name: "色の円", ff: "custom" },
@@ -4243,14 +4243,14 @@ const hash = (i) => fr(Math.sin(i * 12.9898) * 43758.5453);
 const FX_COLOR = {
   matte: [0, 0, 0],
   iris: [0, 0, 0],
-  curtain: [190, 16, 26],
-  wave: [73, 182, 208],
+  curtain: [52, 58, 70],
+  wave: [123, 177, 186],
   blinds: [0, 0, 0],
-  colorcircle: [255, 138, 61],
+  colorcircle: [232, 226, 212],
   squares: [31, 36, 51],
-  ink: [226, 67, 143],
-  stripes: [245, 196, 0],
-  bars: [123, 92, 255]
+  ink: [43, 58, 85],
+  stripes: [123, 177, 186],
+  bars: [232, 226, 212]
 };
 const FX_IDS = ["matte", "iris", "curtain", "wave", "blinds", "colorcircle", "squares", "ink", "stripes", "bars", "lightleak"];
 function fxState(id, u, v, p, r) {
@@ -4262,7 +4262,7 @@ function fxState(id, u, v, p, r) {
     case "iris":
       return [D2 > 1 - sm3(tri(p)) ? 2 : ab, 1];
     case "curtain":
-      return [Math.abs(u - 0.5) > 0.5 - 0.5 * sm3(tri(p)) ? 2 : ab, 0.72 + 0.28 * Math.cos(u * 75.4)];
+      return [Math.abs(u - 0.5) > 0.5 - 0.5 * sm3(tri(p)) ? 2 : ab, 0.8 + 0.4 * Math.abs(u - 0.5)];
     case "blinds":
       return [fr(v * 8) < sm3(tri(p)) ? 2 : ab, 1];
     case "colorcircle":
@@ -26186,7 +26186,7 @@ function init$i() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.50.1（ブラウザ版）"], ["更新日時", "2026/12/20 09:11"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.50.1（ブラウザ版）"], ["更新日時", "2026/12/20 09:17"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {

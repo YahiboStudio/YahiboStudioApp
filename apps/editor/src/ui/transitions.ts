@@ -54,7 +54,7 @@ export const TRANSITIONS: TransitionDef[] = [
   { id: 'hlwind', name: '風（左へ）', ff: 'hlwind' },
   { id: 'matte', name: '黒い帯（上下）', ff: 'custom' },
   { id: 'iris', name: '円で暗転', ff: 'custom' },
-  { id: 'curtain', name: '幕', ff: 'custom' },
+  { id: 'curtain', name: '扉', ff: 'custom' },
   { id: 'wave', name: '波', ff: 'custom' },
   { id: 'blinds', name: 'ブラインド', ff: 'custom' },
   { id: 'colorcircle', name: '色の円', ff: 'custom' },
@@ -188,8 +188,8 @@ const tri = (p: number): number => (p < 0.5 ? 2 * p : 2 - 2 * p);
 const hash = (i: number): number => fr(Math.sin(i * 12.9898) * 43758.5453);
 /** 色（0〜255 の RGB） */
 export const FX_COLOR: Record<string, [number, number, number]> = {
-  matte: [0, 0, 0], iris: [0, 0, 0], curtain: [190, 16, 26], wave: [73, 182, 208], blinds: [0, 0, 0], colorcircle: [255, 138, 61],
-  squares: [31, 36, 51], ink: [226, 67, 143], stripes: [245, 196, 0], bars: [123, 92, 255],
+  matte: [0, 0, 0], iris: [0, 0, 0], curtain: [52, 58, 70], wave: [123, 177, 186], blinds: [0, 0, 0], colorcircle: [232, 226, 212],
+  squares: [31, 36, 51], ink: [43, 58, 85], stripes: [123, 177, 186], bars: [232, 226, 212],
 };
 /** 場所 u・v（0〜1）、進み p、縦横比 r で、0＝前の絵・1＝後ろの絵・2＝色、を返す。k は色の明るさ（幕のひだ） */
 export const FX_IDS = ['matte', 'iris', 'curtain', 'wave', 'blinds', 'colorcircle', 'squares', 'ink', 'stripes', 'bars', 'lightleak'];
@@ -199,7 +199,7 @@ export function fxState(id: string, u: number, v: number, p: number, r: number):
   switch (id) {
     case 'matte': return [Math.abs(v - 0.5) > 0.5 - 0.5 * sm3(tri(p)) ? 2 : ab, 1];
     case 'iris': return [D > 1 - sm3(tri(p)) ? 2 : ab, 1];
-    case 'curtain': return [Math.abs(u - 0.5) > 0.5 - 0.5 * sm3(tri(p)) ? 2 : ab, 0.72 + 0.28 * Math.cos(u * 75.4)];
+    case 'curtain': return [Math.abs(u - 0.5) > 0.5 - 0.5 * sm3(tri(p)) ? 2 : ab, 0.8 + 0.4 * Math.abs(u - 0.5)];
     case 'blinds': return [fr(v * 8) < sm3(tri(p)) ? 2 : ab, 1];
     case 'colorcircle': return [p < 0.5 ? (D < 2 * p ? 2 : 0) : D < 2 * p - 1 ? 1 : 2, 1];
     case 'wave': {

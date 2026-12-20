@@ -926,14 +926,14 @@ fn custom_expr(k: &str) -> Option<String> {
     let e = match k {
         "matte" => st(format!("gt(abs({{v}}-0.5),0.5-0.5*{q})"), col([0.0, 0.0, 0.0])),
         "iris" => st(format!("gt({d},1-{q})"), col([0.0, 0.0, 0.0])),
-        "curtain" => st(format!("gt(abs({{u}}-0.5),0.5-0.5*{q})"), yuv_k([190.0, 16.0, 26.0], "0.72+0.28*cos({u}*75.4)")),
+        "curtain" => st(format!("gt(abs({{u}}-0.5),0.5-0.5*{q})"), yuv_k([52.0, 58.0, 70.0], "0.8+0.4*abs({u}-0.5)")),
         "blinds" => st(format!("lt({},{q})", fr("{v}*8")), col([0.0, 0.0, 0.0])),
         "colorcircle" => {
-            let c = col([255.0, 138.0, 61.0]);
+            let c = col([232.0, 226.0, 212.0]);
             format!("if(lt({{p}},0.5),if(lt({d},2*{{p}}),{c},A),if(lt({d},2*{{p}}-1),B,{c}))")
         }
         "wave" => {
-            let c = col([73.0, 182.0, 208.0]);
+            let c = col([123.0, 177.0, 186.0]);
             format!("if(gte({{v}},2.15-2.2*{{p}}+0.04*sin({{u}}*12.57-{{p}}*8+1.5)),B,if(gte({{v}},1.05-2.2*{{p}}+0.04*sin({{u}}*12.57+{{p}}*8)),{c},A))")
         }
         "squares" => {
@@ -943,12 +943,12 @@ fn custom_expr(k: &str) -> Option<String> {
             format!("if(lt({{p}},0.5),if(lt({e},clip(3.2*{{p}}-0.6*{t},0,1)/2),{c},A),if(lt({e},(1-clip(1.6*(2*{{p}}-1)-0.6*{t},0,1))/2),{c},B))")
         }
         "ink" => {
-            let c = col([226.0, 67.0, 143.0]);
+            let c = col([43.0, 58.0, 85.0]);
             let dd = "(({u}*{r}+1-{v})/({r}+1)+0.06*sin({u}*17+{v}*9)+0.04*sin({u}*31-{v}*23))";
             format!("if(lt({dd},2.5*{{p}}-1.4),B,if(lt({dd},2.5*{{p}}-0.15),{c},A))")
         }
         "stripes" | "bars" => {
-            let (c, i, x) = if k == "bars" { (col([123.0, 92.0, 255.0]), "floor({u}*8)", "{v}") } else { (col([245.0, 196.0, 0.0]), "floor(({v}-{u}*0.6)*7)", "{u}") };
+            let (c, i, x) = if k == "bars" { (col([232.0, 226.0, 212.0]), "floor({u}*8)", "{v}") } else { (col([123.0, 177.0, 186.0]), "floor(({v}-{u}*0.6)*7)", "{u}") };
             let dl = fr(&format!("sin({i}*12.9898)*43758.5453"));
             format!("if(lt({x},({{p}}-0.5-0.15*{dl})/0.35),B,if(lt({x},({{p}}-0.15*{dl})/0.35),{c},A))")
         }
