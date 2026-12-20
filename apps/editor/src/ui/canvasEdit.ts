@@ -150,7 +150,7 @@ function openEditor(c, cv, e) {
   var bx = f.left + b[0] * f.bw, bw = b[2] * f.bw, cyy = f.top + (b[1] + b[3] / 2) * f.bh, W = Math.max(bw + 4 * fs, f.bw * 1.2);
   var left = al === 'left' ? bx : al === 'right' ? bx + bw - W : bx + bw / 2 - W / 2, top = cyy - lh * lines / 2;
   var px = f.left + (0.5 + propVal(c, 'x') / 100) * f.bw, py = f.top + (0.5 + propVal(c, 'y') / 100) * f.bh;
-  var ta = document.createElement('textarea'); ta.className = 'cvted'; ta.value = c.label || ''; ta.setAttribute('aria-label', 'テロップの文字'); ta.spellcheck = false; ta.wrap = 'off';
+  var ta = document.createElement('textarea'); ta.className = 'cvted'; ta.value = c.label || ''; ta.setAttribute('aria-label', 'テロップの文字'); ta.spellcheck = false; ta.wrap = 'off'; ta.dataset.imeLive = '1'; /* 変換中の文字もプレビューにすぐ出す（imeGuard.ts） */
   ta.style.cssText = 'left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + (lh * lines) + 'px;font:' + titleFont(c.font, c.weight, fs) + ';line-height:' + lh + 'px;text-align:' + al +
     ';letter-spacing:' + ((c.ls || 0) * k) + 'px;' + (+c.bold ? 'font-weight:900;' : '') + (+c.italic ? 'font-style:italic;' : '') + 'transform-origin:' + (px - left) + 'px ' + (py - top) + 'px;transform:rotate(' + rot + 'deg);caret-color:' + (c.look && typeof c.look.fill === 'string' && c.look.fill.toLowerCase() !== '#ffffff' ? c.look.fill : '#4aa3ff');
   document.body.appendChild(ta);
