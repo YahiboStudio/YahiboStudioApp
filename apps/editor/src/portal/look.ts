@@ -4,6 +4,7 @@ import '../ui/skin98.css';
 import '../ui/skinSpectrum.css';
 import './skinVars.css';
 import './skins.css';
+import './skinFlat.css';
 
 const SKINS = ['default', 'adobe', 'win95', 'mac', 'hc'];
 const mq = window.matchMedia('(prefers-color-scheme: light)');
