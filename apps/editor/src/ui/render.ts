@@ -34,7 +34,10 @@ export function head(){var m=D.meta[S.page],top=document.getElementById('top');
     (m.bare?'':(P.sample?'<span class="mu">'+m.role+'</span>':'')+cloudBadge()+(S.pkgRo?'<span class="t-wn" title="'+h((S.pkgRo.user||'')+(S.pkgRo.host?'（'+S.pkgRo.host+'）':'')+' が編集中')+'">読み取り専用</span>':'')+''+
     (m.people&&P.sample?'<span class="av" aria-label="作業中のメンバー">'+D.people.map(function(p){return '<span style="background:'+p[1]+';color:'+p[2]+'">'+p[0]+'</span>';}).join('')+'</span>':''));
   /* テーマ「レトロ」：Windows のようにタイトルバーとメニューバーを分ける（メニューバーを帯のすぐ下に置く） */
-  if(mb){if(document.documentElement.dataset.skin==='win95')top.parentNode.insertBefore(mb,top.nextSibling);else top.insertBefore(mb,top.querySelector('.logo').nextSibling);}
+  if(mb){mb.querySelectorAll('.pthome,.logo').forEach(function(x){x.remove();});
+    /* テーマ「レトロ」：ホームのボタンとアプリ名も、メニューの項目と同じ大きさでメニューバーの先頭に置く */
+    if(document.documentElement.dataset.skin==='win95'){top.parentNode.insertBefore(mb,top.nextSibling);var lg=top.querySelector('.logo'),hm=top.querySelector('.pthome');if(lg)mb.insertBefore(lg,mb.firstChild);if(hm)mb.insertBefore(hm,mb.firstChild);}
+    else top.insertBefore(mb,top.querySelector('.logo').nextSibling);}
   if(HOST&&window.MTB){top.hidden=false;window.MTB.init(top);}}
 /* ページの切り替え：選んでいるページの下地（テーマ「ガラス」で表示）を、前のページの位置から滑らせる。
    下地は描き直しても作り直さない（作り直すと、描き直すたびに動いてしまう） */

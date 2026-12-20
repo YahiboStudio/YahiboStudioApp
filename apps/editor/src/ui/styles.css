@@ -1548,3 +1548,9 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 :root[data-skin="win95"] #top~#mb,:root[data-skin="win95"] body>#mb{height:22px;background:silver;border:0;border-bottom:1px solid grey;box-shadow:0 1px 0 #fff;padding:0 2px;margin:0}
 :root[data-skin="win95"] #top~#mb>button,:root[data-skin="win95"] body>#mb>button{color:#000;height:18px;padding:0 7px;font-size:12px}
 :root[data-skin="win95"] #top~#mb>button:hover,:root[data-skin="win95"] #top~#mb>button[aria-expanded=true]{background:navy;color:#fff;box-shadow:none}
+/* レトロ：メニューバーに移したホームのボタンとアプリ名を、メニューの項目と同じ大きさにする */
+:root[data-skin="win95"] #mb>.pthome{display:inline-flex;align-items:center;justify-content:center;width:auto;height:18px;padding:0 6px;color:#000;border-radius:0;background:none}
+:root[data-skin="win95"] #mb>.pthome svg{width:13px;height:13px}
+:root[data-skin="win95"] #mb>.pthome:hover{background:navy;color:#fff;box-shadow:none}
+:root[data-skin="win95"] #mb>.logo{font-size:12px;font-weight:700;color:#000;padding:0 7px;letter-spacing:0}
+:root[data-skin="win95"] #top{padding-left:6px}
