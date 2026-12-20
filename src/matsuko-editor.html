@@ -3590,7 +3590,10 @@ const en = {
   "ニュース・斜め帯": "News: slanted band",
   "ニュース・中継": "News: live",
   "ニュース・黄色帯": "News: yellow band",
-  "ニュース・横いっぱい": "News: full width"
+  "ニュース・横いっぱい": "News: full width",
+  "帯の色": "Band color",
+  "アクセントの色": "Accent color",
+  "札の文字": "Label text"
 };
 var LANGS$1 = [["ja", "日本語", null], ["en", "English", en]];
 var I18N = { lang: "ja", t: null };
@@ -3922,13 +3925,20 @@ const TITLE_PRESETS = [
     ["news-grad", "ニュース・グラデーション帯", { k: "grad", c: "#1554c0" }, "#ffffff"],
     ["news-two", "ニュース・見出し付き", { k: "two", c: "#202833", c2: "#e23b3b" }, "#ffffff"],
     ["news-slant", "ニュース・斜め帯", { k: "slant", c: "#ff7a00", c2: "#141414" }, "#ffffff"],
-    ["news-live", "ニュース・中継", { k: "live", c: "rgba(0,0,0,.66)", c2: "#e0201b", label: "LIVE" }, "#ffffff"],
+    ["news-live", "ニュース・中継", { k: "live", c: "#111111", c2: "#e0201b", label: "LIVE" }, "#ffffff"],
     ["news-yellow", "ニュース・黄色帯", { k: "yellow", c: "#ffd400", c2: "#111111" }, "#111111"],
-    ["news-wide", "ニュース・横いっぱい", { k: "wide", c: "rgba(8,14,28,.72)", c2: "#2f8cff" }, "#ffffff"]
+    ["news-wide", "ニュース・横いっぱい", { k: "wide", c: "#080e1c", c2: "#2f8cff" }, "#ffffff"]
   ].map(([id, name, n, fill]) => ({ id, name, cat: "ニュース風", font: "gothic", look: { fill, news: n } }))
 ];
+function newsOf(n, o) {
+  const r = Object.assign({}, n);
+  if (o.nwC) r.c = o.nwC;
+  if (o.nwC2) r.c2 = o.nwC2;
+  if (o.nwL != null && n.label != null) r.label = o.nwL;
+  return r;
+}
 function drawNews(cx, r, fs, n, W2) {
-  const p = fs * 0.38, x = r[0] - p * 1.4, y = r[1] - p * 0.55, w = r[2] + p * 2.8, h2 = r[3] + p * 1.1, c2 = n.c2 || "#ffffff";
+  const p = fs * 0.5, x = r[0] - p * 1.5, y = r[1] - p * 0.75, w = r[2] + p * 3, h2 = r[3] + p * 1.5, c2 = n.c2 || "#ffffff";
   const label = (txt, lx, ly, lh, bg2, right) => {
     cx.save();
     cx.font = "800 " + Math.round(lh * 0.62) + 'px "Noto Sans JP","Noto Sans JP Variable",sans-serif';
@@ -4005,8 +4015,11 @@ function drawNews(cx, r, fs, n, W2) {
       break;
     }
     case "live":
+      cx.save();
+      cx.globalAlpha *= 0.68;
       cx.fillStyle = n.c;
       cx.fillRect(x, y, w, h2);
+      cx.restore();
       label(n.label || "", x, y - h2 * 0.5, h2 * 0.5, c2);
       break;
     case "yellow":
@@ -4016,8 +4029,11 @@ function drawNews(cx, r, fs, n, W2) {
       cx.fillRect(x, y + h2 - fs * 0.06, w, fs * 0.06);
       break;
     case "wide":
+      cx.save();
+      cx.globalAlpha *= 0.72;
       cx.fillStyle = n.c;
       cx.fillRect(0, y, W2, h2);
+      cx.restore();
       cx.fillStyle = c2;
       cx.fillRect(0, y, W2, fs * 0.05);
       break;
@@ -21736,7 +21752,13 @@ function titleForm(c, multi, motion) {
   '<div class="fg"><span>スタイル</span><select class="inp" data-in="tlook" aria-label="スタイル" style="height:28px;min-width:0;width:100%"><option value="">なし</option>' + (c.look && !presetById(c.lookId) ? '<option value="custom" selected>カスタム</option>' : "") + TITLE_PRESETS.map(function(p) {
     return '<option value="' + p.id + '"' + (c.look && c.lookId === p.id ? " selected" : "") + ">" + h(p.name) + "</option>";
   }).join("") + "</select></div>" + ringRows(c) + /* 背景（文字の後ろの四角）も、スタイルの下に入れる */
-  (c.st !== "credit" && c.st !== "shape" ? titleBgForm(c) : "") + (multi ? "" : '<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="' + c.start.toFixed(1) + '" aria-label="開始（秒）"></div>') + '<div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="' + cLen(c).toFixed(1) + '" aria-label="長さ（秒）"></div><div class="row" style="gap:8px;flex-wrap:wrap">' + (multi ? "" : btn("再生ヘッドへ移動", "tToHead", "", "s")) + btn("削除", "delSel", "", "s") + "</div></div>";
+  newsForm(c) + (c.st !== "credit" && c.st !== "shape" ? titleBgForm(c) : "") + (multi ? "" : '<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="' + c.start.toFixed(1) + '" aria-label="開始（秒）"></div>') + '<div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="' + cLen(c).toFixed(1) + '" aria-label="長さ（秒）"></div><div class="row" style="gap:8px;flex-wrap:wrap">' + (multi ? "" : btn("再生ヘッドへ移動", "tToHead", "", "s")) + btn("削除", "delSel", "", "s") + "</div></div>";
+}
+function newsForm(c) {
+  var n = c.look && c.look.news;
+  if (!n) return "";
+  var o = { id: c.id, nwC: c.nwC || n.c, nwC2: c.nwC2 || n.c2 || "#ffffff" };
+  return colorRow("帯の色", o, "nwC") + (n.c2 ? colorRow("アクセントの色", o, "nwC2") : "") + (n.label != null ? '<div class="fg"><span>札の文字</span><input class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="nwL" aria-label="札の文字" value="' + h(c.nwL != null ? c.nwL : n.label) + '"></div>' : "");
 }
 function titleBgForm(c) {
   var on = !!+c.bgOn, col = c.bgC || "#000000";
@@ -26330,7 +26352,7 @@ function init$i() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show([["バージョン", "0.50.1（ブラウザ版）"], ["更新日時", "2026/12/20 10:06"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show([["バージョン", "0.50.1（ブラウザ版）"], ["更新日時", "2026/12/20 10:13"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
@@ -26379,6 +26401,8 @@ function init$i() {
         L.forEach(function(c2) {
           c2.look = lk2();
           c2.lookId = pr.id;
+          delete c2.nwC;
+          delete c2.nwC2;
           if (pr.font) {
             c2.font = pr.font;
             delete c2.weight;
@@ -26392,6 +26416,8 @@ function init$i() {
       if (c && c.type === "title") {
         c.look = lk2();
         c.lookId = pr.id;
+        delete c.nwC;
+        delete c.nwC2;
         if (pr.font) {
           c.font = pr.font;
           delete c.weight;
@@ -30675,7 +30701,7 @@ function thumbFor(m) {
 }
 var TST;
 function titleInfo(c) {
-  return { clip: c, label: c.label, st: c.st, sz: c.sz, fsz: c.fsz, look: c.look, font: c.font, weight: c.weight, lh: c.lh, ls: c.ls, bold: c.bold, italic: c.italic, align: c.align, runs: c.runs, bgOn: c.bgOn, bgC: c.bgC, bgO: c.bgO, bgP: c.bgP, bgR: c.bgR, t: c.start - c.in, d: Math.max(0.1, c.out) };
+  return { clip: c, label: c.label, st: c.st, sz: c.sz, fsz: c.fsz, look: c.look, font: c.font, weight: c.weight, lh: c.lh, ls: c.ls, bold: c.bold, italic: c.italic, align: c.align, runs: c.runs, bgOn: c.bgOn, bgC: c.bgC, nwC: c.nwC, nwC2: c.nwC2, nwL: c.nwL, bgO: c.bgO, bgP: c.bgP, bgR: c.bgR, t: c.start - c.in, d: Math.max(0.1, c.out) };
 }
 function drawTitleClip(cx, W2, H, c, t) {
   c = fxEval(c, t == null ? S.t.edit : t);
@@ -30948,7 +30974,7 @@ function drawTitle(cx, W2, H, ti, t) {
     if (lk2 && lk2.news) {
       cx.save();
       cx.globalAlpha *= boxAlpha(an);
-      drawNews(cx, r, fs, lk2.news, W2);
+      drawNews(cx, r, fs, newsOf(lk2.news, ti), W2);
       cx.restore();
     }
     if (!BG) return;

@@ -100,15 +100,23 @@ export const TITLE_PRESETS: TitlePreset[] = [
     ['news-grad', 'ニュース・グラデーション帯', { k: 'grad', c: '#1554c0' }, '#ffffff'],
     ['news-two', 'ニュース・見出し付き', { k: 'two', c: '#202833', c2: '#e23b3b' }, '#ffffff'],
     ['news-slant', 'ニュース・斜め帯', { k: 'slant', c: '#ff7a00', c2: '#141414' }, '#ffffff'],
-    ['news-live', 'ニュース・中継', { k: 'live', c: 'rgba(0,0,0,.66)', c2: '#e0201b', label: 'LIVE' }, '#ffffff'],
+    ['news-live', 'ニュース・中継', { k: 'live', c: '#111111', c2: '#e0201b', label: 'LIVE' }, '#ffffff'],
     ['news-yellow', 'ニュース・黄色帯', { k: 'yellow', c: '#ffd400', c2: '#111111' }, '#111111'],
-    ['news-wide', 'ニュース・横いっぱい', { k: 'wide', c: 'rgba(8,14,28,.72)', c2: '#2f8cff' }, '#ffffff'],
+    ['news-wide', 'ニュース・横いっぱい', { k: 'wide', c: '#080e1c', c2: '#2f8cff' }, '#ffffff'],
   ] as [string, string, TitleLook['news'], string][]).map(([id, name, n, fill]) => ({ id, name, cat: 'ニュース風', font: 'gothic', look: { fill, news: n } as TitleLook })),
 ];
 
+/** クリップで変えた帯の色・札の文字（nwC・nwC2・nwL）を重ねた帯 */
+export function newsOf(n: NonNullable<TitleLook['news']>, o: { nwC?: string; nwC2?: string; nwL?: string }): NonNullable<TitleLook['news']> {
+  const r = Object.assign({}, n);
+  if (o.nwC) r.c = o.nwC;
+  if (o.nwC2) r.c2 = o.nwC2;
+  if (o.nwL != null && n.label != null) r.label = o.nwL;
+  return r;
+}
 /** ニュース風の帯を描く。r：文字の範囲 [x, y, 幅, 高さ]（px）、fs：文字の大きさ、W：画面の幅 */
 export function drawNews(cx: CanvasRenderingContext2D, r: number[], fs: number, n: NonNullable<TitleLook['news']>, W: number): void {
-  const p = fs * 0.38, x = r[0] - p * 1.4, y = r[1] - p * 0.55, w = r[2] + p * 2.8, h = r[3] + p * 1.1, c2 = n.c2 || '#ffffff';
+  const p = fs * 0.5, x = r[0] - p * 1.5, y = r[1] - p * 0.75, w = r[2] + p * 3, h = r[3] + p * 1.5, c2 = n.c2 || '#ffffff';
   const label = (txt: string, lx: number, ly: number, lh: number, bg: string, right: boolean) => {
     cx.save(); cx.font = '800 ' + Math.round(lh * 0.62) + 'px "Noto Sans JP","Noto Sans JP Variable",sans-serif';
     const lw = cx.measureText(txt).width + lh * 0.7, x0 = right ? lx - lw : lx;
@@ -124,9 +132,9 @@ export function drawNews(cx: CanvasRenderingContext2D, r: number[], fs: number, 
     case 'two': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.fillStyle = c2; cx.fillRect(x, y - fs * 0.22, Math.max(w * 0.4, fs * 2), fs * 0.22); break;
     case 'slant': { const k = h * 0.35; cx.fillStyle = c2; cx.beginPath(); cx.moveTo(x + k + fs * 0.12, y + fs * 0.12); cx.lineTo(x + w + k + fs * 0.12, y + fs * 0.12); cx.lineTo(x + w + fs * 0.12, y + h + fs * 0.12); cx.lineTo(x + fs * 0.12, y + h + fs * 0.12); cx.closePath(); cx.fill();
       cx.fillStyle = n.c; cx.beginPath(); cx.moveTo(x + k, y); cx.lineTo(x + w + k, y); cx.lineTo(x + w, y + h); cx.lineTo(x, y + h); cx.closePath(); cx.fill(); break; }
-    case 'live': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); label(n.label || '', x, y - h * 0.5, h * 0.5, c2, false); break;
+    case 'live': cx.save(); cx.globalAlpha *= 0.68; cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.restore(); label(n.label || '', x, y - h * 0.5, h * 0.5, c2, false); break;
     case 'yellow': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.fillStyle = c2; cx.fillRect(x, y + h - fs * 0.06, w, fs * 0.06); break;
-    case 'wide': cx.fillStyle = n.c; cx.fillRect(0, y, W, h); cx.fillStyle = c2; cx.fillRect(0, y, W, fs * 0.05); break;
+    case 'wide': cx.save(); cx.globalAlpha *= 0.72; cx.fillStyle = n.c; cx.fillRect(0, y, W, h); cx.restore(); cx.fillStyle = c2; cx.fillRect(0, y, W, fs * 0.05); break;
   }
   cx.restore();
 }

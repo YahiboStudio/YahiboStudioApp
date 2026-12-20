@@ -174,11 +174,14 @@ export function titleForm(c,multi,motion){return '<div style="display:flex;flex-
   '<div class="fg"><span>スタイル</span><select class="inp" data-in="tlook" aria-label="スタイル" style="height:28px;min-width:0;width:100%"><option value="">なし</option>'+(c.look&&!presetById(c.lookId)?'<option value="custom" selected>カスタム</option>':'')+TITLE_PRESETS.map(function(p){return '<option value="'+p.id+'"'+(c.look&&c.lookId===p.id?' selected':'')+'>'+h(p.name)+'</option>';}).join('')+'</select></div>'+
   ringRows(c)+
   /* 背景（文字の後ろの四角）も、スタイルの下に入れる */
-  (c.st!=='credit'&&c.st!=='shape'?titleBgForm(c):'')+
+  newsForm(c)+(c.st!=='credit'&&c.st!=='shape'?titleBgForm(c):'')+
   (multi?'':'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div>')+
   '<div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div>'+
   '<div class="row" style="gap:8px;flex-wrap:wrap">'+(multi?'':btn('再生ヘッドへ移動','tToHead','','s'))+btn('削除','delSel','','s')+'</div></div>';}
 /* テロップの背景：文字の後ろに四角を敷く（色・不透明度・余白・角の丸み） */
+/* ニュース風の帯：帯の色・アクセントの色・札の文字（クリップの nwC・nwC2・nwL。なければスタイルの値） */
+export function newsForm(c){var n=c.look&&c.look.news;if(!n)return '';var o={id:c.id,nwC:c.nwC||n.c,nwC2:c.nwC2||n.c2||'#ffffff'};
+  return colorRow('帯の色',o,'nwC')+(n.c2?colorRow('アクセントの色',o,'nwC2'):'')+(n.label!=null?'<div class="fg"><span>札の文字</span><input class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="nwL" aria-label="札の文字" value="'+h(c.nwL!=null?c.nwL:n.label)+'"></div>':'');}
 export function titleBgForm(c){var on=!!+c.bgOn,col=c.bgC||'#000000';
   return '<div class="fg"><span>背景</span><input type="checkbox" data-in="fxChk" data-cid="'+c.id+'" data-k="bgOn"'+(on?' checked':'')+' aria-label="背景" style="justify-self:start"></div>'+
     (on?'<div class="fg"><span>色</span><button class="cpk" data-cpk data-cid="'+c.id+'" data-k="bgC" data-v="'+h(col)+'" aria-label="背景の色" title="背景の色" style="background:'+h(col)+'"></button></div>'+numRow('不透明度',c,'bgO')+numRow('余白',c,'bgP')+numRow('角の丸み',c,'bgR'):'');}

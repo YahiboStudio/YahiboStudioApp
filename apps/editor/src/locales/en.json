@@ -1949,5 +1949,8 @@
  "ニュース・斜め帯": "News: slanted band",
  "ニュース・中継": "News: live",
  "ニュース・黄色帯": "News: yellow band",
- "ニュース・横いっぱい": "News: full width"
+ "ニュース・横いっぱい": "News: full width",
+ "帯の色": "Band color",
+ "アクセントの色": "Accent color",
+ "札の文字": "Label text"
 }
