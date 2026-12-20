@@ -10,3 +10,7 @@
 :root[data-skin="default"] .dlg,:root[data-skin="default"] .spkpop,:root[data-skin="default"] .cpkpop,:root[data-skin="default"] .ctx,:root[data-skin="default"] .menu{box-shadow:0 2px 8px rgba(0,0,0,.35)}
 :root[data-skin="default"] .card,:root[data-skin="default"] .npc,:root[data-skin="default"] .tsl,:root[data-skin="default"] .fxb{box-shadow:none}
 :root[data-skin="default"] .fg{min-height:26px}
+/* ダイアログ（環境設定・プロジェクト設定・保存と開くなど）も、平らで詰めた見た目にそろえる */
+:root[data-skin="default"] .ov button,:root[data-skin="default"] .ov .sw,:root[data-skin="default"] .ov .sw::after,:root[data-skin="default"] .ov [class^="sk"],:root[data-skin="default"] .ov i{border-radius:0!important}
+:root[data-skin="default"] .ov .b,:root[data-skin="default"] .ov .dlg button:not(.sw):not(.skc){min-height:0;height:24px;padding-top:0;padding-bottom:0}
+:root[data-skin="default"] .ov .dlg{box-shadow:0 6px 20px rgba(0,0,0,.35)}
