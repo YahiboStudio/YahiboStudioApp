@@ -67,7 +67,7 @@ try{var pf=JSON.parse(localStorage.getItem('matsuko.pref')||'{}');loadDevPref(pf
   else if(typeof pf.ui==='number')PREF.ui=pf.ui>=1.2?0.9:pf.ui>=0.95?0.75:0.65;}catch(e){}
 S.snap=PREF.snap;
 }
-/* アクセントカラー「自分で選んだ色」：虹色の丸を押すと、色を選ぶ欄が開く（選んだ色は maccentc に保存） */
+/* アクセントカラー「カスタムカラー」：虹色の丸を押すと、色を選ぶ欄が開く（選んだ色は maccentc に保存） */
 export function accCustom(on){var c='';try{c=localStorage.getItem('maccentc')||'';}catch(e){}if(!/^#[0-9a-f]{6}$/i.test(c))c='#7bb1ba';
-  return '<label class="sw acc-c'+(on?' on':'')+'" title="自分で選んだ色" aria-label="自分で選んだ色" style="background:'+(on?c:'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)')+'"><input type="color" class="acc-pick" value="'+c+'"></label>';}
+  return '<label class="sw acc-c'+(on?' on':'')+'" title="カスタムカラー" aria-label="カスタムカラー" style="background:'+(on?c:'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)')+'"><input type="color" class="acc-pick" value="'+c+'"></label>';}
 (window as any).__accDone=function(){renderPrefs();};

@@ -16,7 +16,7 @@ export function applyLook(): void {
   r.dataset.theme = th === 'light' || th === 'dark' ? th : mq.matches ? 'light' : 'dark';
   r.dataset.accent = get('maccent', 'blue');
   r.dataset.skin = SKINS.indexOf(skin) < 0 ? 'default' : skin;
-  /* 自分で選んだ色（Matsuko Editor の menus.ts の applyCustomAccent と同じ） */
+  /* カスタムカラー（Matsuko Editor の menus.ts の applyCustomAccent と同じ） */
   const c = get('maccentc', '');
   if (r.dataset.accent === 'custom' && /^#[0-9a-f]{6}$/i.test(c)) { r.style.setProperty('--ac', c); r.style.setProperty('--ach', 'color-mix(in srgb,' + c + ' 82%,' + (r.dataset.theme === 'light' ? '#000' : '#fff') + ')'); }
   else { r.style.removeProperty('--ac'); r.style.removeProperty('--ach'); }
@@ -51,7 +51,7 @@ export function afterRender(app: HTMLElement, page: string): void {
   ovs.forEach((o) => { if (openOv.indexOf(o.className) < 0) o.classList.add('pop'); });
   openOv = now;
 }
-/* 自分で選んだ色：色を選ぶ欄を動かしている間も、すぐに反映する */
+/* カスタムカラー：色を選ぶ欄を動かしている間も、すぐに反映する */
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (!t || !t.classList || !t.classList.contains('acc-pick')) return;

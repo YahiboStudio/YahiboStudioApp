@@ -1557,6 +1557,6 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 /* レトロ：タイトルバーには「MatsukoEditor.exe」だけを表示する（ウインドウのボタンは残す） */
 :root[data-skin="win95"] #top>*:not(.mtb-ctl){display:none!important}
 :root[data-skin="win95"] #top::before{content:'MatsukoEditor.exe';flex:1;font-size:12px;font-weight:700;color:#fff;padding-left:2px}
-/* アクセントカラー「自分で選んだ色」の丸：中の色を選ぶ欄は見えないように重ねる */
+/* アクセントカラー「カスタムカラー」の丸：中の色を選ぶ欄は見えないように重ねる */
 .sw.acc-c{position:relative;overflow:hidden;cursor:pointer;display:inline-block}
 .sw.acc-c input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
