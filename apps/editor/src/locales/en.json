@@ -1938,5 +1938,16 @@
  "インク": "Ink",
  "斜めのストライプ": "Diagonal stripes",
  "縦の帯": "Vertical bars",
- "光漏れ": "Light leak"
+ "光漏れ": "Light leak",
+ "ニュース風": "News style",
+ "ニュース・赤帯": "News: red band",
+ "ニュース・紺帯": "News: navy band",
+ "ニュース・速報": "News: breaking",
+ "ニュース・白帯": "News: white band",
+ "ニュース・グラデーション帯": "News: gradient band",
+ "ニュース・見出し付き": "News: with header",
+ "ニュース・斜め帯": "News: slanted band",
+ "ニュース・中継": "News: live",
+ "ニュース・黄色帯": "News: yellow band",
+ "ニュース・横いっぱい": "News: full width"
 }

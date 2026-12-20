@@ -20,6 +20,8 @@ export interface TitleLook {
   metal?: boolean;
   /** 斜め（横へのずらし。-0.2 なら右へ傾く斜体） */
   slant?: number;
+  /** ニュース風の帯（文字の後ろに敷く）。k：形、c・c2：色、label：帯の横に出す札の文字 */
+  news?: { k: string; c: string; c2?: string; label?: string };
 }
 
 export interface TitlePreset {
@@ -28,6 +30,8 @@ export interface TitlePreset {
   look: TitleLook;
   /** このスタイルで使うフォント（あれば、付けたときにテロップのフォントも変える） */
   font?: string;
+  /** テロップのタブの分類（なければ「標準テキストスタイル」） */
+  cat?: string;
 }
 
 const COLORS: [string, string][] = [
@@ -87,7 +91,45 @@ export const TITLE_PRESETS: TitlePreset[] = [
   /* メタリック：光って見える何色ものグラデーション、黒い細ふちと白い太ふち、斜体 */
   ...METAL.map(([n, c]) => ({ id: 'metal-' + n, name: n + '・メタリック', look: { fill: c, metal: true, slant: -0.18, strokes: [['#ffffff', 0.24], ['#1a1a1a', 0.12]] as Stroke[], shadow: ['rgba(0,0,0,.45)', 0.06, 0.03, 0.05] as [string, number, number, number] } })),
   ...pick(ROW).map(([n, c]) => ({ id: 'shadow-' + n, name: n + '・影', look: { fill: c, strokes: [['#000000', 0.12]] as Stroke[], shadow: ['rgba(0,0,0,.85)', 0.18, 0.07, 0.09] as [string, number, number, number] } })),
+  /* ニュース風：文字の後ろに帯を敷く（drawNews） */
+  ...([
+    ['news-red', 'ニュース・赤帯', { k: 'red', c: '#c8102e', c2: '#ffffff' }, '#ffffff'],
+    ['news-navy', 'ニュース・紺帯', { k: 'navy', c: '#0d2147', c2: '#d4a72c' }, '#ffffff'],
+    ['news-flash', 'ニュース・速報', { k: 'flash', c: '#101c33', c2: '#e0201b', label: '速報' }, '#ffffff'],
+    ['news-white', 'ニュース・白帯', { k: 'white', c: '#ffffff', c2: '#d81e2c' }, '#10203a'],
+    ['news-grad', 'ニュース・グラデーション帯', { k: 'grad', c: '#1554c0' }, '#ffffff'],
+    ['news-two', 'ニュース・見出し付き', { k: 'two', c: '#202833', c2: '#e23b3b' }, '#ffffff'],
+    ['news-slant', 'ニュース・斜め帯', { k: 'slant', c: '#ff7a00', c2: '#141414' }, '#ffffff'],
+    ['news-live', 'ニュース・中継', { k: 'live', c: 'rgba(0,0,0,.66)', c2: '#e0201b', label: 'LIVE' }, '#ffffff'],
+    ['news-yellow', 'ニュース・黄色帯', { k: 'yellow', c: '#ffd400', c2: '#111111' }, '#111111'],
+    ['news-wide', 'ニュース・横いっぱい', { k: 'wide', c: 'rgba(8,14,28,.72)', c2: '#2f8cff' }, '#ffffff'],
+  ] as [string, string, TitleLook['news'], string][]).map(([id, name, n, fill]) => ({ id, name, cat: 'ニュース風', font: 'gothic', look: { fill, news: n } as TitleLook })),
 ];
+
+/** ニュース風の帯を描く。r：文字の範囲 [x, y, 幅, 高さ]（px）、fs：文字の大きさ、W：画面の幅 */
+export function drawNews(cx: CanvasRenderingContext2D, r: number[], fs: number, n: NonNullable<TitleLook['news']>, W: number): void {
+  const p = fs * 0.38, x = r[0] - p * 1.4, y = r[1] - p * 0.55, w = r[2] + p * 2.8, h = r[3] + p * 1.1, c2 = n.c2 || '#ffffff';
+  const label = (txt: string, lx: number, ly: number, lh: number, bg: string, right: boolean) => {
+    cx.save(); cx.font = '800 ' + Math.round(lh * 0.62) + 'px "Noto Sans JP","Noto Sans JP Variable",sans-serif';
+    const lw = cx.measureText(txt).width + lh * 0.7, x0 = right ? lx - lw : lx;
+    cx.fillStyle = bg; cx.fillRect(x0, ly, lw, lh); cx.fillStyle = '#ffffff'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(txt, x0 + lw / 2, ly + lh / 2 + lh * 0.03); cx.restore();
+  };
+  cx.save();
+  switch (n.k) {
+    case 'red': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.fillStyle = c2; cx.fillRect(x, y - fs * 0.07, w, fs * 0.04); cx.fillRect(x, y + h + fs * 0.03, w, fs * 0.04); break;
+    case 'navy': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.fillStyle = c2; cx.fillRect(x, y, fs * 0.22, h); break;
+    case 'flash': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.fillStyle = c2; cx.fillRect(x, y + h - fs * 0.06, w, fs * 0.06); label(n.label || '', x, y - h * 0.68, h * 0.68, c2, false); break;
+    case 'white': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.fillStyle = c2; cx.fillRect(x - fs * 0.45, y, fs * 0.45, h); break;
+    case 'grad': { const g = cx.createLinearGradient(x, 0, x + w * 1.3, 0); g.addColorStop(0, n.c); g.addColorStop(0.7, n.c); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(x, y, w * 1.3, h); break; }
+    case 'two': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.fillStyle = c2; cx.fillRect(x, y - fs * 0.22, Math.max(w * 0.4, fs * 2), fs * 0.22); break;
+    case 'slant': { const k = h * 0.35; cx.fillStyle = c2; cx.beginPath(); cx.moveTo(x + k + fs * 0.12, y + fs * 0.12); cx.lineTo(x + w + k + fs * 0.12, y + fs * 0.12); cx.lineTo(x + w + fs * 0.12, y + h + fs * 0.12); cx.lineTo(x + fs * 0.12, y + h + fs * 0.12); cx.closePath(); cx.fill();
+      cx.fillStyle = n.c; cx.beginPath(); cx.moveTo(x + k, y); cx.lineTo(x + w + k, y); cx.lineTo(x + w, y + h); cx.lineTo(x, y + h); cx.closePath(); cx.fill(); break; }
+    case 'live': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); label(n.label || '', x, y - h * 0.5, h * 0.5, c2, false); break;
+    case 'yellow': cx.fillStyle = n.c; cx.fillRect(x, y, w, h); cx.fillStyle = c2; cx.fillRect(x, y + h - fs * 0.06, w, fs * 0.06); break;
+    case 'wide': cx.fillStyle = n.c; cx.fillRect(0, y, W, h); cx.fillStyle = c2; cx.fillRect(0, y, W, fs * 0.05); break;
+  }
+  cx.restore();
+}
 
 export function presetById(id: string | undefined): TitlePreset | undefined {
   return TITLE_PRESETS.find((p) => p.id === id);
@@ -179,7 +221,9 @@ export function presetThumb(p: TitlePreset, font?: string, weight?: number): str
   cx.font = titleFont(fid, fw, fs);
   cx.textAlign = 'center';
   cx.textBaseline = 'middle';
-  drawLookText(cx, 'あア', 128, 82, fs, p.look);
+  const ty = p.look.news && p.look.news.label ? 98 : 82;
+  if (p.look.news) { const m = cx.measureText('あア').width; drawNews(cx, [128 - m / 2, ty - fs * 0.5, m, fs], fs * 0.7, p.look.news, 256); }
+  drawLookText(cx, 'あア', 128, ty, fs, p.look);
   const url = c.toDataURL('image/png');
   if (fontReady[fk]) thumbs[key] = url;
   return url;

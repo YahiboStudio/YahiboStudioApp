@@ -192,8 +192,8 @@ function fontRow(c){var cur=c.font||'gothic',sys=systemFonts(),st=systemFontsSta
   if(!desk&&(st==='error'||!canQueryLocalFonts()))r+='<div class="fg"><span>名前で指定</span><input class="inp" data-in="tfontname" aria-label="PC のフォント名" value="'+(isSystemFont(cur)?h(cur.slice(SYS_PREFIX.length)):'')+'"></div>';
   return r;}
 /* テロップのスタイルの一覧（titleStyles.ts）。テロップを選んでいればそのスタイルを変え、選んでいなければ新しく追加する */
-export function styleGallery(){var t=selTitle(),cur=t&&t.lookId;
-  return '<div class="tsg" role="list">'+TITLE_PRESETS.map(function(p){return '<button class="tsl'+(cur===p.id?' on':'')+'" role="listitem" title="'+h(p.name)+'" aria-label="'+h(p.name)+'"'+(cur===p.id?' aria-pressed="true"':'')+A('tLook',p.id)+'><span class="tsb"><img src="'+presetThumb(p,t&&t.font,t&&t.weight)+'" alt=""></span><span class="tsn">'+h(p.name)+'</span></button>';}).join('')+'</div>';}
+export function styleGallery(cat){var t=selTitle(),cur=t&&t.lookId;
+  return '<div class="tsg" role="list">'+TITLE_PRESETS.filter(function(p){return (p.cat||'')===(cat||'');}).map(function(p){return '<button class="tsl'+(cur===p.id?' on':'')+'" role="listitem" title="'+h(p.name)+'" aria-label="'+h(p.name)+'"'+(cur===p.id?' aria-pressed="true"':'')+A('tLook',p.id)+'><span class="tsb"><img src="'+presetThumb(p,t&&t.font,t&&t.weight)+'" alt=""></span><span class="tsn">'+h(p.name)+'</span></button>';}).join('')+'</div>';}
 /* テロップの位置・文字サイズ・拡大率など（動画のクリップと同じ形） */
 export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+numRow('回転',c,'rot')+numRow('不透明度',c,'op')+blendRow(c);}
 /* 色補正（M6）：プリセット・明るさなど・LUT。映像・画像のクリップと調整レイヤー */
@@ -343,7 +343,7 @@ R.edit=function(){
   else if(S.etab==='shape')left='<div class="scroll" style="padding:14px">'+shapeGallery()+'</div>';
   else{var cat=function(id,name,body){var closed=!!(S.tcatClosed||{})[id];return '<button'+A('tcat',id)+' aria-expanded="'+!closed+'" style="width:100%;height:30px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;border:0;border-top:1px solid var(--dv);border-bottom:1px solid var(--dv);background:var(--bg2);color:var(--tx2)">'+(closed?TRI.rr:TRI.d)+'<span>'+h(name)+'</span></button>'+(closed?'':'<div style="padding:14px">'+body+'</div>');};
     /* テロップのテンプレート：分類ごとに開閉できる。マイテンプレートは右クリックの「テンプレートを作成」で増える（myTemplates.ts） */
-    left='<div class="scroll">'+cat('std','標準テキストスタイル',styleGallery())+cat('mine','マイテンプレート',myGallery())+'</div>';}
+    left='<div class="scroll">'+cat('std','標準テキストスタイル',styleGallery())+cat('news','ニュース風',styleGallery('ニュース風'))+cat('mine','マイテンプレート',myGallery())+'</div>';}
   var ins=inspector();
   return '<div class="pn l" style="width:'+(PW.editL||insWidth())+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'?S.etab:'assets')+left+'</div>'+
   '<div class="pc" style="background:var(--bg0)">'+

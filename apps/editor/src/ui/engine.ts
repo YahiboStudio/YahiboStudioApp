@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { drawLookText, loadFont, titleFont } from './titleStyles';
+import { drawLookText, drawNews, loadFont, titleFont } from './titleStyles';
 import { TRANSITION_DEFAULT_D, mixTransition, transitionById } from './transitions';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { C, M, P, T, cEnd, cLen, fadeAt, progDur, vTracks } from './project';
@@ -333,7 +333,7 @@ export function drawTitle(cx,W,H,ti,t){
   function blk(x,al0,y){var x0=al0==='center'?x-tw/2:al0==='right'?x-tw:x;return [x0,y,tw,bh];}
   /* 背景（ti.bgOn）：文字の範囲 r の周りに、余白（bgP）・角の丸み（bgR）を付けた四角を敷く。大きさは 1080p の px */
   var BG=!!+ti.bgOn;
-  function bgBox(r){if(!BG)return;var k=H/1080,p=(ti.bgP!=null?+ti.bgP:24)*k,x=r[0]-p,y=r[1]-p,w=r[2]+p*2,hh=r[3]+p*2,rr=Math.max(0,Math.min((ti.bgR!=null?+ti.bgR:8)*k,w/2,hh/2));
+  function bgBox(r){if(lk&&lk.news){cx.save();cx.globalAlpha*=boxAlpha(an);drawNews(cx,r,fs,lk.news,W);cx.restore();}if(!BG)return;var k=H/1080,p=(ti.bgP!=null?+ti.bgP:24)*k,x=r[0]-p,y=r[1]-p,w=r[2]+p*2,hh=r[3]+p*2,rr=Math.max(0,Math.min((ti.bgR!=null?+ti.bgR:8)*k,w/2,hh/2));
     cx.save();cx.globalAlpha*=Math.max(0,Math.min(1,(ti.bgO!=null?+ti.bgO:60)/100))*boxAlpha(an);cx.fillStyle=ti.bgC||'#000000';cx.beginPath();
     cx.moveTo(x+rr,y);cx.arcTo(x+w,y,x+w,y+hh,rr);cx.arcTo(x+w,y+hh,x,y+hh,rr);cx.arcTo(x,y+hh,x,y,rr);cx.arcTo(x,y,x+w,y,rr);cx.closePath();cx.fill();cx.restore();}
   cx.save();
