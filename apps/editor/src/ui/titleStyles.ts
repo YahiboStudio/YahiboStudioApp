@@ -105,7 +105,7 @@ export const TITLE_PRESETS: TitlePreset[] = [
     ['news-live', 'ニュース・中継', { k: 'live', c: '#111111', c2: '#e0201b', label: 'LIVE' }, '#ffffff'],
     ['news-yellow', 'ニュース・黄色帯', { k: 'yellow', c: '#ffd400', c2: '#111111' }, '#111111'],
     ['news-wide', 'ニュース・横いっぱい', { k: 'wide', c: '#080e1c', c2: '#2f8cff' }, '#ffffff'],
-  ] as [string, string, TitleLook['news'], string][]).map(([id, name, n, fill]) => ({ id, name, cat: 'ニュース風', font: 'gothic', st: n && n.k === 'live' ? 'tl' : 'name', look: { fill, news: n } as TitleLook })),
+  ] as [string, string, TitleLook['news'], string][]).map(([id, name, n, fill]) => ({ id, name, cat: 'ニュース風', font: 'gothic', st: 'name', look: { fill, news: n } as TitleLook })),
 ];
 
 /** クリップで変えた帯の色・札の文字（nwC・nwC2・nwL）を重ねた帯 */
