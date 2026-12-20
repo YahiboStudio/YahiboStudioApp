@@ -6,7 +6,7 @@
   --bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--ln:#0d0d0d;--dv:#303030;
   --bd:#5a5a5a;--bdh:#7a7a7a;--bdb:#383838;--bdbh:#505050;--tr:#5c5c5c;--bd2:#787878;
   --tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#ffffff;--inv:#141414;
-  --ac:#7bb1ba;--ach:#7bb1ba;
+  --ac:#000000;--ach:#333333;
   --ok:#33ab84;--wn:#f29423;--er:#ec5b62;
   --chip:#333333;--page:#0c0c0c;--lane:#191919;--lkh:rgba(255,255,255,.07);--monbg:#151515;--shadow:0 4px 16px rgba(0,0,0,.5);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c8c8c8' stroke-width='1.6'/%3E%3C/svg%3E");
@@ -18,7 +18,7 @@
   --bg0:#ffffff;--bg1:#f5f5f5;--bg2:#eeeeee;--bg3:#e6e6e6;--bg4:#d9d9d9;--ln:#bdbdbd;--dv:#cfcfcf;
   --bd:#b3b3b3;--bdh:#8e8e8e;--bdb:#c8c8c8;--bdbh:#a8a8a8;--tr:#cfcfcf;--bd2:#9a9a9a;
   --tx:#2c2c2c;--tx2:#4b4b4b;--mu:#6e6e6e;--wt:#1a1a1a;--inv:#ffffff;
-  --ac:#7bb1ba;--ach:#7bb1ba;--ok:#1f7f5f;--wn:#b45a08;--er:#c9252d;
+  --ac:#000000;--ach:#333333;--ok:#1f7f5f;--wn:#b45a08;--er:#c9252d;
   --chip:#e1e1e1;--page:#dcdcdc;--lane:#e6e6e6;--lkh:rgba(0,0,0,.06);--monbg:#e4e4e4;--shadow:0 4px 16px rgba(0,0,0,.15);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234b4b4b' stroke-width='1.6'/%3E%3C/svg%3E");
   --lbm:#000000}}
@@ -26,7 +26,7 @@
   --bg0:#ffffff;--bg1:#f5f5f5;--bg2:#eeeeee;--bg3:#e6e6e6;--bg4:#d9d9d9;--ln:#bdbdbd;--dv:#cfcfcf;
   --bd:#b3b3b3;--bdh:#8e8e8e;--bdb:#c8c8c8;--bdbh:#a8a8a8;--tr:#cfcfcf;--bd2:#9a9a9a;
   --tx:#2c2c2c;--tx2:#4b4b4b;--mu:#6e6e6e;--wt:#1a1a1a;--inv:#ffffff;
-  --ac:#7bb1ba;--ach:#7bb1ba;--ok:#1f7f5f;--wn:#b45a08;--er:#c9252d;
+  --ac:#000000;--ach:#333333;--ok:#1f7f5f;--wn:#b45a08;--er:#c9252d;
   --chip:#e1e1e1;--page:#dcdcdc;--lane:#e6e6e6;--lkh:rgba(0,0,0,.06);--monbg:#e4e4e4;--shadow:0 4px 16px rgba(0,0,0,.15);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234b4b4b' stroke-width='1.6'/%3E%3C/svg%3E");
   --lbm:#000000}
@@ -34,17 +34,17 @@
   --bg0:#141414;--bg1:#1c1c1c;--bg2:#232323;--bg3:#2a2a2a;--bg4:#363636;--ln:#0d0d0d;--dv:#303030;
   --bd:#5a5a5a;--bdh:#7a7a7a;--bdb:#383838;--bdbh:#505050;--tr:#5c5c5c;--bd2:#787878;
   --tx:#ebebeb;--tx2:#c8c8c8;--mu:#a2a2a2;--wt:#ffffff;--inv:#141414;
-  --ac:#7bb1ba;--ach:#7bb1ba;--ok:#33ab84;--wn:#f29423;--er:#ec5b62;
+  --ac:#000000;--ach:#333333;--ok:#33ab84;--wn:#f29423;--er:#ec5b62;
   --chip:#333333;--page:#0c0c0c;--lane:#191919;--lkh:rgba(255,255,255,.07);--monbg:#151515;--shadow:0 4px 16px rgba(0,0,0,.5);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c8c8c8' stroke-width='1.6'/%3E%3C/svg%3E");
   --lbm:#ffffff}
 /* アクセント（Spectrum の色相）。選択色・文字色は color-mix で自動的に作る */
-:root[data-accent="green"]{--ac:#2d9d78;--ach:#33ab84}
-:root[data-accent="orange"]{--ac:#e68619;--ach:#f29423}
-:root[data-accent="purple"]{--ac:#9256d9;--ach:#9d64e1}
-:root[data-theme="light"][data-accent="green"]{--ac:#12805c;--ach:#107154}
-:root[data-theme="light"][data-accent="orange"]{--ac:#c35d0a;--ach:#a84f06}
-:root[data-theme="light"][data-accent="purple"]{--ac:#7e3bd0;--ach:#7030bd}
+:root[data-accent="green"]{--ac:#000fe6;--ach:#2733ff}
+:root[data-accent="orange"]{--ac:#fa0000;--ach:#ff3333}
+:root[data-accent="purple"]{--ac:#b200d6;--ach:#c21fe6}
+:root[data-theme="light"][data-accent="green"]{--ac:#000fe6;--ach:#000cb8}
+:root[data-theme="light"][data-accent="orange"]{--ac:#fa0000;--ach:#d40000}
+:root[data-theme="light"][data-accent="purple"]{--ac:#b200d6;--ach:#9600b4}
 
 /* ===== 土台 ===== */
 *{box-sizing:border-box}

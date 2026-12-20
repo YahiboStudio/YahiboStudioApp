@@ -18,7 +18,7 @@ import { SCALE } from './fit';
 export var MENUS;
 export function viewItems(){var o=[{h:'ページ'}];D.pages.forEach(function(p,i){o.push([p[1],'go:'+p[0],'Alt+'+(i+1),S.page===p[0]]);});
   o.push('-',{h:'テーマ'});[['ライト','light'],['ダーク','dark'],['システムに合わせる','system']].forEach(function(t){o.push([t[0],'th:'+t[1],'',S.theme===t[1]]);});
-  o.push('-',{h:'アクセントカラー'});[['青','blue'],['緑','green'],['オレンジ','orange'],['紫','purple']].forEach(function(t){o.push([t[0],'ac:'+t[1],'',S.accent===t[1]]);});return o;}
+  o.push('-',{h:'アクセントカラー'});[['黒','blue'],['青','green'],['赤','orange'],['紫','purple']].forEach(function(t){o.push([t[0],'ac:'+t[1],'',S.accent===t[1]]);});return o;}
 export function items(its){return its.map(function(x){if(x==='-')return '<div class="sep"></div>';if(x.h)return '<div class="dh">'+x.h+'</div>';
   return '<button class="it" role="menuitem"'+(x[4]?' disabled':'')+' data-m="'+(x[1]||'todo')+'"><span class="ck">'+(x[3]?'✓':'')+'</span><span class="lb">'+x[0]+'</span><span class="sc">'+h(menuKey(x[1])||x[2]||'')+'</span></button>';}).join('');}
 export function menuKey(a){if(!a)return '';if(a==='go:export')a='toExport';return KEYMAP[a]?keyOf(a):'';}
