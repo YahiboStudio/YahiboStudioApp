@@ -107,10 +107,12 @@ function seen() { try { return JSON.parse(localStorage.getItem('matsuko.mbSeen')
 function setSeen(o) { try { localStorage.setItem('matsuko.mbSeen', JSON.stringify(o)); } catch (e) { } }
 function had() { var o = {}; P.media.forEach(function (m) { if (m.path) o[m.path] = 1; }); return o; }
 function credMap(recs) { var o = {}; recs.forEach(function (r) { var c = credFromDownload(r); if (c) o[r.path] = c; }); return o; }
+/* 素材の差し替え（MB9-2）：Media Browser から次に届いた素材を、hook に渡す（mediaState.ts が設定する） */
+export var REPL = { hook: null };
 function importRecs(recs) {
   if (!recs.length) return;
   var cm = credMap(recs);
-  importPaths(recs.map(function (r) { return r.path; }), function (m) { var c = cm[m.path]; if (c) { m.cred = c; m.src = c.name; if (m.r === 'wn') m.r = 'free'; } });
+  importPaths(recs.map(function (r) { return r.path; }), function (m) { var c = cm[m.path]; if (c) { m.cred = c; m.src = c.name; if (m.r === 'wn') m.r = 'free'; } if (REPL.hook) { var f = REPL.hook; REPL.hook = null; f(m); } });
 }
 export function mbDownloads() {
   if (!HOST) return;
@@ -308,6 +310,11 @@ export function creditSave() {
 
 /* ---------- 似た素材を探す（素材の詳細） ----------
    デスクトップ版：探す条件を置いて Media Browser を開く。ブラウザ版：Media Browser を ?find= で開く */
+/** Media Browser で、この素材を選んだ状態で開く（デスクトップ版。素材の場所で探す） */
+export function mbShow(id) {
+  var m = M(id); if (!m || !m.path || !HOST || !HOST.mbFind) return;
+  HOST.mbFind({ show: m.path }).then(function () { return HOST.openApp('media'); }).catch(function (e) { toast(String(e)); });
+}
 export function mbFind(id) {
   var m = M(id); if (!m) return;
   var kind = m.k === '音声' ? (m.d && m.d < 10 ? 'se' : 'music') : m.k === '画像' ? 'image' : 'video';

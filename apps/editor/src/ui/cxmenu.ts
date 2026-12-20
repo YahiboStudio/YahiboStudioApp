@@ -19,6 +19,7 @@ import { RC } from './recorder';
 import { canPreview, openPlayer } from './mediaPlayer';
 import { splittable } from './titleSplit';
 import { assetCx } from './assetPanel';
+import { mbItems } from './mediaState';
 
 var TXT = null;
 var UNDO = [['元に戻す', 'undo'], ['やり直し', 'redo']];
@@ -32,6 +33,7 @@ function mediaItems(id) {
   if (m.k === '映像' || m.k === '音声') o.push(['カットページのソースで開く', 'cxSrc@' + id]);
   if (S.page !== 'media') o.push(['メディアページで見る', 'cxMedia@' + id]);
   var ex = assetCx(id); if (ex.length) o = o.concat(['-'], ex);
+  var mb = mbItems(m); if (mb.length) o = o.concat(['-'], mb);
   if (HOST && m.missing) o.push(['再リンク…', 'relink@' + id]);
   o.push('-', ['削除', 'mdel@' + id]);
   return o;

@@ -5,6 +5,8 @@
      - このパソコンの記録（localStorage の ymb.meta。素材の場所ごと）
      - デスクトップ版：同期フォルダーの「Yahibo Media」の整理の記録（.yahibo-library.json）
    ブラウザ版の素材は、Media Browser の素材と場所で結びつかないので、整理は出ない
+   - 右クリック（MB9-2）：Media Browser で表示・素材サイトのページを開く・素材を差し替え
+     差し替えは、クリップの位置と長さを保ったまま、使う素材だけを変える（素材が短ければ、使う範囲を前へずらす）
    - 出力のページ（MB9-3）：使っている素材のうち印のあるものを、1 つの一覧（reviewDlg）にまとめる。
      「確認済み」で、その時点の印を素材の ack（プロジェクトに保存。なくても動く項目）に記録し、同じ印は出さない。
      新しい印（期限が近い → 過ぎた など）は、また出る */
@@ -14,7 +16,7 @@ import { ACT } from './actions';
 import { mark, changed } from './store';
 import { btn, h } from './util';
 import { toast } from './menus';
-import { dlg, close, mbSites } from './mediaLink';
+import { dlg, close, mbSites, mbShow, mbFind, REPL } from './mediaLink';
 import { HOST } from './desktop';
 import { TERMS, ALLOW } from './mediaLink';
 import { dupKey, expState } from '../core/library';
@@ -98,8 +100,61 @@ export function reviewDlg() {
   }).join('');
   dlg('確認が必要な素材', rows ? '<p class="mu" style="margin:0 0 10px">書き出しはできます。内容を確かめたら「確認済み」をクリックしてください。</p><div class="odl">' + rows + '</div>' : '<p class="mu">ありません</p>', btn('閉じる', 'dlgNo', '', 'pri'), 760);
 }
+
+/* ---------- 右クリック：Media Browser との連携・素材の差し替え（MB9-2） ---------- */
+var VIS = ['映像', '画像'], AUD = ['音声', 'テイク'];
+function sameGroup(a, b) { return (VIS.indexOf(a.k) >= 0 && VIS.indexOf(b.k) >= 0) || (AUD.indexOf(a.k) >= 0 && AUD.indexOf(b.k) >= 0); }
+export function mbItems(m) {
+  var o = [];
+  if (HOST && m.path) o.push(['Media Browser で表示', 'mbShow@' + m.id]);
+  if (m.cred && /^https?:\/\//.test(m.cred.page || '')) o.push(['素材サイトのページを開く', 'credPage@' + m.id]);
+  if (isUsed(m) && (VIS.indexOf(m.k) >= 0 || AUD.indexOf(m.k) >= 0)) o.push(['素材を差し替え…', 'mrep@' + m.id]);
+  return o;
+}
+/** クリップの素材を from から to に変える。位置と長さは保つ。変えたクリップの数を返す */
+export function replaceMedia(from, to) {
+  var n = 0;
+  P.clips.forEach(function (c) {
+    if (c.m !== from.id) return;
+    var len = c.out - c.in;
+    c.m = to.id;
+    if (to.k === '画像') { c.in = 0; c.out = len; }
+    else if (to.d && c.out > to.d) { c.in = Math.max(0, to.d - len); c.out = c.in + len; }
+    n++;
+  });
+  return n;
+}
+function doReplace(fromId, to) {
+  var from = M(fromId); if (!from || !to || from.id === to.id) return;
+  mark(); var n = replaceMedia(from, to); changed();
+  toast('「' + from.n + '」のクリップ ' + n + ' 件を「' + to.n + '」に差し替えました' + (to.d && to.k !== '画像' && P.clips.some(function (c) { return c.m === to.id && c.out - c.in > to.d + 0.01; }) ? '（差し替えた素材のほうが短いため、最後は止まって表示されます）' : ''));
+}
+function repDlg(id) {
+  var m = M(id); if (!m) return;
+  var L = P.media.filter(function (x) { return x.id !== m.id && sameGroup(m, x) && x.url && !x.loading; });
+  var rows = L.map(function (x) { return '<div class="odr"><div class="odn"><b>' + h(x.n) + '</b><span class="mu">' + h(x.k) + '</span></div>' + btn('差し替える', 'mrepGo', x.id, 'sec s') + '</div>'; }).join('');
+  REP_FROM = id;
+  dlg('「' + m.n + '」を差し替え', '<p class="mu" style="margin:0 0 10px">タイムラインのクリップの位置と長さはそのままで、使う素材だけを変えます。</p>' +
+    (rows ? '<div class="odl">' + rows + '</div>' : '<p class="mu">差し替えられる素材がプロジェクトにありません。</p>'),
+    (HOST ? btn('Media Browser で選ぶ', 'mrepMb', id, 'sec') : '') + btn('閉じる', 'dlgNo', '', 'pri'), 560);
+}
+var REP_FROM = '';
 export function init() {
   Object.assign(ACT, {
+    mbShow: function (v) { mbShow(v); },
+    credPage: function (v) {
+      var m = M(v); if (!m || !m.cred || !/^https?:\/\//.test(m.cred.page || '')) return;
+      if (HOST && HOST.mbFind) HOST.mbFind({ page: m.cred.page, site: m.cred.site || '', sc: m.cred.sc || 'me' }).then(function () { return HOST.openApp('media'); }).catch(function (e) { toast(String(e)); });
+      else window.open(m.cred.page, '_blank', 'noopener');
+    },
+    mrep: function (v) { repDlg(v); },
+    mrepGo: function (v) { close(); doReplace(REP_FROM, M(v)); },
+    mrepMb: function (v) {
+      close();
+      REPL.hook = function (to) { doReplace(v, to); };
+      mbFind(v);
+      toast('Media Browser で素材を選び、「Matsuko Editor に送る」をクリックすると差し替えます');
+    },
     mrvDlg: function () { reviewDlg(); },
     mrvMedia: function (v) { var m = M(v); if (!m) return; close(); S.bin = 'all'; S.media = m.id; go('media'); },
     mrvMb: function () { close(); mbSites(); },
