@@ -280,6 +280,8 @@ export function credOff(mid) {
 
 /* ---------- クレジット一覧（出力のページ） ---------- */
 function usedMap() { var u = {}; P.media.forEach(function (m) { if (isUsed(m)) u[m.id] = 1; }); return u; }
+/** エンドロールに入れる文（MB9-4） */
+export function rollText() { return '素材提供\n\n' + creditFormat(creditRows(P.media, usedMap()), 'roll'); }
 export function creditCount() { return creditRows(P.media, usedMap()).length; }
 function crFmt() { var f = S.crFmt; return CREDIT_FMTS.some(function (x) { return x.id === f; }) ? f : 'yt'; }
 function crText(rows) { return creditFormat(rows, crFmt(), P.name || ''); }
@@ -293,7 +295,8 @@ export function credits() {
   }).join('') + '</div>' +
     seg + '<label class="vh" for="crTxt">文</label><textarea id="crTxt" class="inp" readonly style="width:100%;height:150px;resize:vertical;margin-bottom:14px">' + h(txt) + '</textarea>'
     : '<p class="mu">素材の元が記録された素材を、タイムラインで使っていません</p>';
-  dlg('クレジット一覧', table, (rows.length ? btn('文をコピー', 'creditCopy', '', 'sec') + btn('CSV を保存', 'creditCsv', '', 'sec') : '') + btn('閉じる', 'dlgNo', '', 'pri'), 600);
+  var hasRoll = P.clips.some(function (c) { return c.type === 'title' && c.roll; });
+  dlg('クレジット一覧', table, (rows.length ? btn(hasRoll ? 'エンドロールを更新' : 'エンドロールに追加', 'creditRoll', '', 'sec') + btn('文をコピー', 'creditCopy', '', 'sec') + btn('CSV を保存', 'creditCsv', '', 'sec') : '') + btn('閉じる', 'dlgNo', '', 'pri'), 640);
 }
 export function creditCopy() {
   var t = crText(creditRows(P.media, usedMap()));

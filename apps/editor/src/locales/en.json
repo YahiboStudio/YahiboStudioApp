@@ -2087,5 +2087,10 @@
  "Media Browser で素材を選び、「Matsuko Editor に送る」をクリックすると差し替えます": "Choose media in Media Browser and click \"Send to Matsuko Editor\" to replace it",
  "「{0}」のクリップ {1} 件を「{2}」に差し替えました": "Replaced {1} clips of \"{0}\" with \"{2}\"",
  "「{0}」のクリップ {1} 件を「{2}」に差し替えました（差し替えた素材のほうが短いため、最後は止まって表示されます）": "Replaced {1} clips of \"{0}\" with \"{2}\" (the new media is shorter, so the end shows a still frame)",
- "この素材は Media Browser の一覧にありません": "This media is not in the Media Browser list"
+ "この素材は Media Browser の一覧にありません": "This media is not in the Media Browser list",
+ "エンドロールに追加": "Add end credits",
+ "エンドロールを更新": "Update end credits",
+ "エンドロールを更新しました": "End credits updated",
+ "エンドロールをタイムラインの最後に追加しました。文はインスペクタで変更できます": "End credits added at the end of the timeline. You can edit the text in the Inspector",
+ "素材提供": "Media provided by"
 }

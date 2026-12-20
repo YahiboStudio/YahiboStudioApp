@@ -7,6 +7,8 @@
    ブラウザ版の素材は、Media Browser の素材と場所で結びつかないので、整理は出ない
    - 右クリック（MB9-2）：Media Browser で表示・素材サイトのページを開く・素材を差し替え
      差し替えは、クリップの位置と長さを保ったまま、使う素材だけを変える（素材が短ければ、使う範囲を前へずらす）
+   - クレジット一覧の「エンドロールに追加」（MB9-4）：使った素材のクレジットを、下から上へ流れるテロップ（st: 'credit'）にして
+     タイムラインの最後に置く。置いたテロップには roll（なくても動く項目）を付け、次からは同じテロップの文と長さを更新する
    - 出力のページ（MB9-3）：使っている素材のうち印のあるものを、1 つの一覧（reviewDlg）にまとめる。
      「確認済み」で、その時点の印を素材の ack（プロジェクトに保存。なくても動く項目）に記録し、同じ印は出さない。
      新しい印（期限が近い → 過ぎた など）は、また出る */
@@ -16,7 +18,8 @@ import { ACT } from './actions';
 import { mark, changed } from './store';
 import { btn, h } from './util';
 import { toast } from './menus';
-import { dlg, close, mbSites, mbShow, mbFind, REPL } from './mediaLink';
+import { dlg, close, mbSites, mbShow, mbFind, REPL, rollText } from './mediaLink';
+import { addTitle } from './editOps';
 import { HOST } from './desktop';
 import { TERMS, ALLOW } from './mediaLink';
 import { dupKey, expState } from '../core/library';
@@ -139,9 +142,22 @@ function repDlg(id) {
     (HOST ? btn('Media Browser で選ぶ', 'mrepMb', id, 'sec') : '') + btn('閉じる', 'dlgNo', '', 'pri'), 560);
 }
 var REP_FROM = '';
+function rollLen(txt) { return Math.max(8, Math.min(60, Math.round(txt.split('\n').length * 1.5 + 4))); }
+export function creditRoll() {
+  var txt = rollText(), d = rollLen(txt), c = P.clips.filter(function (x) { return x.type === 'title' && x.roll; })[0];
+  close();
+  if (c) { mark(); c.label = txt; c.out = c.in + d; changed(); S.sel = [c.id]; go('edit'); toast('エンドロールを更新しました'); return; }
+  var t = Math.max(0, P.clips.reduce(function (m, x) { return Math.max(m, x.start + x.out - x.in); }, 0));
+  addTitle('credit', t);
+  c = P.clips.filter(function (x) { return x.id === S.sel[0]; })[0];
+  if (!c) return;
+  c.label = txt; c.out = c.in + d; c.roll = 1; changed();
+  toast('エンドロールをタイムラインの最後に追加しました。文はインスペクタで変更できます');
+}
 export function init() {
   Object.assign(ACT, {
     mbShow: function (v) { mbShow(v); },
+    creditRoll: function () { creditRoll(); },
     credPage: function (v) {
       var m = M(v); if (!m || !m.cred || !/^https?:\/\//.test(m.cred.page || '')) return;
       if (HOST && HOST.mbFind) HOST.mbFind({ page: m.cred.page, site: m.cred.site || '', sc: m.cred.sc || 'me' }).then(function () { return HOST.openApp('media'); }).catch(function (e) { toast(String(e)); });
