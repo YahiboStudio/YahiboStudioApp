@@ -2619,6 +2619,7 @@ dependencies = [
  "libloading 0.8.9",
  "matsuko-audio",
  "matsuko-core",
+ "memmap2",
  "serde",
  "serde_json",
  "vst3",

@@ -246,6 +246,8 @@ pub struct PlugFx {
     /// いま使っているオートメーションと、最後に渡した値
     auto: Arc<Auto>,
     sent: Vec<(u32, f64)>,
+    /// 場所（処理の途中で落ちたときの印に書く）
+    path: String,
 }
 
 impl Drop for PlugFx {
@@ -292,7 +294,8 @@ impl ExtFx for PlugFx {
             self.l[i] = buf[i * 2];
             self.r[i] = buf[i * 2 + 1];
         }
-        if !self.p.process(&mut self.l, &mut self.r) {
+        let (p, l, r) = (&mut self.p, &mut self.l, &mut self.r);
+        if !crate::crashmark::within(&self.path, || p.process(l, r)) {
             self.broken = true;
             return;
         }
@@ -302,10 +305,12 @@ impl ExtFx for PlugFx {
         }
     }
     fn reset(&mut self) {
-        self.p.reset();
+        let p = &mut self.p;
+        crate::crashmark::within(&self.path, || p.reset());
     }
     fn idle(&mut self) {
-        self.p.idle();
+        let p = &mut self.p;
+        crate::crashmark::within(&self.path, || p.idle());
     }
 }
 
@@ -378,6 +383,7 @@ pub fn open_fx(
         broken: false,
         auto: Arc::new(vec![]),
         sent: vec![],
+        path: r.path.clone(),
     });
     ctl.set_auto(&r.pa);
     Ok((h, ctl))

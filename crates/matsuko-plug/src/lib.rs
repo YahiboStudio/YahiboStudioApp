@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 pub mod clap;
+pub mod crashmark;
 pub mod fx;
 pub mod vst3;
 

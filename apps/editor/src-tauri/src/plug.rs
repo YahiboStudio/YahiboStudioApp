@@ -57,11 +57,22 @@ pub fn init(app: &AppHandle) {
     let _ = DIR.set(d);
     if let Some(p) = marker().and_then(|m| matsuko_plug::fx::take_crashed(&m)) {
         log::warn!("前回の読み込み中にクラッシュしたプラグインを無効にします：{p}");
-        let mut b = blocked();
-        if !b.contains(&p) {
-            b.push(p);
-            save_blocked(&b);
-        }
+        block(p);
+    }
+    // 処理の途中で落ちたときの印（音を処理している間、そのプラグインの場所を書いておく）
+    if let Some(p) = DIR
+        .get()
+        .and_then(|d| matsuko_plug::crashmark::init(&d.join("plug-running.bin")))
+    {
+        log::warn!("前回の処理中にクラッシュしたプラグインを無効にします：{p}");
+        block(p);
+    }
+}
+fn block(p: String) {
+    let mut b = blocked();
+    if !b.contains(&p) {
+        b.push(p);
+        save_blocked(&b);
     }
 }
 
