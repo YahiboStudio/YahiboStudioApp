@@ -397,6 +397,9 @@ pub struct Clip {
     /// このクリップの頭（前のクリップとのつなぎ目）のトランジション
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xin: Option<Transition>,
+    /// トランジション（xin・トランジションのオブジェクト）の色（#rrggbb。演出のトランジションだけ使う）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xc: Option<String>,
     /// トランジションのオブジェクトの種類（xfade の名前）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tk: Option<String>,

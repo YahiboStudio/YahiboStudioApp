@@ -228,8 +228,20 @@ export function leakL(u: number, v: number, p: number, r: number): number {
   const dx = (u - (-0.35 + 1.7 * p)) * r, dy = v - 0.4;
   return Math.exp(-(dx * dx + dy * dy * 0.6) / 0.12) * Math.sin(p * Math.PI) * 1.2;
 }
+/** "#rrggbb" を RGB に */
+function hexRgb(s?: string): [number, number, number] | null {
+  const m = /^#([0-9a-f]{6})$/i.exec(s || '');
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+/** 色を変えられるトランジションと、その最初の色（#rrggbb） */
+export function fxColorOf(id: string): string | null {
+  const c = FX_COLOR[id];
+  return c ? '#' + c.map((x) => x.toString(16).padStart(2, '0')).join('') : null;
+}
 let fxB: HTMLCanvasElement | null = null, fxC: HTMLCanvasElement | null = null;
-function fxMix(cx: CanvasRenderingContext2D, id: string, a: CanvasImageSource, b: CanvasImageSource, p: number, W: number, H: number): void {
+function fxMix(cx: CanvasRenderingContext2D, id: string, a: CanvasImageSource, b: CanvasImageSource, p: number, W: number, H: number, color?: string): void {
   const mw = Math.max(16, Math.round(Math.min(W, 640) / 2)), mh = Math.max(9, Math.round((mw * H) / W)), r = W / H;
   if (!fxB) fxB = document.createElement('canvas');
   if (!fxC) fxC = document.createElement('canvas');
@@ -249,7 +261,7 @@ function fxMix(cx: CanvasRenderingContext2D, id: string, a: CanvasImageSource, b
     cx.save(); cx.globalCompositeOperation = 'lighter'; cx.imageSmoothingEnabled = true; cx.drawImage(fxC, 0, 0, W, H); cx.restore();
     return;
   }
-  const col = FX_COLOR[id] || [0, 0, 0];
+  const col = hexRgb(color) || FX_COLOR[id] || [0, 0, 0];
   for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
     const k = (y * mw + x) * 4, st = fxState(id, (x + 0.5) / mw, (y + 0.5) / mh, p, r);
     db[k + 3] = st[0] === 1 ? 255 : 0;
@@ -276,6 +288,7 @@ export function mixTransition(
   p: number,
   W: number,
   H: number,
+  color?: string,
 ): void {
   p = Math.max(0, Math.min(1, p));
   cx.save();
@@ -525,7 +538,7 @@ export function mixTransition(
       break;
     }
     default:
-      if (FX_IDS.indexOf(id) >= 0) { fxMix(cx, id, a, b, p, W, H); break; }
+      if (FX_IDS.indexOf(id) >= 0) { fxMix(cx, id, a, b, p, W, H, color); break; }
       full(a);
       full(b, p);
   }

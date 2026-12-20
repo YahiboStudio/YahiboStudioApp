@@ -153,7 +153,7 @@ export function drawFrame(cx,W,H,t,skip){if(NOBG)cx.clearRect(0,0,W,H);else{cx.f
   if(to){var s=to.c.start,e=cEnd(to.c),below=L.slice(to.ti+1),la=layer('ta',W,H),lb=layer('tb',W,H);
     drawTracks(la.getContext('2d'),W,H,t,skip,below,function(c){return transView(c,s,e,'a');});
     drawTracks(lb.getContext('2d'),W,H,t,skip,below,function(c){return transView(c,s,e,'b');});
-    mixTransition(cx,to.c.tk,la,lb,(t-s)/Math.max(1e-6,e-s),W,H);L=L.slice(0,to.ti+1);}
+    mixTransition(cx,to.c.tk,la,lb,(t-s)/Math.max(1e-6,e-s),W,H,to.c.xc);L=L.slice(0,to.ti+1);}
   drawTracks(cx,W,H,t,skip,L,null);}
 /* トラックを下から重ねる。view があれば、クリップをその形にして描く（トランジションのオブジェクトの A・B） */
 function drawTracks(cx,W,H,t,skip,L,view){
@@ -187,7 +187,7 @@ var LAYER={};
 function blendLayer(W,H){var c=LAYER.bm;if(!c){c=LAYER.bm=document.createElement('canvas');}if(c.width!==W||c.height!==H){c.width=W;c.height=H;}var x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);return c;}
 function layer(k,W,H){var c=LAYER[k];if(!c){c=LAYER[k]=document.createElement('canvas');}if(c.width!==W||c.height!==H){c.width=W;c.height=H;}var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,W,H);return c;}
 export function drawPair(cx,W,H,q,t){var la=layer('a',W,H),lb=layer('b',W,H);drawClip(la.getContext('2d'),W,H,q.a,t);drawClip(lb.getContext('2d'),W,H,q.b,t);
-  mixTransition(cx,q.k,la,lb,(t-q.w0)/q.d,W,H);}
+  mixTransition(cx,q.k,la,lb,(t-q.w0)/q.d,W,H,q.b.xc);}
 /* 調整レイヤーの範囲に形があるか（楕円・回転・境界のぼかし・大きさのキーフレーム） */
 /** 範囲の形がパス（点が 3 つ以上）か（書き出しの adj_path と同じ） */
 export function adjPath(c){return !!c&&c.maskS==='path'&&!!c.maskP&&c.maskP.length>=3;}

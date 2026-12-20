@@ -446,7 +446,7 @@ fn stack(
                     "[{}][{}]xfade={}:duration={}:offset=0,trim=start={}:duration={},setpts=PTS-STARTPTS[x{k}]",
                     lay[0],
                     lay[1],
-                    xfade_arg(&q.k),
+                    xfade_arg(q.k, q.b.xc.as_deref()),
                     f3(q.d),
                     f3((ta - q.w0).max(0.0)),
                     f3(len + 1.0)
@@ -715,7 +715,7 @@ fn segment_args(
             "[{}][{}]xfade={}:duration={}:offset=0,trim=start={}:duration={},setpts=PTS-STARTPTS[x{k}]",
             lay[0],
             lay[1],
-            xfade_arg(tc.tk.as_deref().unwrap_or("fade")),
+            xfade_arg(tc.tk.as_deref().unwrap_or("fade"), tc.xc.as_deref()),
             f3(d),
             f3((ta - s0).max(0.0)),
             f3(len + 1.0)
@@ -895,8 +895,8 @@ pub const TRANSITIONS: [&str; 53] = [
 ];
 
 /// xfade の引数（transition=…）。演出のトランジションは custom の式で、画面側の transitions.ts（fxState・leakL）と同じ形を作る
-pub fn xfade_arg(k: &str) -> String {
-    match custom_expr(k) {
+pub fn xfade_arg(k: &str, color: Option<&str>) -> String {
+    match custom_expr(k, color.and_then(hex_rgb)) {
         Some(e) => format!("transition=custom:expr='{e}'"),
         None => format!("transition={k}"),
     }
@@ -916,8 +916,17 @@ fn yuv_k(c: [f64; 3], k: &str) -> String {
     let v = 112.0 * r - 93.786 * g - 18.214 * b;
     format!("if(eq(PLANE,0),16+{y:.3}*({k}),if(eq(PLANE,1),128+{u:.3}*({k}),128+{v:.3}*({k})))")
 }
-fn custom_expr(k: &str) -> Option<String> {
-    let col = |c: [f64; 3]| yuv(c, 1.0);
+/// "#rrggbb" を 0〜255 の RGB に
+fn hex_rgb(s: &str) -> Option<[f64; 3]> {
+    let h = s.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let n = u32::from_str_radix(h, 16).ok()?;
+    Some([((n >> 16) & 255) as f64, ((n >> 8) & 255) as f64, (n & 255) as f64])
+}
+fn custom_expr(k: &str, cc: Option<[f64; 3]>) -> Option<String> {
+    let col = |c: [f64; 3]| yuv(cc.unwrap_or(c), 1.0);
     let ab = "if(lt({p},0.5),A,B)";
     let q = "(({t})*({t})*(3-2*({t})))".replace("{t}", "if(lt({p},0.5),2*{p},2-2*{p})");
     let d = "(hypot(({u}-0.5)*{r},{v}-0.5)/(hypot(0.5*{r},0.5)*1.02))";
@@ -926,7 +935,7 @@ fn custom_expr(k: &str) -> Option<String> {
     let e = match k {
         "matte" => st(format!("gt(abs({{v}}-0.5),0.5-0.5*{q})"), col([0.0, 0.0, 0.0])),
         "iris" => st(format!("gt({d},1-{q})"), col([0.0, 0.0, 0.0])),
-        "curtain" => st(format!("gt(abs({{u}}-0.5),0.5-0.5*{q})"), yuv_k([52.0, 58.0, 70.0], "0.8+0.4*abs({u}-0.5)")),
+        "curtain" => st(format!("gt(abs({{u}}-0.5),0.5-0.5*{q})"), yuv_k(cc.unwrap_or([52.0, 58.0, 70.0]), "0.8+0.4*abs({u}-0.5)")),
         "blinds" => st(format!("lt({},{q})", fr("{v}*8")), col([0.0, 0.0, 0.0])),
         "colorcircle" => {
             let c = col([232.0, 226.0, 212.0]);
@@ -3062,5 +3071,18 @@ mod tests {
             j.contains("lutrgb=r=255:g=0:b=0,colorchannelmixer=aa=0.800"),
             "{j}"
         );
+    }
+}
+
+#[cfg(test)]
+mod fx_transition_tests {
+    use super::xfade_arg;
+    #[test]
+    fn custom_transitions_use_the_color() {
+        assert_eq!(xfade_arg("wipeleft", None), "transition=wipeleft");
+        let a = xfade_arg("wave", Some("#ff0000"));
+        assert!(a.starts_with("transition=custom:expr='") && a.contains("81.48"));
+        assert!(!xfade_arg("wave", None).contains("81.48"));
+        assert!(!a.contains('{') && !a.contains(';'));
     }
 }
