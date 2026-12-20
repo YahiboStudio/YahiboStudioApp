@@ -3857,13 +3857,12 @@ const en = {
   "お気に入り": "Favorites",
   "お気に入りに追加": "Add to favorites",
   "お気に入りから削除": "Remove from favorites",
-  "選ぶ欄に表示する": "Show in the font list",
-  "選ぶ欄から隠す": "Hide from the font list",
   "新しいテロップのフォント": "Font for new captions",
   "フォントを検索": "Search fonts",
   "見本の文": "Sample text",
   "PC のフォントを読み込む": "Load PC fonts",
-  "星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。": "Click a star to add a font to favorites. Favorites appear at the top of the caption font list."
+  "星をクリックするとお気に入りになり、テロップのフォントの選ぶ欄の一番上に表示されます。": "Click a star to add a font to favorites. Favorites appear at the top of the caption font list.",
+  "非表示": "Hide"
 };
 var LANGS$1 = [["ja", "日本語", null], ["en", "English", en]];
 var I18N = { lang: "ja", t: null };
@@ -12975,7 +12974,7 @@ function fontsTab() {
   }).join("");
   var row2 = function(f2) {
     var fv = isFav(f2.id), hd = isHidden(f2.id);
-    return '<div class="fprow' + (hd ? " hid" : "") + '" data-fn="' + h(f2.name.toLowerCase()) + '"><button class="b s ico fpst' + (fv ? " fav" : "") + '" aria-pressed="' + fv + '" aria-label="' + (fv ? "お気に入りから削除" : "お気に入りに追加") + '" title="' + (fv ? "お気に入りから削除" : "お気に入りに追加") + '"' + A("fontFav", f2.id) + ">" + STAR + '</button><div class="fpb"><div class="fps" style="font:' + h(f2.css) + '">' + h(smp) + '</div><div class="mu">' + h(f2.name) + '</div></div><button class="b s ico" aria-pressed="' + hd + '" aria-label="' + (hd ? "選ぶ欄に表示する" : "選ぶ欄から隠す") + '" title="' + (hd ? "選ぶ欄に表示する" : "選ぶ欄から隠す") + '"' + A("fontHide", f2.id) + ">" + (hd ? EYEX : EYE$1) + "</button></div>";
+    return '<div class="fprow' + (hd ? " hid" : "") + '" data-fn="' + h(f2.name.toLowerCase()) + '"><button class="b s ico fpst' + (fv ? " fav" : "") + '" aria-pressed="' + fv + '" aria-label="' + (fv ? "お気に入りから削除" : "お気に入りに追加") + '" title="' + (fv ? "お気に入りから削除" : "お気に入りに追加") + '"' + A("fontFav", f2.id) + ">" + STAR + '</button><div class="fpb"><div class="fps" style="font:' + h(f2.css) + '">' + h(smp) + '</div><div class="mu">' + h(f2.name) + '</div></div><button class="b s ico" aria-pressed="' + hd + '" aria-label="' + (hd ? "表示" : "非表示") + '" title="' + (hd ? "表示" : "非表示") + '"' + A("fontHide", f2.id) + ">" + (hd ? EYEX : EYE$1) + "</button></div>";
   };
   var grp = function(g2, label) {
     var M2 = L2.filter(function(f2) {
@@ -27129,7 +27128,7 @@ function init$k() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:23"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:27"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
