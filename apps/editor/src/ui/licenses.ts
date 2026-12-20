@@ -14,7 +14,7 @@ function load(name) {
 }
 
 /* [名前, ライセンス, 全文のファイル（いくつか）] */
-var FONTS = [['Noto Sans JP', 'noto-sans-jp'], ['Noto Serif JP', 'noto-serif-jp'], ['M PLUS Rounded 1c', 'm-plus-rounded-1c'], ['Dela Gothic One', 'dela-gothic-one'], ['Mochiy Pop One', 'mochiy-pop-one'], ['Yusei Magic', 'yusei-magic'], ['DotGothic16', 'dotgothic16']];
+var FONTS = [['Noto Sans JP', 'noto-sans-jp'], ['Noto Serif JP', 'noto-serif-jp'], ['M PLUS Rounded 1c', 'm-plus-rounded-1c'], ['Dela Gothic One', 'dela-gothic-one'], ['Mochiy Pop One', 'mochiy-pop-one'], ['Yusei Magic', 'yusei-magic'], ['DotGothic16', 'dotgothic16'], ['Zen Kaku Gothic New', 'zen-kaku-gothic-new'], ['BIZ UDPGothic', 'biz-udpgothic'], ['Murecho', 'murecho'], ['Shippori Mincho', 'shippori-mincho'], ['Zen Old Mincho', 'zen-old-mincho'], ['Zen Maru Gothic', 'zen-maru-gothic'], ['Kiwi Maru', 'kiwi-maru'], ['Reggae One', 'reggae-one'], ['RocknRoll One', 'rocknroll-one'], ['Rampart One', 'rampart-one'], ['Zen Antique', 'zen-antique'], ['Kaisei Decol', 'kaisei-decol'], ['Klee One', 'klee-one'], ['Yomogi', 'yomogi'], ['Hachi Maru Pop', 'hachi-maru-pop']];
 export var LICENSES = [
   ['Yahibo Studio', 'Apache License 2.0', ['LICENSE']],
   ['FFmpeg', 'LGPL 2.1 以降', ['ffmpeg-COPYING.LGPLv2.1.txt']],

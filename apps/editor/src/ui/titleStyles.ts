@@ -274,15 +274,32 @@ export interface TitleFont {
   family: string;
   /** 太さが決まっているフォントの太さ。ないもの（ゴシック）は選べる */
   weight?: number;
+  /** 選ぶ欄の分類 */
+  cat?: string;
 }
 export const TITLE_FONTS: TitleFont[] = [
-  { id: 'gothic', name: 'ゴシック（Noto Sans JP）', family: '"Noto Sans JP","Noto Sans JP Variable"' },
-  { id: 'mincho', name: '明朝（Noto Serif JP）', family: '"Noto Serif JP"', weight: 700 },
-  { id: 'maru', name: '丸ゴシック（M PLUS Rounded 1c）', family: '"M PLUS Rounded 1c"', weight: 800 },
-  { id: 'dela', name: '極太（Dela Gothic One）', family: '"Dela Gothic One"', weight: 400 },
-  { id: 'pop', name: 'ポップ（Mochiy Pop One）', family: '"Mochiy Pop One"', weight: 400 },
-  { id: 'hand', name: '手書き風（Yusei Magic）', family: '"Yusei Magic"', weight: 400 },
-  { id: 'dot', name: 'ドット（DotGothic16）', family: '"DotGothic16"', weight: 400 },
+  { id: 'gothic', name: 'ゴシック（Noto Sans JP）', family: '"Noto Sans JP","Noto Sans JP Variable"', cat: 'ゴシック' },
+  { id: 'mincho', name: '明朝（Noto Serif JP）', family: '"Noto Serif JP"', weight: 700, cat: '明朝' },
+  { id: 'maru', name: '丸ゴシック（M PLUS Rounded 1c）', family: '"M PLUS Rounded 1c"', weight: 800, cat: '丸ゴシック' },
+  { id: 'dela', name: '極太（Dela Gothic One）', family: '"Dela Gothic One"', weight: 400, cat: 'デザイン' },
+  { id: 'pop', name: 'ポップ（Mochiy Pop One）', family: '"Mochiy Pop One"', weight: 400, cat: 'デザイン' },
+  { id: 'hand', name: '手書き風（Yusei Magic）', family: '"Yusei Magic"', weight: 400, cat: '手書き風' },
+  { id: 'dot', name: 'ドット（DotGothic16）', family: '"DotGothic16"', weight: 400, cat: 'デザイン' },
+  { id: 'zenkaku', name: 'Zen 角ゴシック（Zen Kaku Gothic New）', family: '"Zen Kaku Gothic New"', weight: 700, cat: 'ゴシック' },
+  { id: 'bizud', name: 'BIZ UD ゴシック（BIZ UDPGothic）', family: '"BIZ UDPGothic"', weight: 700, cat: 'ゴシック' },
+  { id: 'murecho', name: 'ムレチョ（Murecho）', family: '"Murecho"', weight: 700, cat: 'ゴシック' },
+  { id: 'shippori', name: 'しっぽり明朝（Shippori Mincho）', family: '"Shippori Mincho"', weight: 700, cat: '明朝' },
+  { id: 'zenold', name: 'Zen オールド明朝（Zen Old Mincho）', family: '"Zen Old Mincho"', weight: 700, cat: '明朝' },
+  { id: 'zenmaru', name: 'Zen 丸ゴシック（Zen Maru Gothic）', family: '"Zen Maru Gothic"', weight: 700, cat: '丸ゴシック' },
+  { id: 'kiwi', name: 'キウイ丸（Kiwi Maru）', family: '"Kiwi Maru"', weight: 500, cat: '丸ゴシック' },
+  { id: 'reggae', name: 'レゲエ（Reggae One）', family: '"Reggae One"', weight: 400, cat: 'デザイン' },
+  { id: 'rocknroll', name: 'ロックンロール（RocknRoll One）', family: '"RocknRoll One"', weight: 400, cat: 'デザイン' },
+  { id: 'rampart', name: '立体（Rampart One）', family: '"Rampart One"', weight: 400, cat: 'デザイン' },
+  { id: 'antique', name: 'アンチック（Zen Antique）', family: '"Zen Antique"', weight: 400, cat: 'デザイン' },
+  { id: 'decol', name: 'デコール（Kaisei Decol）', family: '"Kaisei Decol"', weight: 700, cat: 'デザイン' },
+  { id: 'klee', name: 'クレー（Klee One）', family: '"Klee One"', weight: 600, cat: '手書き風' },
+  { id: 'yomogi', name: 'よもぎ（Yomogi）', family: '"Yomogi"', weight: 400, cat: '手書き風' },
+  { id: 'hachimaru', name: 'はちまるポップ（Hachi Maru Pop）', family: '"Hachi Maru Pop"', weight: 400, cat: '手書き風' },
 ];
 /* PC に入っているフォント。id は「sys:」＋ family。
    デスクトップ版は起動時に一覧をもらう（src-tauri の system_fonts）。

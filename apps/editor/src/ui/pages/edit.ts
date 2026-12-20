@@ -192,7 +192,7 @@ function fontRow(c){var cur=c.font||'gothic',sys=systemFonts(),st=systemFontsSta
   var vis=function(id){return id===cur||!isHidden(id);};
   var fav=TITLE_FONTS.map(function(f){return [f.id,f.name];}).concat(sys.map(function(f){return [SYS_PREFIX+f.family,f.name];})).filter(function(x){return isFav(x[0]);});
   var o=(fav.length?'<optgroup label="お気に入り">'+fav.map(function(x){return opt(x[0],x[1]);}).join('')+'</optgroup>':'')+
-    '<optgroup label="アプリのフォント">'+TITLE_FONTS.filter(function(f){return vis(f.id)&&!isFav(f.id);}).map(function(f){return opt(f.id,f.name);}).join('')+'</optgroup>';
+    ['ゴシック','明朝','丸ゴシック','デザイン','手書き風'].map(function(g){var M=TITLE_FONTS.filter(function(f){return (f.cat||'ゴシック')===g&&vis(f.id)&&!isFav(f.id);});return M.length?'<optgroup label="'+g+'">'+M.map(function(f){return opt(f.id,f.name);}).join('')+'</optgroup>':'';}).join('');
   sys=sys.filter(function(f){var id=SYS_PREFIX+f.family;return vis(id)&&!isFav(id);});
   var missing=isSystemFont(cur)&&!sys.some(function(f){return SYS_PREFIX+f.family===cur;});
   if(sys.length||missing)o+='<optgroup label="PC のフォント'+(sys.length?'（'+sys.length+'）':'')+'">'+(missing?opt(cur,fontById(cur).name+(st==='ok'?'（この PC にありません）':'')):'')+sys.map(function(f){return opt(SYS_PREFIX+f.family,f.name);}).join('')+'</optgroup>';

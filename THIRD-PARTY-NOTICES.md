@@ -11,7 +11,7 @@ Yahibo Studio（Matsuko Editor・Scenario Writer・Yahibo Media Browser）のソ
 | FFmpeg・FFprobe | LGPL 2.1 以降（GPL の部品を含まない構成） | Windows・Linux：[BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) の LGPL 版。Mac：`apps/editor/scripts/build-ffmpeg-macos.sh` でソースからビルド |
 | whisper.cpp（文字起こし。`crates/matsuko-whisper`） | MIT（Copyright (c) 2023-2026 The ggml authors） | [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)。全文：`whisper.cpp-LICENSE.txt` |
 | Tauri とその部品 | MIT または Apache 2.0 | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) |
-| フォント：Noto Sans JP・Noto Serif JP・M PLUS Rounded 1c・Dela Gothic One・Mochiy Pop One・Yusei Magic・DotGothic16 | SIL Open Font License 1.1 | [Fontsource](https://fontsource.org/) の配布物。全文：`fonts/` |
+| フォント：Noto Sans JP・Noto Serif JP・M PLUS Rounded 1c・Dela Gothic One・Mochiy Pop One・Yusei Magic・DotGothic16・Zen Kaku Gothic New・BIZ UDPGothic・Murecho・Shippori Mincho・Zen Old Mincho・Zen Maru Gothic・Kiwi Maru・Reggae One・RocknRoll One・Rampart One・Zen Antique・Kaisei Decol・Klee One・Yomogi・Hachi Maru Pop | SIL Open Font License 1.1 | [Fontsource](https://fontsource.org/) の配布物。全文：`fonts/` |
 | 98.css（テーマ「レトロ」） | MIT（Copyright 2020 Jordan Scales） | [jdan/98.css](https://github.com/jdan/98.css)。全文：`98.css-LICENSE.txt` |
 | Adobe Spectrum のデザイントークン（テーマ「モダン」） | Apache 2.0（Copyright 2026 Adobe） | [@adobe/spectrum-tokens](https://github.com/adobe/spectrum-design-data)。全文：`spectrum-tokens-LICENSE.txt` |
 

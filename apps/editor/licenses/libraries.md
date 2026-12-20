@@ -10,12 +10,27 @@
 |---|---|---|---|
 | @adobe/spectrum-tokens | 15.9.1 | Apache-2.0 | https://github.com/adobe/spectrum-design-data |
 | @fontsource-variable/noto-sans-jp | 5.3.1 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/biz-udpgothic | 5.3.1 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/dela-gothic-one | 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/dotgothic16 | 5.3.1 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/hachi-maru-pop | 5.3.1 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/kaisei-decol | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/kiwi-maru | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/klee-one | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/m-plus-rounded-1c | 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/mochiy-pop-one | 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/murecho | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/noto-serif-jp | 5.3.1 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/rampart-one | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/reggae-one | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/rocknroll-one | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/shippori-mincho | 5.3.1 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/yomogi | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/yusei-magic | 5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/zen-antique | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/zen-kaku-gothic-new | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/zen-maru-gothic | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
+| @fontsource/zen-old-mincho | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | 98.css | 0.1.21 | MIT | https://github.com/jdan/98.css |
 
