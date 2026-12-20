@@ -443,10 +443,10 @@ fn stack(
             }
             if lay.len() == 2 {
                 graph.push(format!(
-                    "[{}][{}]xfade=transition={}:duration={}:offset=0,trim=start={}:duration={},setpts=PTS-STARTPTS[x{k}]",
+                    "[{}][{}]xfade={}:duration={}:offset=0,trim=start={}:duration={},setpts=PTS-STARTPTS[x{k}]",
                     lay[0],
                     lay[1],
-                    q.k,
+                    xfade_arg(&q.k),
                     f3(q.d),
                     f3((ta - q.w0).max(0.0)),
                     f3(len + 1.0)
@@ -712,10 +712,10 @@ fn segment_args(
         }
         k += 1;
         graph.push(format!(
-            "[{}][{}]xfade=transition={}:duration={}:offset=0,trim=start={}:duration={},setpts=PTS-STARTPTS[x{k}]",
+            "[{}][{}]xfade={}:duration={}:offset=0,trim=start={}:duration={},setpts=PTS-STARTPTS[x{k}]",
             lay[0],
             lay[1],
-            tc.tk.as_deref().unwrap_or("fade"),
+            xfade_arg(tc.tk.as_deref().unwrap_or("fade")),
             f3(d),
             f3((ta - s0).max(0.0)),
             f3(len + 1.0)
@@ -838,7 +838,7 @@ fn audio_step(p: &Project, st: &Settings, f0: u64, f1: u64, output: &Path) -> St
 }
 
 /// プレビューと同じ切り替えができるトランジション（画面側の transitions.ts と同じ名前。FFmpeg の xfade の transition）
-pub const TRANSITIONS: [&str; 42] = [
+pub const TRANSITIONS: [&str; 53] = [
     "fade",
     "fadeblack",
     "fadewhite",
@@ -881,7 +881,87 @@ pub const TRANSITIONS: [&str; 42] = [
     "squeezeh",
     "hlslice",
     "hlwind",
+    "matte",
+    "iris",
+    "curtain",
+    "wave",
+    "blinds",
+    "colorcircle",
+    "squares",
+    "ink",
+    "stripes",
+    "bars",
+    "lightleak",
 ];
+
+/// xfade の引数（transition=…）。演出のトランジションは custom の式で、画面側の transitions.ts（fxState・leakL）と同じ形を作る
+pub fn xfade_arg(k: &str) -> String {
+    match custom_expr(k) {
+        Some(e) => format!("transition=custom:expr='{e}'"),
+        None => format!("transition={k}"),
+    }
+}
+/// BT.601（テレビの範囲）の Y・U・V。k は明るさ
+fn yuv(c: [f64; 3], k: f64) -> String {
+    let (r, g, b) = (c[0] / 255.0 * k, c[1] / 255.0 * k, c[2] / 255.0 * k);
+    let y = 16.0 + 65.481 * r + 128.553 * g + 24.966 * b;
+    let u = 128.0 - 37.797 * r - 74.203 * g + 112.0 * b;
+    let v = 128.0 + 112.0 * r - 93.786 * g - 18.214 * b;
+    format!("if(eq(PLANE,0),{y:.2},if(eq(PLANE,1),{u:.2},{v:.2}))")
+}
+fn yuv_k(c: [f64; 3], k: &str) -> String {
+    let (r, g, b) = (c[0] / 255.0, c[1] / 255.0, c[2] / 255.0);
+    let y = 65.481 * r + 128.553 * g + 24.966 * b;
+    let u = -37.797 * r - 74.203 * g + 112.0 * b;
+    let v = 112.0 * r - 93.786 * g - 18.214 * b;
+    format!("if(eq(PLANE,0),16+{y:.3}*({k}),if(eq(PLANE,1),128+{u:.3}*({k}),128+{v:.3}*({k})))")
+}
+fn custom_expr(k: &str) -> Option<String> {
+    let col = |c: [f64; 3]| yuv(c, 1.0);
+    let ab = "if(lt({p},0.5),A,B)";
+    let q = "(({t})*({t})*(3-2*({t})))".replace("{t}", "if(lt({p},0.5),2*{p},2-2*{p})");
+    let d = "(hypot(({u}-0.5)*{r},{v}-0.5)/(hypot(0.5*{r},0.5)*1.02))";
+    let fr = |x: &str| format!("(({x})-floor({x}))");
+    let st = |cond: String, c: String| format!("if({cond},{c},{ab})");
+    let e = match k {
+        "matte" => st(format!("gt(abs({{v}}-0.5),0.5-0.5*{q})"), col([0.0, 0.0, 0.0])),
+        "iris" => st(format!("gt({d},1-{q})"), col([0.0, 0.0, 0.0])),
+        "curtain" => st(format!("gt(abs({{u}}-0.5),0.5-0.5*{q})"), yuv_k([190.0, 16.0, 26.0], "0.72+0.28*cos({u}*75.4)")),
+        "blinds" => st(format!("lt({},{q})", fr("{v}*8")), col([0.0, 0.0, 0.0])),
+        "colorcircle" => {
+            let c = col([255.0, 138.0, 61.0]);
+            format!("if(lt({{p}},0.5),if(lt({d},2*{{p}}),{c},A),if(lt({d},2*{{p}}-1),B,{c}))")
+        }
+        "wave" => {
+            let c = col([73.0, 182.0, 208.0]);
+            format!("if(gte({{v}},2.15-2.2*{{p}}+0.04*sin({{u}}*12.57-{{p}}*8+1.5)),B,if(gte({{v}},1.05-2.2*{{p}}+0.04*sin({{u}}*12.57+{{p}}*8)),{c},A))")
+        }
+        "squares" => {
+            let c = col([31.0, 36.0, 51.0]);
+            let t = "((floor({u}*8*{r})/(8*{r})+floor({v}*8)/8)/2)";
+            let e = format!("max(abs({}-0.5),abs({}-0.5))", fr("{u}*8*{r}"), fr("{v}*8"));
+            format!("if(lt({{p}},0.5),if(lt({e},clip(3.2*{{p}}-0.6*{t},0,1)/2),{c},A),if(lt({e},(1-clip(1.6*(2*{{p}}-1)-0.6*{t},0,1))/2),{c},B))")
+        }
+        "ink" => {
+            let c = col([226.0, 67.0, 143.0]);
+            let dd = "(({u}*{r}+1-{v})/({r}+1)+0.06*sin({u}*17+{v}*9)+0.04*sin({u}*31-{v}*23))";
+            format!("if(lt({dd},2.5*{{p}}-1.4),B,if(lt({dd},2.5*{{p}}-0.15),{c},A))")
+        }
+        "stripes" | "bars" => {
+            let (c, i, x) = if k == "bars" { (col([123.0, 92.0, 255.0]), "floor({u}*8)", "{v}") } else { (col([245.0, 196.0, 0.0]), "floor(({v}-{u}*0.6)*7)", "{u}") };
+            let dl = fr(&format!("sin({i}*12.9898)*43758.5453"));
+            format!("if(lt({x},({{p}}-0.5-0.15*{dl})/0.35),B,if(lt({x},({{p}}-0.15*{dl})/0.35),{c},A))")
+        }
+        "lightleak" => {
+            let s = "(clip(({p}-0.35)/0.3,0,1)*clip(({p}-0.35)/0.3,0,1)*(3-2*clip(({p}-0.35)/0.3,0,1)))";
+            let l = "min(1,exp(-((({u}+0.35-1.7*{p})*{r})*(({u}+0.35-1.7*{p})*{r})+({v}-0.4)*({v}-0.4)*0.6)/0.12)*sin({p}*3.14159265)*1.2)";
+            let base = format!("(A*(1-{s})+B*{s})");
+            format!("if(eq(PLANE,0),min(235,{base}+219*{l}),if(eq(PLANE,1),clip({base}-12*{l},16,240),clip({base}+15*{l},16,240)))")
+        }
+        _ => return None,
+    };
+    Some(e.replace("{p}", "(1-P)").replace("{u}", "(X/W)").replace("{v}", "(Y/H)").replace("{r}", "(W/H)"))
+}
 
 /// FFmpeg の blend の名前（通常・知らない値なら None）
 pub fn blend_mode(bm: Option<&str>) -> Option<&'static str> {

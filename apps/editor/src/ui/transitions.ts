@@ -52,6 +52,17 @@ export const TRANSITIONS: TransitionDef[] = [
   { id: 'squeezeh', name: '上下に縮む', ff: 'squeezeh' },
   { id: 'hlslice', name: 'スライス（左へ）', ff: 'hlslice' },
   { id: 'hlwind', name: '風（左へ）', ff: 'hlwind' },
+  { id: 'matte', name: '黒い帯（上下）', ff: 'custom' },
+  { id: 'iris', name: '円で暗転', ff: 'custom' },
+  { id: 'curtain', name: '幕', ff: 'custom' },
+  { id: 'wave', name: '波', ff: 'custom' },
+  { id: 'blinds', name: 'ブラインド', ff: 'custom' },
+  { id: 'colorcircle', name: '色の円', ff: 'custom' },
+  { id: 'squares', name: '四角のタイル', ff: 'custom' },
+  { id: 'ink', name: 'インク', ff: 'custom' },
+  { id: 'stripes', name: '斜めのストライプ', ff: 'custom' },
+  { id: 'bars', name: '縦の帯', ff: 'custom' },
+  { id: 'lightleak', name: '光漏れ', ff: 'custom' },
 ];
 
 /** 一覧の分類（見出しと、そこに並べる種類） */
@@ -62,6 +73,7 @@ export const TRANSITION_GROUPS: [string, string[]][] = [
   ['開く・閉じる', ['vertopen', 'vertclose', 'horzopen', 'horzclose', 'squeezeh']],
   ['図形', ['circleopen', 'circleclose', 'circlecrop', 'rectcrop', 'radial', 'diagtl', 'diagbr']],
   ['効果', ['zoomin', 'pixelize', 'hblur', 'hlslice', 'hlwind']],
+  ['演出', ['matte', 'iris', 'curtain', 'wave', 'blinds', 'colorcircle', 'squares', 'ink', 'stripes', 'bars', 'lightleak']],
 ];
 
 export const TRANSITION_DEFAULT_D = 1;
@@ -166,6 +178,90 @@ function hblurred(img: CanvasImageSource, W: number, H: number, size: number): C
   bc.imageSmoothingEnabled = true;
   bc.drawImage(img, 0, 0, sw, H);
   return blurCanvas;
+}
+
+
+/* ---------- 演出のトランジション（色の帯・幕・インクなど）。書き出しは FFmpeg の xfade の custom（export.rs の custom_expr と同じ式） ---------- */
+const fr = (x: number): number => x - Math.floor(x);
+const sm3 = (q: number): number => q * q * (3 - 2 * q);
+const tri = (p: number): number => (p < 0.5 ? 2 * p : 2 - 2 * p);
+const hash = (i: number): number => fr(Math.sin(i * 12.9898) * 43758.5453);
+/** 色（0〜255 の RGB） */
+export const FX_COLOR: Record<string, [number, number, number]> = {
+  matte: [0, 0, 0], iris: [0, 0, 0], curtain: [190, 16, 26], wave: [73, 182, 208], blinds: [0, 0, 0], colorcircle: [255, 138, 61],
+  squares: [31, 36, 51], ink: [226, 67, 143], stripes: [245, 196, 0], bars: [123, 92, 255],
+};
+/** 場所 u・v（0〜1）、進み p、縦横比 r で、0＝前の絵・1＝後ろの絵・2＝色、を返す。k は色の明るさ（幕のひだ） */
+export const FX_IDS = ['matte', 'iris', 'curtain', 'wave', 'blinds', 'colorcircle', 'squares', 'ink', 'stripes', 'bars', 'lightleak'];
+export function fxState(id: string, u: number, v: number, p: number, r: number): [number, number] {
+  const ab = p < 0.5 ? 0 : 1;
+  const R0 = Math.hypot(0.5 * r, 0.5) * 1.02, D = Math.hypot((u - 0.5) * r, v - 0.5) / R0;
+  switch (id) {
+    case 'matte': return [Math.abs(v - 0.5) > 0.5 - 0.5 * sm3(tri(p)) ? 2 : ab, 1];
+    case 'iris': return [D > 1 - sm3(tri(p)) ? 2 : ab, 1];
+    case 'curtain': return [Math.abs(u - 0.5) > 0.5 - 0.5 * sm3(tri(p)) ? 2 : ab, 0.72 + 0.28 * Math.cos(u * 75.4)];
+    case 'blinds': return [fr(v * 8) < sm3(tri(p)) ? 2 : ab, 1];
+    case 'colorcircle': return [p < 0.5 ? (D < 2 * p ? 2 : 0) : D < 2 * p - 1 ? 1 : 2, 1];
+    case 'wave': {
+      const lead = 1.05 - 2.2 * p + 0.04 * Math.sin(u * 12.57 + p * 8), tail = 2.15 - 2.2 * p + 0.04 * Math.sin(u * 12.57 - p * 8 + 1.5);
+      return [v >= tail ? 1 : v >= lead ? 2 : 0, 1];
+    }
+    case 'squares': {
+      const cu = u * 8 * r, cv = v * 8, t = (Math.floor(cu) / (8 * r) + Math.floor(cv) / 8) / 2, e = Math.max(Math.abs(fr(cu) - 0.5), Math.abs(fr(cv) - 0.5));
+      if (p < 0.5) return [e < Math.max(0, Math.min(1, 3.2 * p - 0.6 * t)) / 2 ? 2 : 0, 1];
+      return [e < (1 - Math.max(0, Math.min(1, 1.6 * (2 * p - 1) - 0.6 * t))) / 2 ? 2 : 1, 1];
+    }
+    case 'ink': {
+      const d = (u * r + 1 - v) / (r + 1) + 0.06 * Math.sin(u * 17 + v * 9) + 0.04 * Math.sin(u * 31 - v * 23);
+      return [d < 2.5 * p - 1.4 ? 1 : d < 2.5 * p - 0.15 ? 2 : 0, 1];
+    }
+    case 'stripes':
+    case 'bars': {
+      const i = id === 'bars' ? Math.floor(u * 8) : Math.floor((v - u * 0.6) * 7), dl = hash(i), x = id === 'bars' ? v : u;
+      return [x < (p - 0.5 - 0.15 * dl) / 0.35 ? 1 : x < (p - 0.15 * dl) / 0.35 ? 2 : 0, 1];
+    }
+  }
+  return [ab, 1];
+}
+/** 光漏れの明るさ（0〜） */
+export function leakL(u: number, v: number, p: number, r: number): number {
+  const dx = (u - (-0.35 + 1.7 * p)) * r, dy = v - 0.4;
+  return Math.exp(-(dx * dx + dy * dy * 0.6) / 0.12) * Math.sin(p * Math.PI) * 1.2;
+}
+let fxB: HTMLCanvasElement | null = null, fxC: HTMLCanvasElement | null = null;
+function fxMix(cx: CanvasRenderingContext2D, id: string, a: CanvasImageSource, b: CanvasImageSource, p: number, W: number, H: number): void {
+  const mw = Math.max(16, Math.round(Math.min(W, 640) / 2)), mh = Math.max(9, Math.round((mw * H) / W)), r = W / H;
+  if (!fxB) fxB = document.createElement('canvas');
+  if (!fxC) fxC = document.createElement('canvas');
+  for (const c of [fxB, fxC]) if (c.width !== mw || c.height !== mh) { c.width = mw; c.height = mh; }
+  const bc = fxB.getContext('2d'), cc = fxC.getContext('2d'), t = tmp(W, H), tc = t.getContext('2d');
+  if (!bc || !cc || !tc) return;
+  const ib = bc.createImageData(mw, mh), ic = cc.createImageData(mw, mh), db = ib.data, dc = ic.data;
+  if (id === 'lightleak') {
+    const s = sm3(Math.max(0, Math.min(1, (p - 0.35) / 0.3)));
+    cx.drawImage(a, 0, 0, W, H);
+    if (s > 0) { cx.globalAlpha = s; cx.drawImage(b, 0, 0, W, H); cx.globalAlpha = 1; }
+    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+      const k = (y * mw + x) * 4, L = Math.min(1, leakL((x + 0.5) / mw, (y + 0.5) / mh, p, r));
+      dc[k] = 255; dc[k + 1] = 228; dc[k + 2] = 190; dc[k + 3] = Math.round(L * 255);
+    }
+    cc.putImageData(ic, 0, 0);
+    cx.save(); cx.globalCompositeOperation = 'lighter'; cx.imageSmoothingEnabled = true; cx.drawImage(fxC, 0, 0, W, H); cx.restore();
+    return;
+  }
+  const col = FX_COLOR[id] || [0, 0, 0];
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+    const k = (y * mw + x) * 4, st = fxState(id, (x + 0.5) / mw, (y + 0.5) / mh, p, r);
+    db[k + 3] = st[0] === 1 ? 255 : 0;
+    if (st[0] === 2) { dc[k] = col[0] * st[1]; dc[k + 1] = col[1] * st[1]; dc[k + 2] = col[2] * st[1]; dc[k + 3] = 255; }
+  }
+  bc.putImageData(ib, 0, 0);
+  cc.putImageData(ic, 0, 0);
+  cx.drawImage(a, 0, 0, W, H);
+  tc.save(); tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, W, H); tc.drawImage(b, 0, 0, W, H);
+  tc.globalCompositeOperation = 'destination-in'; tc.imageSmoothingEnabled = true; tc.drawImage(fxB, 0, 0, W, H); tc.restore();
+  cx.drawImage(t, 0, 0, W, H);
+  cx.save(); cx.imageSmoothingEnabled = true; cx.drawImage(fxC, 0, 0, W, H); cx.restore();
 }
 
 /**
@@ -429,6 +525,7 @@ export function mixTransition(
       break;
     }
     default:
+      if (FX_IDS.indexOf(id) >= 0) { fxMix(cx, id, a, b, p, W, H); break; }
       full(a);
       full(b, p);
   }
@@ -438,7 +535,7 @@ export function mixTransition(
 /* 一覧に出す見本（A＝濃いグレー、B＝明るいグレーのカードを、進み 0.4 で切り替えた絵） */
 const thumbs: Record<string, string> = {};
 /* 見本の進み（形がわかりやすいところ） */
-const THUMB_P: Record<string, number> = { fadeblack: 0.6, fadewhite: 0.6, circleopen: 0.45, circleclose: 0.55, zoomin: 0.3, pixelize: 0.4, fadegrays: 0.5, rectcrop: 0.75, circlecrop: 0.75, dissolve: 0.5, hblur: 0.35, radial: 0.5, diagtl: 0.5, diagbr: 0.5, hlwind: 0.5, hlslice: 0.5 };
+const THUMB_P: Record<string, number> = { matte: 0.3, iris: 0.3, curtain: 0.3, wave: 0.3, blinds: 0.3, colorcircle: 0.35, squares: 0.25, ink: 0.3, stripes: 0.35, bars: 0.35, lightleak: 0.4, fadeblack: 0.6, fadewhite: 0.6, circleopen: 0.45, circleclose: 0.55, zoomin: 0.3, pixelize: 0.4, fadegrays: 0.5, rectcrop: 0.75, circlecrop: 0.75, dissolve: 0.5, hblur: 0.35, radial: 0.5, diagtl: 0.5, diagbr: 0.5, hlwind: 0.5, hlslice: 0.5 };
 function card(label: string, bg: string, fg: string, W: number, H: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = W;

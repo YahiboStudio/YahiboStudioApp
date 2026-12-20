@@ -1926,5 +1926,17 @@
  "線の長さ": "Line length",
  "線の太さ": "Line thickness",
  "基本図形": "Basic shapes",
- "矢印": "Arrows"
+ "矢印": "Arrows",
+ "演出": "Effects",
+ "黒い帯（上下）": "Black bars (top and bottom)",
+ "円で暗転": "Iris to black",
+ "幕": "Curtain",
+ "波": "Wave",
+ "ブラインド": "Blinds",
+ "色の円": "Color circle",
+ "四角のタイル": "Square tiles",
+ "インク": "Ink",
+ "斜めのストライプ": "Diagonal stripes",
+ "縦の帯": "Vertical bars",
+ "光漏れ": "Light leak"
 }
