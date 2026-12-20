@@ -27,5 +27,5 @@ export function settingsAction(a: string | undefined, v: string): boolean {
 /** カスタムカラーの丸（押すと色を選ぶ欄が開く） */
 function accCustomP(on: boolean): string {
   let c = get('maccentc', ''); if (!/^#[0-9a-f]{6}$/i.test(c)) c = '#7bb1ba';
-  return '<label class="sw acc-c' + (on ? ' on' : '') + '" title="カスタムカラー" aria-label="カスタムカラー" style="background:' + (on ? c : 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)') + '"><input type="color" class="acc-pick" value="' + c + '"></label>';
+  return '<label class="sw acc-c' + (on ? ' on' : '') + '" title="カスタムカラー" aria-label="カスタムカラー" style="background:' + (on ? c : 'radial-gradient(circle at 15% 25%,#ee6a4f,transparent 55%),radial-gradient(circle at 85% 20%,#f0d21a,transparent 55%),radial-gradient(circle at 85% 70%,#6fe0a0,transparent 55%),radial-gradient(circle at 20% 80%,#6a5cff,transparent 55%),linear-gradient(160deg,#f3b84a,#8fd8f0)') + '"><input type="color" class="acc-pick" value="' + c + '"></label>';
 }

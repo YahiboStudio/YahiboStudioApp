@@ -69,5 +69,5 @@ S.snap=PREF.snap;
 }
 /* アクセントカラー「カスタムカラー」：虹色の丸を押すと、色を選ぶ欄が開く（選んだ色は maccentc に保存） */
 export function accCustom(on){var c='';try{c=localStorage.getItem('maccentc')||'';}catch(e){}if(!/^#[0-9a-f]{6}$/i.test(c))c='#7bb1ba';
-  return '<label class="sw acc-c'+(on?' on':'')+'" title="カスタムカラー" aria-label="カスタムカラー" style="background:'+(on?c:'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)')+'"><input type="color" class="acc-pick" value="'+c+'"></label>';}
+  return '<label class="sw acc-c'+(on?' on':'')+'" title="カスタムカラー" aria-label="カスタムカラー" style="background:'+(on?c:'radial-gradient(circle at 15% 25%,#ee6a4f,transparent 55%),radial-gradient(circle at 85% 20%,#f0d21a,transparent 55%),radial-gradient(circle at 85% 70%,#6fe0a0,transparent 55%),radial-gradient(circle at 20% 80%,#6a5cff,transparent 55%),linear-gradient(160deg,#f3b84a,#8fd8f0)')+'"><input type="color" class="acc-pick" value="'+c+'"></label>';}
 (window as any).__accDone=function(){renderPrefs();};
