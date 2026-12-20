@@ -12932,6 +12932,11 @@ function cleanMeta(m) {
   }
   if (typeof o.col === "string" && o.col.trim()) r.col = o.col.trim().slice(0, 40);
   if (typeof o.exp === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.exp)) r.exp = o.exp;
+  if (o.cred && typeof o.cred === "object") {
+    const c = o.cred, s = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
+    const cr = { site: s(c.site, 80), name: s(c.name, 80), credit: s(c.credit, 300), page: /^https?:\/\//.test(s(c.page, 600)) ? s(c.page, 600) : "" };
+    if (cr.name || cr.credit) r.cred = Object.fromEntries(Object.entries(cr).filter(([, v]) => v));
+  }
   return r;
 }
 function parseLib$1(text) {
@@ -27302,7 +27307,7 @@ function init$k() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:51"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.51.0（ブラウザ版）"], ["更新日時", "2026/12/20 20:57"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
