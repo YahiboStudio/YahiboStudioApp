@@ -214,7 +214,8 @@ ACT={
       os=/iPad|iPhone/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'iPadOS / iOS':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac OS X/.test(ua)?'macOS':/CrOS/.test(ua)?'ChromeOS':/Linux/.test(ua)?'Linux':'—';
       show([['バージョン',(typeof __APP_VERSION__!=='undefined'?__APP_VERSION__:'—')+'（ブラウザ版）'],['更新日時',typeof __BUILD_TIME__!=='undefined'?__BUILD_TIME__:'—'],['ブラウザ',br+' / '+os],['動作環境',ua]]);}},
   licenses:function(){openLicenses();},licShow:function(v){showLicense(v);},
-  help:function(){toast('メディアで読み込み → カットでイン・アウトを決めて追加 → 編集で並べ替え・分割 → 出力で書き出し');},
+  /* 使い方：サイトの Matsuko Editor のガイドを開く（デスクトップ版はいつものブラウザで） */
+  help:function(){var u='https://yahibostudio.com/guide/editor/',T=window.__TAURI_INTERNALS__;if(T&&T.invoke){T.invoke('app_open_web',{url:u}).catch(function(){window.open(u,'_blank','noopener');});return;}window.open(u,'_blank','noopener');},
   dlgOk:function(){document.getElementById('dlg').hidden=true;var f=ask.fn;ask.fn=null;if(f)f();},dlgNo:function(){if(ASR.cid){closeAsr();return;}document.getElementById('dlg').hidden=true;ask.fn=null;S.capture=null;if(S.page==='edit')draw();},
   hist:function(){openHistory();},hRestore:function(v){restoreHistory(v);},
   tLook:function(v){var pr=presetById(v);if(!pr)return;if(styleSelection(pr))return toast('選んだ文字を「'+pr.name+'」にしました');var lk=function(){return JSON.parse(JSON.stringify(pr.look));};

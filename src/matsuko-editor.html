@@ -27331,7 +27331,7 @@ function init$k() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.52.0（ブラウザ版）"], ["更新日時", "2026/12/20 22:01"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.52.0（ブラウザ版）"], ["更新日時", "2026/12/20 22:19"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
@@ -27340,8 +27340,16 @@ function init$k() {
     licShow: function(v) {
       showLicense(v);
     },
+    /* 使い方：サイトの Matsuko Editor のガイドを開く（デスクトップ版はいつものブラウザで） */
     help: function() {
-      toast("メディアで読み込み → カットでイン・アウトを決めて追加 → 編集で並べ替え・分割 → 出力で書き出し");
+      var u = "https://yahibostudio.com/guide/editor/", T22 = window.__TAURI_INTERNALS__;
+      if (T22 && T22.invoke) {
+        T22.invoke("app_open_web", { url: u }).catch(function() {
+          window.open(u, "_blank", "noopener");
+        });
+        return;
+      }
+      window.open(u, "_blank", "noopener");
     },
     dlgOk: function() {
       document.getElementById("dlg").hidden = true;
