@@ -7,8 +7,10 @@
 
 export const KF_PROPS = ['x', 'y', 'scale', 'rot', 'op'] as const;
 export type KfProp = (typeof KF_PROPS)[number];
-/** 変わり方：linear 一定、ease 始めと終わりをゆっくり（ベジェ）、in だんだん速く、out だんだん遅く、hold 次まで止める */
-export type Ease = 'linear' | 'ease' | 'in' | 'out' | 'hold';
+/** 変わり方：linear 一定、ease 始めと終わりをゆっくり（ベジェ）、in だんだん速く、out だんだん遅く、hold 次まで止める。
+ *  n1〜n41 番号のイージング（easeNum）、bz:x1,y1,x2,y2 ベジェ曲線（easeBz）。
+ *  知らない値は linear として扱う（前のバージョンで開いても、動きが一定になるだけで壊れない） */
+export type Ease = 'linear' | 'ease' | 'in' | 'out' | 'hold' | `n${number}` | `bz:${string}`;
 
 export interface Kf {
   t: number;
@@ -33,13 +35,107 @@ export interface KfClip {
 }
 
 /** 値がないときの値 */
-export const KF_DEF: Record<KfProp, number> = { x: 0, y: 0, scale: 100, rot: 0, op: 100 };
+export const KF_DEF: Record<KfProp, number> = {
+  x: 0,
+  y: 0,
+  scale: 100,
+  rot: 0,
+  op: 100,
+};
 
 /** 同じキーフレームとみなす時刻の差（秒）：1 フレームの半分より小さい */
 export const KF_EPS = 0.004;
 
+/* 番号のイージング（1〜41）。1 はリニア。2 からは種類 10 個 × 形 4 つ（イン・アウト・イン・アウト・アウト・イン）。
+   種類：2 次・3 次・4 次・5 次・サイン・指数・円・弾性・戻り・跳ね返り。Rust の keyframes.rs と同じ計算 */
+export const EASE_KINDS = ['2 次', '3 次', '4 次', '5 次', 'サイン', '指数', '円', '弾性', '戻り', '跳ね返り'];
+export const EASE_SHAPES = ['イン', 'アウト', 'イン・アウト', 'アウト・イン'];
+export const EASE_MAX = 41;
+function bounceOut(u: number): number {
+  const n = 7.5625,
+    d = 2.75;
+  if (u < 1 / d) return n * u * u;
+  if (u < 2 / d) return n * (u - 1.5 / d) ** 2 + 0.75;
+  if (u < 2.5 / d) return n * (u - 2.25 / d) ** 2 + 0.9375;
+  return n * (u - 2.625 / d) ** 2 + 0.984375;
+}
+function easeBase(k: number, u: number): number {
+  switch (k) {
+    case 0:
+      return u ** 2;
+    case 1:
+      return u ** 3;
+    case 2:
+      return u ** 4;
+    case 3:
+      return u ** 5;
+    case 4:
+      return 1 - Math.cos((u * Math.PI) / 2);
+    case 5:
+      return u <= 0 ? 0 : 2 ** (10 * u - 10);
+    case 6:
+      return 1 - Math.sqrt(Math.max(0, 1 - u * u));
+    case 7:
+      return u <= 0 ? 0 : u >= 1 ? 1 : -(2 ** (10 * u - 10)) * Math.sin((u * 10 - 10.75) * ((2 * Math.PI) / 3));
+    case 8:
+      return 2.70158 * u ** 3 - 1.70158 * u ** 2;
+    default:
+      return 1 - bounceOut(1 - u);
+  }
+}
+/** 番号のイージング（n は 1〜41。範囲の外はリニア） */
+export function easeNum(n: number, u: number): number {
+  if (!(n >= 2 && n <= EASE_MAX) || n !== Math.floor(n)) return u;
+  const k = Math.floor((n - 2) / 4),
+    m = (n - 2) % 4,
+    f = (x: number) => easeBase(k, x);
+  if (m === 0) return f(u);
+  if (m === 1) return 1 - f(1 - u);
+  if (m === 2) return u < 0.5 ? f(2 * u) / 2 : 1 - f(2 - 2 * u) / 2;
+  return u < 0.5 ? (1 - f(1 - 2 * u)) / 2 : 0.5 + f(2 * u - 1) / 2;
+}
+/** 番号の名前（例：31 → 弾性・アウト） */
+export function easeNumName(n: number): string {
+  if (n === 1) return 'リニア';
+  if (!(n >= 2 && n <= EASE_MAX)) return '';
+  return EASE_KINDS[Math.floor((n - 2) / 4)] + '・' + EASE_SHAPES[(n - 2) % 4];
+}
+/** ベジェの 4 つの数（x は 0〜1、y は -2〜3 に収める）。読めなければ null */
+export function parseBz(e: string): [number, number, number, number] | null {
+  const a = e.slice(3).split(',').map(Number);
+  if (a.length !== 4 || a.some((v) => !isFinite(v))) return null;
+  const cx = (v: number) => Math.max(0, Math.min(1, v)),
+    cy = (v: number) => Math.max(-2, Math.min(3, v));
+  return [cx(a[0]), cy(a[1]), cx(a[2]), cy(a[3])];
+}
+function bez(a: number, b: number, t: number): number {
+  return 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+}
+/** ベジェ曲線（CSS の cubic-bezier と同じ形）。x から t を挟み撃ちで探す（Rust と同じ 40 回） */
+export function easeBz(p: [number, number, number, number], u: number): number {
+  let lo = 0,
+    hi = 1;
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi) / 2;
+    if (bez(p[0], p[2], m) < u) lo = m;
+    else hi = m;
+  }
+  return bez(p[1], p[3], (lo + hi) / 2);
+}
+/** ベジェを作る（4 つの数を、小数 3 桁までの文字にする） */
+export function bzEase(x1: number, y1: number, x2: number, y2: number): Ease {
+  const f = (v: number) => String(+v.toFixed(3));
+  const p = parseBz('bz:' + [x1, y1, x2, y2].join(','))!;
+  return ('bz:' + p.map(f).join(',')) as Ease;
+}
+
 /** 変わり方の曲線（0〜1 → 0〜1） */
-export function ease(e: Ease | undefined, u: number): number {
+export function ease(e: Ease | string | undefined, u: number): number {
+  if (e && e.charCodeAt(0) === 110 /* n */ && /^n\d+$/.test(e)) return easeNum(+e.slice(1), u);
+  if (e && e.startsWith('bz:')) {
+    const p = parseBz(e);
+    return p ? easeBz(p, u) : u;
+  }
   switch (e) {
     case 'hold':
       return 0;
@@ -196,27 +292,51 @@ export function applyMotionPreset(c: KfClip, id: string): boolean {
   const sc = base('scale');
   switch (id) {
     case 'zoomIn':
-      set('scale', [{ t: a, v: sc }, { t: b, v: sc * 1.2 }]);
+      set('scale', [
+        { t: a, v: sc },
+        { t: b, v: sc * 1.2 },
+      ]);
       break;
     case 'zoomOut':
-      set('scale', [{ t: a, v: sc * 1.2 }, { t: b, v: sc }]);
+      set('scale', [
+        { t: a, v: sc * 1.2 },
+        { t: b, v: sc },
+      ]);
       break;
     case 'slideL':
     case 'slideR':
-      set('x', [{ t: a, v: id === 'slideL' ? -100 : 100, e: 'out' }, { t: a + d, v: base('x') }]);
+      set('x', [
+        { t: a, v: id === 'slideL' ? -100 : 100, e: 'out' },
+        { t: a + d, v: base('x') },
+      ]);
       break;
     case 'slideUp':
-      set('y', [{ t: a, v: 100, e: 'out' }, { t: a + d, v: base('y') }]);
+      set('y', [
+        { t: a, v: 100, e: 'out' },
+        { t: a + d, v: base('y') },
+      ]);
       break;
     case 'fadeIn':
-      set('op', [{ t: a, v: 0 }, { t: a + Math.min(0.5, len / 2), v: base('op') }]);
+      set('op', [
+        { t: a, v: 0 },
+        { t: a + Math.min(0.5, len / 2), v: base('op') },
+      ]);
       break;
     case 'fadeOut':
-      set('op', [{ t: b - Math.min(0.5, len / 2), v: base('op') }, { t: b, v: 0 }]);
+      set('op', [
+        { t: b - Math.min(0.5, len / 2), v: base('op') },
+        { t: b, v: 0 },
+      ]);
       break;
     case 'spin':
-      set('rot', [{ t: a, v: base('rot') - 180, e: 'out' }, { t: a + d, v: base('rot') }]);
-      set('scale', [{ t: a, v: 0, e: 'out' }, { t: a + d, v: sc }]);
+      set('rot', [
+        { t: a, v: base('rot') - 180, e: 'out' },
+        { t: a + d, v: base('rot') },
+      ]);
+      set('scale', [
+        { t: a, v: 0, e: 'out' },
+        { t: a + d, v: sc },
+      ]);
       break;
     default:
       return false;

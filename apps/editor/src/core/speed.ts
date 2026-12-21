@@ -6,6 +6,8 @@
 // 速さが 100% なら、素材の秒 = クリップの秒（今までと同じ）。
 // 速さを変えるときは、クリップの頭（in）で基準を取り直すので、頭の絵は動かない。
 
+import { ease } from './keyframes';
+
 export const SPD_MIN = 10;
 export const SPD_MAX = 1000;
 
@@ -24,18 +26,7 @@ export interface SpdClip {
 }
 
 function easeOf(e: string | undefined, u: number): number {
-  switch (e) {
-    case 'hold':
-      return 0;
-    case 'ease':
-      return u * u * (3 - 2 * u);
-    case 'in':
-      return u * u;
-    case 'out':
-      return 1 - (1 - u) * (1 - u);
-    default:
-      return u;
-  }
+  return ease(e, u);
 }
 const clampR = (v: number) => Math.max(SPD_MIN, Math.min(SPD_MAX, v || 100)) / 100;
 
@@ -194,8 +185,10 @@ export function speedSegments(c: SpdClip, fps: number, maxSeg = 150): [number, n
       m1 = mediaAt(c, s1),
       r = (m1 - m0) / Math.max(1e-9, s1 - s0);
     const last = out[out.length - 1];
-    if (last && Math.abs(last[3] - r) < 0.005) { last[1] = s1; last[3] = (m1 - last[2]) / Math.max(1e-9, s1 - last[0]); }
-    else out.push([s0, s1, m0, r]);
+    if (last && Math.abs(last[3] - r) < 0.005) {
+      last[1] = s1;
+      last[3] = (m1 - last[2]) / Math.max(1e-9, s1 - last[0]);
+    } else out.push([s0, s1, m0, r]);
   }
   return out;
 }
