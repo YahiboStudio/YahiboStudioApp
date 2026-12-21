@@ -46,6 +46,7 @@ mod pkglock;
 mod player;
 mod plug;
 mod project;
+mod projmedia;
 mod psd;
 mod rec;
 mod script;
@@ -164,6 +165,7 @@ pub fn run() {
                 }
             }
             plug::init(app.handle());
+            projmedia::start(app.handle().clone());
             #[cfg(target_os = "linux")]
             server::start(app.handle().clone());
             log::info!(
@@ -219,6 +221,13 @@ pub fn run() {
             mediabrowser::mb_set_dests,
             mediabrowser::mb_copy_retry,
             mediabrowser::mb_library,
+            mediabrowser::mb_library_add,
+            projmedia::pm_projects,
+            projmedia::pm_read,
+            projmedia::pm_write,
+            projmedia::pm_send,
+            projmedia::pm_take,
+            projmedia::pm_done,
             mediabrowser::mb_send,
             mediabrowser::mb_listen,
             mediabrowser::mb_find,

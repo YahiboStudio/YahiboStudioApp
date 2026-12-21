@@ -317,6 +317,10 @@ export interface Host {
   /** Media Browser のほかの保存先（クラウド・チーム）にある素材 */
   mbLibrary(): Promise<{ dests: unknown[]; items: unknown[] }>;
   mbTakeSent(): Promise<unknown[]>;
+  /** Media Browser の「プロジェクト」からの頼みごと（projOps.ts） */
+  pmTake(): Promise<{ id: string; ops: unknown[] }[]>;
+  pmDone(id: string, err: string | null): Promise<unknown>;
+  onProjectOps(fn: () => void): Promise<unknown>;
   /** Media Browser の設定（同期フォルダーの場所 found など） */
   mbConf(): Promise<{ found?: { path: string }[] }>;
   /** 同期フォルダーの「Yahibo Media」の整理の記録（.yahibo-library.json の中身。なければ空） */
@@ -508,6 +512,9 @@ const host: Host = {
   mbDownloads: () => invoke<MbRec[]>('mb_downloads'),
   mbLibrary: () => invoke<{ dests: unknown[]; items: unknown[] }>('mb_library'),
   mbTakeSent: () => invoke<unknown[]>('mb_take_sent'),
+  pmTake: () => invoke<{ id: string; ops: unknown[] }[]>('pm_take'),
+  pmDone: (id, err) => invoke('pm_done', { id, err }),
+  onProjectOps: (fn) => listen('project-ops', () => fn()),
   mbConf: () => invoke<{ found?: { path: string }[] }>('mb_conf'),
   mbCloudLib: (root) => invoke<string>('mb_cloud_lib', { root }),
   mbFind: (q) => invoke('mb_find', { q }),

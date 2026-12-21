@@ -24,6 +24,7 @@ import { HOST } from './desktop';
 import { TERMS, ALLOW } from './mediaLink';
 import { dupKey, expState } from '../core/library';
 import { parseLib, relOf } from '../core/cloudLib';
+import { swapClips } from '../core/projMedia';
 import { draw, go } from './render';
 
 var ORG = { meta: {}, libs: [], at: 0, busy: false };
@@ -115,18 +116,7 @@ export function mbItems(m) {
   return o;
 }
 /** クリップの素材を from から to に変える。位置と長さは保つ。変えたクリップの数を返す */
-export function replaceMedia(from, to) {
-  var n = 0;
-  P.clips.forEach(function (c) {
-    if (c.m !== from.id) return;
-    var len = c.out - c.in;
-    c.m = to.id;
-    if (to.k === '画像') { c.in = 0; c.out = len; }
-    else if (to.d && c.out > to.d) { c.in = Math.max(0, to.d - len); c.out = c.in + len; }
-    n++;
-  });
-  return n;
-}
+export function replaceMedia(from, to) { return swapClips(P.clips, from.id, to); }
 function doReplace(fromId, to) {
   var from = M(fromId); if (!from || !to || from.id === to.id) return;
   mark(); var n = replaceMedia(from, to); changed();

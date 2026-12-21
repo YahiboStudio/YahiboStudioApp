@@ -520,7 +520,7 @@ fn recent_file(app: &AppHandle) -> Option<PathBuf> {
         .map(|d| d.join("recent.json"))
 }
 
-fn read_recent(app: &AppHandle) -> Vec<PathBuf> {
+pub(crate) fn read_recent(app: &AppHandle) -> Vec<PathBuf> {
     recent_file(app)
         .and_then(|f| std::fs::read_to_string(f).ok())
         .and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())

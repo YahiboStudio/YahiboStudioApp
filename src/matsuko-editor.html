@@ -3506,6 +3506,8 @@ const en = {
   "復元": "Restore",
   "復元しました（現在存在しない素材のクリップ": "Restored (missing media clips: ",
   "復元する前": "Before Restore",
+  "素材の変更前": "Before Media Change",
+  "Media Browser で素材を変更しました": "Media changed in Media Browser",
   "復元できませんでした：": "Restore failed: ",
   "幅": "Width",
   "複製": "Duplicate",
@@ -4815,7 +4817,7 @@ function locked$1(p, c) {
   const t2 = trackOf(p, c.tr);
   return !t2 || !!t2.lock;
 }
-const busy$2 = (p, tid, a, b3) => p.clips.some((c) => c.tr === tid && c.start < b3 - EPS$1 && cEnd$1(c) > a + EPS$1);
+const busy$3 = (p, tid, a, b3) => p.clips.some((c) => c.tr === tid && c.start < b3 - EPS$1 && cEnd$1(c) > a + EPS$1);
 function clone(c, o) {
   return { ...JSON.parse(JSON.stringify(c)), ...o };
 }
@@ -4870,7 +4872,7 @@ function closeRange$1(p, tid, a, b3) {
   if (d <= EPS$1) return;
   for (const tr of p.tracks) {
     if (tr.lock) continue;
-    if (tr.id !== tid && busy$2(p, tr.id, a, b3)) continue;
+    if (tr.id !== tid && busy$3(p, tr.id, a, b3)) continue;
     for (const c of p.clips) if (c.tr === tr.id && c.start >= b3 - EPS$1) c.start -= d;
   }
 }
@@ -4910,7 +4912,7 @@ function gapAt$1(p, tid, t2) {
 }
 function freeAudio$1(p, a, b3) {
   const L2 = tracksOf(p, "a").filter((t2) => !t2.lock);
-  return (L2.filter((t2) => !busy$2(p, t2.id, a, b3))[0] || L2[0])?.id;
+  return (L2.filter((t2) => !busy$3(p, t2.id, a, b3))[0] || L2[0])?.id;
 }
 const newClip = (x, m, tid, start, a, b3, link) => ({ id: x.id("c"), tr: tid, type: "media", m: m.id, start, in: a, out: b3, link: link || null });
 function placeMedia$1(x, m, tid, start, a, b3, ins) {
@@ -4962,7 +4964,7 @@ function addTrack$1(p, kind) {
 function freeTrackAbove(p, base2, ranges, skip2 = []) {
   const L2 = tracksOf(p, "v");
   const i0 = base2 ? L2.findIndex((t2) => t2.id === base2) : L2.length;
-  const ok2 = (t2) => !t2.lock && !t2.hide && skip2.indexOf(t2.id) < 0 && t2.id !== base2 && ranges.every((r) => !busy$2(p, t2.id, r[0], r[1]));
+  const ok2 = (t2) => !t2.lock && !t2.hide && skip2.indexOf(t2.id) < 0 && t2.id !== base2 && ranges.every((r) => !busy$3(p, t2.id, r[0], r[1]));
   for (let k = (i0 < 0 ? L2.length : i0) - 1; k >= 0; k--) if (ok2(L2[k])) return L2[k];
   return addTrack$1(p, "v");
 }
@@ -5020,7 +5022,7 @@ function addTitle$1(x, st, t2, tid) {
   const p = x.p;
   t2 = Math.max(0, t2 || 0);
   const d = st === "credit" ? 8 : 4;
-  const free = (tr2) => !tr2.lock && !busy$2(p, tr2.id, t2, t2 + d);
+  const free = (tr2) => !tr2.lock && !busy$3(p, tr2.id, t2, t2 + d);
   const want = tid ? trackOf(p, tid) : null;
   let tr = want && want.kind === "v" && free(want) ? want : tracksOf(p, "v").filter((v) => v.id !== "V1").reverse().filter(free)[0];
   if (!tr) tr = addTrack$1(p, "v");
@@ -6068,7 +6070,7 @@ async function listen(event, handler, options) {
 }
 const SNAPSHOT_INTERVAL = 2 * 60 * 1e3;
 const SNAPSHOT_KEEP = 100;
-const KIND_LABEL = { auto: "自動", open: "開いたとき", restore: "復元する前" };
+const KIND_LABEL = { auto: "自動", open: "開いたとき", restore: "復元する前", media: "素材の変更前" };
 const SNAP_MEDIA_KEYS = ["id", "n", "k", "d", "c", "r", "f", "inP", "outP", "marks", "rate", "sample", "file"];
 function slimForSnapshot(p) {
   const media = p.media.map((m) => {
@@ -7761,7 +7763,7 @@ function open$1() {
   var d = document.getElementById("dlg");
   return d && !d.hidden && d.querySelector(".prefs");
 }
-function again$1() {
+function again$2() {
   if (open$1()) renderPrefs();
 }
 function sel$3(key, opts, cur2, w, label2) {
@@ -7829,10 +7831,10 @@ function loadOuts() {
     D$2.devs = "busy";
     HOST.sys.devices().then(function(r) {
       D$2.devs = r;
-      again$1();
+      again$2();
     }, function() {
       D$2.devs = { host: "", outputs: [], inputs: [] };
-      again$1();
+      again$2();
     });
     return;
   }
@@ -7844,7 +7846,7 @@ function loadOuts() {
     }).map(function(d, i) {
       return { id: d.deviceId, name: d.label || "出力 " + (i + 1) };
     });
-    again$1();
+    again$2();
   }).catch(function() {
   });
 }
@@ -7926,10 +7928,10 @@ function videoTab() {
     D$2.enc = "busy";
     HOST.sys.encoders().then(function(L2) {
       D$2.enc = L2 || [];
-      again$1();
+      again$2();
     }, function() {
       D$2.enc = [];
-      again$1();
+      again$2();
     });
   }
   var enc = [["", "自動"]].concat((Array.isArray(D$2.enc) ? D$2.enc : []).map(function(e) {
@@ -7949,7 +7951,7 @@ function plugDirs() {
     D$2.dirs = [];
     HOST.sys.pluginDirs().then(function(L2) {
       D$2.dirs = L2 || [];
-      again$1();
+      again$2();
     }, function() {
     });
   }
@@ -7963,7 +7965,7 @@ function scanPlugins(quiet) {
   if (!HOST || !HOST.sys || D$2.scanning) return;
   var go2 = function() {
     D$2.scanning = true;
-    again$1();
+    again$2();
     HOST.sys.pluginScan(plugDirs().map(function(d) {
       return d.path;
     })).then(function(L2) {
@@ -7983,11 +7985,11 @@ function scanPlugins(quiet) {
       savePref();
       if (!quiet) toast("プラグインを " + PREF.plug.list.length + " 個見つけました");
       else if (n && before.length) toast("新しいプラグインが " + n + " 個あります");
-      again$1();
+      again$2();
     }, function(e) {
       D$2.scanning = false;
       toast(String(e && e.message || e));
-      again$1();
+      again$2();
     });
   };
   if (D$2.dirs) go2();
@@ -8013,7 +8015,7 @@ function plugTab() {
     D$2.blocked = [];
     HOST.sys.plugStatus().then(function(r) {
       D$2.blocked = r && r.blocked || [];
-      if (D$2.blocked.length) again$1();
+      if (D$2.blocked.length) again$2();
     }, function() {
     });
   }
@@ -8031,10 +8033,10 @@ function cacheTab() {
     D$2.cache = "busy";
     HOST.sys.cacheInfo().then(function(L22) {
       D$2.cache = L22 || [];
-      again$1();
+      again$2();
     }, function() {
       D$2.cache = [];
-      again$1();
+      again$2();
     });
   }
   var L2 = Array.isArray(D$2.cache) ? D$2.cache : [], pcm = L2.filter(function(x) {
@@ -8048,10 +8050,10 @@ function cloudTab() {
     D$2.clouds = "busy";
     HOST.sys.cloudFolders().then(function(L22) {
       D$2.clouds = L22 || [];
-      again$1();
+      again$2();
     }, function() {
       D$2.clouds = [];
-      again$1();
+      again$2();
     });
   }
   var L2 = Array.isArray(D$2.clouds) ? D$2.clouds : [], cur2 = PREF.cloud || "";
@@ -8121,7 +8123,7 @@ function onChange$4(e) {
     PREF.buf = +v || 0;
     savePref();
     pushHost();
-    again$1();
+    again$2();
   } else if (k === "pdOfs") {
     PREF.recOfs = Math.max(0, Math.min(500, Math.round(+v || 0)));
     t2.value = PREF.recOfs;
@@ -8143,7 +8145,7 @@ function onChange$4(e) {
     PREF.cloud = v;
     savePref();
     pushHost();
-    again$1();
+    again$2();
   } else if (k === "pdLang") {
     PREF.lang = v;
     savePref();
@@ -8151,7 +8153,7 @@ function onChange$4(e) {
   } else if (k === "pdPlugF") {
     PREF.plug[t2.dataset.v] = t2.checked;
     savePref();
-    again$1();
+    again$2();
   } else if (k === "pdPlugScan") {
     PREF.plug.scan = t2.checked;
     savePref();
@@ -8164,7 +8166,7 @@ function onChange$4(e) {
 }
 function init$M() {
   applyAll();
-  REC_PREF.onDevs = again$1;
+  REC_PREF.onDevs = again$2;
   document.addEventListener("change", onChange$4);
   document.addEventListener("input", onGain);
   document.addEventListener("dblclick", function(e) {
@@ -8182,7 +8184,7 @@ function init$M() {
       D$2.devs = null;
       D$2.outs = null;
       loadDevices();
-      again$1();
+      again$2();
     },
     pdGl: function(v) {
       PREF.gl = v === "1";
@@ -8203,7 +8205,7 @@ function init$M() {
         }
         PREF.plug.dirs.push(p);
         savePref();
-        again$1();
+        again$2();
       });
     },
     pdCloudPick: function() {
@@ -8212,26 +8214,26 @@ function init$M() {
         PREF.cloud = p;
         savePref();
         pushHost();
-        again$1();
+        again$2();
         toast("保存先を「" + p + "」にしました");
       });
     },
     pdDirDel: function(v) {
       PREF.plug.dirs.splice(+v, 1);
       savePref();
-      again$1();
+      again$2();
     },
     pdUnblock: function(p) {
       HOST.sys.plugUnblock(p).then(function() {
         D$2.blocked = null;
-        again$1();
+        again$2();
       });
     },
     pdCacheDel: function(v) {
       HOST.sys.cacheClear(v).then(function(n) {
         toast(size(n) + " を削除しました");
         D$2.cache = null;
-        again$1();
+        again$2();
       }, function(e) {
         toast(String(e && e.message || e));
       });
@@ -10591,7 +10593,7 @@ async function adtsFromVideo(b3) {
   }
 }
 var BUF = {};
-var Q$1 = [], busy$1 = false;
+var Q$1 = [], busy$2 = false;
 function bufOn() {
   return !HOST;
 }
@@ -10610,8 +10612,8 @@ function bufFor(m) {
   return null;
 }
 function pump$1() {
-  if (busy$1 || !Q$1.length) return;
-  busy$1 = true;
+  if (busy$2 || !Q$1.length) return;
+  busy$2 = true;
   var q2 = Q$1.shift(), k = q2[0], m = q2[1];
   decodeNow(q2[2] || m.url, m).then(function(ab) {
     BUF[k] = { st: "ok", ab };
@@ -10620,7 +10622,7 @@ function pump$1() {
     BUF[k] = { st: "fail" };
     if (q2[4]) q2[4](e);
   }).then(function() {
-    busy$1 = false;
+    busy$2 = false;
     pump$1();
   });
 }
@@ -11154,7 +11156,7 @@ function mbImp(i) {
   close$3();
   importRecs([r]);
 }
-var busy = false;
+var busy$1 = false;
 var sbusy = false;
 function takeSent() {
   if (!HOST || !HOST.mbTakeSent || sbusy) return;
@@ -11179,8 +11181,8 @@ function takeSent() {
 }
 function mbPoll() {
   takeSent();
-  if (!HOST || !HOST.mbDownloads || !S.mbSince || busy) return;
-  busy = true;
+  if (!HOST || !HOST.mbDownloads || !S.mbSince || busy$1) return;
+  busy$1 = true;
   HOST.mbDownloads().then(function(L2) {
     var s = seen(), have2 = had(), now2 = Date.now();
     var fresh = (L2 || []).filter(function(r) {
@@ -11198,7 +11200,7 @@ function mbPoll() {
     importRecs(fresh);
   }).catch(function() {
   }).then(function() {
-    busy = false;
+    busy$1 = false;
   });
 }
 var TERMS = { at: 0, busy: false, list: [] };
@@ -11625,6 +11627,88 @@ function relOf(path2, root) {
   if (!p.startsWith(b3) || path2.length <= base2.length) return null;
   return path2.slice(base2.length).split(/[\\/]+/).join("/");
 }
+function swapClips(clips, from, to) {
+  let n = 0;
+  clips.forEach((c) => {
+    if (c.m !== from) return;
+    const len = c.out - c.in;
+    c.m = to.id;
+    if (to.k === "画像") {
+      c.in = 0;
+      c.out = len;
+    } else if (to.d && c.out > to.d) {
+      c.in = Math.max(0, to.d - len);
+      c.out = c.in + len;
+    }
+    n++;
+  });
+  return n;
+}
+function nextCode$1(media, k) {
+  const pre = { 映像: "V-", 画像: "G-" };
+  const n = media.filter((m) => m.k === k).length + 1;
+  return pre[k] ? pre[k] + (n < 10 ? "0" : "") + n : ["ア", "イ", "ウ", "エ", "オ"][(n - 1) % 5] + "-" + String.fromCharCode(66 + Math.floor((n - 1) / 5));
+}
+function applyOps(p, ops) {
+  const r = { added: [], removed: [], linked: [], clips: 0 };
+  const by = (id) => p.media.find((m) => m.id === id);
+  ops.forEach((o) => {
+    if (o.t === "add") {
+      o.media.forEach((m) => {
+        if (!m || !m.id || by(m.id)) return;
+        const x = { ...m };
+        if (!x.c) x.c = nextCode$1(p.media, x.k);
+        p.media.push(x);
+        r.added.push(x.id);
+      });
+    } else if (o.t === "rm") {
+      const del2 = o.ids.filter((id) => by(id));
+      p.media = p.media.filter((m) => !del2.includes(m.id));
+      const n = p.clips.length;
+      p.clips = p.clips.filter((c) => !c.m || !del2.includes(c.m));
+      r.clips += n - p.clips.length;
+      r.removed.push(...del2);
+    } else if (o.t === "cred") {
+      const c = o.cred ? cleanCred(o.cred) : null;
+      o.ids.forEach((id) => {
+        const m = by(id);
+        if (!m) return;
+        if (c) {
+          m.cred = { ...c };
+          m.src = c.name;
+          if (m.r === "wn" || m.r === "own") m.r = "free";
+        } else {
+          delete m.cred;
+          m.src = "読み込んだファイル";
+          if (m.r === "free" || m.r === "own") m.r = "wn";
+        }
+      });
+    } else if (o.t === "own") {
+      o.ids.forEach((id) => {
+        const m = by(id);
+        if (m) {
+          delete m.cred;
+          m.r = "own";
+          m.src = "読み込んだファイル";
+        }
+      });
+    } else if (o.t === "link") {
+      const m = by(o.id);
+      if (!m) return;
+      if (o.path) m.path = o.path;
+      m.f = o.f;
+      m.size = o.size;
+      delete m.missing;
+      delete m.rel;
+      delete m.cm;
+      r.linked.push(m.id);
+    } else if (o.t === "swap") {
+      const to = by(o.to);
+      if (to && by(o.from) && o.to !== o.from) r.clips += swapClips(p.clips, o.from, to);
+    }
+  });
+  return r;
+}
 var ORG = { meta: {}, libs: [], at: 0, busy: false };
 function readMeta() {
   try {
@@ -11744,21 +11828,7 @@ function mbItems(m) {
   return o;
 }
 function replaceMedia(from, to) {
-  var n = 0;
-  P.clips.forEach(function(c) {
-    if (c.m !== from.id) return;
-    var len = c.out - c.in;
-    c.m = to.id;
-    if (to.k === "画像") {
-      c.in = 0;
-      c.out = len;
-    } else if (to.d && c.out > to.d) {
-      c.in = Math.max(0, to.d - len);
-      c.out = c.in + len;
-    }
-    n++;
-  });
-  return n;
+  return swapClips(P.clips, from.id, to);
 }
 function doReplace(fromId, to) {
   var from = M(fromId);
@@ -14311,6 +14381,150 @@ function myGallery() {
     return '<button class="tsl" role="listitem" data-tpl="' + x.id + '" title="' + h(x.name) + '" aria-label="' + h(x.name) + '"' + A("tMine", x.id) + '><span class="tsb"><img src="' + x.thumb + '" alt=""></span><span class="tsn">' + h(x.name) + "</span></button>";
   }).join("") + "</div>";
 }
+var PM_CH = "matsuko.projmedia";
+function pmLock(id) {
+  return "matsuko.proj." + id;
+}
+var release$1 = null, webId = "";
+function holdWeb(id) {
+  if (release$1) {
+    release$1();
+    release$1 = null;
+  }
+  webId = id;
+  if (typeof navigator === "undefined" || !navigator.locks) return Promise.resolve();
+  return new Promise(function(ok2) {
+    var t2 = setTimeout(ok2, 3e3);
+    navigator.locks.request(pmLock(id), { mode: "shared" }, function() {
+      clearTimeout(t2);
+      ok2();
+      if (webId !== id) return;
+      return new Promise(function(r) {
+        release$1 = r;
+      });
+    }).catch(function() {
+      clearTimeout(t2);
+      ok2();
+    });
+  });
+}
+function webUrl(m) {
+  return IDB.get("files", m.id).then(function(b3) {
+    if (!b3) throw new Error("素材のファイルがありません");
+    if (m.url) URL.revokeObjectURL(m.url);
+    m.url = URL.createObjectURL(typed(b3, m.f || ""));
+  });
+}
+function runOps(ops) {
+  var adds = [];
+  ops.forEach(function(o) {
+    if (o.t === "add") adds = adds.concat(o.media);
+  });
+  return (HOST ? Promise.resolve() : Promise.all(adds.map(webUrl))).then(function() {
+    return historyTick("media");
+  }).then(function() {
+    mark();
+    var old = {};
+    P.media.forEach(function(m) {
+      old[m.id] = m;
+    });
+    var r = applyOps(P, ops);
+    r.removed.forEach(function(id) {
+      var m = old[id];
+      if (HOST) {
+        HOST.media.cancel([id]);
+        delete JOBS[id];
+      } else {
+        if (m && m.url) URL.revokeObjectURL(m.url);
+        IDB.del("files", id);
+      }
+      dropEl(id);
+      delete E.imgs[id];
+      if (S.media === id) S.media = P.media[0] ? P.media[0].id : null;
+      if (S.src === id) S.src = null;
+    });
+    if (r.removed.length) {
+      setHIST([]);
+      setREDO([]);
+    }
+    S.sel = S.sel.filter(function(id) {
+      return P.clips.some(function(c) {
+        return c.id === id;
+      });
+    });
+    var fresh = r.added.concat(r.linked).map(M).filter(Boolean);
+    return Promise.all(fresh.map(function(m) {
+      dropEl(m.id);
+      delete E.imgs[m.id];
+      if (HOST) {
+        delete m.proxyPath;
+        m.px = m.np ? 0 : -1;
+        m.url = mediaUrl(m);
+        return null;
+      }
+      return r.linked.indexOf(m.id) >= 0 ? webUrl(m) : null;
+    })).then(function() {
+      clearFxCache();
+      changed();
+      draw();
+      if (HOST) fresh.forEach(function(m) {
+        queueJobs(m, r.linked.indexOf(m.id) >= 0);
+      });
+      toast("Media Browser で素材を変更しました");
+      return HOST ? saveNow().then(function(ok2) {
+        if (!ok2) throw new Error("保存できませんでした");
+      }) : flushWeb();
+    });
+  });
+}
+var busy = false, again$1 = false;
+function takeDesk() {
+  if (busy) {
+    again$1 = true;
+    return;
+  }
+  busy = true;
+  HOST.pmTake().then(function(L2) {
+    return (L2 || []).reduce(function(p, x) {
+      return p.then(function() {
+        return runOps(x.ops);
+      }).then(function() {
+        return null;
+      }, function(e) {
+        return String(e && e.message || e);
+      }).then(function(err) {
+        return HOST.pmDone(x.id, err);
+      });
+    }, Promise.resolve());
+  }).catch(function() {
+  }).then(function() {
+    busy = false;
+    if (again$1) {
+      again$1 = false;
+      takeDesk();
+    }
+  });
+}
+function initProjOps() {
+  if (HOST) {
+    if (HOST.onProjectOps) HOST.onProjectOps(takeDesk);
+    return;
+  }
+  if (typeof BroadcastChannel === "undefined") return;
+  var ch = new BroadcastChannel(PM_CH), q2 = Promise.resolve();
+  ch.onmessage = function(e) {
+    var d = e.data;
+    if (!d || !d.ops || d.proj !== webId || Date.now() > d.exp) return;
+    ch.postMessage({ got: d.id });
+    q2 = q2.then(function() {
+      return runOps(d.ops);
+    }).then(function() {
+      ch.postMessage({ re: d.id });
+    }, function(x) {
+      ch.postMessage({ re: d.id, err: String(x && x.message || x) });
+    });
+  };
+}
 var WEB_KEY = "matsuko.web.projects";
 var LIB$1 = null;
 var lastThumb = 0;
@@ -14392,7 +14606,9 @@ function webBoot() {
     });
   } catch (e) {
   }
-  return IDB.open(current(LIB$1).db).then(function(ok2) {
+  return holdWeb(current(LIB$1).id).then(function() {
+    return IDB.open(current(LIB$1).db);
+  }).then(function(ok2) {
     if (ok2) return loadWeb();
   });
 }
@@ -14431,7 +14647,9 @@ function switchTo(nextLib, fresh) {
     LIB$1 = nextLib;
     writeLib();
     lastThumb = 0;
-    return IDB.open(current(LIB$1).db);
+    return holdWeb(current(LIB$1).id).then(function() {
+      return IDB.open(current(LIB$1).db);
+    });
   }).then(function(ok2) {
     if (!ok2) {
       toast("このブラウザに保存できません");
@@ -30342,7 +30560,8 @@ function loadOpened(o) {
   SRC.el = null;
   clampProg();
   S.savedAt = null;
-  S.dirty = false;
+  S.dirty = !!P.mbEdit;
+  delete P.mbEdit;
   S.webPend = false;
   refreshRecent();
   draw();
@@ -31387,7 +31606,7 @@ function adopt(id) {
 }
 function narrationTrack(a, b3) {
   var arm = T$1(armTrack());
-  if (arm && !arm.lock && !busy$2(P, arm.id, a, b3)) return arm.id;
+  if (arm && !arm.lock && !busy$3(P, arm.id, a, b3)) return arm.id;
   var L2 = P.tracks.filter(function(t2) {
     return t2.kind === "a" && !t2.lock;
   });
@@ -31395,7 +31614,7 @@ function narrationTrack(a, b3) {
     return /^(NA|ナレーション)/.test(t2.name || "");
   });
   var free = na.concat(L2).filter(function(t2) {
-    return !busy$2(P, t2.id, a, b3);
+    return !busy$3(P, t2.id, a, b3);
   })[0];
   return free ? free.id : addTrack("a").id;
 }
@@ -39431,7 +39650,7 @@ function init$d() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.53.0（ブラウザ版）"], ["更新日時", "2026/12/21 23:47"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.53.0（ブラウザ版）"], ["更新日時", "2026/12/22 07:28"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
@@ -42598,6 +42817,7 @@ init$H();
 init$J();
 init$5();
 initMediaLink();
+initProjOps();
 function getDefaultExportFromCjs(x) {
   return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
 }

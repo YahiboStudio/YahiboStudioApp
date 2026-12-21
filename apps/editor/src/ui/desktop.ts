@@ -57,7 +57,7 @@ export function mediaUrl(m){if(!HOST||!m.file)return null;if(m.proxyPath)return 
 export function loadOpened(o){thumbSoon();stopAll();Object.keys(E.els).forEach(dropEl);E.imgs={};JOBS={};
   var np=migrate(o.project);np.saveFile=o.pkg||null;np.media.forEach(function(m){if(!m.file)return;m.px=m.np?(m.proxyPath?1:0):-1;m.url=mediaUrl(m);});
   setP(np);setHIST([]);setREDO([]);S.media=P.media[0]?P.media[0].id:null;S.src=(P.media.filter(function(m){return m.k==='映像';})[0]||{}).id||null;S.sel=[];S.t.edit=0;S.t.cut=0;S.bin='all';S.pps=null;S.tlx=S.tly=0;SRC.id=null;SRC.el=null;
-  clampProg();S.savedAt=null;S.dirty=false;S.webPend=false;refreshRecent();draw();syncUnsaved();historyReset();historyTick('open');checkPkg(true);
+  clampProg();S.savedAt=null;/* Media Browser が素材を変えた（.matsuko にはまだ入っていない） */S.dirty=!!P.mbEdit;delete P.mbEdit;S.webPend=false;refreshRecent();draw();syncUnsaved();historyReset();historyTick('open');checkPkg(true);
   if(o.missing&&o.missing.length)toast(o.missing.length+'件の素材ファイルが見つかりません。メディアページで「再リンク」をクリックしてください');
   P.media.forEach(function(m){queueJobs(m);});
   /* ブラウザ版で保存したプロジェクトファイルの素材には、そのまま再生できるか（pl）・プロキシが要るか（np）の情報がない。調べて足す */

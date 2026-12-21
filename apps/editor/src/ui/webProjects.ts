@@ -18,6 +18,7 @@ import { nameDlg } from './myTemplates';
 import { fileDlg } from './fileDialog';
 import { grabThumb, putThumb } from './projThumb';
 import { typed } from '../core/mime';
+import { holdWeb } from './projOps';
 
 export var WEB_KEY = 'matsuko.web.projects';
 export var LIB = null;
@@ -50,7 +51,7 @@ export function webBoot() {
   } catch (e) {}
   /* ブラウザが容量の足りないときに勝手に消さないように頼む（断られても動く） */
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
-  return IDB.open(current(LIB).db).then(function (ok) { if (ok) return loadWeb(); });
+  return holdWeb(current(LIB).id).then(function () { return IDB.open(current(LIB).db); }).then(function (ok) { if (ok) return loadWeb(); });
 }
 
 /* 保存したとき（store.ts の saveP）：一覧の名前・日時・サムネイルを新しくする */
@@ -71,7 +72,7 @@ function switchTo(nextLib, fresh) {
     memReset(); setP(emptyProject()); S.sel = []; S.t.edit = 0; S.t.cut = 0; S.bin = 'all'; S.pps = null; S.tlx = S.tly = 0;
     try { if (IDB.db) IDB.db.close(); } catch (e) {}
     IDB.db = null; LIB = nextLib; writeLib(); lastThumb = 0;
-    return IDB.open(current(LIB).db);
+    return holdWeb(current(LIB).id).then(function () { return IDB.open(current(LIB).db); });
   }).then(function (ok) {
     if (!ok) { toast('このブラウザに保存できません'); return; }
     S.savedAt = null;

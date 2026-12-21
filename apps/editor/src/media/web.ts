@@ -19,6 +19,8 @@ import { parseLib, mergeLib, setLibMeta, hasMeta, relOf, folderName } from '../c
 import { odSet, CL, NAMES, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { playerCtlHtml, bindPlayerCtl } from '../ui/playerCtl';
+import { typed } from '../core/mime';
+import { PROJ_ACT, isPj, projChange, projClose, projDlg, projDlgOpen, projEnter, projHasSel, projInit, projInput, projLoad, projNav, projPanel, projPrev, projUsing, projView } from './projects';
 import { FONT_ACT, fontsAfter, fontsChange, fontsCount, fontsDlg, fontsInit, fontsInput, fontsView } from './fonts';
 import { gaSet, handCode, handKey, unseal } from '../core/gauth';
 import { listen } from '@tauri-apps/api/event';
@@ -204,6 +206,7 @@ const I = {
   back: '<path d="M12.5 4.5 7 10l5.5 5.5"/>',
   fwd: '<path d="M7.5 4.5 13 10l-5.5 5.5"/>',
   reload: '<path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M16 3.5v3.5h-3.5"/>',
+  film: '<path d="M3 4h14v12H3zM6.5 4v12M13.5 4v12M3 10h14"/>',
   down: '<path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/>',
   folder: '<path d="M3 5.5h5l1.5 2H17v8H3z"/>',
   play: '<path d="M7 5v10l8-5z"/>',
@@ -254,14 +257,14 @@ function nav() {
   let s = n('home', 'clock', '最近') + (HASMAT() ? n('star', 'star', 'スター付き', M.filter((x) => x.meta.star).length || '') : '');
   if (HASMAT()) {
     if (DESK) s += n('dl', 'down', 'ダウンロード', st.dls.filter((r) => r.state === 'doing').length ? '<b class="dot">' + st.dls.filter((r) => r.state === 'doing').length + '</b>' : '');
-    s += hd('素材') + n('m:all', 'grid', 'すべての素材', M.length || '') + n('m:music', 'note', '音楽', cnt('music')) + n('m:se', 'bell', '効果音', cnt('se')) + n('m:visual', 'image', '画像・動画', cnt('visual')) + n('m:nc', 'warn', '要確認', cnt('nc'), cnt('nc') ? 'wn' : '') +
+    s += hd('素材') + n('m:all', 'grid', 'すべての素材', M.length || '') + n('m:music', 'note', '音楽', cnt('music')) + n('m:se', 'bell', '効果音', cnt('se')) + n('m:visual', 'image', '画像・動画', cnt('visual')) + n('m:nc', 'warn', '要確認', cnt('nc'), cnt('nc') ? 'wn' : '') + n('fonts', 'font', 'フォント', fontsCount() || '') +
       (cols().length ? hd('コレクション') + cols().map((c) => n('col:' + c[0], 'folder', c[0], c[1])).join('') : '');
     if (!DESK) s += hd('クラウド') + ['od', 'gd'].filter(cloudOn).map((pv) => n('cloud:' + pv, 'cloud', NAMES[pv], st.cloud[pv] ? st.cloud[pv].length || '' : cloudUser(pv) ? '' : '<span class="mu">ログイン</span>')).join('');
     else s += hd('保存先') + n('dest:pc', 'pc', 'この PC') + (st.conf.dests || []).map((d) => n('dest:' + d.id, d.kind === 'team' || d.kind === 'folder' ? 'team' : 'cloud', d.name, d.on ? '' : '<span class="mu">オフ</span>')).join('') +
       '<button class="nva" data-a="view" data-v="dl">' + svg('plus') + '保存先を追加</button>';
   }
-  if (logged()) s += hd('チームのプロジェクト') + (st.projects.length ? st.projects.map((p) => n(p.id, 'team', p.name || '無題のプロジェクト', st.team[p.id] ? st.team[p.id].length : '')).join('') : '<div class="nve">なし</div>');
-  s += n('fonts', 'font', 'フォント', fontsCount() || '');
+  if (!HASMAT()) s += n('fonts', 'font', 'フォント', fontsCount() || '');
+  s += projNav(n, hd) + (logged() ? st.projects.map((p) => n(p.id, 'team', p.name || '無題のプロジェクト', st.team[p.id] ? st.team[p.id].length : '')).join('') : '');
   s += hd('素材サイト') + n('mine', 'star', '登録したサイト', st.mine.length || '') + (logged() ? n('terms', 'doc', '規約の写し') : '');
   return '<nav class="nav" aria-label="一覧">' + s + '</nav>';
 }
@@ -464,8 +467,8 @@ function matPanel() {
 /* Matsuko Editor で書き出したときの、使ったプロジェクトの記録（localStorage の ymb.used。素材の場所ごと。デスクトップ版） */
 function usedIn(x) {
   let U = {}; try { U = JSON.parse(ls('ymb.used') || '{}') || {}; } catch (e) { U = {}; }
-  const L = U[x.path] || [];
-  return L.length ? h(L.map((u) => u.n + '（' + fmtDay(u.at) + '）').join('、')) : '';
+  const L = U[x.path] || [], now = projUsing(x.path).filter((n) => !L.some((u) => u.n === n));
+  return h(now.concat(L.map((u) => u.n + '（' + fmtDay(u.at) + '）')).join('、'));
 }
 function cloudPrev(x) {
   const u = st.cprev[x.key], c = catOf(x);
@@ -664,10 +667,10 @@ async function mountPrev() {
   const key = ph.dataset.mpv;
   if (PV.key !== key || !PV.node) {
     if (PV.el) PV.el.pause();
-    const x = mats().find((m) => m.key === key); if (!x) return;
+    const x = projPrev(key) || mats().find((m) => m.key === key); if (!x) return;
     PV.key = key; PV.node = null; PV.el = null; PV.was = false;
     let u = '';
-    try { u = x.cloud ? st.cprev[key] : await srcOf(x.path); } catch (e) { u = ''; }
+    try { u = x.src ? await x.src() : x.cloud ? st.cprev[key] : await srcOf(x.path); } catch (e) { u = ''; }
     if (!u || PV.key !== key) return;
     const n = document.createElement('div'); n.className = 'mpvw k-' + catOf(x);
     if (x.kind === '画像') n.innerHTML = '<img alt="" src="' + h(u) + '">';
@@ -681,16 +684,23 @@ async function mountPrev() {
   const cur = document.querySelector('[data-mpv="' + CSS.escape(key) + '"]');
   if (cur && PV.node && PV.node.parentNode !== cur) { cur.appendChild(PV.node); if (PV.was && PV.el) PV.el.play().catch(() => {}); }
 }
+let DRAWN = '';
 function draw() {
   PV.was = !!(PV.el && !PV.el.paused);
-  const a = document.activeElement, kin = a && a.dataset && a.dataset.in, keep = kin === 'q' || kin === 'tq' ? a.selectionStart : null;
+  const a = document.activeElement, kin = a && a.dataset && a.dataset.in, keep = kin === 'q' || kin === 'tq' || kin === 'pjq' ? a.selectionStart : null;
+  /* 同じ画面を描き直すときは、スクロールの位置とチェックの欄のフォーカスを保つ */
+  const pjf = a && a.dataset && /^pj/.test(a.dataset.a || '') ? '[data-a="' + a.dataset.a + '"]' + (a.dataset.v != null ? '[data-v="' + CSS.escape(a.dataset.v) + '"]' : '') : '';
+  const scr = isPj(st.view) && DRAWN === st.view ? ['.main', '.pjl', '.sheet', '.rp', '.nav'].map((q) => { const el = document.querySelector(q); return [q, el ? el.scrollTop : 0]; }) : [];
+  DRAWN = st.view;
   const t = st.tabsList.find((x) => x.id === st.tab);
   if (!t) st.tab = 'home';
   const v = st.view, isMat = v.startsWith('m:') || v.startsWith('dest:') || v.startsWith('cloud:') || v === 'star' || v.startsWith('col:');
-  const center = v === 'dl' ? dlView() : v === 'home' ? homeView() + matPanel() : isMat ? matView() + matPanel() : v === 'terms' ? termsView() : v === 'fonts' ? fontsView() : main() + panel();
-  const has = ((v === 'home' || isMat) && st.msel) || (st.sel && (v === 'mine' || isProj(v)));
+  const center = v === 'dl' ? dlView() : v === 'home' ? homeView() + matPanel() : isMat ? matView() + matPanel() : v === 'terms' ? termsView() : v === 'fonts' ? fontsView() : isPj(v) ? projView() + projPanel() : main() + panel();
+  const has = ((v === 'home' || isMat) && st.msel) || (st.sel && (v === 'mine' || isProj(v))) || (isPj(v) && projHasSel());
   const home = () => '<div class="body' + (has ? ' has-sel' : '') + '">' + nav() + center + '</div>';
-  document.getElementById('app').innerHTML = tabs() + (t ? '<div class="body">' + (t.web ? webView(t) : compareView(t)) + '</div>' : home()) + dlg() + fontsDlg();
+  document.getElementById('app').innerHTML = tabs() + (t ? '<div class="body">' + (t.web ? webView(t) : compareView(t)) + '</div>' : home()) + projDlg() + dlg() + fontsDlg();
+  scr.forEach((x) => { const el = document.querySelector(x[0]); if (el && x[1]) el.scrollTop = x[1]; });
+  if (pjf) { const el = document.querySelector(pjf); if (el) el.focus({ preventScroll: true }); }
   if (DESK) { if (window.MTB) window.MTB.init(document.getElementById('bar')); place(); }
   if (keep != null) { const q = document.querySelector('[data-in="' + kin + '"]'); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
   const f = document.querySelector('.sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])'); if (f && st.dlg && st.dlg !== 'menu' && !document.querySelector('.sheet :focus')) f.focus();
@@ -1004,6 +1014,7 @@ async function run(fn) {
 }
 const ACT = {
   ...FONT_ACT,
+  ...PROJ_ACT,
   credOpen: (v) => {
     const x = mats().find((m) => m.key === v); if (!x) return;
     const c = x.meta.cred || {};
@@ -1027,6 +1038,7 @@ const ACT = {
       draw(); return;
     }
     if (v === 'terms' || v === 'mine') { draw(); return; }
+    if (isPj(v)) { projEnter(); draw(); return; }
     if (!st.team[v] || !st.latest[v]) { st.loading = true; draw(); try { await Promise.all([loadTeam(v), loadLatest(v)]); } catch (e) { st.err = e.message; st.team[v] = st.team[v] || []; } st.loading = false; }
     draw();
   },
@@ -1138,7 +1150,19 @@ async function submit() {
 }
 
 fontsInit({ h, btn: (a, v, label, cls) => btn(a, v, label, cls), draw: () => draw(), toast, web: (url, label) => openLink(url, label, 'sm'), isView: () => st.view === 'fonts' });
+projInit({
+  h, btn, ib, svg, fv, sheet, toast, openLink, whenOf, fmtSize, cloudErr, cloudBlob, typed, mats,
+  draw: () => draw(), view: () => st.view, q: () => st.q,
+  latest: (sc, id) => (st.latest[sc] || {})[id] || null,
+  changed: (sc, id) => !!st.chg[tkey(sc, id)],
+  sites: () => st.mine.map((s) => ({ sc: 'me', s, label: '' })).concat(st.projects.reduce((L, p) => L.concat((st.team[p.id] || []).map((s) => ({ sc: p.id, s, label: p.name || '' }))), [])),
+  pv: () => ['od', 'gd'].find((pv) => cloudOn(pv) && cloudUser(pv)) || '',
+  upload: (name, blob, m) => { const pv = ['od', 'gd'].find((x) => cloudOn(x) && cloudUser(x)); return cloudUpload(pv, folderName((m && m.site && m.site.name) || ''), new File([blob], name, { type: blob.type }), m ? { v: 1, app: 'Yahibo Media Browser', name, url: m.url, page: m.page, at: Date.now(), size: blob.size, site: m.site } : null, null); },
+  reloadMats: () => (DESK ? loadDls() : Promise.all(['od', 'gd'].filter((pv) => cloudOn(pv) && cloudUser(pv)).map(loadCloud))),
+  copyText: (t) => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error('clipboard'))),
+});
 document.addEventListener('click', (e) => {
+  if (projDlgOpen() && e.target.dataset && e.target.dataset.a === 'shade') { projClose(); return; }
   const el = e.target.closest('[data-a]');
   if (!el || el.disabled) return;
   if (el.tagName === 'TR' && e.target.closest('a,button')) return;
@@ -1148,7 +1172,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target, k = el.dataset && el.dataset.in;
   if (k && fontsInput(k, el)) return;
-  if (k === 'q' || k === 'tq') { st.q = el.value; if (k === 'tq' && DESK && st.tab !== 'home') st.tab = 'home'; if (k === 'tq' && !DESK && st.view === 'home') st.view = 'mine'; else if (k === 'tq' && st.view !== 'home' && !st.view.startsWith('m:') && !st.view.startsWith('dest:') && st.view !== 'star' && !st.view.startsWith('col:') && st.view !== 'mine' && !isProj(st.view)) st.view = DESK ? 'm:all' : 'mine'; draw(); }
+  if (k && projInput(k, el)) return;
+  if (k === 'q' || k === 'tq') { st.q = el.value; if (k === 'tq' && DESK && st.tab !== 'home') st.tab = 'home'; if (k === 'tq' && !DESK && st.view === 'home') st.view = 'mine'; else if (k === 'tq' && st.view !== 'home' && !st.view.startsWith('m:') && !st.view.startsWith('dest:') && st.view !== 'star' && !st.view.startsWith('col:') && st.view !== 'mine' && !isPj(st.view) && !isProj(st.view)) st.view = DESK ? 'm:all' : 'mine'; draw(); }
   else if (k === 'f') st.form[el.name] = el.value;
   else if (k === 'fk') { const L = st.form.kinds.filter((x) => x !== el.value); if (el.checked) L.push(el.value); st.form.kinds = L; }
   else if (k === 'rec') { st.rec[el.value] = el.checked; draw(); }
@@ -1159,6 +1184,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target, k = el.dataset && el.dataset.ch; if (!k) return;
   if (fontsChange(k, el)) return;
+  if (projChange(k, el)) return;
   if (k === 'credSite') { const s = st.mine.find((y) => y.id === el.value); st.form.site = el.value; if (s) { st.form.name = s.name; if (s.credit) st.form.credit = s.credit; } draw(); return; }
   const x = mats().find((m) => m.key === st.msel);
   if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }
@@ -1313,13 +1339,16 @@ document.addEventListener('submit', (e) => {
     if (u) window.open(u, '_blank', 'noopener');
   }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) ACT.close(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (st.dlg) ACT.close(); else if (projDlgOpen()) projClose(); });
+/* Matsuko Editor で変えたあとに戻ってきたら、プロジェクトの一覧を読み直す */
+window.addEventListener('focus', () => { if (isPj(st.view) && !projDlgOpen()) projLoad(false); });
 
 (async function start() {
   deskStart();
   await cloudCfg(API);
   draw();
   try { await Promise.all([loadMine(), loadProjects(), loadAcct(), loadLatest('me'), loadDls(), loadConf(), loadLib()]); } catch (e) { st.err = e.message; }
+  projLoad(false);
   await loadLibs();
   if (!DESK) ['od', 'gd'].forEach((pv) => { if (cloudOn(pv) && cloudUser(pv)) loadCloud(pv); });
   await Promise.all(st.projects.map((p) => loadTeam(p.id).catch(() => { })));

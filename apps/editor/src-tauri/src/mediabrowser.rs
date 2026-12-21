@@ -937,6 +937,31 @@ pub fn mb_download_forget(app: AppHandle, id: String) {
     store_recs(&app);
 }
 
+/// プロジェクトの素材を「すべての素材」に入れる（ファイルは写さず、今の場所のまま記録に足す）。足した数を返す
+#[tauri::command]
+pub fn mb_library_add(app: AppHandle, items: Vec<Rec>) -> Result<usize, String> {
+    let mut n = 0;
+    for mut r in items {
+        let p = PathBuf::from(&r.path);
+        crate::state::state(&app).check(&p)?;
+        if !ok_id(&r.id) || !p.is_file() {
+            continue;
+        }
+        r.state = "done".into();
+        r.copies = vec![];
+        r.size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(r.size);
+        n += with_recs(&app, |v| {
+            if v.iter().any(|x| x.path == r.path) {
+                return 0;
+            }
+            v.push(r);
+            1
+        });
+    }
+    store_recs(&app);
+    Ok(n)
+}
+
 /// 保存の場所・記録のファイル・規約の画面の画像だけを開いてよい
 fn allowed(app: &AppHandle, p: &Path) -> bool {
     let Ok(p) = p.canonicalize() else {

@@ -60,6 +60,7 @@ import { init as iFd } from './fileDialog'
 import { init as iAp } from './assetPanel';
 import { init as iMs } from './mediaState';
 import { initMediaLink } from './mediaLink';
+import { initProjOps } from './projOps';
 
 iI18n(); // 言語（最初に。画面に出る文字を訳す）
 initPanels(); // パネルの幅（最初に描く前に読み込む）
@@ -118,3 +119,4 @@ iOd(function(){var d=document.getElementById('dlg');if(d&&!d.hidden&&d.querySele
 iFd();iAp();iMs(); // 保存・開くの画面
 i26();
 initMediaLink(); // Media Browser でダウンロードした素材を取り込む（デスクトップ版）
+initProjOps(); // Media Browser の「プロジェクト」から頼まれた素材の変更

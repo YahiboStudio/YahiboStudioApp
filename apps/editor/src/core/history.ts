@@ -9,8 +9,8 @@ export const SNAPSHOT_INTERVAL = 2 * 60 * 1000;
 export const SNAPSHOT_KEEP = 100;
 
 /** 写しを残したきっかけ */
-export type SnapshotKind = 'auto' | 'open' | 'restore';
-export const KIND_LABEL: Record<SnapshotKind, string> = { auto: '自動', open: '開いたとき', restore: '復元する前' };
+export type SnapshotKind = 'auto' | 'open' | 'restore' | 'media';
+export const KIND_LABEL: Record<SnapshotKind, string> = { auto: '自動', open: '開いたとき', restore: '復元する前', media: '素材の変更前' };
 
 /** 一覧に出す情報（写しの中身は含まない） */
 export interface SnapshotInfo {

@@ -337,6 +337,28 @@ export async function cloudProjects(pv) {
   }
   return L.filter((x) => /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0).map((x) => Object.assign(x, { pv })).sort((a, b) => b.mt - a.mt);
 }
+/** クラウドのファイルの一部だけを読む：{ size, range(a, b)→ArrayBuffer } */
+export async function cloudRange(pv, id) {
+  let size, get;
+  if (pv === 'od') {
+    const m = await okJson(await req('od', GRAPH + '/me/drive/items/' + encodeURIComponent(id)));
+    const url = m['@microsoft.graph.downloadUrl']; if (!url) throw new Error('読み込めませんでした');
+    size = +m.size || 0; get = (h) => fetch(url, { headers: h });
+  } else {
+    const u = GAPI + '/files/' + encodeURIComponent(id);
+    size = +(await okJson(await req('gd', u + '?fields=size'))).size || 0; get = (h) => req('gd', u + '?alt=media', { headers: h });
+  }
+  return {
+    size,
+    range: async (a, b) => {
+      const r = await get({ Range: 'bytes=' + a + '-' + (b - 1) });
+      if (!r.ok) await okJson(r);
+      /* 範囲で返らないときは、大きなファイルを丸ごと受けないように止める */
+      if (r.status !== 206 && !(a === 0 && b >= size)) { try { r.body.cancel(); } catch (e) { } throw new Error('読み込めませんでした'); }
+      return r.arrayBuffer();
+    },
+  };
+}
 /** Matsuko Editor のプロジェクトをごみ箱へ（OneDrive はごみ箱、Google ドライブはゴミ箱。あとで戻せる） */
 export async function cloudProjTrash(pv, id) { if (pv === 'od') await odDel(id); else await gTrash(id); }
 /** 自分の「Matsuko Editor」フォルダー（なければ作る）。OneDrive は { id, drive }、Google ドライブは { id } */

@@ -1684,6 +1684,8 @@
  "復元": "Restore",
  "復元しました（現在存在しない素材のクリップ": "Restored (missing media clips: ",
  "復元する前": "Before Restore",
+ "素材の変更前": "Before Media Change",
+ "Media Browser で素材を変更しました": "Media changed in Media Browser",
  "復元できませんでした：": "Restore failed: ",
  "幅": "Width",
  "複製": "Duplicate",
