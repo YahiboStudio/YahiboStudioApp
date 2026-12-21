@@ -6,9 +6,9 @@
 // クリップ：c.psdVis = { 番号: true|false }（PSD の状態から変えたものだけ）
 // 名前の決まり：先頭が「*」は、同じグループの中で 1 つだけ表示（ラジオボタン）。先頭が「!」はいつも表示（一覧に出さない）
 import { ACT } from './actions';
-import { M, P, C } from './project';
+import { M, P, C, cEnd } from './project';
 import { S } from './state';
-import { h } from './util';
+import { h, tc } from './util';
 import { changed, mark, IDB } from './store';
 import { toast } from './menus';
 import { HOST } from './desktop';
@@ -67,7 +67,24 @@ export function ready(m) {
    PNG はプロジェクトの「PSD」フォルダーに書き、同じ状態は 1 回だけ書く（PATHS にとっておく） */
 var PATHS = {};
 export function deskPrep(proj) {
-  var L = (proj.clips || []).filter(function (c) { var m = c.type === 'media' && M(c.m); return m && m.psd; });
+  /* 時間で表情を変えるクリップは、切り替えの位置で分ける（キーフレームは素材の秒なので、分けても同じ動きになる） */
+  var out = [];
+  (proj.clips || []).forEach(function (c) {
+    var m = c.type === 'media' && M(c.m), K = c.psdKf;
+    if (!m || !m.psd || !K || K.length < 2) { out.push(c); return; }
+    var len = cEnd(c) - c.start, rate = c.ms || 1;
+    K.forEach(function (k, j) {
+      var a = Math.max(0, k.t), b = j < K.length - 1 ? Math.min(len, K[j + 1].t) : len;
+      if (b - a < 1e-4) return;
+      var o = JSON.parse(JSON.stringify(c));
+      o.id = c.id + '~e' + j; o.start = c.start + a; o.in = c.in + a * rate; o.out = c.in + b * rate; o.psdVis = k.vis || {}; delete o.psdKf;
+      if (j) { delete o.fin; delete o.xin; delete o.xa; }
+      if (j < K.length - 1) delete o.fout;
+      out.push(o);
+    });
+  });
+  proj.clips = out;
+  var L = proj.clips.filter(function (c) { var m = c.type === 'media' && M(c.m); return m && m.psd; });
   if (!L.length || !HOST) return Promise.resolve();
   var made = {};
   return L.reduce(function (pr, c) {
@@ -90,19 +107,30 @@ export function deskPrep(proj) {
 /** 読み込みで作った絵を、そのまま使う（読み直さない） */
 export function remember(m, ly) { MEM[m.id] = { st: 'ok', ly: ly, cache: {}, keys: [] }; }
 
+/** 時刻 T（タイムラインの秒）の表示の変更。c.psdKf（{t: クリップの頭からの秒, vis}）があれば、その時刻までで最後のもの（T3） */
+export function visAt(c, T) {
+  var K = c && c.psdKf;
+  if (K && K.length) {
+    var r = (T == null ? S.t.edit : T) - c.start, v = K[0].vis;
+    for (var i = 0; i < K.length; i++) if (K[i].t <= r + 1e-6) v = K[i].vis;
+    return v || {};
+  }
+  return (c && c.psdVis) || {};
+}
 /** レイヤー i を表示するか（親が非表示なら非表示） */
-export function shown(m, c, i) {
+export function shown(m, c, i, T) {
   var L = m.psd.L, l = L[i];
   if (!l) return false;
-  var v = isForce(l) ? true : c && c.psdVis && c.psdVis[i] != null ? !!c.psdVis[i] : !!l.v;
-  return v && (l.p < 0 || shown(m, c, l.p));
+  var V = visAt(c, T);
+  var v = isForce(l) ? true : V[i] != null ? !!V[i] : !!l.v;
+  return v && (l.p < 0 || shown(m, c, l.p, T));
 }
 /** 今の状態で合成した絵（まだ読み込み中なら null） */
-export function tachieFor(m, c) {
+export function tachieFor(m, c, T) {
   var x = mem(m);
   if (x.st !== 'ok') return null;
   var on = [];
-  m.psd.L.forEach(function (l, i) { if (!l.g && x.ly[i] && x.ly[i].cv && shown(m, c, i)) on.push(i); });
+  m.psd.L.forEach(function (l, i) { if (!l.g && x.ly[i] && x.ly[i].cv && shown(m, c, i, T)) on.push(i); });
   var key = on.join(',');
   var cv = x.cache[key];
   if (cv) return cv;
@@ -118,7 +146,7 @@ export function tachieFor(m, c) {
 export function tachieForm(c) {
   var m = M(c.m);
   if (!m || !m.psd) return '';
-  var L = m.psd.L, open = S.psdOpen || (S.psdOpen = {});
+  var L = m.psd.L, open = S.psdOpen || (S.psdOpen = {}), V = visAt(c);
   var depth = function (i) { var d = 0; while (L[i].p >= 0) { i = L[i].p; d++; } return d; };
   var hidden = function (i) { var p = L[i].p; while (p >= 0) { if (open[m.id + ':' + p] === 0) return true; p = L[p].p; } return false; };
   var rows = '';
@@ -129,15 +157,27 @@ export function tachieForm(c) {
   order.forEach(function (i) {
     var l = L[i];
     if (isForce(l) || hidden(i)) return;
-    var own = c.psdVis && c.psdVis[i] != null ? !!c.psdVis[i] : !!l.v, changedMark = c.psdVis && c.psdVis[i] != null && !!c.psdVis[i] !== !!l.v;
+    var own = V[i] != null ? !!V[i] : !!l.v, changedMark = V[i] != null && !!V[i] !== !!l.v;
     var radio = isRadio(l), k = m.id + ':' + i;
     rows += '<div class="tcr' + (shown(m, c, i) ? '' : ' off') + '" style="padding-left:' + (8 + depth(i) * 16) + 'px">' +
       (l.g ? '<button class="tct" aria-expanded="' + (open[k] !== 0) + '" aria-label="' + h(label(l)) + 'を' + (open[k] !== 0 ? '閉じる' : '開く') + '" data-a="tcOpen" data-v="' + h(k) + '">' + (open[k] !== 0 ? '▾' : '▸') + '</button>' : '<span class="tct"></span>') +
       '<label><input type="' + (radio ? 'radio' : 'checkbox') + '"' + (own ? ' checked' : '') + ' data-a="tcVis" data-v="' + h(c.id + '|' + i) + '"> <span' + (l.g ? ' class="g"' : '') + '>' + h(label(l)) + '</span></label>' +
       (changedMark ? '<span class="tcm" title="PSD の状態から変更しています">●</span>' : '') + '</div>';
   });
-  return '<div class="tcl" role="group" aria-label="表示するレイヤー">' + (rows || '<div class="mu">切り替えられるレイヤーはありません</div>') + '</div>' +
-    '<div class="row" style="justify-content:flex-end;padding-top:8px"><button class="b s" data-a="tcReset" data-v="' + h(c.id) + '"' + (c.psdVis && Object.keys(c.psdVis).length ? '' : ' disabled') + '>PSD の状態に戻す</button></div>';
+  var anim = !!(c.psdKf && c.psdKf.length), keys = '';
+  if (anim) {
+    var r = S.t.edit - c.start;
+    keys = '<div class="tck" role="list" aria-label="表情の切り替え">' + c.psdKf.map(function (k, j) {
+      var cur = r >= k.t - 1e-6 && (j === c.psdKf.length - 1 || r < c.psdKf[j + 1].t - 1e-6);
+      return '<div class="tckr' + (cur ? ' on' : '') + '" role="listitem"><span>' + h(tc(c.start + k.t)) + '</span>' +
+        '<button class="b s" data-a="tcGo" data-v="' + h(c.id + '|' + j) + '">移動</button>' +
+        (j ? '<button class="b s" data-a="tcDel" data-v="' + h(c.id + '|' + j) + '">削除</button>' : '<span class="mu" style="font-size:11px">最初</span>') + '</div>';
+    }).join('') + '</div><p class="mu" style="font-size:11px;margin:6px 0 0">表示を変えると、再生ヘッドの位置に表情の切り替えを追加します。</p>';
+  }
+  var any = anim ? c.psdKf.some(function (k) { return Object.keys(k.vis || {}).length; }) : !!(c.psdVis && Object.keys(c.psdVis).length);
+  return '<label class="tca"><input type="checkbox"' + (anim ? ' checked' : '') + ' data-a="tcAnim" data-v="' + h(c.id) + '"> 時間で表情を変える</label>' +
+    '<div class="tcl" role="group" aria-label="表示するレイヤー">' + (rows || '<div class="mu">切り替えられるレイヤーはありません</div>') + '</div>' + keys +
+    '<div class="row" style="justify-content:flex-end;padding-top:8px"><button class="b s" data-a="tcReset" data-v="' + h(c.id) + '"' + (any ? '' : ' disabled') + '>PSD の状態に戻す</button></div>';
 }
 
 function setVis(v) {
@@ -145,7 +185,13 @@ function setVis(v) {
   if (!m || !m.psd || !m.psd.L[i]) return;
   var L = m.psd.L, l = L[i];
   mark();
-  var vis = c.psdVis || (c.psdVis = {});
+  var vis;
+  if (c.psdKf && c.psdKf.length) {
+    /* 再生ヘッドの位置の切り替え（なければ、今の表示を写して足す） */
+    var r = Math.max(0, Math.min(cEnd(c) - c.start, S.t.edit - c.start)), K = c.psdKf, k = K.filter(function (x) { return Math.abs(x.t - r) < 1e-3; })[0];
+    if (!k) { k = { t: +r.toFixed(3), vis: JSON.parse(JSON.stringify(visAt(c))) }; K.push(k); K.sort(function (a, b) { return a.t - b.t; }); }
+    vis = k.vis || (k.vis = {});
+  } else vis = c.psdVis || (c.psdVis = {});
   var cur = vis[i] != null ? !!vis[i] : !!l.v;
   if (isRadio(l)) {
     /* 同じグループの「*」は、ほかを非表示にする */
@@ -154,7 +200,13 @@ function setVis(v) {
   } else vis[i] = !cur;
   /* PSD と同じになったものは消しておく */
   Object.keys(vis).forEach(function (j) { if (!!vis[j] === !!(L[j] && L[j].v)) delete vis[j]; });
-  if (!Object.keys(vis).length) delete c.psdVis;
+  if (!c.psdKf && !Object.keys(vis).length) delete c.psdVis;
+  clearFxCache(); changed(); redrawProg();
+}
+function anim(id) {
+  var c = C(id); if (!c) return; mark();
+  if (c.psdKf && c.psdKf.length) { var v = visAt(c); delete c.psdKf; if (Object.keys(v).length) c.psdVis = JSON.parse(JSON.stringify(v)); else delete c.psdVis; }
+  else { c.psdKf = [{ t: 0, vis: JSON.parse(JSON.stringify(c.psdVis || {})) }]; delete c.psdVis; }
   clearFxCache(); changed(); redrawProg();
 }
 
@@ -162,6 +214,9 @@ export function init() {
   Object.assign(ACT, {
     tcVis: setVis,
     tcOpen: function (k) { var o = S.psdOpen || (S.psdOpen = {}); o[k] = o[k] === 0 ? 1 : 0; draw(); },
-    tcReset: function (id) { var c = C(id); if (!c || !c.psdVis) return; mark(); delete c.psdVis; clearFxCache(); changed(); redrawProg(); },
+    tcReset: function (id) { var c = C(id); if (!c) return; mark(); delete c.psdVis; if (c.psdKf) c.psdKf = [{ t: 0, vis: {} }]; clearFxCache(); changed(); redrawProg(); },
+    tcAnim: anim,
+    tcGo: function (v) { var q = v.split('|'), c = C(q[0]), k = c && c.psdKf && c.psdKf[+q[1]]; if (!k) return; S.t.edit = c.start + k.t; draw(); redrawProg(); },
+    tcDel: function (v) { var q = v.split('|'), c = C(q[0]), j = +q[1]; if (!c || !c.psdKf || !j || !c.psdKf[j]) return; mark(); c.psdKf.splice(j, 1); clearFxCache(); changed(); redrawProg(); },
   });
 }
