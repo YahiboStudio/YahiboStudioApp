@@ -9,12 +9,13 @@ import { E, progPlay, progStop, setProg, sync } from './engine';
 import { ACT } from './actions';
 import { openCx, toast } from './menus';
 import { actionFor, audioActionFor, comboOf, keyOf } from './keys';
-import { RC, recStart, recStop, switchTake, takeGroup } from './recorder';
+import { RC, armTrack, recStart, recStop, recToggle, switchTake, takeGroup } from './recorder';
+import { nudgeProp } from './mixer';
 import { btn, h } from './util';
 import { ctx } from './editOps';
 import { waveCols } from './util';
 import { clipLin } from './clipEdit';
-import { aTracks, atl, paintSel, timeText } from './audioTl';
+import { aTracks, atl, paintSel, saveFmt, timeText } from './audioTl';
 import { mediaAt } from '../core/speed';
 import { cEnd, pasteClips } from '../core/timeline';
 import { carveRange, clipsIn, copyRange, fadeRange, gainRange, normDb, reverseRange, rippleDelete, silenceRange, splitRange, trimToRange } from '../core/rangeEdit';
@@ -72,8 +73,38 @@ export function playSel() {
   setProg(s.a); a.playEnd = s.b; progPlay();
 }
 
+/** キーの対象のトラック：選んでいるトラック（ミキサー・ヘッダーで選んだもの）、なければ録音するトラック */
+function keyTrack() { var L = aTracks(), id = S.mxSel; return T(L.some(function (t) { return t.id === id; }) ? id : armTrack()) || L[0] || null; }
+function selTrack(dir) {
+  var L = aTracks(); if (!L.length) return; var i = L.findIndex(function (t) { return t.id === S.mxSel; });
+  i = i < 0 ? (dir > 0 ? 0 : L.length - 1) : Math.max(0, Math.min(L.length - 1, i + dir));
+  S.mxSel = L[i].id; S.fxSel = null; S.audRt = 'tr'; draw();
+}
+function trFlag(k, label) {
+  var t = keyTrack(); if (!t) return;
+  if (k === 'arm') { if (RC.on || RC.count) return; S.recTr = t.id; draw(); toast(t.id + ' を録音するトラックにしました'); return; }
+  ACT['t' + k](t.id); var on = T(t.id) && T(t.id)[k];
+  toast(t.id + ' の' + label + 'を' + (on ? 'オンにしました' : 'オフにしました'));
+}
+/** オートメーションの表示を順に切り替える（なし → 音量 → パン → なし） */
+function autoNext() { var o = ['', 'vol', 'pan'], i = o.indexOf(S.auto || ''); S.auto = o[(i + 1) % o.length] || null; S.apSel = null; draw(); toast('オートメーション：' + ({ '': 'なし', vol: '音量', pan: 'パン' })[S.auto || '']); }
+/** 選んだテイクのクリップを、同じテイクの次の録音に切り替える */
+function takeNext() {
+  if (RC.on || RC.count) return;
+  var c = S.sel.map(C).filter(function (x) { var m = x && M(x.m); return m && m.k === 'テイク'; })[0]; if (!c) return toast('テイクのクリップを選んでください');
+  var g = takeGroup(M(c.m)); if (g.length < 2) return toast('このクリップには、ほかのテイクがありません');
+  var i = g.findIndex(function (m) { return m.id === c.m; }); switchTake(c.id, g[(i + 1) % g.length].id);
+}
 export function opsActs() {
   return {
+    atlRec: function () { recToggle(); },
+    atlCountIn: function () { if (RC.on || RC.count) return; S.countin = !S.countin; draw(); toast('カウントインを' + (S.countin ? 'オンにしました' : 'オフにしました')); },
+    atlAutoNext: autoNext,
+    atlWdb: function () { var a = atl(); a.wdb = !a.wdb; saveFmt(); draw(); },
+    atlTrPrev: function () { selTrack(-1); }, atlTrNext: function () { selTrack(1); },
+    atlArm: function () { trFlag('arm'); }, atlMute: function () { trFlag('mute', 'ミュート'); }, atlSolo: function () { trFlag('solo', 'ソロ'); }, atlLock: function () { trFlag('lock', 'ロック'); },
+    atlVolUp: function () { nudgeProp(keyTrack(), 'vol', 1); }, atlVolDn: function () { nudgeProp(keyTrack(), 'vol', -1); },
+    atlTakeNext: takeNext,
     atlSplitHead: splitHead,
     atlSelClip: function (v) { selClip(v); },
     atlMkPrev: function () { jumpMark(-1); },
@@ -155,7 +186,7 @@ var NEED_SEL = { aDel: 'atlDel', aRdel: 'atlRdel', aSil: 'atlSil', aSplit: 'atlS
 var CLIP_SEL = { aDel: 'delSel', aRdel: 'rdel', aCopy: 'copy', aCut: 'cut2' };
 /* 共通のタイムラインのキー → オーディオページの動作 */
 var COMMON2A = { selAll: 'aSelAll', delSel: 'aDel', rdel: 'aRdel', cut2: 'aCut', copy: 'aCopy', paste: 'aPaste', split: 'aSplitHead', zin: 'aZin', zout: 'aZout', zfit: 'aZfit', tSel: 'aTSel', tSplit: 'aTSplit' };
-var ALWAYS = { aPlaySel: 'atlPlaySel', aSelAll: 'atlSelAll', aMark: 'atlMkAdd', aSplitHead: 'atlSplitHead', aSelClip: 'atlSelClip', aLoop: 'atlLoop', aStop: 'atlStop', aMkPrev: 'atlMkPrev', aMkNext: 'atlMkNext', aZin: 'atlZin', aZout: 'atlZout', aZfit: 'atlZfit', aMix: 'atlMix' };
+var ALWAYS = { aRec: 'atlRec', aCountIn: 'atlCountIn', aAuto: 'atlAutoNext', aWdb: 'atlWdb', aTrPrev: 'atlTrPrev', aTrNext: 'atlTrNext', aArm: 'atlArm', aMute: 'atlMute', aSolo: 'atlSolo', aLock: 'atlLock', aVolUp: 'atlVolUp', aVolDn: 'atlVolDn', aTakeNext: 'atlTakeNext',  aPlaySel: 'atlPlaySel', aSelAll: 'atlSelAll', aMark: 'atlMkAdd', aSplitHead: 'atlSplitHead', aSelClip: 'atlSelClip', aLoop: 'atlLoop', aStop: 'atlStop', aMkPrev: 'atlMkPrev', aMkNext: 'atlMkNext', aZin: 'atlZin', aZout: 'atlZout', aZfit: 'atlZfit', aMix: 'atlMix' };
 var TOOL_KEY = { aTEnv: 'env', aTSil: 'sil', aTSel: 'sel', aTSplit: 'split' };
 function onKey(e) {
   if (S.page !== 'audio') return;

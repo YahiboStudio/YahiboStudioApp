@@ -337,6 +337,8 @@ export function moveKnob(id, p) {
   var t = document.querySelector('[data-pv="' + id + '"]'); if (t) t.textContent = panText(p);
 }
 /* オートメーションがあるときは、線全体を同じだけ動かす */
+/** キーで音量（dB）・パンを少し変える（元に戻すは 1 回ぶん） */
+export function nudgeProp(s, p, d) { if (!s) return; mark(); shiftProp(s, p, nowVal(s, p) + d); changed(); }
 export function shiftProp(s, p, nv) {
   var l = autoList(s, p), lo = AUTO_RANGE[p][0], hi = AUTO_RANGE[p][1];
   if (l) { var d = nv - nowVal(s, p); l.forEach(function (k) { k.v = Math.round(Math.max(lo, Math.min(hi, k.v + d)) * 10) / 10; }); }

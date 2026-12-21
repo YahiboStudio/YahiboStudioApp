@@ -10,6 +10,7 @@ import { S } from './state';
 import { A, btn, filmStyle, h, ibtn, ic, playBtn, waveCols, chCols, revCols } from './util';
 import { E, audible } from './engine';
 import { RC, armTrack } from './recorder';
+import { keyOf } from './keys';
 import { strips, dbText, panText } from './mixer';
 import { tbtn, LOCK } from './pages/edit';
 import { pw } from './panels';
@@ -77,7 +78,7 @@ function autoChoices() {
 }
 function toolbar() {
   var lv = RC.on || RC.count, au = S.auto || '';
-  var rec = '<button class="ib arecb' + (lv ? ' on' : '') + '" aria-label="' + (lv ? '録音を止める' : '録音') + '" title="' + (lv ? '録音を止める' : '録音') + '"' + A('recGo') + '>' + ic(lv ? 'stop' : 'rec', 14) + '</button>';
+  var rec = '<button class="ib arecb' + (lv ? ' on' : '') + '" aria-label="' + (lv ? '録音を止める' : '録音') + '" title="' + (lv ? '録音を止める' : '録音') + (keyOf('aRec') ? '（' + keyOf('aRec') + '）' : '') + '"' + A('recGo') + '>' + ic(lv ? 'stop' : 'rec', 14) + '</button>';
   return '<div class="atl-tb">' +
     '<span class="atl-g">' + playBtn(E.playing) + ibtn('stop', '停止', 'atlStop') + rec + ibtn('toStart', '先頭へ（Home）', 'top') + ibtn('nextCut', '最後へ（End）', 'end') +
       '<button class="ib' + (atl().loop ? ' on' : '') + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A('atlLoop') + '>' + ic('loop') + '</button></span>' +

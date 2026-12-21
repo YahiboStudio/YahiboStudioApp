@@ -219,7 +219,7 @@ document.addEventListener('keydown',function(e){
   if(e.key==='Escape'){closeMenu();if(!document.getElementById('dlg').hidden)ACT.dlgNo();else if(S.pvMax&&S.page==='edit'){ACT.pvMax(false);}else if((S.page==='edit'||S.page==='fx'||S.page==='audio')&&S.sel.length){S.sel=[];draw();}return;}
   var dd=e.target.closest&&e.target.closest('.dd');
   if(dd&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();var L=[].filter.call(dd.querySelectorAll('.it'),function(x){return !x.disabled;}),i=L.indexOf(e.target);(L[(i+(e.key==='ArrowDown'?1:-1)+L.length)%L.length]).focus();return;}
-  if(e.altKey&&/^[1-7]$/.test(e.key)){e.preventDefault();go(D.pages[+e.key-1][0]);return;}
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&/^Digit[1-7]$/.test(e.code||'')){e.preventDefault();go(D.pages[+e.code.slice(-1)-1][0]);return;}
   var c=comboOf(e),a=c&&actionFor(c);
   /* 保存・読み込み・書き出し・環境設定は、入力欄の中でも効く */
   if(a&&KEY_GLOBAL[a]){runKey(a,e);return;}

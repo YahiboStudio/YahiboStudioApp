@@ -24,7 +24,7 @@ export var KEYMAP;
 export function loadKeys(){KEYMAP={};KB.forEach(function(k){KEYMAP[k[0]]=k[3].slice();});try{var o=JSON.parse(localStorage.getItem('matsuko.keys')||'{}');Object.keys(o).forEach(function(id){if(KEYMAP[id]&&Array.isArray(o[id]))KEYMAP[id]=o[id];});}catch(e){}}
 export function saveKeys(){var o={};KB.forEach(function(k){if(JSON.stringify(KEYMAP[k[0]])!==JSON.stringify(k[3]))o[k[0]]=KEYMAP[k[0]];});try{localStorage.setItem('matsuko.keys',JSON.stringify(o));}catch(e){}}
 /* 押されたキーを「Ctrl+Shift+Z」の形にする。記号のキーは Shift を付けない（キーボードの配列で変わるため） */
-export function comboOf(e){var k=e.key;if(!k||['Control','Shift','Alt','Meta','Dead','Process','Unidentified'].indexOf(k)>=0)return null;if(k===' ')k='Space';else if(k.length===1)k=k.toUpperCase();
+export function comboOf(e){var k=e.key;if(!k||['Control','Shift','Alt','Meta','Dead','Process','Unidentified'].indexOf(k)>=0)return null;if(k===' ')k='Space';else if(e.altKey&&e.code&&/^(Key[A-Z]|Digit[0-9])$/.test(e.code))k=e.code.slice(-1);else if(k.length===1)k=k.toUpperCase();
   var sym=k.length===1&&!/[A-Z0-9]/.test(k),p=[];if(e.ctrlKey||e.metaKey)p.push('Ctrl');if(e.altKey)p.push('Alt');if(e.shiftKey&&!sym)p.push('Shift');p.push(k);return p.join('+');}
 export function keyLabel(c){if(!c)return '';return c.split('+').map(function(x){return {Ctrl:IS_MAC?'⌘':'Ctrl',Alt:IS_MAC?'⌥':'Alt',Shift:IS_MAC?'⇧':'Shift',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Space',Escape:'Esc'}[x]||x;}).join(IS_MAC?'':'+');}
 /* 以前のオーディオページだけのキーの id は、共通のキーに統一した（メニューの表示用に読み替える） */
@@ -86,7 +86,12 @@ KB=[['play','再生','再生／停止',['Space']],
   ['aFin','オーディオ','選択範囲をフェードイン',['Shift+I']],['aFout','オーディオ','選択範囲をフェードアウト',['Shift+O']],
   ['aNorm','オーディオ','選択範囲をノーマライズ',['Shift+N']],['aGain','オーディオ','選択範囲の音量…',['Shift+G']],['aRev','オーディオ','選択範囲を逆再生',['Shift+R']],
   ['aSelClip','オーディオ','選んだクリップの範囲を選ぶ',['Shift+A']],['aLoop','オーディオ','ループ再生のオン／オフ',['L']],['aStop','オーディオ','停止して再生開始位置へ戻る',['Shift+Enter']],
-  ['aMkPrev','オーディオ','前のマーカーへ',[',']],['aMkNext','オーディオ','次のマーカーへ',['.']],
+  ['aMkPrev','オーディオ','前のマーカーへ',[',']],
+  ['aRec','オーディオ','録音／録音を止める',['R']],['aCountIn','オーディオ','カウントインのオン／オフ',['Shift+C']],['aTakeNext','オーディオ','選んだクリップのテイクを切り替え',['Alt+T']],
+  ['aTrPrev','オーディオ','前のトラックを選ぶ',['Ctrl+ArrowUp']],['aTrNext','オーディオ','次のトラックを選ぶ',['Ctrl+ArrowDown']],
+  ['aArm','オーディオ','選んだトラックを録音するトラックにする',['Alt+R']],['aMute','オーディオ','選んだトラックのミュート',['Alt+M']],['aSolo','オーディオ','選んだトラックのソロ',['Alt+S']],['aLock','オーディオ','選んだトラックのロック',['Alt+L']],
+  ['aVolUp','オーディオ','選んだトラックの音量を 1 dB 上げる',['Alt+Shift+ArrowUp']],['aVolDn','オーディオ','選んだトラックの音量を 1 dB 下げる',['Alt+Shift+ArrowDown']],
+  ['aAuto','オーディオ','オートメーションの表示を切り替え（なし・音量・パン）',['Shift+E']],['aWdb','オーディオ','波形の表示（直線／dB）を切り替え',['Shift+D']],['aMkNext','オーディオ','次のマーカーへ',['.']],
   ['aMix','オーディオ','ミキサーを開く／たたむ',['X']],
   ['open','ファイル','プロジェクトを開く',['Ctrl+O']],['save','ファイル','保存',['Ctrl+S']],['saveAs','ファイル','名前を付けて保存',['Ctrl+Shift+S']],['imp','ファイル','素材を読み込む',['Ctrl+I']],['toExport','ファイル','書き出し',['Ctrl+M']],['prefs','ファイル','環境設定',['Ctrl+,']],['keyList','ファイル','ショートカットの一覧',['?']],['help','ファイル','使い方（ガイド）',['F1']],['mAdd','メディア','選んだ素材をタイムラインに追加',['Enter']]];
 MOUSE=[['クリック','選ぶ（リンクしたクリップも一緒に）'],['Shift／Ctrl＋クリック','選択に追加・解除'],['Alt＋クリック','リンク先を含めずに選ぶ'],['何もないところからドラッグ','囲んで選ぶ'],
