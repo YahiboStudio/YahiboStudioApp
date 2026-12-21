@@ -253,6 +253,13 @@ export function tachieForm(c) {
   if (bl) ext += grpSel('blink', bl) + layerSel('blink', 0, bl, '開き') + layerSel('blink', 1, bl, '半目') + layerSel('blink', 2, bl, '閉じ') +
     '<div class="fg"><span>間隔（秒）</span><input class="inp" type="number" min="0.5" max="30" step="0.5" value="' + (bl.iv || 4) + '" data-tcf="' + h(c.id + '|blink|iv') + '" aria-label="間隔（秒）"></div>';
   keys += ext;
+  /* 表情（T5）：保存した表示の組み合わせ。押すと、今の表示（時間で変えるときは再生ヘッドの位置）にする */
+  var pre = presets(m);
+  var face = '<div class="tcf"><div class="mu" style="font-size:11px;margin:10px 0 4px">表情</div><div class="tcfl">' +
+    (pre.length ? pre.map(function (x) { return '<span class="tcfi"><button class="b s" data-a="tcFace" data-v="' + h(c.id + '|' + x.id) + '">' + h(x.name) + '</button><button class="ib" aria-label="表情「' + h(x.name) + '」を削除" title="削除" data-a="tcFaceDel" data-v="' + h(m.id + '|' + x.id) + '">×</button></span>'; }).join('') : '<span class="mu" style="font-size:11px">まだありません</span>') +
+    '</div><div class="row" style="gap:6px;margin-top:6px"><input class="inp" style="flex:1" data-tcname="' + h(c.id) + '" placeholder="表情の名前" aria-label="表情の名前"><button class="b s" data-a="tcFaceSave" data-v="' + h(c.id) + '">表情として保存</button></div>' +
+    '<div class="row" style="gap:6px;margin-top:6px;justify-content:flex-end"><button class="b s" data-a="tcCopy" data-v="' + h(c.id) + '">設定をコピー</button><button class="b s" data-a="tcPaste" data-v="' + h(c.id) + '"' + (CLIP ? '' : ' disabled') + '>設定を貼り付け</button></div></div>';
+  keys += face;
   return '<label class="tca"><input type="checkbox"' + (anim ? ' checked' : '') + ' data-a="tcAnim" data-v="' + h(c.id) + '"> 時間で表情を変える</label>' +
     '<div class="tcl" role="group" aria-label="表示するレイヤー">' + (rows || '<div class="mu">切り替えられるレイヤーはありません</div>') + '</div>' + keys +
     '<div class="row" style="justify-content:flex-end;padding-top:8px"><button class="b s" data-a="tcReset" data-v="' + h(c.id) + '"' + (any ? '' : ' disabled') + '>PSD の状態に戻す</button></div>';
@@ -288,6 +295,55 @@ function anim(id) {
   clearFxCache(); changed(); redrawProg();
 }
 
+/* ---------- 表情・設定のコピー（T5） ---------- */
+var CLIP = null; // コピーした立ち絵の設定
+function presets(m) { var o = P.psdPresets || {}; return o[m.id] || []; }
+function target(c) {
+  /* 書き込む先：時間で変えるときは再生ヘッドの位置の切り替え（なければ足す）、そうでなければ c.psdVis */
+  if (c.psdKf && c.psdKf.length) {
+    var r = Math.max(0, Math.min(cEnd(c) - c.start, S.t.edit - c.start)), K = c.psdKf, k = K.filter(function (x) { return Math.abs(x.t - r) < 1e-3; })[0];
+    if (!k) { k = { t: +r.toFixed(3), vis: {} }; K.push(k); K.sort(function (a, b) { return a.t - b.t; }); }
+    return { set: function (v) { k.vis = v; } };
+  }
+  return { set: function (v) { if (Object.keys(v).length) c.psdVis = v; else delete c.psdVis; } };
+}
+function faceSave(id) {
+  var c = C(id), m = c && M(c.m); if (!m || !m.psd) return;
+  var el = document.querySelector('[data-tcname="' + id + '"]'), name = String(el && el.value || '').trim();
+  var list = presets(m);
+  if (!name) { var n = list.length + 1; name = '表情 ' + n; while (list.some(function (x) { return x.name === name; })) name = '表情 ' + (++n); }
+  mark();
+  var o = P.psdPresets || (P.psdPresets = {}), L = o[m.id] || (o[m.id] = []);
+  var same = L.filter(function (x) { return x.name === name; })[0], v = JSON.parse(JSON.stringify(visAt(c)));
+  if (same) same.vis = v; else L.push({ id: 'f' + Date.now().toString(36), name: name, vis: v });
+  changed(); toast('表情「' + name + '」を保存しました');
+}
+function faceUse(v) {
+  var q = v.split('|'), c = C(q[0]), m = c && M(c.m), x = m && presets(m).filter(function (f) { return f.id === q[1]; })[0];
+  if (!x) return;
+  mark(); target(c).set(JSON.parse(JSON.stringify(x.vis || {}))); clearFxCache(); changed(); redrawProg();
+}
+function faceDel(v) {
+  var q = v.split('|'), o = P.psdPresets || {}, L = o[q[0]]; if (!L) return;
+  mark(); o[q[0]] = L.filter(function (f) { return f.id !== q[1]; }); if (!o[q[0]].length) delete o[q[0]];
+  changed();
+}
+function copyCfg(id) {
+  var c = C(id); if (!c) return;
+  CLIP = JSON.parse(JSON.stringify({ m: c.m, psdVis: c.psdVis, psdKf: c.psdKf, lip: c.lip, blink: c.blink }));
+  draw(); toast('立ち絵の設定をコピーしました');
+}
+function pasteCfg(id) {
+  if (!CLIP) return;
+  var src = M(CLIP.m), L = S.sel.map(C).filter(function (c) { var m = c && c.type === 'media' && M(c.m); return m && m.psd; });
+  if (!L.length) { var one = C(id); if (one) L = [one]; }
+  var ok = L.filter(function (c) { var m = M(c.m); return src && m.psd.L.length === src.psd.L.length; });
+  if (!ok.length) return toast('同じ立ち絵（同じレイヤーの PSD）のクリップに貼り付けてください');
+  mark();
+  ok.forEach(function (c) { ['psdVis', 'psdKf', 'lip', 'blink'].forEach(function (k) { if (CLIP[k] != null) c[k] = JSON.parse(JSON.stringify(CLIP[k])); else delete c[k]; }); });
+  clearFxCache(); changed(); redrawProg();
+  toast(ok.length + ' 個のクリップに貼り付けました' + (ok.length < L.length ? '（レイヤーが違うクリップは飛ばしました）' : ''));
+}
 function toggleFx(id, kind) {
   var c = C(id), m = c && M(c.m); if (!m || !m.psd) return;
   if (c[kind]) { mark(); delete c[kind]; }
@@ -319,6 +375,7 @@ export function init() {
     tcOpen: function (k) { var o = S.psdOpen || (S.psdOpen = {}); o[k] = o[k] === 0 ? 1 : 0; draw(); },
     tcReset: function (id) { var c = C(id); if (!c) return; mark(); delete c.psdVis; if (c.psdKf) c.psdKf = [{ t: 0, vis: {} }]; clearFxCache(); changed(); redrawProg(); },
     tcAnim: anim,
+    tcFace: faceUse, tcFaceSave: faceSave, tcFaceDel: faceDel, tcCopy: copyCfg, tcPaste: pasteCfg,
     tcLip: function (id) { toggleFx(id, 'lip'); },
     tcBlink: function (id) { toggleFx(id, 'blink'); },
     tcGo: function (v) { var q = v.split('|'), c = C(q[0]), k = c && c.psdKf && c.psdKf[+q[1]]; if (!k) return; S.t.edit = c.start + k.t; draw(); redrawProg(); },
