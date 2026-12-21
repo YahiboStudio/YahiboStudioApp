@@ -54,6 +54,39 @@ function mem(m) {
   blobOf(m).then(parse).then(function (r) { x.ly = r.ly; x.st = 'ok'; clearFxCache(); redrawProg(); }, function (e) { x.st = 'err'; toast('立ち絵「' + m.n + '」を読み込めませんでした：' + (e && e.message || e)); });
   return x;
 }
+/** レイヤーの絵を読み終えるのを待つ */
+export function ready(m) {
+  var x = mem(m);
+  return new Promise(function (res, rej) {
+    var tick = function () { if (x.st === 'ok') res(x); else if (x.st === 'err') rej(new Error('立ち絵「' + m.n + '」を読み込めませんでした')); else setTimeout(tick, 50); };
+    tick();
+  });
+}
+/* ---------- デスクトップ版の書き出し（T2） ----------
+   書き出すプロジェクトの写し（proj）の中で、立ち絵のクリップを、その状態で合成した PNG の素材に差し替える。
+   PNG はプロジェクトの「PSD」フォルダーに書き、同じ状態は 1 回だけ書く（PATHS にとっておく） */
+var PATHS = {};
+export function deskPrep(proj) {
+  var L = (proj.clips || []).filter(function (c) { var m = c.type === 'media' && M(c.m); return m && m.psd; });
+  if (!L.length || !HOST) return Promise.resolve();
+  var made = {};
+  return L.reduce(function (pr, c) {
+    var m = M(c.m);
+    return pr.then(function () { return ready(m); }).then(function () {
+      var cv = tachieFor(m, c), key = m.id + '|' + Object.keys(c.psdVis || {}).sort().map(function (k) { return k + (c.psdVis[k] ? '+' : '-'); }).join('');
+      var id = made[key];
+      if (id) { c.m = id; return; }
+      var have = PATHS[key];
+      return (have ? Promise.resolve(have) : new Promise(function (res, rej) { cv.toBlob(function (b) { b ? res(b) : rej(new Error('PNG にできませんでした')); }, 'image/png'); })
+        .then(function (b) { return HOST.media.psdPut(m.n + '_立ち絵', b); }).then(function (p) { PATHS[key] = p; return p; }))
+        .then(function (path) {
+          var o = JSON.parse(JSON.stringify(proj.media.filter(function (x) { return x.id === m.id; })[0] || {}));
+          o.id = m.id + '~' + Object.keys(made).length; o.path = path; o.pl = 1; o.np = 0; delete o.proxyPath; delete o.psd;
+          proj.media.push(o); made[key] = o.id; c.m = o.id;
+        });
+    });
+  }, Promise.resolve());
+}
 /** 読み込みで作った絵を、そのまま使う（読み直さない） */
 export function remember(m, ly) { MEM[m.id] = { st: 'ok', ly: ly, cache: {}, keys: [] }; }
 
