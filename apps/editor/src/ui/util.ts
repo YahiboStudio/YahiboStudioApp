@@ -70,6 +70,9 @@ function fakeCols(m,a,b,n,g){var seed=m?hashN(m.id):3,mx=new Float32Array(n*2),m
 /* 高さは音の大きさそのまま（直線）。編集ソフトの波形と同じく、ピークの細かいギザギザが見える */
 function dbH(v){return v>0?Math.min(1,v):0;}
 function f1(v){return (Math.round(v*10)/10).toString();}
+/* 波形の縁取りの色：塗りの色を少し暗くした近い色（#rgb・#rrggbb のとき。ほかは塗りの色のまま） */
+function edgeCol(c){var m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c||'');if(!m)return c;var x=m[1];if(x.length===3)x=x.replace(/./g,'$&$&');
+  var r=[0,2,4].map(function(i){return Math.round(parseInt(x.substr(i,2),16)*.72);});return 'rgb('+r.join(',')+')';}
 export function waveSvgReal(cols,fill,split){var n=cols.n,ch=cols.ch,lanes=split&&ch>1?ch:1,LH=100/lanes,body='',clip='';
   for(var L=0;L<lanes;L++){var cy=LH*(L+.5),hh=LH/2*.96,top='',bot=[],rt='',rb=[];
     for(var x=0;x<n;x++){var hi,lo,rr;
@@ -82,7 +85,7 @@ export function waveSvgReal(cols,fill,split){var n=cols.n,ch=cols.ch,lanes=split
       var px=x+.5,ry=Math.min(rr*hh,Math.max(hi,-lo)*hh);
       top+=(x?'L':'M')+px+' '+f1(yh);bot.push(px+' '+f1(yl));rt+=(x?'L':'M')+px+' '+f1(cy-ry);rb.push(px+' '+f1(cy+ry));}
     bot='L'+bot.reverse().join('L');rb='L'+rb.reverse().join('L');
-    body+='<path d="'+top+bot+'Z"/><line x1="0" x2="'+n+'" y1="'+f1(cy)+'" y2="'+f1(cy)+'" stroke="'+fill+'" stroke-opacity=".5" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+    body+='<path d="'+top+bot+'Z" stroke="'+edgeCol(fill)+'" stroke-width=".7" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><line x1="0" x2="'+n+'" y1="'+f1(cy)+'" y2="'+f1(cy)+'" stroke="'+fill+'" stroke-opacity=".5" stroke-width="1" vector-effect="non-scaling-stroke"/>';
     if(L>0)body+='<line x1="0" x2="'+n+'" y1="'+f1(LH*L)+'" y2="'+f1(LH*L)+'" stroke="rgba(0,0,0,.25)" stroke-width="1" vector-effect="non-scaling-stroke"/>';}
   return '<svg class="wv" viewBox="0 0 '+n+' 100" preserveAspectRatio="none" aria-hidden="true" fill="'+fill+'">'+body+(clip?'<g fill="#ff3b30">'+clip+'</g>':'')+'</svg>';}
 export function film(m){var c=(m&&m.col)||['#555','#444'];return 'background:repeating-linear-gradient(90deg,'+c[0]+' 0 46px,'+c[1]+' 46px 92px)';}
