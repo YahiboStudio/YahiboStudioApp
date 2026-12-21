@@ -44,6 +44,7 @@ import { setSpeed, speedable } from '../speedOps';
 import { draw } from '../render';
 import { keyOf } from '../keys';
 import { multiTitles } from '../fanout';
+import { tachieForm } from '../tachie';
 
 /* ---- 編集：タイムライン ---- */
 export var ROWS;
@@ -326,6 +327,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   var h2=fsec('clip','クリップ',null,info);
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
+  if(v&&v.type==='media'&&m&&m.psd)h2+=fsec('tachie','立ち絵',null,tachieForm(v),1);
   if(v&&v.type==='adj')h2+=fsec('mask','範囲',null,maskForm(v),1);
   if(v&&v.type==='adj')h2+=fsec('color','色補正',null,colorForm(v),1);
   var tq=v&&trPairs().filter(function(q){return q.b===v;})[0];

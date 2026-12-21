@@ -1,0 +1,134 @@
+// @ts-nocheck
+// 立ち絵（PSD）：クリップごとに、表示するレイヤーを選んで合成する（docs：psd-tachie-plan.md の T1）。
+// 素材のファイルは PSD のまま（ブラウザ版は IndexedDB、デスクトップ版は元のパス）。開いたあとに 1 回だけ読み、
+// レイヤーの絵をメモリーにとっておく。合成した絵は、表示するレイヤーの組ごとにとっておく。
+// 素材：m.psd = { w, h, L: [{ n: 名前, p: 親の番号（なければ -1）, g: グループなら 1, v: PSD で表示なら 1 }] }
+// クリップ：c.psdVis = { 番号: true|false }（PSD の状態から変えたものだけ）
+// 名前の決まり：先頭が「*」は、同じグループの中で 1 つだけ表示（ラジオボタン）。先頭が「!」はいつも表示（一覧に出さない）
+import { ACT } from './actions';
+import { M, P, C } from './project';
+import { S } from './state';
+import { h } from './util';
+import { changed, mark, IDB } from './store';
+import { toast } from './menus';
+import { HOST } from './desktop';
+import { clearFxCache, redrawProg } from './engine';
+import { draw } from './render';
+
+var MEM = {}; // 素材の id → { st: 'load'|'ok'|'err', ly: [{cv, x, y, op}], cache: {key: canvas}, keys: [] }
+var LIB = null;
+function lib() { return LIB || (LIB = import('ag-psd')); }
+
+export function isRadio(l) { return /^\*/.test(l.n); }
+export function isForce(l) { return /^!/.test(l.n); }
+export function label(l) { return l.n.replace(/^[*!]/, '') || 'レイヤー'; }
+
+/* ag-psd の children を、下から上の順の 1 列にする（グループも 1 行。描くのはグループでないものだけ） */
+function flatten(list, p, L, ly) {
+  (list || []).forEach(function (x) {
+    var i = L.length;
+    L.push({ n: x.name || '', p: p, g: x.children ? 1 : 0, v: x.hidden ? 0 : 1 });
+    ly.push(x.children ? null : { cv: x.canvas || null, x: x.left || 0, y: x.top || 0, op: x.opacity == null ? 1 : x.opacity });
+    if (x.children) flatten(x.children, i, L, ly);
+  });
+}
+/** PSD のデータから、素材に入れる情報（m.psd）とレイヤーの絵を作る */
+export function parse(buf) {
+  return lib().then(function (A) {
+    var psd = A.readPsd(buf, { skipThumbnail: true, skipLinkedFilesData: true });
+    var L = [], ly = [];
+    flatten(psd.children, -1, L, ly);
+    return { meta: { w: psd.width, h: psd.height, L: L }, ly: ly, full: psd.canvas || null };
+  });
+}
+
+function blobOf(m) {
+  if (HOST) return fetch(HOST.media.url(m.path)).then(function (r) { if (!r.ok) throw new Error('ファイルを読めませんでした'); return r.arrayBuffer(); });
+  return IDB.get('files', m.id).then(function (b) { if (!b) throw new Error('ファイルがありません'); return b.arrayBuffer(); });
+}
+/* 素材のレイヤーの絵を用意する（読み終わったらプレビューを描き直す） */
+function mem(m) {
+  var x = MEM[m.id];
+  if (x) return x;
+  x = MEM[m.id] = { st: 'load', ly: [], cache: {}, keys: [] };
+  blobOf(m).then(parse).then(function (r) { x.ly = r.ly; x.st = 'ok'; clearFxCache(); redrawProg(); }, function (e) { x.st = 'err'; toast('立ち絵「' + m.n + '」を読み込めませんでした：' + (e && e.message || e)); });
+  return x;
+}
+/** 読み込みで作った絵を、そのまま使う（読み直さない） */
+export function remember(m, ly) { MEM[m.id] = { st: 'ok', ly: ly, cache: {}, keys: [] }; }
+
+/** レイヤー i を表示するか（親が非表示なら非表示） */
+export function shown(m, c, i) {
+  var L = m.psd.L, l = L[i];
+  if (!l) return false;
+  var v = isForce(l) ? true : c && c.psdVis && c.psdVis[i] != null ? !!c.psdVis[i] : !!l.v;
+  return v && (l.p < 0 || shown(m, c, l.p));
+}
+/** 今の状態で合成した絵（まだ読み込み中なら null） */
+export function tachieFor(m, c) {
+  var x = mem(m);
+  if (x.st !== 'ok') return null;
+  var on = [];
+  m.psd.L.forEach(function (l, i) { if (!l.g && x.ly[i] && x.ly[i].cv && shown(m, c, i)) on.push(i); });
+  var key = on.join(',');
+  var cv = x.cache[key];
+  if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = m.psd.w; cv.height = m.psd.h;
+  var g = cv.getContext('2d');
+  on.forEach(function (i) { var y = x.ly[i]; g.globalAlpha = y.op; g.drawImage(y.cv, y.x, y.y); });
+  x.cache[key] = cv; x.keys.push(key);
+  if (x.keys.length > 40) delete x.cache[x.keys.shift()];
+  return cv;
+}
+
+/* ---------- インスペクタ：レイヤーの木 ---------- */
+export function tachieForm(c) {
+  var m = M(c.m);
+  if (!m || !m.psd) return '';
+  var L = m.psd.L, open = S.psdOpen || (S.psdOpen = {});
+  var depth = function (i) { var d = 0; while (L[i].p >= 0) { i = L[i].p; d++; } return d; };
+  var hidden = function (i) { var p = L[i].p; while (p >= 0) { if (open[m.id + ':' + p] === 0) return true; p = L[p].p; } return false; };
+  var rows = '';
+  /* PSD と同じく、上のレイヤーを上に表示する（下から上の並びを逆にたどる。グループは中より先に） */
+  var order = [];
+  var walk = function (p) { var kids = []; L.forEach(function (l, i) { if (l.p === p) kids.push(i); }); kids.reverse().forEach(function (i) { order.push(i); if (L[i].g) walk(i); }); };
+  walk(-1);
+  order.forEach(function (i) {
+    var l = L[i];
+    if (isForce(l) || hidden(i)) return;
+    var own = c.psdVis && c.psdVis[i] != null ? !!c.psdVis[i] : !!l.v, changedMark = c.psdVis && c.psdVis[i] != null && !!c.psdVis[i] !== !!l.v;
+    var radio = isRadio(l), k = m.id + ':' + i;
+    rows += '<div class="tcr' + (shown(m, c, i) ? '' : ' off') + '" style="padding-left:' + (8 + depth(i) * 16) + 'px">' +
+      (l.g ? '<button class="tct" aria-expanded="' + (open[k] !== 0) + '" aria-label="' + h(label(l)) + 'を' + (open[k] !== 0 ? '閉じる' : '開く') + '" data-a="tcOpen" data-v="' + h(k) + '">' + (open[k] !== 0 ? '▾' : '▸') + '</button>' : '<span class="tct"></span>') +
+      '<label><input type="' + (radio ? 'radio' : 'checkbox') + '"' + (own ? ' checked' : '') + ' data-a="tcVis" data-v="' + h(c.id + '|' + i) + '"> <span' + (l.g ? ' class="g"' : '') + '>' + h(label(l)) + '</span></label>' +
+      (changedMark ? '<span class="tcm" title="PSD の状態から変更しています">●</span>' : '') + '</div>';
+  });
+  return '<div class="tcl" role="group" aria-label="表示するレイヤー">' + (rows || '<div class="mu">切り替えられるレイヤーはありません</div>') + '</div>' +
+    '<div class="row" style="justify-content:flex-end;padding-top:8px"><button class="b s" data-a="tcReset" data-v="' + h(c.id) + '"' + (c.psdVis && Object.keys(c.psdVis).length ? '' : ' disabled') + '>PSD の状態に戻す</button></div>';
+}
+
+function setVis(v) {
+  var q = String(v).split('|'), c = C(q[0]), m = c && M(c.m), i = +q[1];
+  if (!m || !m.psd || !m.psd.L[i]) return;
+  var L = m.psd.L, l = L[i];
+  mark();
+  var vis = c.psdVis || (c.psdVis = {});
+  var cur = vis[i] != null ? !!vis[i] : !!l.v;
+  if (isRadio(l)) {
+    /* 同じグループの「*」は、ほかを非表示にする */
+    L.forEach(function (x, j) { if (j !== i && x.p === l.p && isRadio(x)) vis[j] = false; });
+    vis[i] = true;
+  } else vis[i] = !cur;
+  /* PSD と同じになったものは消しておく */
+  Object.keys(vis).forEach(function (j) { if (!!vis[j] === !!(L[j] && L[j].v)) delete vis[j]; });
+  if (!Object.keys(vis).length) delete c.psdVis;
+  clearFxCache(); changed(); redrawProg();
+}
+
+export function init() {
+  Object.assign(ACT, {
+    tcVis: setVis,
+    tcOpen: function (k) { var o = S.psdOpen || (S.psdOpen = {}); o[k] = o[k] === 0 ? 1 : 0; draw(); },
+    tcReset: function (id) { var c = C(id); if (!c || !c.psdVis) return; mark(); delete c.psdVis; clearFxCache(); changed(); redrawProg(); },
+  });
+}

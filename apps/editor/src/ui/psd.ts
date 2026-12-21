@@ -12,6 +12,33 @@ import { toast } from './menus';
 import { HOST } from './desktop';
 import { bins } from './bins';
 import { freeTrack, placeMedia } from './editOps';
+import { IDB, saveP } from './store';
+import { hm } from './util';
+import { draw } from './render';
+import { parse, remember } from './tachie';
+import { nextCode, thumbOf, grabColor } from './importWeb';
+
+/* 立ち絵として読み込む：素材のファイルは PSD のまま。レイヤーの情報を m.psd に入れ、再生ヘッドの位置に置く */
+function tachie(buf, name, base, file, path) {
+  return parse(buf).then(function (r) {
+    var full = r.full;
+    if (!full) { full = document.createElement('canvas'); full.width = r.meta.w; full.height = r.meta.h; }
+    var m = { id: uid('m'), n: base, k: '画像', d: 0, c: nextCode('画像'), r: 'wn', sr: '—', f: name, size: file ? file.size : 0, res: r.meta.w + '×' + r.meta.h, px: -1, ho: '—', src: '読み込んだファイル', pm: '未入力', ex: '—', line: '—', rate: '未確認', file: 1,
+      col: grabColor(full) || ['#3a4a5a', '#2a3644'], thumb: thumbOf(full, r.meta.w, r.meta.h), added: hm(), psd: r.meta };
+    if (path) { m.path = path; m.pl = 0; m.np = 0; } else IDB.put('files', m.id, file);
+    remember(m, r.ly);
+    return pngOf(full).then(function (b) { if (!path) m.url = URL.createObjectURL(b); return m; });
+  }).then(function (m) {
+    mark();
+    P.media.push(m);
+    var t = S.t.edit, tr = freeTrack(null, [[t, t + 5]], []);
+    var made = placeMedia(m, tr.id, t, 0, 5, false) || [];
+    S.media = m.id; S.sel = made.map(function (c) { return c.id; });
+    changed(); saveP(); draw();
+    toast('立ち絵「' + base + '」を、再生ヘッドの位置に配置しました。表示するレイヤーはインスペクタで選べます');
+    return m;
+  });
+}
 
 export function isPsd(name) { return /\.psd$/i.test(String(name || '')); }
 
@@ -22,8 +49,9 @@ function askMode(names, fn) {
   d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:480px;max-width:calc(100vw - 32px)"><h2 id="dlgT">PSD の読み込み</h2>' +
     '<p>' + h(lab) + 'をどのように読み込みますか？</p>' +
     '<p class="mu">レイヤーごとに読み込むと、表示しているレイヤーをそれぞれ画像の素材にして、再生ヘッドの位置に同じ順番で重ねて配置します。</p>' +
+    '<p class="mu">立ち絵として読み込むと、クリップごとに表示するレイヤー（表情・口など）を選べます。</p>' +
     '<p class="mu">調整レイヤー・レイヤースタイル・描画モードは反映されません。</p>' +
-    '<div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="b sec" data-psdm="">キャンセル</button><button class="b" data-psdm="layers">レイヤーごとに</button><button class="b pri" data-psdm="one">1 枚の画像として</button></div></div>';
+    '<div class="row" style="gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="b sec" data-psdm="">キャンセル</button><button class="b" data-psdm="tachie">立ち絵として</button><button class="b" data-psdm="layers">レイヤーごとに</button><button class="b pri" data-psdm="one">1 枚の画像として</button></div></div>';
   d.hidden = false;
   var b = d.querySelector('.pri'); if (b) b.focus();
   var done = function (v) { d.hidden = true; d.removeEventListener('click', on); removeEventListener('keydown', key, true); if (v) fn(v); };
@@ -95,6 +123,7 @@ export function psdFiles(list, each, done, imp) {
   askMode(psds.map(function (f) { return f.name; }), function (mode) {
     psds.reduce(function (pr, f) {
       var base = f.name.replace(/\.[^.]+$/, '');
+      if (mode === 'tachie') return pr.then(function () { return f.arrayBuffer(); }).then(function (buf) { return tachie(buf, f.name, base, f, null); }).then(function (m) { if (done) done([m]); }).catch(function (e) { toast('「' + f.name + '」を読み込めませんでした：' + (e && e.message || e)); });
       return pr.then(function () { return f.arrayBuffer(); }).then(function (buf) { return convert(buf, base, mode); }).then(function (outs) {
         var fl = outs.map(function (o) { return new File([o.blob], o.name + '.png', { type: 'image/png' }); });
         return new Promise(function (res) { imp(fl, each, function (a) { if (mode === 'layers') placeLayers(base, a); if (done) done(a); res(); }); });
@@ -111,6 +140,9 @@ export function psdPaths(paths, each, done, imp) {
   askMode(psds.map(function (p) { return p.split(/[\\/]/).pop(); }), function (mode) {
     psds.reduce(function (pr, p) {
       var base = p.split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+      if (mode === 'tachie') return pr.then(function () { return fetch(HOST.media.url(p)); }).then(function (r) { if (!r.ok) throw new Error('ファイルを読めませんでした'); return r.arrayBuffer(); })
+        .then(function (buf) { return tachie(buf, p.split(/[\\/]/).pop(), base, null, p); }).then(function (m) { if (done) done([m]); })
+        .catch(function (e) { toast('「' + base + '.psd」を読み込めませんでした：' + (e && e.message || e)); });
       return pr.then(function () { return fetch(HOST.media.url(p)); }).then(function (r) { if (!r.ok) throw new Error('ファイルを読めませんでした'); return r.arrayBuffer(); })
         .then(function (buf) { return convert(buf, base, mode); })
         .then(function (outs) { return Promise.all(outs.map(function (o) { return HOST.media.psdPut(o.name, o.blob); })); })
