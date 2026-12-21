@@ -1631,3 +1631,4 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .ezp .ezpre.on,.ezp .ezpre.on:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,var(--bg2));color:var(--tx)}
 .ezp .ezfrom{display:flex;align-items:center;gap:8px;margin-top:4px}.ezp .ezfrom select{flex:1;min-width:0}
 .kfez{position:absolute;transform:translateX(-50%);padding:0 5px;font-size:10px;line-height:15px;white-space:nowrap;background:var(--bg1);border:1px solid var(--ln);color:var(--tx2);pointer-events:none;z-index:1}
+.ezp .ezk2{width:auto;margin-left:14px}

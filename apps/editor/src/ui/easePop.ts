@@ -27,7 +27,9 @@ export function easeDesc(n: number): string {
 /** e の番号（n31 → 31。番号でなければ 0） */
 export function numOf(e: string | undefined): number {
   const m = /^n(\d+)$/.exec(e || '');
-  return m ? +m[1] : e == null || e === 'linear' ? 1 : 0;
+  if (m) return +m[1];
+  /* 前からある変わり方：イン・アウトは番号 2・3 と同じ形。停止は -1 */
+  return e == null || e === 'linear' ? 1 : e === 'in' ? 2 : e === 'out' ? 3 : e === 'hold' ? -1 : 0;
 }
 
 /** 曲線の小さな絵（SVG の polyline の点）。行き過ぎる曲線も枠に収める */
@@ -45,7 +47,7 @@ export function curvePts(fn: (u: number) => number, w: number, hh: number, pad: 
 }
 /** 今の変わり方のアイコン（キーフレーム欄の左の列のボタン） */
 export function easeIcon(e: string | undefined, size = 16): string {
-  const k: string = e && (/^n\d+$/.test(e) || e.startsWith('bz:')) ? e : 'n31';
+  const k: string = e || 'n31';
   return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 18 18" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" points="' + curvePts((u) => ease(k, u), 18, 18, 2) + '"/></svg>';
 }
 
@@ -92,6 +94,10 @@ function remember(e: string): void {
 /** 今の対象のキーフレームの変わり方（右クリックのメニューの ✓ に使う） */
 export function easeNow(): string | undefined {
   return curEase(targets());
+}
+/** 番号から変わり方の値（1 はリニア、-1 は停止） */
+function easeOfNum(n: number): Ease {
+  return n === 1 ? 'linear' : n === -1 ? 'hold' : (('n' + n) as Ease);
 }
 function apply(e: Ease): void {
   const g = targets();
@@ -160,7 +166,19 @@ export function fitBz(n: number): [number, number, number, number] {
   return q.map((v) => +v.toFixed(3)) as typeof q;
 }
 
+/** 番号の動き（-1 は停止：最後まで変えず、次のキーフレームで変わる） */
+function numVal(n: number, u: number): number {
+  return n === -1 ? (u < 1 ? 0 : 1) : easeNum(n, u);
+}
+function numText(n: number): string {
+  return n === -1 ? '停止（次のキーフレームまで値を変えない）' : easeNumName(n) + '（' + easeDesc(n) + '）';
+}
 function cell(n: number, sel: boolean): string {
+  if (n === -1)
+    return (
+      '<button class="ezc' + (sel ? ' on' : '') + '" data-ezn="-1" aria-pressed="' + sel + '" title="' + h(numText(-1)) + '">' +
+      '<svg width="50" height="24" viewBox="0 0 50 24" aria-hidden="true"><polyline points="3,21 47,21 47,3"/></svg></button>'
+    );
   return (
     '<button class="ezc' + (sel ? ' on' : '') + '" data-ezn="' + n + '" aria-pressed="' + sel + '" title="' + h(n + '　' + easeNumName(n) + '：' + easeDesc(n)) + '"><b>' + n + '</b>' +
     '<svg width="50" height="24" viewBox="0 0 50 24" aria-hidden="true"><polyline points="' + curvePts((u) => easeNum(n, u), 50, 24, 3) + '"/></svg></button>'
@@ -189,10 +207,10 @@ function body(): string {
   if (tab === 'bez') return head + bezBody() + '<div class="ezft"><span class="ezd mu">つまみをドラッグして形を変えます（枠の外で行き過ぎる動き）</span><span class="ezpv" aria-hidden="true"><i data-ezdot></i></span>' + appl + '</div>';
   return (
     head +
-    '<div class="ezlin"><span class="ezk">リニア</span>' + cell(1, cur === 1) + '<span class="mu">番号は 1〜41。マウスを重ねると、下で動きを確認できます</span></div>' +
+    '<div class="ezlin"><span class="ezk">リニア</span>' + cell(1, cur === 1) + '<span class="ezk ezk2">停止</span>' + cell(-1, cur === -1) + '<span class="mu">番号は 1〜41。マウスを重ねると、下で動きを確認できます</span></div>' +
     '<div class="ezgs">' + half(0) + half(5) + '</div>' +
     '<div class="ezft"><span>番号</span><input class="inp" data-ezin type="number" min="1" max="41" step="1" value="' + (cur || '') + '" aria-label="イージングの番号（1〜41）">' +
-    '<span class="ezd">' + (show ? h(easeNumName(show) + '（' + easeDesc(show) + '）') : '<span class="mu">番号のイージングではありません</span>') + '</span>' +
+    '<span class="ezd">' + (show ? h(numText(show)) : '<span class="mu">番号のイージングではありません</span>') + '</span>' +
     '<span class="ezpv" aria-hidden="true"><i data-ezdot></i></span>' +
     appl +
     '</div>'
@@ -276,7 +294,7 @@ function tick(t: number): void {
     const n = hover || numOf(curEase(targets())) || 1,
       ph = (t % 1600) / 1600,
       u = ph < 0.75 ? ph / 0.75 : 1,
-      v = tab === 'bez' ? easeBz(bz, u) : easeNum(n, u);
+      v = tab === 'bez' ? easeBz(bz, u) : numVal(n, u);
     d.style.left = 'calc(' + (Math.max(-0.3, Math.min(1.3, v)) * 100).toFixed(2) + '% - 4px)';
   }
   raf = requestAnimationFrame(tick);
@@ -297,7 +315,7 @@ export function easeOpen(): void {
       hover = n;
       const d = el && el.querySelector('.ezd');
       const show = hover || numOf(curEase(targets()));
-      if (d) d.innerHTML = show ? h(easeNumName(show) + '（' + easeDesc(show) + '）') : '<span class="mu">番号のイージングではありません</span>';
+      if (d) d.innerHTML = show ? h(numText(show)) : '<span class="mu">番号のイージングではありません</span>';
     }
   });
   el.addEventListener('click', (e) => {
@@ -314,7 +332,7 @@ export function easeOpen(): void {
       return applyBz();
     }
     const b = t.closest('[data-ezn]') as HTMLElement | null;
-    if (b) apply(('n' + b.dataset.ezn) as Ease);
+    if (b) apply(easeOfNum(+b.dataset.ezn!));
   });
   el.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement;
@@ -348,7 +366,7 @@ export function easeOpen(): void {
       e.stopPropagation();
       const n = Math.round(+t.value);
       if (!(n >= 1 && n <= EASE_MAX)) return toast('番号は 1〜41 で入力してください');
-      apply(n === 1 ? 'linear' : (('n' + n) as Ease));
+      apply(easeOfNum(n));
     }
   });
   raf = requestAnimationFrame(tick);
@@ -368,7 +386,7 @@ export function easeRefresh(): void {
 }
 
 export function init(): void {
-  Object.assign(ACT, { ezOpen: easeOpen, ezNum: (v: string) => apply(('n' + v) as Ease) });
+  Object.assign(ACT, { ezOpen: easeOpen, ezNum: (v: string) => apply(easeOfNum(+v)), ezSet: (v: string) => apply(v as Ease) });
   document.addEventListener(
     'mousedown',
     (e) => {

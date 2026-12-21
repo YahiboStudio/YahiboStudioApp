@@ -62,10 +62,10 @@ function fxList() { return [].map.call(document.querySelectorAll('[data-fxu][dat
 
 /** キーフレームの列 */
 export function kfItems() {
-  var c = fxClip(), dis = !c, e = easeNow(), mode = function (l, v) { return [l, 'kfEase@' + v, '', e === v, dis]; };
+  var c = fxClip(), dis = !c, e = easeNow(), mode = function (l, v) { return [l, 'ezSet@' + v, '', e === v || v === 'linear' && e == null, dis]; };
   return [['キーフレームを追加／削除', 'kfToggle', '', '', dis], ['前のキーフレームへ', 'kfPrev', '', '', dis], ['次のキーフレームへ', 'kfNext', '', '', dis], '-',
-    mode('リニア', 'linear'), mode('ベジェ', 'ease'), mode('停止', 'hold'), mode('イン', 'in'), mode('アウト', 'out'), '-',
-    ['イージング…', 'ezOpen', '', !!e && (/^n\d+$/.test(e) || e.indexOf('bz:') === 0), dis], { h: 'よく使う番号' }].concat(easeRecent().map(function (n) { return [n + '　' + easeNumName(n), 'ezNum@' + n, '', e === 'n' + n, dis]; }), ['-',
+    mode('リニア', 'linear'), mode('停止', 'hold'),
+    ['イージング…', 'ezOpen', '', !!e && !/^(linear|hold)$/.test(e), dis], { h: 'よく使う番号' }].concat(easeRecent().map(function (n) { return [n + '　' + easeNumName(n), 'ezNum@' + n, '', e === 'n' + n, dis]; }), ['-',
     ['選んだキーフレームをコピー', 'copy', 'Ctrl+C', '', !(S.kfSel || []).length], ['選んだキーフレームを切り取り', 'cut2', 'Ctrl+X', '', !(S.kfSel || []).length], ['キーフレームを貼り付け', 'paste', 'Ctrl+V', '', dis || !S.kfClip], '-',
     ['このプロパティのキーフレームをすべて削除', 'kfClear', '', '', dis]]);
 }

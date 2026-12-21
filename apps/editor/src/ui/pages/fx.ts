@@ -123,8 +123,18 @@ export function fxView() { var v = S.fxv || (S.fxv = { z: 1, o: 0 }); v.z = Math
 /** 拡大率を変える。at（0〜1、見えている範囲の中の位置）を動かさない */
 export function fxZoom(f, at) { if (at == null) { var tl = document.querySelector('[data-fxtl]'); if (tl) { var q = (S.t.edit - +tl.dataset.s) / Math.max(0.01, +tl.dataset.e - +tl.dataset.s); if (q >= 0 && q <= 1) at = q; } } var v = fxView(), w0 = 1 / v.z, p = v.o + w0 * (at == null ? 0.5 : at); v.z = Math.max(1, Math.min(200, v.z * f)); v.o = p - (1 / v.z) * (at == null ? 0.5 : at); fxView(); draw(); }
 export function fxScroll(d) { var v = fxView(); v.o += d / v.z; fxView(); draw(); }
+/* キーフレーム欄の見えている高さ（描いたあとに測る。変わったら描き直す） */
+var KF_AH = 240, KF_MR = 0;
+function kfMeasure() {
+  if (KF_MR) return;
+  KF_MR = requestAnimationFrame(function () {
+    KF_MR = 0; var el = document.querySelector('[data-fxtl]'); if (!el || S.page !== 'fx') return;
+    var hh = el.clientHeight; if (hh > 40 && Math.abs(hh - KF_AH) > 4) { KF_AH = hh; el.outerHTML = kfTimeline(fxClip()); }
+  });
+}
 /* 中：クリップの長さのタイムライン。行はプロパティごと、◇はキーフレーム */
 function kfTimeline(c) {
+  kfMeasure();
   if (!c) return '<div class="tl" style="display:flex;align-items:center;justify-content:center"><span class="mu">クリップがありません</span></div>';
   /* 見えている範囲（拡大・スクロール）：S.fxv = { z 拡大率（1 でクリップ全体）, o 左端（クリップの長さに対する割合） } */
   if (S.fxvC !== c.id) { S.fxv = { z: 1, o: 0 }; S.fxvC = c.id; S.fxvy = 0; }
@@ -135,8 +145,10 @@ function kfTimeline(c) {
   var pct = function (t) { return (t - a) / len * 100; };
   var oy = S.fxvy || 0, y = 36 - oy, hd = '<div class="hd tch" data-time="fx">' + tc(S.t.edit) + '</div>', ar = '', ru = '<div class="ru"></div>', props = kfPropsOf(c), cur = curProp(c);
   for (var i = 0; i <= 4; i++) ru += '<div class="rl" style="left:' + (i * 25) + '%">' + tc(a + len * i / 4) + '</div>';
+  /* 行の高さはどのプロパティも同じ：見えている高さを行の数で分ける（狭いときは 28px で、はみ出す分はスクロール） */
+  var laneH = Math.max(28, Math.min(120, Math.floor((KF_AH - 36 - 8) / Math.max(1, props.length)) - 4));
   props.forEach(function (p) {
-    var on = p === cur, hgt = on ? 64 : 28, L = kfList(c, p) || [];
+    var on = p === cur, hgt = laneH, L = kfList(c, p) || [];
     hd += '<div class="hd" style="top:' + y + 'px;height:' + hgt + 'px' + (on ? ';color:var(--ac)' : '') + '" role="button" tabindex="0"' + A('kfProp', p) + '><span>' + h(KF_LABEL[p]) + '</span></div>';
     ar += '<div class="lane" data-kfarea="' + p + '" style="top:' + y + 'px;height:' + hgt + 'px"></div>';
     /* 値の線（クリップの長さを 80 に分けて計算）。選んでいないプロパティも、細い行に薄い色で描く */
@@ -144,7 +156,7 @@ function kfTimeline(c) {
       var lo = Infinity, hi = -Infinity, pts = [];
       for (var k = 0; k <= 240; k++) { var t = Math.max(ca, Math.min(cb, a + len * k / 240)), v = valueAt(c, p, t); pts.push([k / 240 * 100, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
       if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
-      ar += '<svg style="position:absolute;left:0;top:' + (y + (on ? 6 : 4)) + 'px;width:100%;height:' + (hgt - (on ? 12 : 8)) + 'px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (on ? 'var(--ac)' : 'var(--tx2)') + '" stroke-opacity="' + (on ? 1 : 0.7) + '" stroke-width="' + (on ? 1.5 : 1.2) + '" vector-effect="non-scaling-stroke" points="' + pts.map(function (q) { return q[0].toFixed(2) + ',' + (100 - (q[1] - lo) / (hi - lo) * 100).toFixed(2); }).join(' ') + '"/></svg>';
+      ar += '<svg style="position:absolute;left:0;top:' + (y + 6) + 'px;width:100%;height:' + (hgt - 12) + 'px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (on ? 'var(--ac)' : 'var(--tx2)') + '" stroke-opacity="' + (on ? 1 : 0.7) + '" stroke-width="' + (on ? 1.5 : 1.2) + '" vector-effect="non-scaling-stroke" points="' + pts.map(function (q) { return q[0].toFixed(2) + ',' + (100 - (q[1] - lo) / (hi - lo) * 100).toFixed(2); }).join(' ') + '"/></svg>';
     }
     /* 番号・ベジェのイージングの区間に、名前を出す（選んでいるプロパティだけ。区間が狭いときは出さない） */
     if (on) L.forEach(function (k, j) {
@@ -175,10 +187,10 @@ function kfTimeline(c) {
 function kfRail(c) {
   var ok = canKf(c), p = curProp(c), i = ok ? kfIndex(c, p, srcTime(c, S.t.edit)) : -1, k = i >= 0 ? kfList(c, p)[i] : null, e = k ? k.e || 'linear' : null;
   var b = function (act, v, icon, label, on, dis) { return '<button class="kfr' + (on ? ' on' : '') + '" aria-label="' + label + '" title="' + label + '"' + (on != null ? ' aria-pressed="' + !!on + '"' : '') + A(act, v) + (dis ? ' disabled' : '') + '>' + icon + '</button>'; };
-  var mode = function (v, icon, label) { return b('kfEase', v, ic(icon, 16), label, e === v, !k); };
+  /* 変わり方（リニア・停止・番号・ベジェ）は、イージングのウィンドウにまとめる。アイコンは今の変わり方の形 */
+  var eic = e === 'hold' ? ic('ezHold', 16) : easeIcon(e || undefined);
   return '<div class="kfrail">' + b('kfPrev', '', TRI.l, '前のキーフレーム', null, !ok) + b('kfToggle', '', diamond(!!k), 'キーフレームを追加／削除', null, !ok).replace('class="kfr"', 'class="kfr' + (k ? ' key' : '') + '"') + b('kfNext', '', TRI.r, '次のキーフレーム', null, !ok) +
-    '<span class="hs"></span>' + mode('linear', 'ezLin', 'リニア：一定の速度で変化') + mode('ease', 'ezBez', 'ベジェ：開始と終了を滑らかに') + mode('hold', 'ezHold', 'ホールド：次のキーフレームまで変えない') + mode('in', 'ezIn', 'イン：徐々に加速') + mode('out', 'ezOut', 'アウト：徐々に減速') +
-    '<span class="hs"></span>' + b('ezOpen', '', easeIcon(e || undefined), 'イージング：番号（1〜41）・ベジェから選ぶ', !!e && (/^n\d+$/.test(e) || e.startsWith('bz:')), !ok) + '</div>';
+    '<span class="hs"></span>' + b('ezOpen', '', eic, 'イージング：リニア・停止・番号（1〜41）・ベジェから選ぶ', !!e && e !== 'linear', !ok) + '</div>';
 }
 function kfTitleTools(c) {
   var ok = canKf(c), p = curProp(c), dis = ok ? '' : ' disabled';
