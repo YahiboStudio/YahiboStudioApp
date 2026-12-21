@@ -185,7 +185,7 @@ var NEED_SEL = { aDel: 'atlDel', aRdel: 'atlRdel', aSil: 'atlSil', aSplit: 'atlS
 /* 範囲がなく、クリップを選んでいるとき：クリップに対して */
 var CLIP_SEL = { aDel: 'delSel', aRdel: 'rdel', aCopy: 'copy', aCut: 'cut2' };
 /* 共通のタイムラインのキー → オーディオページの動作 */
-var COMMON2A = { selAll: 'aSelAll', delSel: 'aDel', rdel: 'aRdel', cut2: 'aCut', copy: 'aCopy', paste: 'aPaste', split: 'aSplitHead', zin: 'aZin', zout: 'aZout', zfit: 'aZfit', tSel: 'aTSel', tSplit: 'aTSplit' };
+var COMMON2A = { trPrev: 'aTrPrev', trNext: 'aTrNext', trMute: 'aMute', trSolo: 'aSolo', trLock: 'aLock', selAll: 'aSelAll', delSel: 'aDel', rdel: 'aRdel', cut2: 'aCut', copy: 'aCopy', paste: 'aPaste', split: 'aSplitHead', zin: 'aZin', zout: 'aZout', zfit: 'aZfit', tSel: 'aTSel', tSplit: 'aTSplit' };
 var ALWAYS = { aRec: 'atlRec', aCountIn: 'atlCountIn', aAuto: 'atlAutoNext', aWdb: 'atlWdb', aTrPrev: 'atlTrPrev', aTrNext: 'atlTrNext', aArm: 'atlArm', aMute: 'atlMute', aSolo: 'atlSolo', aLock: 'atlLock', aVolUp: 'atlVolUp', aVolDn: 'atlVolDn', aTakeNext: 'atlTakeNext',  aPlaySel: 'atlPlaySel', aSelAll: 'atlSelAll', aMark: 'atlMkAdd', aSplitHead: 'atlSplitHead', aSelClip: 'atlSelClip', aLoop: 'atlLoop', aStop: 'atlStop', aMkPrev: 'atlMkPrev', aMkNext: 'atlMkNext', aZin: 'atlZin', aZout: 'atlZout', aZfit: 'atlZfit', aMix: 'atlMix' };
 var TOOL_KEY = { aTEnv: 'env', aTSil: 'sil', aTSel: 'sel', aTSplit: 'split' };
 function onKey(e) {
