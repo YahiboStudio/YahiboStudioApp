@@ -123,18 +123,8 @@ export function fxView() { var v = S.fxv || (S.fxv = { z: 1, o: 0 }); v.z = Math
 /** 拡大率を変える。at（0〜1、見えている範囲の中の位置）を動かさない */
 export function fxZoom(f, at) { if (at == null) { var tl = document.querySelector('[data-fxtl]'); if (tl) { var q = (S.t.edit - +tl.dataset.s) / Math.max(0.01, +tl.dataset.e - +tl.dataset.s); if (q >= 0 && q <= 1) at = q; } } var v = fxView(), w0 = 1 / v.z, p = v.o + w0 * (at == null ? 0.5 : at); v.z = Math.max(1, Math.min(200, v.z * f)); v.o = p - (1 / v.z) * (at == null ? 0.5 : at); fxView(); draw(); }
 export function fxScroll(d) { var v = fxView(); v.o += d / v.z; fxView(); draw(); }
-/* キーフレーム欄の見えている高さ（描いたあとに測る。変わったら描き直す） */
-var KF_AH = 240, KF_MR = 0;
-function kfMeasure() {
-  if (KF_MR) return;
-  KF_MR = requestAnimationFrame(function () {
-    KF_MR = 0; var el = document.querySelector('[data-fxtl]'); if (!el || S.page !== 'fx') return;
-    var hh = el.clientHeight; if (hh > 40 && Math.abs(hh - KF_AH) > 4) { KF_AH = hh; el.outerHTML = kfTimeline(fxClip()); }
-  });
-}
 /* 中：クリップの長さのタイムライン。行はプロパティごと、◇はキーフレーム */
 function kfTimeline(c) {
-  kfMeasure();
   if (!c) return '<div class="tl" style="display:flex;align-items:center;justify-content:center"><span class="mu">クリップがありません</span></div>';
   /* 見えている範囲（拡大・スクロール）：S.fxv = { z 拡大率（1 でクリップ全体）, o 左端（クリップの長さに対する割合） } */
   if (S.fxvC !== c.id) { S.fxv = { z: 1, o: 0 }; S.fxvC = c.id; S.fxvy = 0; }
@@ -145,12 +135,12 @@ function kfTimeline(c) {
   var pct = function (t) { return (t - a) / len * 100; };
   var oy = S.fxvy || 0, y = 36 - oy, hd = '<div class="hd tch" data-time="fx">' + tc(S.t.edit) + '</div>', ar = '', ru = '<div class="ru"></div>', props = kfPropsOf(c), cur = curProp(c);
   for (var i = 0; i <= 4; i++) ru += '<div class="rl" style="left:' + (i * 25) + '%">' + tc(a + len * i / 4) + '</div>';
-  /* 行の高さはどのプロパティも同じ：見えている高さを行の数で分ける（狭いときは 28px で、はみ出す分はスクロール） */
-  var laneH = Math.max(28, Math.min(120, Math.floor((KF_AH - 36 - 8) / Math.max(1, props.length)) - 4));
+  /* 行の高さはどのプロパティも同じ（タイムラインのトラックと同じ 44px）。行の間はあけない */
+  var laneH = 44;
   props.forEach(function (p) {
     var on = p === cur, hgt = laneH, L = kfList(c, p) || [];
-    hd += '<div class="hd" style="top:' + y + 'px;height:' + hgt + 'px' + (on ? ';color:var(--ac)' : '') + '" role="button" tabindex="0"' + A('kfProp', p) + '><span>' + h(KF_LABEL[p]) + '</span></div>';
-    ar += '<div class="lane" data-kfarea="' + p + '" style="top:' + y + 'px;height:' + hgt + 'px"></div>';
+    hd += '<div class="hd" style="top:' + y + 'px;height:' + hgt + 'px;box-shadow:inset 0 -1px 0 var(--ln)' + (on ? ';color:var(--ac)' : '') + '" role="button" tabindex="0"' + A('kfProp', p) + '><span>' + h(KF_LABEL[p]) + '</span></div>';
+    ar += '<div class="lane" data-kfarea="' + p + '" style="top:' + y + 'px;height:' + hgt + 'px;box-shadow:inset 0 -1px 0 var(--ln)"></div>';
     /* 値の線（クリップの長さを 80 に分けて計算）。選んでいないプロパティも、細い行に薄い色で描く */
     if (L.length) {
       var lo = Infinity, hi = -Infinity, pts = [];
@@ -170,7 +160,7 @@ function kfTimeline(c) {
       var T0 = ca + (k.t - c.in), at = Math.abs(T0 - S.t.edit) < 0.02;
       ar += '<div class="kd' + (kfIsSel(c, p, k.t) ? ' sel' : '') + '" data-kfd="' + p + '|' + j + '" title="' + h(KF_LABEL[p]) + '　' + tc(T0) + '　' + (+k.v.toFixed(2)) + '" style="left:' + pct(T0) + '%;top:' + (y + hgt / 2 - 6) + 'px;cursor:ew-resize">' + diamond(at) + '</div>';
     });
-    y += hgt + 4;
+    y += hgt;
   });
   var tot = y + oy - 36;
   if (!props.length) ar += '<div class="mu" style="position:absolute;left:16px;top:48px">このクリップにはキーフレームを付けられません</div>';
