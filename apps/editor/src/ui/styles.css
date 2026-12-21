@@ -1635,3 +1635,4 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 /* ベジェのつまみと線：ほかの線と見分けやすい青 */
 [data-fxtl]{--kfh:#2f7cf6}
 [data-fxtl] .kfh{position:absolute;z-index:6;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;border:2.5px solid var(--kfh);cursor:grab;touch-action:none}[data-fxtl] .kfh:hover{background:var(--kfh)}
+[data-fxtl] .kfrs{position:absolute;left:0;width:150px;height:6px;z-index:4;cursor:ns-resize;touch-action:none}html.touch [data-fxtl] .kfrs{height:14px}

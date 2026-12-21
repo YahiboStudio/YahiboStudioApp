@@ -135,11 +135,10 @@ function kfTimeline(c) {
   var pct = function (t) { return (t - a) / len * 100; };
   var oy = S.fxvy || 0, y = 36 - oy, hd = '<div class="hd tch" data-time="fx">' + tc(S.t.edit) + '</div>', ar = '', ru = '<div class="ru"></div>', props = kfPropsOf(c), cur = curProp(c);
   for (var i = 0; i <= 4; i++) ru += '<div class="rl" style="left:' + (i * 25) + '%">' + tc(a + len * i / 4) + '</div>';
-  /* 行の高さはどのプロパティも同じ（タイムラインのトラックと同じ 44px）。行の間はあけない */
-  var laneH = 44;
+  /* 行の高さ：最初はトラックと同じ 44px。見出しの下の境目をドラッグして、プロパティごとに変えられる（S.kfH）。行の間はあけない */
   props.forEach(function (p) {
-    var on = p === cur, hgt = laneH, L = kfList(c, p) || [];
-    hd += '<div class="hd" style="top:' + y + 'px;height:' + hgt + 'px;box-sizing:border-box' + (on ? ';color:var(--ac)' : '') + '" role="button" tabindex="0"' + A('kfProp', p) + '><span>' + h(KF_LABEL[p]) + '</span></div>';
+    var on = p === cur, hgt = (S.kfH && S.kfH[p]) || 44, L = kfList(c, p) || [];
+    hd += '<div class="hd" style="top:' + y + 'px;height:' + hgt + 'px;box-sizing:border-box' + (on ? ';color:var(--ac)' : '') + '" role="button" tabindex="0"' + A('kfProp', p) + '><span>' + h(KF_LABEL[p]) + '</span></div><div class="kfrs" data-kfrs="' + p + '" style="top:' + (y + hgt - 3) + 'px" title="ドラッグで高さを変える"></div>';
     ar += '<div class="lane" data-kfarea="' + p + '" style="top:' + y + 'px;height:' + hgt + 'px;box-shadow:inset 0 -1px 0 var(--ln)"></div>';
     /* 値の線（クリップの長さを 80 に分けて計算）。選んでいないプロパティも、細い行に薄い色で描く */
     if (L.length) {
@@ -705,7 +704,17 @@ function onSecDown(e) {
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 
+/* キーフレームの行の高さを変える（見出しの下の境目をドラッグ） */
+function onKfResize(e) {
+  var g = e.target.closest && e.target.closest('[data-kfrs]'); if (!g) return;
+  e.preventDefault(); e.stopPropagation();
+  var p = g.dataset.kfrs, y0 = e.clientY, H = S.kfH || (S.kfH = {}), h0 = H[p] || 44, z = g.getBoundingClientRect().height / 6 || 1;
+  var mv = function (ev) { H[p] = Math.max(28, Math.min(240, Math.round(h0 + (ev.clientY - y0) / z))); var el = document.querySelector('[data-fxtl]'); if (el) el.outerHTML = kfTimeline(fxClip()); };
+  var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); noSel(false); };
+  noSel(true); addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
 export function init() {
+  document.addEventListener('pointerdown', onKfResize, true);
   document.addEventListener('pointerdown', onFocusDown, true);
   document.addEventListener('pointerdown', onBarDown, true);
   document.addEventListener('pointerdown', onDown);
