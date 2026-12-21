@@ -233,16 +233,16 @@ export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;c=fxEval(c,t);var m=M
     /* 色補正（core/color.ts の LUT）とエフェクト（ぼかし・モザイク・周辺を暗く）。書き出しと同じく、100% の大きさで掛けてから拡大・縮小する */
     /* 色補正・エフェクト・スタイルを、エフェクトコントロールの順に 100% の大きさで掛ける（deco.ts の fxOrder。書き出しと同じ順）。
        色補正だけなら、そのまま WebGL で */
-    if(!off){var ord=activeOrder(c,!!cp);
+    if(!off){var ord=activeOrder(c,!!cp);if(GEOM.on){cp=null;ord=ord.filter(geomUnit);}
       if(ord.length===1&&ord[0]==='color'){var cz=process(src,w,hh,Math.min(fw,w),Math.min(fh,hh),cp,null,H);if(cz)src=cz;}
       else if(ord.length){/* 拡大しているときは、その分だけ細かい絵でエフェクトを掛ける（100% の絵を引き伸ばすと、マスクなどの縁がガタガタになる） */
         var tf0=cx.getTransform?cx.getTransform():null,zs0=(tf0?Math.hypot(tf0.a,tf0.b):1)*sc,zf=Math.max(1,Math.min(zs0,Math.sqrt(8e6/Math.max(1,fw*fh)),8));
         /* 拡大の段は 1/4 ずつにそろえる（拡大率のキーフレームで毎フレーム作り直さないように） */
-        zf=Math.ceil(zf*4)/4;
+        zf=Math.ceil(zf*4)/4;if(DRAFT.on)zf=0.5;
         /* 同じエフェクト・同じ絵（画像、または同じ時刻の映像のフレーム）なら、前に作った結果を使う。
            位置・拡大率・回転・不透明度（キーフレーム）はエフェクトのあとに掛けるので、動かしても作り直さない */
         var vid=m.k==='映像',sk0=vid?(src.currentTime!=null?'v'+src.currentTime:'f'+(src._t!=null?src._t:src.width)):'i',useC=!(vid&&E.playing);
-        var ck=useC?'c|'+fxKey(c)+'|'+m.id+'|'+(m.url||'')+'|'+sk0+'|'+Math.round(fw*zf)+'x'+Math.round(fh*zf)+'|'+(H*zf).toFixed(1):null,hit=ck&&ucGet(ck);
+        var ck=useC?(GEOM.on?'g':'c')+'|'+fxKey(c)+'|'+m.id+'|'+(m.url||'')+'|'+sk0+'|'+Math.round(fw*zf)+'x'+Math.round(fh*zf)+'|'+(H*zf).toFixed(1):null,hit=ck&&ucGet(ck);
         if(hit){src=hit;UBUF_M=hit.m;}else{src=runUnits(src,fw*zf,fh*zf,c,ord,cp,H*zf);UBUF_M=UBUF.m||0;if(ck)src=ucPut(ck,src,UBUF_M);}
         /* シャドーがあると、絵のまわりに余白（m）が付く。真ん中は変わらない */
         var mp=UBUF_M||0,sk=dw/Math.max(1,Math.round(fw*zf));if(mp&&dw>0&&dh>0){cx.drawImage(src,-dw/2-mp*sk,-dh/2-mp*sk,dw+2*mp*sk,dh+2*mp*sk);cx.restore();return;}}}
@@ -264,22 +264,35 @@ export function drawTitleClip(cx,W,H,c,t){c=fxEval(c,t==null?S.t.edit:t);var T0=
   var ti=titleInfo(c);ti.anim=animAt(c,T0);
   /* エフェクト（縁取り・シャドー・グラデーション・色補正など）があれば、文字を画面の大きさの絵に描いてから、エフェクトの順に掛ける。
      書き出しのテロップの画像も、この描き方で作る */
-  var on=E.noFx!==c.id,ord=on?activeOrder(c,!!colorOf(c)):[];
+  var on=E.noFx!==c.id,ord=on?activeOrder(c,!!colorOf(c)):[];if(GEOM.on)ord=ord.filter(geomUnit);
   /* エフェクトがなく、登場・退場の途中やクレジットのときは、そのまま描く。そうでなければ、絵にして覚えておく（下） */
   if(!ord.length&&(ti.anim||ti.st==='credit')){drawTitle(cx,W,H,ti,t);cx.restore();return;}
   /* 拡大しているときは、その分だけ細かい絵に描いてからエフェクトを掛ける（100% の絵を引き伸ばすと、ふちがガタガタになる）。
      エフェクトの大きさは 1080p の px なので、細かくした分だけ大きく掛かり、縮めて置くと見た目は 100% のときと同じになる */
   var tf=cx.getTransform?cx.getTransform():null,zs=tf?Math.hypot(tf.a,tf.b):sc,lim=Math.sqrt(8e6/Math.max(1,W*H)),f=Math.max(1,Math.min(zs,lim,8));
-  f=Math.ceil(f*4)/4;var TW=Math.round(W*f),TH=Math.round(H*f);
+  f=Math.ceil(f*4)/4;if(DRAFT.on)f=0.5;var TW=Math.round(W*f),TH=Math.round(H*f);
   /* 同じテロップ・同じエフェクト・同じ大きさなら、前に作った結果を使う（動き・拡大率・回転のキーフレームでは作り直さない）。
      登場・退場のアニメーションの途中や、流れるクレジットは毎回作る */
-  var ckT=!ti.anim&&ti.st!=='credit'?'t|'+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0):null,hitT=ckT&&ucGet(ckT);
+  var ckT=!ti.anim&&ti.st!=='credit'?(GEOM.on?'tg|':'t|')+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0):null,hitT=ckT&&ucGet(ckT);
   if(hitT){cx.imageSmoothingQuality='high';cx.drawImage(hitT,0,0,W,H);cx.restore();return;}
   var tb=drawTitleClip.tb||(drawTitleClip.tb=document.createElement('canvas'));if(tb.width!==TW||tb.height!==TH){tb.width=TW;tb.height=TH;}
   var tx=tb.getContext('2d');tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,TW,TH);tx.scale(TW/W,TH/H);drawTitle(tx,W,H,ti,t);tx.setTransform(1,0,0,1,0,0);
-  var src=ord.length?runUnits(tb,TW,TH,c,ord,colorOf(c),TH,true):tb;if(ckT)src=ucPut(ckT,src,0);cx.imageSmoothingQuality='high';cx.drawImage(src,0,0,W,H);cx.restore();}
+  var src=ord.length?runUnits(tb,TW,TH,c,ord,GEOM.on?null:colorOf(c),TH,true):tb;if(ckT)src=ucPut(ckT,src,0);cx.imageSmoothingQuality='high';cx.drawImage(src,0,0,W,H);cx.restore();}
 /* 文字の大きさ：fsz（1080p の画面での px）。なければ前の「小・中・大」 */
 /* 文字が空のテロップは、画面だけ「テキストを入力」と出す（書き出しには出さない） */
+/* 形だけを描く（プレビューの選択の枠・クリックの当たり判定）：形を変えないエフェクト（色補正・ぼかし・光など）は掛けない。
+   重いエフェクトの値を変えるたびに、当たり判定のための絵まで作り直さないように */
+export var GEOM={on:false};
+/* 下書きの細かさ：スライダー・数値・つまみをドラッグしている間は、エフェクトを半分の細かさで掛ける（指を離すと、元の細かさで描き直す） */
+export var DRAFT={on:false,arm:false};
+if(typeof addEventListener!=='undefined'){
+  /* プレビューの上は、押しただけ（選ぶだけ）なら下書きにしない。押したまま動かしたら下書きにする */
+  addEventListener('pointerdown',function(e){var t=e.target;DRAFT.arm=false;if(e.button!==0||!t||!t.closest)return;if(t.closest('#page input[type=range],#page [data-hot]'))DRAFT.on=true;else if(t.closest('canvas[data-prog]'))DRAFT.arm=true;},true);
+  addEventListener('pointermove',function(e){if(DRAFT.arm&&e.buttons&1){DRAFT.arm=false;DRAFT.on=true;}},true);
+  var draftEnd=function(){DRAFT.arm=false;if(!DRAFT.on)return;DRAFT.on=false;if(!E.playing)requestAnimationFrame(function(){if(!DRAFT.on)redrawProg();});};
+  addEventListener('pointerup',draftEnd,true);addEventListener('pointercancel',draftEnd,true);addEventListener('blur',draftEnd);}
+var GEOM_KEEP={stBorder:1,stShadow:1,stCrop:1,stMask:1,rsz:1,flip:1,chroma:1,dclip:1};
+function geomUnit(u){return !!GEOM_KEEP[baseOf(u)];}
 export var NOPH=false;
 export function setNoPh(v){NOPH=v;}
 export var TITLE_PH='テキストを入力';

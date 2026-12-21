@@ -9,7 +9,7 @@
    ================================================================ */
 import { S } from './state';
 import { C, P, T, cEnd, vTracks } from './project';
-import { AFTER, E, contentBox, drawClip, drawTitleClip, redrawProg } from './engine';
+import { AFTER, E, GEOM, contentBox, drawClip, drawTitleClip, redrawProg } from './engine';
 import { locked, selIds } from './editOps';
 import { setProp, propVal } from './pages/edit';
 import { changed, mark, saveP } from './store';
@@ -36,7 +36,9 @@ function alphaOf(c, ar, t) {
   var key = ar.toFixed(4) + '|' + t.toFixed(3) + '|' + JSON.stringify(c);
   var hit = AC.get(key); if (hit) return hit;
   var w = SW, h = Math.max(1, Math.round(SW / ar)), x = scratch(w, h);
-  if (c.type === 'title') drawTitleClip(x, w, h, c, t); else drawClip(x, w, h, c, t);
+  /* 形だけを描く（色補正・ぼかしなど、形を変えないエフェクトは掛けない） */
+  GEOM.on = true;
+  try { if (c.type === 'title') drawTitleClip(x, w, h, c, t); else drawClip(x, w, h, c, t); } finally { GEOM.on = false; }
   var d = x.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
   for (var i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
   var r = { w: w, h: h, a: a, b: null };
