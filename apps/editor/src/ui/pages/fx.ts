@@ -8,7 +8,7 @@
    キーフレームの計算は core/keyframes.ts、プレビューの色補正・エフェクトは colorGL.ts、書き出しは matsuko-core の export.rs
    ================================================================ */
 import { speedKfPrep } from '../speedOps';
-import { easeIcon } from '../easePop';
+import { fitBz } from '../easePop';
 import { aiHas, aiRecord } from '../aiParts';
 import { tlFoot, tlInner, tlPanel } from './edit';
 import { IC_MODES } from '../fxExtra';
@@ -25,7 +25,7 @@ import { canvasAttrs } from '../projectSettings';
 import { COLOR_PRESETS, hasColor } from '../../core/color';
 import { fxIcon } from '../fxIcons';
 import { FX_KF, fxKfKeys, kfName } from '../fxkf';
-import { KF_EPS, KF_PROPS, MOTION_PRESETS, easeNumName, kfIndex, kfList, kfTimes, srcTime, valueAt } from '../../core/keyframes';
+import { KF_EPS, KF_PROPS, MOTION_PRESETS, bzEase, easeNumName, parseBz, kfIndex, kfList, kfTimes, srcTime, valueAt } from '../../core/keyframes';
 import { TRANSITIONS } from '../transitions';
 import { primary } from '../editOps';
 import { blendRow, colorRow, trColorRow, insClosed, insWidth, offBtn, styleForms, PROPS, colorForm, maskForm, numRow, titleAnimForm, titleBgForm, inspectorSecs, motionForm, titleMotion, maskRows } from './edit';
@@ -148,6 +148,18 @@ function kfTimeline(c) {
       if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
       ar += '<svg style="position:absolute;left:0;top:' + (y + 6) + 'px;width:100%;height:' + (hgt - 12) + 'px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (on ? 'var(--ac)' : 'var(--tx2)') + '" stroke-opacity="' + (on ? 1 : 0.7) + '" stroke-width="' + (on ? 1.5 : 1.2) + '" vector-effect="non-scaling-stroke" points="' + pts.map(function (q) { return q[0].toFixed(2) + ',' + (100 - (q[1] - lo) / (hi - lo) * 100).toFixed(2); }).join(' ') + '"/></svg>';
     }
+    /* 選んだキーフレーム（なければ再生ヘッドの位置のキーフレーム）から次までの区間に、ベジェのつまみを出す */
+    if (on && L.length > 1) L.forEach(function (k, j) {
+      var nx = L[j + 1]; if (!nx) return;
+      var Ta = ca + (k.t - c.in), Tb = ca + (nx.t - c.in), dv = nx.v - k.v, q = bzOf(k.e);
+      if (!q || Math.abs(dv) < 1e-9 || !(kfIsSel(c, p, k.t) || !(S.kfSelC === c.id && (S.kfSel || []).length) && Math.abs(Ta - S.t.edit) < 0.02)) return;
+      var gy = function (v) { return 6 + (1 - (v - lo) / (hi - lo)) * (hgt - 12); }, span = Tb - Ta;
+      var P1 = [pct(Ta + q[0] * span), gy(k.v + q[1] * dv)], P2 = [pct(Ta + q[2] * span), gy(k.v + q[3] * dv)], A0 = [pct(Ta), gy(k.v)], B0 = [pct(Tb), gy(nx.v)];
+      ar += '<svg style="position:absolute;left:0;top:' + y + 'px;width:100%;height:' + hgt + 'px;pointer-events:none;overflow:visible;z-index:5" viewBox="0 0 100 ' + hgt + '" preserveAspectRatio="none" aria-hidden="true"><g stroke="var(--tx2)" stroke-width="1" vector-effect="non-scaling-stroke"><line vector-effect="non-scaling-stroke" x1="' + A0[0] + '" y1="' + A0[1] + '" x2="' + P1[0] + '" y2="' + P1[1] + '"/><line vector-effect="non-scaling-stroke" x1="' + B0[0] + '" y1="' + B0[1] + '" x2="' + P2[0] + '" y2="' + P2[1] + '"/></g></svg>';
+      var dat = ' data-lo="' + lo + '" data-hi="' + hi + '" data-y0="' + (y + 6) + '" data-hh="' + (hgt - 12) + '"';
+      ar += '<div class="kfh" data-kfh="' + p + '|' + j + '|1"' + dat + ' title="つまみ 1（ドラッグでイージングを変える）" style="left:' + P1[0] + '%;top:' + (y + P1[1]) + 'px"></div>';
+      ar += '<div class="kfh" data-kfh="' + p + '|' + j + '|2"' + dat + ' title="つまみ 2（ドラッグでイージングを変える）" style="left:' + P2[0] + '%;top:' + (y + P2[1]) + 'px"></div>';
+    });
     /* 番号・ベジェのイージングの区間に、名前を出す（選んでいるプロパティだけ。区間が狭いときは出さない） */
     if (on) L.forEach(function (k, j) {
       var nx = L[j + 1], nm = k.e && /^n\d+$/.test(k.e) ? k.e.slice(1) + ' ' + easeNumName(+k.e.slice(1)) : k.e && k.e.indexOf('bz:') === 0 ? 'ベジェ' : '';
@@ -158,7 +170,7 @@ function kfTimeline(c) {
     });
     L.forEach(function (k, j) {
       var T0 = ca + (k.t - c.in), at = Math.abs(T0 - S.t.edit) < 0.02;
-      ar += '<div class="kd' + (kfIsSel(c, p, k.t) ? ' sel' : '') + '" data-kfd="' + p + '|' + j + '" title="' + h(KF_LABEL[p]) + '　' + tc(T0) + '　' + (+k.v.toFixed(2)) + '" style="left:' + pct(T0) + '%;top:' + (y + hgt / 2 - 6) + 'px;cursor:ew-resize">' + diamond(at) + '</div>';
+      ar += '<div class="kd' + (kfIsSel(c, p, k.t) ? ' sel' : '') + '" data-kfd="' + p + '|' + j + '" title="' + h(KF_LABEL[p]) + '　' + tc(T0) + '　' + (+k.v.toFixed(2)) + '" style="left:' + pct(T0) + '%;top:' + (y + (on && L.length > 1 && hi > lo ? 6 + (1 - (k.v - lo) / (hi - lo)) * (hgt - 12) : hgt / 2) - 6) + 'px;cursor:ew-resize">' + diamond(at) + '</div>';
     });
     y += hgt;
   });
@@ -172,13 +184,24 @@ function kfTimeline(c) {
   return '<div class="tl" data-fxtl data-h="' + tot + '" data-s="' + a + '" data-e="' + b + '">' + hd + '<div class="ar" data-fxar style="overflow:hidden' + (SW ? ';right:auto;width:' + SW + 'px' : '') + '">' + ru + ar + '</div>' + sb + '</div>';
 }
 
+/* イージングのボタンのアイコン：値と時間の軸、S 字の曲線、両端の点 */
+var EZ_ICON = '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"><path d="M3 2v15h15" stroke-width="1.3"/><path d="M3 17C9 17 9 5 16 5" stroke-width="1.6"/><circle cx="3.6" cy="16.4" r="1.8" fill="var(--bg1)" stroke-width="1.3"/><circle cx="16" cy="5" r="1.8" fill="var(--bg1)" stroke-width="1.3"/></svg>';
+/* キーフレーム欄でグラフを直接変える：区間のベジェの 2 つのつまみ（今の変わり方から始める。停止は変えられない） */
+function bzOf(e) {
+  if (!e || e === 'linear') return [1 / 3, 1 / 3, 2 / 3, 2 / 3];
+  if (e === 'hold') return null;
+  if (e === 'ease') return [0.42, 0, 0.58, 1];
+  if (e.indexOf('bz:') === 0) return parseBz(e);
+  var n = e === 'in' ? 2 : e === 'out' ? 3 : /^n\d+$/.test(e) ? +e.slice(1) : 0;
+  return n ? fitBz(n) : null;
+}
 /* キーフレームの操作の列 */
 /* 両方を表示のとき：キーフレームの操作は、キーフレーム欄の左の縦の帯（アイコン）と、見出しの右に置く */
 function kfRail(c) {
   var ok = canKf(c), p = curProp(c), i = ok ? kfIndex(c, p, srcTime(c, S.t.edit)) : -1, k = i >= 0 ? kfList(c, p)[i] : null, e = k ? k.e || 'linear' : null;
   var b = function (act, v, icon, label, on, dis) { return '<button class="kfr' + (on ? ' on' : '') + '" aria-label="' + label + '" title="' + label + '"' + (on != null ? ' aria-pressed="' + !!on + '"' : '') + A(act, v) + (dis ? ' disabled' : '') + '>' + icon + '</button>'; };
   /* 変わり方（リニア・停止・番号・ベジェ）は、イージングのウィンドウにまとめる。アイコンは今の変わり方の形 */
-  var eic = e === 'hold' ? ic('ezHold', 16) : easeIcon(e || undefined);
+  var eic = EZ_ICON;
   return '<div class="kfrail">' + b('kfPrev', '', TRI.l, '前のキーフレーム', null, !ok) + b('kfToggle', '', diamond(!!k), 'キーフレームを追加／削除', null, !ok).replace('class="kfr"', 'class="kfr' + (k ? ' key' : '') + '"') + b('kfNext', '', TRI.r, '次のキーフレーム', null, !ok) +
     '<span class="hs"></span>' + b('ezOpen', '', eic, 'イージング：リニア・停止・番号（1〜41）・ベジェから選ぶ', !!e && e !== 'linear', !ok) + '</div>';
 }
@@ -489,6 +512,23 @@ function onDown(e) {
     var mvh = function (ev) { setProg(tAt(ev.clientX)); };
     var uph = function () { removeEventListener('pointermove', mvh); removeEventListener('pointerup', uph); noSel(false); draw(); };
     noSel(true); addEventListener('pointermove', mvh); addEventListener('pointerup', uph);
+    return;
+  }
+  /* ベジェのつまみ：ドラッグで、その区間の変わり方をベジェにする（離したときに 1 回の操作として残す） */
+  var hk = e.target.closest('[data-kfh]');
+  if (hk) {
+    var hq = hk.dataset.kfh.split('|'), hp = hq[0], hj = +hq[1], hw = +hq[2], HL = c.kf && c.kf[hp], ka = HL && HL[hj], kb = HL && HL[hj + 1]; if (!ka || !kb) return;
+    var lo0 = +hk.dataset.lo, hi0 = +hk.dataset.hi, y0 = +hk.dataset.y0, hh = +hk.dataset.hh, q0 = bzOf(ka.e) || [1 / 3, 1 / 3, 2 / 3, 2 / 3];
+    var Ta0 = c.start + (ka.t - c.in), Tb0 = c.start + (kb.t - c.in), dv0 = kb.v - ka.v;
+    mark(); speedKfPrep(c, hp); noSel(true);
+    var hmv = function (ev) {
+      var xr = Math.max(0, Math.min(1, (tAt(ev.clientX) - Ta0) / (Tb0 - Ta0))), v = lo0 + (1 - (ev.clientY - r.top - y0) / hh) * (hi0 - lo0), yr = Math.max(-2, Math.min(3, (v - ka.v) / dv0));
+      if (hw === 1) { q0[0] = xr; q0[1] = yr; } else { q0[2] = xr; q0[3] = yr; }
+      ka.e = bzEase(q0[0], q0[1], q0[2], q0[3]);
+      var el = document.querySelector('[data-fxtl]'); if (el) el.outerHTML = kfTimeline(c); redrawProg();
+    };
+    var hup = function () { removeEventListener('pointermove', hmv); removeEventListener('pointerup', hup); noSel(false); changed(); };
+    addEventListener('pointermove', hmv); addEventListener('pointerup', hup);
     return;
   }
   var d = e.target.closest('[data-kfd]'), moved = false, x0 = e.clientX;
