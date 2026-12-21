@@ -170,7 +170,7 @@ function kfRail(c) {
   var mode = function (v, icon, label) { return b('kfEase', v, ic(icon, 16), label, e === v, !k); };
   return '<div class="kfrail">' + b('kfPrev', '', TRI.l, '前のキーフレーム', null, !ok) + b('kfToggle', '', diamond(!!k), 'キーフレームを追加／削除', null, !ok).replace('class="kfr"', 'class="kfr' + (k ? ' key' : '') + '"') + b('kfNext', '', TRI.r, '次のキーフレーム', null, !ok) +
     '<span class="hs"></span>' + mode('linear', 'ezLin', 'リニア：一定の速度で変化') + mode('ease', 'ezBez', 'ベジェ：開始と終了を滑らかに') + mode('hold', 'ezHold', 'ホールド：次のキーフレームまで変えない') + mode('in', 'ezIn', 'イン：徐々に加速') + mode('out', 'ezOut', 'アウト：徐々に減速') +
-    '<span class="hs"></span>' + b('ezOpen', '', easeIcon(e || undefined), 'イージング：番号（1〜41）から選ぶ', !!e && /^n\d+$/.test(e), !ok) + '</div>';
+    '<span class="hs"></span>' + b('ezOpen', '', easeIcon(e || undefined), 'イージング：番号（1〜41）・ベジェから選ぶ', !!e && (/^n\d+$/.test(e) || e.startsWith('bz:')), !ok) + '</div>';
 }
 function kfTitleTools(c) {
   var ok = canKf(c), p = curProp(c), dis = ok ? '' : ' disabled';

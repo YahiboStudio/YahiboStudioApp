@@ -1613,4 +1613,16 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .ezp .ezc.on{border:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 16%,var(--bg2));color:var(--tx)}.ezp .ezc.on b{color:var(--tx)}
 .ezp .ezft{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--ln);margin-top:8px}
 .ezp .ezft input{width:56px}.ezp .ezd{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ezp .ezpv{position:relative;width:90px;height:8px;flex:none;border-bottom:1px solid var(--ln);margin:0 6px}.ezp .ezpv i{position:absolute;top:0;left:-4px;width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.ezp .ezpv{position:relative;width:90px;height:8px;flex:none;border-bottom:1px solid var(--ln);margin:0 30px 0 30px}.ezp .ezpv i{position:absolute;top:0;left:-4px;width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.ezp .eztab{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mu);cursor:pointer;font-weight:400;font-size:12px}.ezp .eztab.on{border-bottom-color:var(--ac);color:var(--tx);font-weight:600}.ezp .eztab:hover{color:var(--tx)}
+.ezp .ezbz{display:flex;gap:16px;padding:12px}
+.ezp .ezbg{flex:none;background:var(--bg2);border:1px solid var(--ln);touch-action:none}
+.ezp .ezbg .gr line{stroke:var(--ln)}.ezp .ezbg .fr{fill:none;stroke:var(--mu);stroke-dasharray:3 3}.ezp .ezbg text{fill:var(--mu);font-size:10px}
+.ezp .ezbg .hl{stroke:var(--mu)}.ezp .ezbg .cv{fill:none;stroke:var(--ac);stroke-width:2}.ezp .ezbg .ep{fill:var(--tx)}
+.ezp .ezbg .hd{fill:var(--bg1);stroke:var(--tx);stroke-width:2;cursor:grab}.ezp .ezbg .hd:hover{stroke:var(--ac)}
+.ezp .ezbr{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ezp .ezfs{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.ezp .ezf{display:flex;align-items:center;gap:8px}.ezp .ezf span{width:18px}.ezp .ezf input{width:80px}
+.ezp .ezst{color:var(--mu);margin-top:4px}
+.ezp .ezps{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ezp .ezpre{display:flex;align-items:center;gap:8px;justify-content:flex-start}.ezp .ezpre polyline{fill:none;stroke:currentColor;stroke-width:1.4}
+.ezp .ezpre.on,.ezp .ezpre.on:hover{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,var(--bg2));color:var(--tx)}
+.ezp .ezfrom{display:flex;align-items:center;gap:8px;margin-top:4px}.ezp .ezfrom select{flex:1;min-width:0}
