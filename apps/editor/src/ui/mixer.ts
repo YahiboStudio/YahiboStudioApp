@@ -4,6 +4,7 @@
    上：タイムライン。オートメーション（音量・パン）の線と、録音中の帯を、音声トラックの上に描く
    右：選んだチャンネルの設定
    音の計算は core/mix.ts（ブラウザ版は webMix.ts、デスクトップ版は音声エンジン） */
+import { atActs } from './audioTracks';
 import { P, T } from './project';
 import { S } from './state';
 import { A, btn, h, ibtn, ic, playBtn, tc } from './util';
@@ -475,7 +476,7 @@ export function init() {
   /* ノイズ除去のモデルをインストールしたら、エンジンに渡し直して処理を始める */
   if (HOST && HOST.ai && HOST.ai.onJob) HOST.ai.onJob(function (e) { if (e && e.id === 'dfn' && e.state === 'done') { NA.sig = ''; setTimeout(function () { aiRefresh().then(function () { naSync(); if (S.page === 'audio') draw(); }); }, 300); } });
   initClip(); initAuto(); initAtl();
-  Object.assign(ACT, clipActs(), autoActs(), atlActs(), opsActs(), {
+  Object.assign(ACT, clipActs(), autoActs(), atlActs(), opsActs(), atActs(), {
     mxSel: function (v) { if (S.mxSel === v && !S.fxSel && S.audRt !== 'tk') return; S.mxSel = v; S.fxSel = null; S.audRt = 'tr'; draw(); },
     fxSel: function (v) { var q = v.split('|'); S.mxSel = q[0]; S.fxSel = { s: q[0], f: q[1] }; S.audRt = 'tr'; draw(); var f = fxOf(q[0], q[1]); if (f && f.k === 'plug') plugRefresh(); },
     fxAddMenu: function (id) {

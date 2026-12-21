@@ -1,6 +1,7 @@
 // @ts-nocheck
 /* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 A・B）：マウス・ホイール・ボタン。
    描画は audioTl.ts。クリップの操作と道具は audioTlClip.ts。オートメーションの点の編集は mixer.ts */
+import { initTracks } from './audioTracks';
 import { P, T } from './project';
 import { initOps, laneMenu, mkMenu, mkRename, onPlayHead, onPlayStart, onSelField, sortMarks } from './audioTlOps';
 import { S } from './state';
@@ -185,6 +186,7 @@ export function initAtl() {
   document.addEventListener('keydown', onKeyIn);
   document.addEventListener('contextmenu', onCx, true);
   initClip();
+  initTracks();
   initOps();
   window.addEventListener('resize', function () { if (S.page === 'audio') paintAtl(); });
   E.onAtl = function (t, follow) {
