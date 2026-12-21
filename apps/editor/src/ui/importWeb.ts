@@ -11,6 +11,7 @@ import { toast } from './menus';
 import { IOS, clearFxCache, redrawProg } from './engine';
 import { decodeForImport } from './audioBuf';
 import { typed } from '../core/mime';
+import { psdFiles } from './psd';
 
 /* ================================================================
    素材の読み込み
@@ -18,7 +19,7 @@ import { typed } from '../core/mime';
 export var IMP;
 export function kindOf(f){var t=f.type||'',n=f.name.toLowerCase();if(/^video\//.test(t)||/\.(mp4|mov|m4v|webm|mkv|3gp)$/.test(n))return '映像';if(/^audio\//.test(t)||/\.(mp3|wav|m4a|m4b|aac|ogg|oga|opus|flac|aif|aiff|caf|weba)$/.test(n))return '音声';if(/^image\//.test(t)||/\.(png|jpe?g|gif|webp)$/.test(n))return '画像';return null;}
 export function nextCode(k){var pre={'映像':'V-','音声':'ア-','画像':'G-'}[k],n=P.media.filter(function(m){return m.k===k;}).length+1;return k==='音声'?['ア','イ','ウ','エ','オ'][(n-1)%5]+'-'+String.fromCharCode(66+Math.floor((n-1)/5)):pre+(n<10?'0':'')+n;}
-export function importFiles(list,each,done){var files=[].slice.call(list||[]),bad=0,added=[];
+export function importFiles(list,each,done){var files=psdFiles(list,each,done,importFiles),bad=0,added=[];if(!files.length)return;
   files.forEach(function(f){var k=kindOf(f);if(!k){bad++;return;}f=typed(f,f.name);
     var m={id:uid('m'),n:f.name.replace(/\.[^.]+$/,''),k:k,d:k==='画像'?0:0,c:nextCode(k),r:'wn',sr:'—',f:f.name,size:f.size,res:'',px:-1,ho:'—',src:'読み込んだファイル',pm:'未入力',ex:'—',line:'—',rate:'未確認',file:1,url:URL.createObjectURL(f),col:['#3a4a5a','#2a3644'],loading:1,added:hm()};
     if(each)each(m);P.media.push(m);added.push(m);IMP.total++;IDB.put('files',m.id,f);probe(m,f);});

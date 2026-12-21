@@ -28,6 +28,8 @@ const AUDIO_EXT: &[&str] = &[
     "mp3", "wav", "m4a", "aac", "ogg", "flac", "opus", "aif", "aiff", "wma",
 ];
 const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff"];
+/// 選べるが、調べる（probe）前に画面で PNG にするもの（PSD）
+const PICK_ONLY_EXT: &[&str] = &["psd"];
 
 /// 素材を選ぶダイアログ。`multiple` が false なら1つだけ（リンクし直すとき）
 #[tauri::command]
@@ -38,8 +40,10 @@ pub async fn media_pick(app: AppHandle, multiple: bool) -> Vec<String> {
             .iter()
             .chain(AUDIO_EXT)
             .chain(IMAGE_EXT)
+            .chain(PICK_ONLY_EXT)
             .copied()
             .collect();
+        let img: Vec<&str> = IMAGE_EXT.iter().chain(PICK_ONLY_EXT).copied().collect();
         let d = a
             .dialog()
             .file()
@@ -51,7 +55,7 @@ pub async fn media_pick(app: AppHandle, multiple: bool) -> Vec<String> {
             .add_filter("映像・音声・画像", &all)
             .add_filter("映像", VIDEO_EXT)
             .add_filter("音声", AUDIO_EXT)
-            .add_filter("画像", IMAGE_EXT);
+            .add_filter("画像", &img);
         if multiple {
             d.blocking_pick_files().unwrap_or_default()
         } else {

@@ -34,6 +34,7 @@
 | @jitsi/rnnoise-wasm | 0.2.1 | Apache-2.0 | https://github.com/jitsi/rnnoise-wasm |
 | @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | 98.css | 0.1.21 | MIT | https://github.com/jdan/98.css |
+| ag-psd | 34.2.8 | MIT | https://github.com/Agamnentzar/ag-psd |
 
 ## Rust のクレート（604 個）
 

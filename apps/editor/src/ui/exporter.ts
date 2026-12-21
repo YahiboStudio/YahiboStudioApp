@@ -189,7 +189,7 @@ try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('d
 /* ---------- 今のフレームを画像（PNG）で書き出す ----------
    再生ヘッドの位置の 1 フレームを、シーケンスの大きさ（プロジェクト設定の解像度）で描いて保存する。
    空のテロップの「テキストを入力」は出さない */
-var IMG_FMT=[{id:'pngA',label:'PNG（背景を透過）',ext:'png',mime:'image/png'},{id:'png',label:'PNG',ext:'png',mime:'image/png'},{id:'jpg',label:'JPEG',ext:'jpg',mime:'image/jpeg'},{id:'webp',label:'WebP',ext:'webp',mime:'image/webp'}],FKEY='matsuko.frameFmt';
+var IMG_FMT=[{id:'pngA',label:'PNG（背景を透過）',ext:'png',mime:'image/png'},{id:'png',label:'PNG',ext:'png',mime:'image/png'},{id:'jpg',label:'JPEG',ext:'jpg',mime:'image/jpeg'},{id:'webp',label:'WebP',ext:'webp',mime:'image/webp'},{id:'psd',label:'PSD（トラックごとのレイヤー）',ext:'psd',mime:'image/vnd.adobe.photoshop'}],FKEY='matsuko.frameFmt';
 export function exportFrame(){
   if(!canSave())return;
   var t=S.t.edit,name=(projName()||(P.sample?D.title:'')||'フレーム').replace(/[\\/:*?"<>|]/g,'_')+'_'+tc(t).replace(/:/g,'-'),last='png';
@@ -197,7 +197,26 @@ export function exportFrame(){
   exportDlg({title:'フレームを画像で書き出す',name:name,formats:IMG_FMT,fmt:last,onPick:function(d,f){
     try{localStorage.setItem(FKEY,f.id);}catch(e){}
     try{
+      if(f.id==='psd'){framePsd(t).then(function(b){putBlob(d,b);},function(e){toast('PSD にできませんでした：'+(e&&e.message||e));});return;}
       var wh=seqWH(),W=wh[0],H=wh[1],cv=document.createElement('canvas');cv.width=W;cv.height=H;
       var was=NOPH;setNoPh(true);setNoBg(f.id==='pngA');try{drawFrame(cv.getContext('2d'),W,H,t,null);}finally{setNoPh(was);setNoBg(false);}
       cv.toBlob(function(b){if(!b)return toast('画像にできませんでした');if(f.id==='webp'&&b.type!=='image/webp')return toast('このブラウザは WebP で保存できません');putBlob(d,b);},f.mime,f.mime==='image/png'?undefined:0.92);
     }catch(e){toast('画像にできませんでした：'+(e&&e.message||e));}}});}
+
+/* ---------- フレームを PSD で書き出す ----------
+   いちばん下に「背景」（プロジェクトの背景の色）、その上に映像トラックごと（下から順）に、そのトラックだけを描いた透明な絵、
+   いちばん上に合成済みの画像（非表示）を入れる。テロップは文字ではなく画像のレイヤーになる */
+function framePsd(t){
+  var wh=seqWH(),W=wh[0],H=wh[1],vt=P.tracks.filter(function(x){return x.kind==='v'&&!x.hide;}),keep=P.tracks.map(function(x){return x.hide;});
+  var cnv=function(){var c=document.createElement('canvas');c.width=W;c.height=H;return c;};
+  var only=function(id,bg){P.tracks.forEach(function(x){x.hide=x.kind==='v'?x.id!==id:x.hide;});var c=cnv();setNoBg(!bg);try{drawFrame(c.getContext('2d'),W,H,t,null);}finally{setNoBg(false);}return c;};
+  var was=NOPH,layers=[],full;setNoPh(true);
+  try{
+    layers.push({name:'背景',canvas:only('\u0000',true)});
+    vt.slice().reverse().forEach(function(tr){var names=P.clips.filter(function(c){return c.tr===tr.id&&t>=c.start-1e-9&&t<cEnd(c);}).map(function(c){return c.label||c.name||(c.type==='media'&&(P.media.find(function(m){return m.id===c.m;})||{}).n)||'';}).filter(Boolean);
+      layers.push({name:tr.id+(names.length?' '+names.join('・'):''),canvas:only(tr.id,false)});});
+  }finally{P.tracks.forEach(function(x,i){x.hide=keep[i];});setNoPh(was);}
+  full=cnv();setNoPh(true);try{drawFrame(full.getContext('2d'),W,H,t,null);}finally{setNoPh(was);}
+  layers.push({name:'合成済み',canvas:full,hidden:true});
+  return import('ag-psd').then(function(A){var buf=A.writePsdUint8Array({width:W,height:H,canvas:full,children:layers},{generateThumbnail:true,compress:true});return new Blob([buf],{type:'image/vnd.adobe.photoshop'});});
+}

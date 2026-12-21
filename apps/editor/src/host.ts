@@ -129,6 +129,8 @@ export interface Host {
     onJob(fn: (e: JobEvent) => void): Promise<UnlistenFn>;
     /** ファイルのパスを画面（video / img）から読める URL にする */
     url(path: string): string;
+    /** PSD から作った PNG を、プロジェクトの「PSD」フォルダーに書いてパスを返す */
+    psdPut(name: string, png: Blob): Promise<string>;
   };
   /** 変更履歴（プロジェクトフォルダーの history.sqlite） */
   history: {
@@ -373,6 +375,7 @@ const host: Host = {
     cancel: (ids) => invoke('media_cancel', { ids }),
     onJob: (fn) => listen<JobEvent>('media-job', (e) => fn(e.payload)),
     url: (path) => (mediaBase ? mediaBase + encodeURIComponent(path) : convertFileSrc(path)),
+    psdPut: async (name, png) => invoke<string>('psd_put', new Uint8Array(await png.arrayBuffer()), { headers: { 'x-name': encodeURIComponent(name) } }),
   },
   history: {
     add: (at, kind, summary, project) => invoke('history_add', { at, kind, summary, project }),

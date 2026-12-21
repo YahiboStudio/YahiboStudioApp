@@ -46,6 +46,7 @@ mod pkglock;
 mod player;
 mod plug;
 mod project;
+mod psd;
 mod rec;
 mod script;
 mod seg;
@@ -323,6 +324,7 @@ pub fn run() {
             audio::audio_spec,
             audio::audio_peaks,
             audio::audio_analyze,
+            psd::psd_put,
             rec::rec_devices,
             rec::rec_start,
             rec::rec_stop,

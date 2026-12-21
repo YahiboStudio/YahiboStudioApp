@@ -66,7 +66,7 @@ pub fn rec_devices() -> Vec<RecDevice> {
 }
 
 /// ファイル名に使えない文字を除く
-fn safe_name(s: &str) -> String {
+pub(crate) fn safe_name(s: &str) -> String {
     let t: String = s
         .chars()
         .map(|c| {
