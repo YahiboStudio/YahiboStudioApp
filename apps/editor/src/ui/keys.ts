@@ -12,6 +12,7 @@ import { ACT, jump } from './actions';
 import { P } from './project';
 import { toast } from './menus';
 import { mediaList } from './pages/media';
+import { atlReveal } from './audioTl';
 
 /* ---------- キーボードショートカット（ファイル → 環境設定 で変えられる） ----------
    [動作の id, 分類, 名前, 初期のキー]。キーは「Ctrl+Shift+Z」のように書く（Ctrl は Mac の ⌘ も含む） */
@@ -57,12 +58,15 @@ export function runKey(a,e){var pg=S.page;
   /* タイムラインのキーは、編集・エフェクト・オーディオで共通（オーディオだけの動作は audioTlOps.ts が先に受ける） */
   if(pg==='audio'&&!AUDIO_OK[a])return;
   if(pg!=='edit'&&pg!=='fx'&&pg!=='audio')return;e.preventDefault();
-  var step={fb:-frameSec(),ff:frameSec(),sb:-1,sf:1};if(a in step){if(E.playing)progStop();setProg(S.t.edit+step[a]);heads(true);return;}
-  if(a==='prev'||a==='next'){jump(a==='prev'?-1:1);return;}if(a==='top'||a==='end'){ACT[a]();heads(true);return;}
+  var step={fb:-frameSec(),ff:frameSec(),sb:-1,sf:1};if(a in step){if(E.playing)progStop();setProg(S.t.edit+step[a]);head();return;}
+  if(a==='prev'||a==='next'){jump(a==='prev'?-1:1);return;}if(a==='top'||a==='end'){if(E.playing)progStop();ACT[a]();head();return;}
   var tool={tSel:'select',tSplit:'split',tHand:'hand'};if(tool[a]){S.tool=tool[a];draw();return;}
   if(a==='nl'||a==='nr'){nudge(a==='nl'?-frameSec():frameSec());return;}
-  if(a==='gin'||a==='gout'){var t=a==='gin'?P.pin:P.pout;if(t==null){toast(a==='gin'?'イン点がありません':'アウト点がありません');return;}if(E.playing)progStop();setProg(t);heads(true);return;}
+  if(a==='gin'||a==='gout'){var t=a==='gin'?P.pin:P.pout;if(t==null){toast(a==='gin'?'イン点がありません':'アウト点がありません');return;}if(E.playing)progStop();setProg(t);head();return;}
   if(a==='addTitle'){ACT.addTitle('center');return;}if(ACT[a])ACT[a]();}
+/* キーで再生ヘッドを動かしたあと、見える位置まで表示を動かす。
+   オーディオページでは heads(true) が「再生中の追従」として扱われるため、専用の処理で動かす */
+function head(){if(S.page==='audio'){heads(false);atlReveal(S.t.edit);}else heads(true);}
 /* オーディオページでも効く、共通のタイムラインのキー */
 var AUDIO_OK={fb:1,ff:1,sb:1,sf:1,prev:1,next:1,top:1,end:1,gin:1,gout:1,nl:1,nr:1,dup:1,lnk:1,snapT:1,thUp:1,thDn:1,selFwd:1,selNone:1};
 

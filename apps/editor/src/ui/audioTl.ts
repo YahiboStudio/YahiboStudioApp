@@ -224,6 +224,12 @@ export function paintHead() {
   var t = document.querySelector('[data-atlt]'); if (t) t.textContent = timeText(S.t.edit);
 }
 /** 再生位置が動いたとき（engine.ts の heads から）。再生中は、はみ出したらページをめくるように t0 を動かす */
+/** キーで再生ヘッドを動かしたとき：見えていなければ、再生ヘッドが見える位置まで表示を動かす（設定の「追従」に関係なく） */
+export function atlReveal(t) {
+  if (!document.querySelector('[data-atlv]')) return;
+  var a = atl(), W = G.W || laneW(), x = xOf(t);
+  if (W > 0 && (x > W - 20 || x < 0)) { a.t0 = Math.max(0, t - 40 / a.pps); paintAtl(); } else paintHead();
+}
 export function atlOnHead(t, follow) {
   if (!document.querySelector('[data-atlv]')) return;
   var a = atl(), W = G.W || laneW();

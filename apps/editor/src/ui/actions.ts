@@ -25,6 +25,7 @@ import { D } from './data';
 import { openProjectFile, saveProjectFile } from './projectFile';
 import { webCreate, webDelete, webNewDlg, webOpen, webOpenDlg } from './webProjects';
 import { setPhonePane, phMenuWas } from './phone';
+import { atlReveal } from './audioTl';
 import { C, M, P, T, cEnd, cLen, emptyProject, isUsed, progDur, sampleProject } from './project';
 import { S } from './state';
 import { btn, h, mmss, tc } from './util';
@@ -67,7 +68,7 @@ function trackH(d){var p=primary(),L=p?[T(p.tr)]:P.tracks;L.forEach(function(t){
 /* ---------- 操作 ---------- */
 export var ACT;
 /* 前・次の編集点（クリップの端） */
-export function jump(dir){var pts=[0,progDur()];P.clips.forEach(function(c){pts.push(c.start,cEnd(c));});pts.sort(function(a,b){return a-b;});var t=S.t.edit,n=dir<0?pts.filter(function(c){return c<t-0.02;}).pop():pts.filter(function(c){return c>t+0.02;})[0];if(n!=null){if(E.playing)progStop();setProg(n);heads(true);}}
+export function jump(dir){var pts=[0,progDur()];P.clips.forEach(function(c){pts.push(c.start,cEnd(c));});pts.sort(function(a,b){return a-b;});var t=S.t.edit,n=dir<0?pts.filter(function(c){return c<t-0.02;}).pop():pts.filter(function(c){return c>t+0.02;})[0];if(n!=null){if(E.playing)progStop();setProg(n);(S.page==='audio'?(heads(false),atlReveal(S.t.edit)):heads(true));}}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
