@@ -143,9 +143,9 @@ function kfTimeline(c) {
     /* 値の線（クリップの長さを 80 に分けて計算）。選んでいないプロパティも、細い行に薄い色で描く */
     if (L.length) {
       var lo = Infinity, hi = -Infinity, pts = [];
-      for (var k = 0; k <= 240; k++) { var t = Math.max(ca, Math.min(cb, a + len * k / 240)), v = valueAt(c, p, t); pts.push([k / 240 * 100, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      for (var k = 0; k <= 1200; k++) { var t = Math.max(ca, Math.min(cb, a + len * k / 1200)), v = valueAt(c, p, t); pts.push([k / 1200 * 100, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
       if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
-      ar += '<svg style="position:absolute;left:0;top:' + (y + 6) + 'px;width:100%;height:' + (hgt - 12) + 'px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (on ? 'var(--ac)' : 'var(--tx2)') + '" stroke-opacity="' + (on ? 1 : 0.7) + '" stroke-width="' + (on ? 1.5 : 1.2) + '" vector-effect="non-scaling-stroke" points="' + pts.map(function (q) { return q[0].toFixed(2) + ',' + (100 - (q[1] - lo) / (hi - lo) * 100).toFixed(2); }).join(' ') + '"/></svg>';
+      ar += '<svg style="position:absolute;left:0;top:' + (y + 6) + 'px;width:100%;height:' + (hgt - 12) + 'px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke-linejoin="round" stroke-linecap="round" shape-rendering="geometricPrecision" stroke="' + (on ? 'var(--ac)' : 'var(--tx2)') + '" stroke-opacity="' + (on ? 1 : 0.7) + '" stroke-width="' + (on ? 1.5 : 1.2) + '" vector-effect="non-scaling-stroke" points="' + pts.map(function (q) { return q[0].toFixed(3) + ',' + (100 - (q[1] - lo) / (hi - lo) * 100).toFixed(3); }).join(' ') + '"/></svg>';
     }
     /* 選んだキーフレーム（なければ再生ヘッドの位置のキーフレーム）から次までの区間に、ベジェのつまみを出す */
     if (on && L.length > 1) L.forEach(function (k, j) {
