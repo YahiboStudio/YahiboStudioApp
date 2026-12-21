@@ -6,7 +6,9 @@
 // クリップ：c.psdVis = { 番号: true|false }（PSD の状態から変えたものだけ）
 // 名前の決まり：先頭が「*」は、同じグループの中で 1 つだけ表示（ラジオボタン）。先頭が「!」はいつも表示（一覧に出さない）
 import { ACT } from './actions';
-import { M, P, C, cEnd } from './project';
+import { M, P, C, T as TR, cEnd } from './project';
+import { waveBytes, dq8 } from '../core/waveform';
+import { audible } from './engine';
 import { S } from './state';
 import { h, tc } from './util';
 import { changed, mark, IDB } from './store';
@@ -66,20 +68,20 @@ export function ready(m) {
    書き出すプロジェクトの写し（proj）の中で、立ち絵のクリップを、その状態で合成した PNG の素材に差し替える。
    PNG はプロジェクトの「PSD」フォルダーに書き、同じ状態は 1 回だけ書く（PATHS にとっておく） */
 var PATHS = {};
-export function deskPrep(proj) {
+export function deskPrep(proj, fps) {
   /* 時間で表情を変えるクリップは、切り替えの位置で分ける（キーフレームは素材の秒なので、分けても同じ動きになる） */
   var out = [];
   (proj.clips || []).forEach(function (c) {
     var m = c.type === 'media' && M(c.m), K = c.psdKf;
-    if (!m || !m.psd || !K || K.length < 2) { out.push(c); return; }
-    var len = cEnd(c) - c.start, rate = c.ms || 1;
-    K.forEach(function (k, j) {
-      var a = Math.max(0, k.t), b = j < K.length - 1 ? Math.min(len, K[j + 1].t) : len;
-      if (b - a < 1e-4) return;
-      var o = JSON.parse(JSON.stringify(c));
-      o.id = c.id + '~e' + j; o.start = c.start + a; o.in = c.in + a * rate; o.out = c.in + b * rate; o.psdVis = k.vis || {}; delete o.psdKf;
+    if (!m || !m.psd || !((K && K.length > 1) || c.lip || c.blink)) { out.push(c); return; }
+    /* 1 フレームごとに表示を調べ、同じ表示が続く区間を 1 つのクリップにする */
+    var len = cEnd(c) - c.start, rate = c.ms || 1, f = fps || 30, n = Math.max(1, Math.ceil(len * f - 1e-6)), segs = [], key = function (V) { return Object.keys(V).sort().map(function (k) { return k + (V[k] ? '+' : '-'); }).join(''); };
+    for (var i = 0; i < n; i++) { var V = effVis(m, c, c.start + (i + 0.5) / f), k = key(V), s = segs[segs.length - 1]; if (s && s.k === k) s.b = i + 1; else segs.push({ k: k, a: i, b: i + 1, V: V }); }
+    segs.forEach(function (s, j) {
+      var a = s.a / f, b = Math.min(len, s.b / f), o = JSON.parse(JSON.stringify(c));
+      o.id = c.id + '~e' + j; o.start = c.start + a; o.in = c.in + a * rate; o.out = c.in + b * rate; o.psdVis = s.V; delete o.psdKf; delete o.lip; delete o.blink;
       if (j) { delete o.fin; delete o.xin; delete o.xa; }
-      if (j < K.length - 1) delete o.fout;
+      if (j < segs.length - 1) delete o.fout;
       out.push(o);
     });
   });
@@ -117,11 +119,71 @@ export function visAt(c, T) {
   }
   return (c && c.psdVis) || {};
 }
+/* ---------- 口パク・目パチ（T4） ----------
+   c.lip = { g: 口のグループ, ls: [閉じ, 半開き, 開き]（レイヤーの番号。なければ -1）, tr: 音声トラック（'' は同じ時間の音声すべて）, th: しきい値（0〜1） }
+   c.blink = { g: 目のグループ, ls: [開き, 半目, 閉じ], iv: 間隔（秒） } */
+var WB = new WeakMap();
+function bytes(w) { var b = WB.get(w); if (!b) { b = waveBytes(w); WB.set(w, b); } return b; }
+/** 時刻 T の音の大きさ（実効値。0〜1）。音声トラックのクリップの波形から求める */
+export function levelAt(tr, T) {
+  var lv = 0;
+  P.clips.forEach(function (a) {
+    if (a.type !== 'media' || T < a.start || T >= cEnd(a)) return;
+    var t = TR(a.tr); if (!t || t.kind !== 'a' || (tr ? a.tr !== tr : !audible(t))) return;
+    var m = M(a.m), w = m && m.wf; if (!w || !w.d) return;
+    var by = bytes(w), s = a.in + (T - a.start) * (a.ms || 1), i0 = Math.max(0, Math.floor((s - 0.03) * w.r)), i1 = Math.min(w.n, Math.ceil((s + 0.03) * w.r)), sq = 0, k = 0;
+    for (var i = i0; i < i1; i++) for (var ch = 0; ch < w.ch; ch++) { var r = by[(i * w.ch + ch) * 3 + 2] / 255; sq += r * r; k++; }
+    var v = k ? Math.sqrt(sq / k) : 0;
+    if (v > lv) lv = v;
+  });
+  return lv;
+}
+/* 目パチ：クリップの id から決まる乱数で、まばたきの時刻を決める（いつ再生しても同じになる） */
+function rnd(seed, k) { var x = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
+function seedOf(id) { var s = 0; for (var i = 0; i < id.length; i++) s = (s * 31 + id.charCodeAt(i)) % 100003; return s + 1; }
+function blinkStage(c, r) {
+  var b = c.blink, iv = Math.max(0.5, +b.iv || 4), sd = seedOf(String(c.id).split('~')[0]), t = 0;
+  for (var k = 0; k < 10000; k++) {
+    t += iv * (0.6 + 0.8 * rnd(sd, k));
+    if (r < t) return 0;
+    var d = r - t;
+    if (d < 0.05) return 1;
+    if (d < 0.12) return 2;
+    if (d < 0.17) return 1;
+  }
+  return 0;
+}
+function setRadio(V, m, ls, pick) {
+  ls.forEach(function (i, j) { if (i >= 0 && m.psd.L[i]) V[i] = j === pick; });
+  if (ls[pick] == null || ls[pick] < 0) { for (var j = pick; j >= 0; j--) if (ls[j] >= 0) { V[ls[j]] = true; break; } }
+}
+/** 時刻 T の表示（切り替え・口パク・目パチを入れたもの） */
+export function effVis(m, c, T) {
+  var V = visAt(c, T);
+  if (!(c && (c.lip || c.blink))) return V;
+  V = Object.assign({}, V);
+  var TT = T == null ? S.t.edit : T;
+  if (c.lip && c.lip.ls) { var lv = levelAt(c.lip.tr || '', TT), th = c.lip.th != null ? c.lip.th : 0.12; setRadio(V, m, c.lip.ls, lv > th * 2 ? 2 : lv > th ? 1 : 0); }
+  if (c.blink && c.blink.ls) setRadio(V, m, c.blink.ls, blinkStage(c, TT - c.start));
+  return V;
+}
+/* 名前から、口・目のグループと、閉じ・半分・開きのレイヤーを選ぶ */
+function guess(m, kind) {
+  var L = m.psd.L, gi = -1;
+  L.forEach(function (l, i) { if (gi < 0 && l.g && (kind === 'lip' ? /口|くち|mouth/i : /目|め|eye/i).test(label(l))) gi = i; });
+  if (gi < 0) return null;
+  var kids = []; L.forEach(function (l, i) { if (l.p === gi && !l.g) kids.push(i); });
+  var find = function (re) { var r = -1; kids.forEach(function (i) { if (r < 0 && re.test(label(L[i]))) r = i; }); return r; };
+  var ls = kind === 'lip' ? [find(/ん|閉|close|むっ/i), find(/[いうえお]|半|half/i), find(/あ|開|open/i)] : [find(/開|open|普通|通常/i), find(/半|half/i), find(/閉|close|とじ|つむ|つぶ/i)];
+  return { g: gi, ls: ls };
+}
+function groups(m) { var o = []; m.psd.L.forEach(function (l, i) { if (l.g) o.push(i); }); return o; }
+
 /** レイヤー i を表示するか（親が非表示なら非表示） */
 export function shown(m, c, i, T) {
   var L = m.psd.L, l = L[i];
   if (!l) return false;
-  var V = visAt(c, T);
+  var V = effVis(m, c, T);
   var v = isForce(l) ? true : V[i] != null ? !!V[i] : !!l.v;
   return v && (l.p < 0 || shown(m, c, l.p, T));
 }
@@ -129,8 +191,9 @@ export function shown(m, c, i, T) {
 export function tachieFor(m, c, T) {
   var x = mem(m);
   if (x.st !== 'ok') return null;
-  var on = [];
-  m.psd.L.forEach(function (l, i) { if (!l.g && x.ly[i] && x.ly[i].cv && shown(m, c, i, T)) on.push(i); });
+  var on = [], V = effVis(m, c, T), L = m.psd.L;
+  var vis = function (i) { var l = L[i]; var v = isForce(l) ? true : V[i] != null ? !!V[i] : !!l.v; return v && (l.p < 0 || vis(l.p)); };
+  L.forEach(function (l, i) { if (!l.g && x.ly[i] && x.ly[i].cv && vis(i)) on.push(i); });
   var key = on.join(',');
   var cv = x.cache[key];
   if (cv) return cv;
@@ -175,6 +238,21 @@ export function tachieForm(c) {
     }).join('') + '</div><p class="mu" style="font-size:11px;margin:6px 0 0">表示を変えると、再生ヘッドの位置に表情の切り替えを追加します。</p>';
   }
   var any = anim ? c.psdKf.some(function (k) { return Object.keys(k.vis || {}).length; }) : !!(c.psdVis && Object.keys(c.psdVis).length);
+  var opt = function (v, t, cur) { return '<option value="' + v + '"' + (+cur === v || cur === v ? ' selected' : '') + '>' + h(t) + '</option>'; };
+  var layerSel = function (kind, j, cfg, nm) {
+    var kids = []; L.forEach(function (l, i) { if (l.p === cfg.g && !l.g) kids.push(i); });
+    return '<div class="fg"><span>' + nm + '</span><select class="inp" data-tcf="' + h(c.id + '|' + kind + '|ls' + j) + '" aria-label="' + nm + '">' + opt(-1, 'なし', cfg.ls[j]) + kids.map(function (i) { return opt(i, label(L[i]), cfg.ls[j]); }).join('') + '</select></div>';
+  };
+  var grpSel = function (kind, cfg) { return '<div class="fg"><span>グループ</span><select class="inp" data-tcf="' + h(c.id + '|' + kind + '|g') + '" aria-label="グループ">' + groups(m).map(function (i) { return opt(i, label(L[i]), cfg.g); }).join('') + '</select></div>'; };
+  var lip = c.lip, bl = c.blink, ext = '';
+  ext += '<label class="tca" style="margin-top:10px"><input type="checkbox"' + (lip ? ' checked' : '') + ' data-a="tcLip" data-v="' + h(c.id) + '"> 口パク（音声の大きさで口を動かす）</label>';
+  if (lip) ext += grpSel('lip', lip) + layerSel('lip', 0, lip, '閉じ') + layerSel('lip', 1, lip, '半開き') + layerSel('lip', 2, lip, '開き') +
+    '<div class="fg"><span>音声</span><select class="inp" data-tcf="' + h(c.id + '|lip|tr') + '" aria-label="音声">' + opt('', '同じ時間の音声すべて', lip.tr || '') + P.tracks.filter(function (t) { return t.kind === 'a'; }).map(function (t) { return opt(t.id, t.id + (t.name ? ' ' + t.name : ''), lip.tr || ''); }).join('') + '</select></div>' +
+    '<div class="fg"><span>しきい値（%）</span><input class="inp" type="number" min="1" max="60" step="1" value="' + Math.round((lip.th != null ? lip.th : 0.12) * 100) + '" data-tcf="' + h(c.id + '|lip|th') + '" aria-label="しきい値（%）"></div>';
+  ext += '<label class="tca" style="margin-top:10px"><input type="checkbox"' + (bl ? ' checked' : '') + ' data-a="tcBlink" data-v="' + h(c.id) + '"> 目パチ（まばたき）</label>';
+  if (bl) ext += grpSel('blink', bl) + layerSel('blink', 0, bl, '開き') + layerSel('blink', 1, bl, '半目') + layerSel('blink', 2, bl, '閉じ') +
+    '<div class="fg"><span>間隔（秒）</span><input class="inp" type="number" min="0.5" max="30" step="0.5" value="' + (bl.iv || 4) + '" data-tcf="' + h(c.id + '|blink|iv') + '" aria-label="間隔（秒）"></div>';
+  keys += ext;
   return '<label class="tca"><input type="checkbox"' + (anim ? ' checked' : '') + ' data-a="tcAnim" data-v="' + h(c.id) + '"> 時間で表情を変える</label>' +
     '<div class="tcl" role="group" aria-label="表示するレイヤー">' + (rows || '<div class="mu">切り替えられるレイヤーはありません</div>') + '</div>' + keys +
     '<div class="row" style="justify-content:flex-end;padding-top:8px"><button class="b s" data-a="tcReset" data-v="' + h(c.id) + '"' + (any ? '' : ' disabled') + '>PSD の状態に戻す</button></div>';
@@ -210,12 +288,39 @@ function anim(id) {
   clearFxCache(); changed(); redrawProg();
 }
 
+function toggleFx(id, kind) {
+  var c = C(id), m = c && M(c.m); if (!m || !m.psd) return;
+  if (c[kind]) { mark(); delete c[kind]; }
+  else {
+    var g = guess(m, kind) || { g: groups(m)[0] != null ? groups(m)[0] : -1, ls: [-1, -1, -1] };
+    if (g.g < 0) return toast('グループがない PSD では使えません');
+    mark(); c[kind] = kind === 'lip' ? { g: g.g, ls: g.ls, tr: '', th: 0.12 } : { g: g.g, ls: g.ls, iv: 4 };
+    if (g.ls.every(function (i) { return i < 0; })) toast('レイヤーを選んでください');
+  }
+  clearFxCache(); changed(); redrawProg();
+}
+function onField(e) {
+  var el = e.target; if (!el || !el.dataset || !el.dataset.tcf) return;
+  var q = el.dataset.tcf.split('|'), c = C(q[0]), o = c && c[q[1]], m = c && M(c.m); if (!o || !m) return;
+  mark();
+  if (q[2] === 'g') { var gg = guess(m, q[1]); o.g = +el.value; var kids = []; m.psd.L.forEach(function (l, i) { if (l.p === o.g && !l.g) kids.push(i); }); o.ls = [0, 1, 2].map(function (j) { return gg && gg.g === o.g ? gg.ls[j] : kids[j] != null ? kids[j] : -1; }); }
+  else if (q[2].indexOf('ls') === 0) o.ls[+q[2].slice(2)] = +el.value;
+  else if (q[2] === 'tr') o.tr = el.value;
+  else if (q[2] === 'th') o.th = Math.max(0.01, Math.min(0.6, (+el.value || 12) / 100));
+  else if (q[2] === 'iv') o.iv = Math.max(0.5, Math.min(30, +el.value || 4));
+  clearFxCache(); changed(); redrawProg();
+}
 export function init() {
+  document.addEventListener('change', onField);
+  /* 動作確認用 */
+  window.__tachie = { effVis: effVis, levelAt: levelAt };
   Object.assign(ACT, {
     tcVis: setVis,
     tcOpen: function (k) { var o = S.psdOpen || (S.psdOpen = {}); o[k] = o[k] === 0 ? 1 : 0; draw(); },
     tcReset: function (id) { var c = C(id); if (!c) return; mark(); delete c.psdVis; if (c.psdKf) c.psdKf = [{ t: 0, vis: {} }]; clearFxCache(); changed(); redrawProg(); },
     tcAnim: anim,
+    tcLip: function (id) { toggleFx(id, 'lip'); },
+    tcBlink: function (id) { toggleFx(id, 'blink'); },
     tcGo: function (v) { var q = v.split('|'), c = C(q[0]), k = c && c.psdKf && c.psdKf[+q[1]]; if (!k) return; S.t.edit = c.start + k.t; draw(); redrawProg(); },
     tcDel: function (v) { var q = v.split('|'), c = C(q[0]), j = +q[1]; if (!c || !c.psdKf || !j || !c.psdKf[j]) return; mark(); c.psdKf.splice(j, 1); clearFxCache(); changed(); redrawProg(); },
   });
