@@ -11,6 +11,7 @@ import { A, btn, filmStyle, h, ibtn, ic, playBtn, waveCols, chCols, revCols } fr
 import { E, audible } from './engine';
 import { RC, armTrack } from './recorder';
 import { keyOf } from './keys';
+import { addRow } from './audioTracks';
 import { strips, dbText, panText } from './mixer';
 import { tbtn, LOCK } from './pages/edit';
 import { pw } from './panels';
@@ -121,9 +122,9 @@ function mixerPart() {
 /* マスターの行：音量のオートメーションと、マスターのプラグインのパラメーターのとき */
 export function busRows() {
   var p = S.auto, q = p && plugAutoOf(p), L = P.buses || [];
-  if (p === 'vol' || p === 'pan') { if (p === 'vol') P.master = P.master || {}; return L.concat(p === 'vol' ? [P.master] : []); }
-  if (!q) return [];
-  return q.track === 'master' ? (P.master ? [P.master] : []) : L.filter(function (b) { return b.id === q.track; });
+  /* バスはいつも出す（並び替え・削除をヘッダーから行えるように）。マスターは、音量・マスターのプラグインのオートメーションのときだけ */
+  if (p === 'vol') { P.master = P.master || {}; return L.concat([P.master]); }
+  return L.concat(q && q.track === 'master' && P.master ? [P.master] : []);
 }
 /** 行の id（マスターは id を持たないので 'master'） */
 function sid(s) { return s === P.master ? 'master' : s.id; }
@@ -147,7 +148,7 @@ export function audioTl() {
     '<div class="atl-v" data-atlv>' +
     '<div class="atl-row atl-rul"><div class="atl-hd atl-c0"></div><div class="atl-ln" data-atlrul></div></div>' +
     '<div class="atl-row atl-vid"><div class="atl-hd atl-c0"><b>V</b><span>映像</span></div><div class="atl-ln" data-atlvid></div></div>' +
-    '<div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + busRows().map(busRow).join('') + '</div>' +
+    '<div class="atl-trs" data-atltrs>' + (rows || '<div class="mu" style="padding:16px">音声トラックがありません</div>') + busRows().map(busRow).join('') + addRow() + '</div>' +
     '<div class="atl-hs" data-atlhs><i></i></div>' +
     '<div class="atl-ph" data-atlph></div></div>' + mixerPart() + selBar() + '</div>';
 }
