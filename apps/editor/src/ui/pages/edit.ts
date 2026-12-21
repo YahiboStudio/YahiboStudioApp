@@ -17,9 +17,9 @@ import { C, M, P, T, cEnd, cLen, fades, gainFrac, hasFx, progDur } from '../proj
 import { S } from '../state';
 import { A, TRI, btn, diamond, filmStyle, fsec, h, ibtn, ic, kv, mmss, ph, playBtn, sel, tabs, tc, waveOf } from '../util';
 import { mark, saveP } from '../store';
-import { clipLin, xfMap } from '../clipEdit';
+import { clipLin, xfFresh, xfMap } from '../clipEdit';
 import { envDb } from '../../core/clipAudio';
-import { E, TST, audible, redrawProg, sync, trPairs } from '../engine';
+import { E, TST, audible, redrawProg, redrawSoon, sync, trPairs } from '../engine';
 import { TRANSITIONS, transitionById, fxColorOf } from '../transitions';
 import { BLEND_MODES } from '../../core/blend';
 import { transGallery } from '../transPreview';
@@ -86,19 +86,32 @@ export function gainHtml(c,w,hh,pps,lk){if(w<10||hh<12)return '';var f=fades(c),
   if(lk)return s;
   return s+'<span class="gln" data-gain data-cid="'+c.id+'" style="left:'+xi.toFixed(1)+'px;width:'+Math.max(4,xo-xi).toFixed(1)+'px;top:'+(gy-4)+'px"></span>'+
     '<span class="fhd" data-fade="in" data-cid="'+c.id+'" style="left:'+Math.max(0,Math.min(w-10,xi-5)).toFixed(1)+'px"></span><span class="fhd" data-fade="out" data-cid="'+c.id+'" style="left:'+Math.max(0,Math.min(w-10,xo-5)).toFixed(1)+'px"></span>';}
+/* タイムラインのクリップ・トランジション・クロスフェードの HTML。
+   クリップが多いと重いので、見えている範囲（前後に画面 1 つ分の余裕）のものだけを作る（選んでいるクリップは必ず作る）。
+   横にスクロールして範囲を出たら、この部分だけを作り直す（tlScrolled） */
+var TLV={x0:0,x1:0,skip:0};
+function tlClips(pps,bw){var cl='',sx=S.tlx||0,x0=sx-bw,x1=sx+2*bw,skip=0;
+  var vis=function(a,b,id){if(b*pps>=x0&&a*pps<=x1)return true;if(id&&S.sel.indexOf(id)>=0)return true;skip++;return false;};
+  P.clips.forEach(function(c){if(!vis(c.start,cEnd(c),c.id))return;var r=ROWS.filter(function(x){return x.id===c.tr;})[0];if(r)cl+=clipHtml(c,r,pps);});
+  /* トランジション：つなぎ目をまたぐ帯 */
+  trPairs().forEach(function(q){if(!vis(q.w0,q.w0+q.d,q.b.id))return;var r=ROWS.filter(function(x){return x.id===q.tr;})[0],d=transitionById(q.k);if(!r||!d)return;var on=S.sel.indexOf(q.b.id)>=0;
+    var lk=T(q.tr)&&T(q.tr).lock;
+    cl+='<div class="trx'+(on?' on':'')+(lk?' lkd':'')+'" data-trx="'+q.b.id+'" style="left:'+(q.w0*pps).toFixed(1)+'px;width:'+Math.max(6,q.d*pps).toFixed(1)+'px;top:'+(r.y+1)+'px;height:'+(r.h-2)+'px" title="'+h(d.name)+'　'+q.d.toFixed(2)+' 秒">'+(lk?'':'<span class="tre l" data-tre="l"></span><span class="tre r" data-tre="r"></span>')+'</div>';});
+  /* 音声のクロスフェード：つなぎ目をまたぐ X の帯 */
+  var xm=xfMap();P.clips.forEach(function(c){var x=xm[c.id];if(!x||!(x.xh>0))return;if(!vis(c.start-x.xh,c.start+x.xh))return;var r=ROWS.filter(function(z){return z.id===c.tr;})[0];if(!r)return;var wx=2*x.xh*pps;
+    cl+='<div class="axf" style="left:'+((c.start-x.xh)*pps).toFixed(1)+'px;width:'+wx.toFixed(1)+'px;top:'+(r.y+1)+'px;height:'+(r.h-2)+'px" title="クロスフェード　'+(2*x.xh).toFixed(2)+' 秒"><svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L10 10M0 10L10 0" stroke="#fff" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/></svg></div>';});
+  TLV={x0:x0,x1:x1,skip:skip};return cl;}
+/** タイムラインを横にスクロールしたとき：見えている範囲が作った範囲を出たら、クリップの部分だけを作り直す */
+export function tlScrolled(b){if(!TLV.skip)return;var sl=b.scrollLeft,bw=b.clientWidth;if(sl>=TLV.x0&&sl+bw<=TLV.x1)return;
+  var tlc=b.querySelector('.tlc');if(!tlc)return;var ph=tlc.querySelector(':scope>.phl');
+  [].slice.call(tlc.querySelectorAll(':scope>.ci,:scope>.trx,:scope>.axf')).forEach(function(e){e.remove();});
+  S.tlx=sl;var html=tlClips(S.pps||10,bw);if(ph)ph.insertAdjacentHTML('beforebegin',html);else tlc.insertAdjacentHTML('beforeend',html);}
 export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelector('[data-body]'),bw=b?b.clientWidth:900,W=Math.ceil(Math.max(dur*pps+400,bw+200)),y=0,hd='',ln='',cl='';ROWS=[];
   P.tracks.forEach(function(tr){ROWS.push({id:tr.id,kind:tr.kind,y:y,h:tr.h});var off=tr.kind==='v'?tr.hide:!audible(tr);
     hd+='<div class="trsz" data-trsz="'+tr.id+'" style="top:'+(y+tr.h-3)+'px" title="ドラッグで高さを変える"></div><div class="hrow'+(tr.lock?' lk':'')+(off?' off':'')+(S.tgtTrack===tr.id?' tgt':'')+'" data-trh="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px"><b>'+tr.id+'</b><span class="mu nm">'+h(tr.name||'')+'</span>'+
       (tr.kind==='a'&&S.page==='audio'?tbtn('tarm',tr.id,armTrack()===tr.id,'録音するトラック','R','r'):'')+(tr.kind==='v'?tbtn('thide',tr.id,tr.hide,tr.hide?'表示する':'隠す',EYE,'eye'):tbtn('tmute',tr.id,tr.mute,'ミュート','M','m')+tbtn('tsolo',tr.id,tr.solo,'ソロ','S','s'))+tbtn('tlock',tr.id,tr.lock,tr.lock?'ロックを解除':'ロック',LOCK,'l')+'</div>';
     ln+='<div class="lane'+(tr.lock?' lk':'')+(off?' off':'')+'" data-lane="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px;width:'+W+'px"></div>';y+=tr.h+4;});
-  var H=y;P.clips.forEach(function(c){var r=ROWS.filter(function(x){return x.id===c.tr;})[0];if(r)cl+=clipHtml(c,r,pps);});
-  /* トランジション：つなぎ目をまたぐ帯 */
-  trPairs().forEach(function(q){var r=ROWS.filter(function(x){return x.id===q.tr;})[0],d=transitionById(q.k);if(!r||!d)return;var on=S.sel.indexOf(q.b.id)>=0;
-    var lk=T(q.tr)&&T(q.tr).lock;
-    cl+='<div class="trx'+(on?' on':'')+(lk?' lkd':'')+'" data-trx="'+q.b.id+'" style="left:'+(q.w0*pps).toFixed(1)+'px;width:'+Math.max(6,q.d*pps).toFixed(1)+'px;top:'+(r.y+1)+'px;height:'+(r.h-2)+'px" title="'+h(d.name)+'　'+q.d.toFixed(2)+' 秒">'+(lk?'':'<span class="tre l" data-tre="l"></span><span class="tre r" data-tre="r"></span>')+'</div>';});
-  /* 音声のクロスフェード：つなぎ目をまたぐ X の帯 */
-  var xm=xfMap();P.clips.forEach(function(c){var x=xm[c.id];if(!x||!(x.xh>0))return;var r=ROWS.filter(function(z){return z.id===c.tr;})[0];if(!r)return;var wx=2*x.xh*pps;
-    cl+='<div class="axf" style="left:'+((c.start-x.xh)*pps).toFixed(1)+'px;width:'+wx.toFixed(1)+'px;top:'+(r.y+1)+'px;height:'+(r.h-2)+'px" title="クロスフェード　'+(2*x.xh).toFixed(2)+' 秒"><svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L10 10M0 10L10 0" stroke="#fff" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/></svg></div>';});
+  var H=y;cl=tlClips(pps,bw);
   var step=tickStep(pps),lab='';for(var t=0;t*pps<W;t+=step)lab+='<div class="rl" style="left:'+(t*pps).toFixed(1)+'px">'+tc(t)+'</div>';
   var rng=P.pin!=null||P.pout!=null?'<div class="rng" style="left:'+((P.pin||0)*pps)+'px;width:'+(((P.pout!=null?P.pout:dur)-(P.pin||0))*pps)+'px" title="書き出し範囲"></div>':'',ph0=S.t.edit*pps;
   return '<div class="corner" data-time="edit">'+tc(S.t.edit)+'</div>'+
@@ -108,7 +121,16 @@ export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelect
       '<div class="phl" data-head="edit" style="left:'+ph0+'px"></div><div class="snapl" data-snapl hidden></div><div class="marq" data-marq hidden></div><div class="ghost" data-ghost hidden></div></div></div>';}
 export function syncTLScroll(){var b=document.querySelector('[data-body]');if(!b)return;refreshKfSplit();var r=document.querySelector('[data-rul] .rin'),hd=document.querySelector('[data-heads] .hin');if(r)r.style.transform='translateX('+(-b.scrollLeft)+'px)';if(hd)hd.style.transform='translateY('+(-b.scrollTop)+'px)';}
 export function tlAfter(){var b=document.querySelector('[data-body]');if(!b)return;if(S.pps==null){fitZoom();drawTL();return;}b.scrollLeft=S.tlx||0;b.scrollTop=S.tly||0;syncTLScroll();}
-export function drawTL(){var w=document.querySelector('[data-tlwrap]');if(!w)return;w.innerHTML=tlInner();tlAfter();var z=document.querySelector('[data-in="zoom"]');if(z)z.value=zoomVal();}
+/* 音量・フェードのスライダーを動かしている間は、タイムラインの描き直しを 1 コマに 1 回にまとめる */
+var TLR=0,TLC={};
+function tlFlush(){TLR=0;var ids=Object.keys(TLC);TLC={};if(ids.indexOf('*')>=0)return drawTL();
+  var xm=xfMap(),all=false;ids.forEach(function(id){var c=C(id),r=c&&ROWS.filter(function(z){return z.id===c.tr;})[0],el=c&&document.querySelector('[data-body] .tlc>.ci[data-c="'+id+'"]');
+    if(!c||!r||!el||xm[id]){all=true;return;}el.outerHTML=clipHtml(c,r,S.pps||10);});
+  if(all)drawTL();}
+export function drawTLSoon(){TLC['*']=1;if(!TLR)TLR=requestAnimationFrame(tlFlush);}
+/* 1 つのクリップだけ（音量・フェードで波形が変わる）を描き直す。クロスフェードがあるクリップは全体を描き直す */
+export function drawClipSoon(cid){TLC[cid]=1;if(!TLR)TLR=requestAnimationFrame(tlFlush);}
+export function drawTL(){var w=document.querySelector('[data-tlwrap]');if(!w)return;xfFresh();w.innerHTML=tlInner();tlAfter();var z=document.querySelector('[data-in="zoom"]');if(z)z.value=zoomVal();}
 /* インスペクタ */
 /* インスペクタの数値の行（エフェクト欄と同じ形）：◇ キーフレーム／スライダー／◀▶／数値（左右ドラッグで増減、クリックで入力） */
 export var PROPS;
@@ -147,14 +169,14 @@ export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||i
   /* サイズ：幅と高さを、縦横の比を保ったまま一緒に変える（長いほうの辺の長さ） */
   if(key==='spSz'){var w0=sv(c,'spW'),h0=sv(c,'spH'),r=v/Math.max(w0,h0);c.spW=Math.max(4,Math.round(w0*r));c.spH=Math.max(4,Math.round(h0*r));
     ['spSz','spW','spH'].forEach(function(k2){var v2=propVal(c,k2);[].forEach.call(document.querySelectorAll('[data-k="'+k2+'"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v2;x.style.setProperty('--p',propPct(k2,v2)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(k2,v2);x.setAttribute('aria-valuenow',v2);}});});
-    redrawProg();saveP();return;}
+    redrawSoon();saveP();return;}
   /* 再生速度：長さも変わるので、タイムラインも描き直す */
   if(key==='spd'){setSpeed(c,v);[].forEach.call(document.querySelectorAll('[data-k="spd"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v;x.style.setProperty('--p',propPct(key,v)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(key,v);x.setAttribute('aria-valuenow',v);}});clipInfo(c);drawTL();sync(S.t.edit,E.playing);redrawProg();saveP();return;}
   /* モーションにキーフレームがあれば、再生ヘッドの位置のキーフレームの値にする */
   var tgs=String(cid).indexOf('::')>0?kfTarget({id:cid},key):null;
   if(tgs&&tgs.clip&&tgs.clip.kf&&tgs.clip.kf[tgs.k])setValue(tgs.clip,tgs.k,S.t.edit,v);else if(KF_PROPS.indexOf(key)>=0||(c.kf&&c.kf[key]))setValue(c,key,S.t.edit,v);else c[key]=v;
   [].forEach.call(document.querySelectorAll('[data-k="'+key+'"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v;x.style.setProperty('--p',propPct(key,v)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(key,v);x.setAttribute('aria-valuenow',v);}});
-  redrawProg();saveP();if(key==='vol'||key==='fin'||key==='fout'){sync(S.t.edit,E.playing);drawTL();}}
+  redrawSoon();saveP();if(key==='vol'||key==='fin'||key==='fout'){sync(S.t.edit,E.playing);drawClipSoon(c.id);}}
 /* インスペクタのクリップの欄（イン・アウト・長さ）を、描き直さずに今の値にする */
 function clipInfo(c){var set=function(k,v){[].forEach.call(document.querySelectorAll('.cinf-'+k),function(e){e.textContent=v;});};set('in',tc(mediaAt(c,c.in)));set('out',tc(mediaAt(c,c.out)));set('len',mmss(cLen(c)));}
 /* 数値をクリックしたときの入力欄 */

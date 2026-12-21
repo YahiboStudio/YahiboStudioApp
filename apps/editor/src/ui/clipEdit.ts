@@ -8,7 +8,7 @@ import { clipGain, xfadeLen } from '../core/clipAudio';
 import { mediaAt } from '../core/speed';
 
 /* 組を作り直すのは、クリップが変わったときだけ */
-var XF = { sig: '', map: {} };
+var XF = { sig: '', map: {}, hold: false, arr: null, n: 0 };
 function xfSig() { return P.clips.length + '|' + P.clips.map(function (c) { return c.id + ':' + c.start + ':' + c.in + ':' + c.out + ':' + c.tr + ':' + (c.xa || ''); }).join(','); }
 /** 前のクリップ（同じ音声トラックで、終わりが c の頭） */
 export function prevAudioClip(c) {
@@ -26,7 +26,13 @@ export function xfLen(b, d) {
   return xfadeLen(d == null ? +b.xa || 0 : d, cLen(a), cLen(b), spare(a).tail, spare(b).head);
 }
 /** クリップ id → {xh, xt}（クロスフェードで頭より前・終わりより後ろに伸ばす秒） */
+/** 次の xfMap で、クリップの並びを調べ直す（タイムラインを描き始めるときに呼ぶ） */
+export function xfFresh() { XF.hold = false; }
 export function xfMap() {
+  /* 波形を描くときは、点ごとに何千回も呼ばれる。同じ処理の中（同じタスク）では、最初に作った結果を使う
+     （クリップの並びを全部つなぐ文字列を毎回作ると、クリップが多いほど重くなる） */
+  if (XF.hold && XF.arr === P.clips && XF.n === P.clips.length) return XF.map;
+  XF.hold = true; XF.arr = P.clips; XF.n = P.clips.length; queueMicrotask(function () { XF.hold = false; });
   var s = xfSig(); if (s === XF.sig) return XF.map;
   var map = {};
   P.clips.forEach(function (b) {

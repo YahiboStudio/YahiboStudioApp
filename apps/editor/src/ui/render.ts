@@ -43,8 +43,11 @@ export function head(){var m=D.meta[S.page],top=document.getElementById('top');
 /* ページの切り替え：選んでいるページの下地（テーマ「ガラス」で表示）を、前のページの位置から滑らせる。
    下地は描き直しても作り直さない（作り直すと、描き直すたびに動いてしまう） */
 var navLast=null;
+var navKey='';
 export function nav(){var el=document.getElementById('pages');
   var ind=el.querySelector(':scope>.pgind'),fresh=!ind;
+  /* ページも項目も前と同じなら、何もしない（描き直すたびにボタンを作り直して位置を測ると、画面全体の配置を計算し直すため重い） */
+  var key=S.page+'|'+D.pages.map(function(p){return p[1];}).join(',');if(!fresh&&navKey===key&&ind.nextSibling)return;navKey=key;
   if(fresh){el.innerHTML='';ind=document.createElement('span');ind.className='pgind';ind.setAttribute('aria-hidden','true');ind.style.transition='none';el.appendChild(ind);}
   /* ボタンだけを入れ替える（下地は外さない。外すと動きが止まる） */
   while(ind.nextSibling)el.removeChild(ind.nextSibling);
@@ -54,7 +57,10 @@ export function nav(){var el=document.getElementById('pages');
   if(!navLast||navLast.x!==to.x||navLast.w!==to.w){ind.style.transform='translateX('+to.x+'px)';ind.style.width=to.w+'px';}
   if(fresh){getComputedStyle(ind).transform;ind.style.transition='';}
   navLast=to;}
-addEventListener('resize',function(){var el=document.getElementById('pages'),ind=el&&el.querySelector('.pgind'),cur=el&&el.querySelector('[aria-current=page]');if(ind&&cur){ind.style.transition='none';ind.style.transform='translateX('+cur.offsetLeft+'px)';ind.style.width=cur.offsetWidth+'px';navLast={x:cur.offsetLeft,w:cur.offsetWidth};void ind.offsetWidth;ind.style.transition='';}});
+function navFit(){var el=document.getElementById('pages'),ind=el&&el.querySelector('.pgind'),cur=el&&el.querySelector('[aria-current=page]');if(ind&&cur){ind.style.transition='none';ind.style.transform='translateX('+cur.offsetLeft+'px)';ind.style.width=cur.offsetWidth+'px';navLast={x:cur.offsetLeft,w:cur.offsetWidth};void ind.offsetWidth;ind.style.transition='';}}
+addEventListener('resize',navFit);
+/* 文字（フォント）が読み込まれて幅が変わったら、下線の位置を合わせ直す */
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',navFit);
 export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,pos=f&&f.selectionStart;
   var sc=[].map.call(pg.querySelectorAll('.scroll'),function(e){return e.scrollTop;});
   pg.innerHTML=R[S.page]();phoneLayout();head();nav();

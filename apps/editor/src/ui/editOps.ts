@@ -83,7 +83,11 @@ export function nudge(dt){var L=selClips();if(!L.length)return;if(L.some(functio
 /* 拡大率（1秒あたりの画素数） */
 export function zoomVal(){return Math.round(Math.log((S.pps||10)/2)/Math.log(200)*100);}
 export function fitZoom(){var b=document.querySelector('[data-body]'),w=b?b.clientWidth:700;S.pps=Math.max(2,Math.min(400,(w-24)/Math.max(10,progDur())));S.tlx=0;}
-export function zoomTo(p,at){var b=document.querySelector('[data-body]'),old=S.pps||10;p=Math.max(2,Math.min(400,p));if(at==null)at=S.t.edit;var px=b?at*old-b.scrollLeft:0;S.pps=p;S.tlx=Math.max(0,at*p-px);drawTL();}
+/* 続けて拡大・縮小するとき（スライダー・ピンチ）は、タイムラインの描き直しを 1 コマに 1 回にまとめる。
+   描き直す前の位置は、スクロールの位置ではなく S.tlx（次に描く位置）で計算する */
+var ZR=0;
+export function zoomTo(p,at){var b=document.querySelector('[data-body]'),old=S.pps||10;p=Math.max(2,Math.min(400,p));if(at==null)at=S.t.edit;var px=b?at*old-(ZR?S.tlx:b.scrollLeft):0;S.pps=p;S.tlx=Math.max(0,at*p-px);
+  if(!ZR)ZR=requestAnimationFrame(function(){ZR=0;drawTL();});}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){

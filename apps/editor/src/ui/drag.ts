@@ -21,7 +21,7 @@ import { importFiles } from './importWeb';
 import { HOST } from './desktop';
 import { redrawProg } from './engine';
 import { addTitle, addToTimeline, carve, gapAt, locked, placeMedia, reorderV1, selClips, selIds, zoomTo } from './editOps';
-import { CLIP_COLORS, drawTL, saveAview, selTimed, selTitle, setProp, syncTLScroll } from './pages/edit';
+import { CLIP_COLORS, drawTL, saveAview, selTimed, selTitle, setProp, syncTLScroll, tlScrolled } from './pages/edit';
 import { draw, go } from './render';
 import { asrEdit, asrPick, asrRange, asrPickTrack, asrReady, asrSearch, asrSet, asrable } from './asr';
 /** 文字起こしの一覧の文字の欄：中身に合わせた高さ */
@@ -97,7 +97,7 @@ export function init(){
 document.addEventListener('wheel',function(e){var b=e.target.closest&&e.target.closest('[data-body],[data-rul]');if(!b)return;var bd=document.querySelector('[data-body]');if(!bd)return;
   if(!(e.ctrlKey||e.metaKey)){if(b.hasAttribute('data-rul')){var d=wheelPx(e,e.deltaX)||wheelPx(e,e.deltaY);if(d){e.preventDefault();bd.scrollLeft+=d;}}return;}
   e.preventDefault();var r=bd.getBoundingClientRect(),k=r.width/Math.max(1,bd.offsetWidth),at=((e.clientX-r.left)/k+bd.scrollLeft)/(S.pps||10);zoomTo((S.pps||10)*wheelZoom(e),at);},{passive:false});
-document.addEventListener('scroll',function(e){var t=e.target;if(t&&t.matches&&t.matches('[data-body]')){S.tlx=t.scrollLeft;S.tly=t.scrollTop;syncTLScroll();}},true);
+document.addEventListener('scroll',function(e){var t=e.target;if(t&&t.matches&&t.matches('[data-body]')){S.tlx=t.scrollLeft;S.tly=t.scrollTop;syncTLScroll();tlScrolled(t);}},true);
 PD=null;
 document.addEventListener('pointerdown',function(e){if(e.button!==0||!e.target.closest)return;
   /* テロップのスタイル・トランジションも、タイムラインへドラッグして置ける */

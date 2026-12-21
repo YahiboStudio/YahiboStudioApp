@@ -402,6 +402,9 @@ export function clearTops(){[].forEach.call(document.querySelectorAll('canvas[da
 /* 止めているとき、いちばん上でないテロップ（上に映像などが重なっている）があれば、そのテロップもくっきり見えるよう、
    画面全体を表示の細かさ（横 2560 まで）で上の canvas に描く */
 function buriedTitle(t,tt){var top={};tt.forEach(function(c){top[c.id]=1;});return vTracks().some(function(tr){return !tr.hide&&P.clips.some(function(c){return c.tr===tr.id&&c.type==='title'&&!top[c.id]&&t>=c.start-1e-9&&t<cEnd(c);});});}
+/* 値を続けて変えるとき（スライダー・つまみのドラッグ）は、プレビューの描き直しを 1 コマに 1 回にまとめる */
+var RS=0;
+export function redrawSoon(){if(E.playing){return;}if(RS)return;RS=requestAnimationFrame(function(){RS=0;redrawProg();});}
 export function redrawProg(){if(X&&X.run&&!X.desk){clearTops();return;}var t=S.t.edit,tt=topTitles(t),skip={};tt.forEach(function(c){skip[c.id]=1;});
   if(!E.playing&&buriedTitle(t,tt)){[].forEach.call(document.querySelectorAll('canvas[data-prog]'),function(c){var o=topCanvas(c,2560),x=o.getContext('2d');x.setTransform(1,0,0,1,0,0);drawFrame(x,o.width,o.height,t,null);});
     AFTER.forEach(function(f){try{f();}catch(e){}});return;}
@@ -420,7 +423,8 @@ function hcGet(){var pg=document.getElementById('page'),f=pg&&pg.firstElementChi
   HC={f:f,hd:q('[data-head="edit"]'),bar:q('[data-bar="edit"]'),tm:q('[data-time="edit"],[data-time="fx"]'),fxh:q('[data-fxhead]'),body:document.querySelector('[data-body]')};
   HC.all=HC.hd.concat(HC.bar,HC.tm,HC.fxh);if(HC.body)HC.all.push(HC.body);return HC;}
 export function heads(follow){var t=S.t.edit,d=progDur()||1,pps=S.pps||10,hc=hcGet(),ts=tc(t);
-  hc.hd.forEach(function(e){e.style.left=(t*pps)+'px';});
+  /* 再生ヘッドの線は、最初に描いた位置（left）からのずれを transform で動かす（配置の計算をし直さないので軽い） */
+  hc.hd.forEach(function(e){if(e._x0==null)e._x0=parseFloat(e.style.left)||0;var tf='translateX('+(t*pps-e._x0).toFixed(2)+'px)';if(e.style.transform!==tf)e.style.transform=tf;});
   hc.bar.forEach(function(e){e.style.width=(t/d*100)+'%';});
   hc.tm.forEach(function(e){if(e.textContent!==ts)e.textContent=ts;});
   if(E.onHead&&(S.page==='edit'||S.page==='fx'))E.onHead(t);
