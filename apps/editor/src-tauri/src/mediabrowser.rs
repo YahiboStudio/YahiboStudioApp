@@ -937,6 +937,34 @@ pub fn mb_download_forget(app: AppHandle, id: String) {
     store_recs(&app);
 }
 
+/// チームの保存先から受けた素材（cloud_media_get の写し）を、保存の場所に置いて記録に足す。記録を返す
+#[tauri::command]
+pub fn mb_keep(app: AppHandle, item: Rec) -> Result<Rec, String> {
+    let src = PathBuf::from(&item.path);
+    crate::state::state(&app).check(&src)?;
+    if !ok_id(&item.id) || !src.is_file() {
+        return Err("ファイルが見つかりません".into());
+    }
+    let dir = save_dir(&app);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut r = item;
+    let to = dest_for(&app, &dir, &r.ctx, clean_name(&r.name));
+    std::fs::copy(&src, &to).map_err(|e| format!("保存できませんでした：{e}"))?;
+    let_use(&app, &to);
+    r.path = to.to_string_lossy().to_string();
+    r.name = to
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    r.state = "done".into();
+    r.copies = vec![];
+    r.size = std::fs::metadata(&to).map(|m| m.len()).unwrap_or(0);
+    with_recs(&app, |v| v.push(r.clone()));
+    store_recs(&app);
+    side_meta(&app, &r);
+    Ok(r)
+}
+
 /// プロジェクトの素材を「すべての素材」に入れる（ファイルは写さず、今の場所のまま記録に足す）。足した数を返す
 #[tauri::command]
 pub fn mb_library_add(app: AppHandle, items: Vec<Rec>) -> Result<usize, String> {

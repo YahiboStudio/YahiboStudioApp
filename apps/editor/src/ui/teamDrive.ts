@@ -9,6 +9,7 @@
 import { driveCore } from './gdrive';
 import { GA, gaInit } from '../core/gauth';
 import { SITE } from '../core/site';
+import { TEAM } from '../media/cloud';
 
 /* デスクトップ版（Tauri）。desktop.ts を読むと読み込みの順が回るので、ここで直接見る */
 var DESK = !!(window as any).__TAURI_INTERNALS__;
@@ -31,9 +32,13 @@ export function tmList(force) {
       return { id: p.id, name: p.name || '無題のプロジェクト', store: p.store || '', admin: r.indexOf('管理者') >= 0, viewer: !r.some(function (x) { return x !== '閲覧者'; }) };
     }).filter(function (p) { return p.store || p.admin; });
     LAT = Date.now();
+    /* 素材（media/cloud.ts）でも、保存先のあるチームを使えるようにする */
+    TEAM.api = base() + '/api/'; TEAM.who = who; TEAM.list = LIST.filter(function (p) { return p.store; });
     return LIST;
   });
 }
+/** ログインしている人（デスクトップ版の受け取りに使う） */
+export function tmWho() { return who(); }
 export function tmCached() { return LIST || []; }
 function api(path, body) {
   var t = who(); if (!t || !base()) return Promise.reject(new Error('Yahibo Studio にログインしてください'));

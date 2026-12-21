@@ -75,7 +75,7 @@ export function projUsing(path) { return path ? V.loc.filter((e) => e.project.me
 
 /* ---------- 画面 ---------- */
 export function projNav(n, hd) {
-  const row = (e) => { const i = info(e); return n('pj:' + e.key, e.cloud ? 'cloud' : 'film', e.name, i ? i.bad || i.L.length || '' : '', i && i.bad ? 'wn' : ''); };
+  const row = (e) => { const i = info(e); return n('pj:' + e.key, e.cloud ? (e.cloud.startsWith('tm:') ? 'team' : 'cloud') : 'film', e.name, i ? i.bad || i.L.length || '' : '', i && i.bad ? 'wn' : ''); };
   const L = V.loc.slice(0, 6).concat(V.cl.slice(0, 4)), e = cur();
   if (e && !L.includes(e)) L.push(e);
   return hd('プロジェクト') + n('pj', 'grid', 'すべてのプロジェクト', all().length || '') + L.map(row).join('');
@@ -101,7 +101,7 @@ function matsTab(e, i) {
   const L = i.L.filter((m) => FL[V.flt][1](m, i) && (!q || (fname(m) + ' ' + (m.n || '') + ' ' + srcName(m)).toLowerCase().includes(q)));
   const on = L.length > 0 && L.every((m) => V.ck.has(m.id));
   const flt = '<div class="flt" role="group" aria-label="絞り込み">' + Object.keys(FL).map((k) => '<button class="fl' + (V.flt === k ? ' on' : '') + '" aria-pressed="' + (V.flt === k) + '" data-a="pjFlt" data-v="' + k + '">' + FL[k][0] + ' ' + i.L.filter((m) => FL[k][1](m, i)).length + '</button>').join('') + '</div>';
-  const bulk = V.ck.size ? '<div class="bulk"><b>' + V.ck.size + ' 件を選択</b><span class="grow"></span>' + X.btn('pjLib', null, 'すべての素材に追加', 'sm') + X.btn('pjCopy', null, '別のプロジェクトにコピー…', 'sm') + X.btn('pjCred', null, 'ダウンロード元を設定…', 'sm') + X.btn('pjDel', null, 'プロジェクトから削除', 'sm dng') + '</div>' : '';
+  const bulk = V.ck.size ? '<div class="bulk"><b>' + V.ck.size + ' 件を選択</b><span class="grow"></span>' + X.btn('pjLib', null, 'すべての素材に追加', 'sm') + (X.tms().length ? X.btn('pjTm', null, 'チームの保存先に追加…', 'sm') : '') + X.btn('pjCopy', null, '別のプロジェクトにコピー…', 'sm') + X.btn('pjCred', null, 'ダウンロード元を設定…', 'sm') + X.btn('pjDel', null, 'プロジェクトから削除', 'sm dng') + '</div>' : '';
   if (!L.length) return flt + '<div class="empty">' + (i.L.length ? '該当する素材はありません' : '素材はありません') + '</div>';
   return flt + bulk + '<table class="tbl mt"><thead><tr>' + (ed ? '<th class="ckc"><input type="checkbox" data-a="pjAll" aria-label="すべて選択"' + (on ? ' checked' : '') + '></th>' : '') + '<th class="c-nm">名前</th><th class="c-by hide-s">ダウンロード元</th><th class="c-n hide-s">使用</th><th class="c-t2">状態</th><th class="c-sz hide-s">サイズ</th></tr></thead><tbody>' +
     L.map((m) => {
@@ -169,7 +169,7 @@ function libRows(L, type) {
   const h = X.h, d = V.dlg;
   return L.map((x) => '<label class="rrow"><input type="' + type + '" name="pjl" data-a="pjPick" data-v="' + h(x.key) + '"' + (d.pick.has(x.key) ? ' checked' : '') + '>' + (x.thumb ? '<img class="thm" src="' + h(x.thumb) + '" alt="" referrerpolicy="no-referrer">' : '<span class="fv">' + h(((/\.([a-z0-9]+)$/i.exec(x.name) || [])[1] || '').toUpperCase().slice(0, 4)) + '</span>') + '<span class="grow"><b>' + h(x.name) + '</b><span class="mu">' + h(x.sub || '') + '</span></span></label>').join('');
 }
-const libOf = (e, ok) => X.mats().filter((x) => ok(x) && !already(e.project, { path: DESK ? x.path : '', f: x.name, size: x.size })).map((x) => ({ key: 'l:' + x.key, name: x.name, thumb: x.thumb, sub: x.ctx.name || '', x }));
+const libOf = (e, ok) => X.mats().filter((x) => !x.twin && ok(x) && !already(e.project, { path: DESK && !x.cloud ? x.path : '', f: x.name, size: x.size })).map((x) => ({ key: 'l:' + x.key, name: x.name, thumb: x.thumb, sub: [x.ctx.name, x.cloud && x.cloud.pv.startsWith('tm:') ? x.where[0] : ''].filter(Boolean).join('・'), x }));
 function pickList(e) {
   const d = V.dlg, w = (d.q || '').trim().toLowerCase(), hit = (x) => !w || (x.name + ' ' + x.sub).toLowerCase().includes(w);
   if (d.t === 'add') return libOf(e, (x) => /^(映像|音声|画像)$/.test(x.kind)).filter(hit);
@@ -196,6 +196,7 @@ export function projDlg() {
     const L = V.loc.filter((x) => x !== e);
     return X.sheet('別のプロジェクトにコピー', (L.length ? '<div class="recl pjl">' + L.map((x) => '<label class="rrow"><input type="radio" name="pjl" data-a="pjPick" data-v="' + h(x.key) + '"' + (d.pick.has(x.key) ? ' checked' : '') + '><span class="grow"><b>' + h(x.name) + '</b><span class="mu">' + h(x.place + (x.at ? '・' + X.whenOf(x.at) : '')) + '</span></span></label>').join('') + '</div>' : '<div class="empty">ほかのプロジェクトはありません</div>') + er, busy + no + act('pjCopyOk', 'コピー', off || !d.pick.size));
   }
+  if (d.t === 'tm') return X.sheet('チームの保存先に追加', '<p class="mu">' + d.ids.length + ' 件</p><div class="recl pjl">' + X.tms().map((x) => '<label class="rrow"><input type="radio" name="pjl" data-a="pjPick" data-v="' + h(x.pv) + '"' + (d.pick.has(x.pv) ? ' checked' : '') + '><span class="grow"><b>' + h(x.name) + '</b></span></label>').join('') + '</div>' + er, busy + no + act('pjTmOk', '追加', off || !d.pick.size));
   if (d.t === 'cred') {
     const row = (k, name, sub) => '<label class="rrow"><input type="radio" name="pjl" data-a="pjPick" data-v="' + h(k) + '"' + (d.pick.has(k) ? ' checked' : '') + '><span class="grow"><b>' + h(name) + '</b>' + (sub ? '<span class="mu">' + h(sub) + '</span>' : '') + '</span></label>';
     return X.sheet('ダウンロード元を設定', '<div class="recl pjl">' + row('own', '自分の素材') + X.sites().map((x, k) => row('s:' + k, x.s.name, [x.label, x.s.credit].filter(Boolean).join('・'))).join('') + row('none', '未設定にする') + '</div>' + er, busy + no + act('pjCredOk', '設定', off || !d.pick.size));
@@ -237,6 +238,8 @@ const hm = () => { const d = new Date(), z = (n) => ('0' + n).slice(-2); return 
 async function toMedia(L, tell, files) {
   const out = [];
   if (DESK) {
+    /* チームの保存先の素材は、先にこの PC に置く */
+    for (const x of L) if (x.cloud) { tell('「' + x.name + '」を読み込んでいます…'); x.path = (await X.keep(x)).path; }
     const R = await call('media_probe', { paths: L.map((x) => x.path) });
     R.forEach((r, k) => {
       const i = r.info; if (!i) throw new Error('「' + r.file + '」を読み込めませんでした' + (r.error ? '：' + r.error : ''));
@@ -255,7 +258,7 @@ async function toMedia(L, tell, files) {
   }
   return out;
 }
-const fromLib = (x) => ({ name: x.name, path: x.path, cloud: x.cloud, cred: credFromDownload({ url: x.url, page: x.page, at: x.at, ctx: x.ctx }) });
+const fromLib = (x) => ({ name: x.name, path: x.path, cloud: x.cloud, size: x.size, url: x.url, page: x.page, ctx: x.ctx, cred: credFromDownload({ url: x.url, page: x.page, at: x.at, ctx: x.ctx }) });
 const picked = (e) => { const d = V.dlg; return pickList(Object.assign({}, e)).concat(d.q ? (() => { const q = d.q; d.q = ''; const L = pickList(e); d.q = q; return L; })() : []).filter((x, i, A) => d.pick.has(x.key) && A.findIndex((y) => y.key === x.key) === i); };
 async function addThese(e, L, tell) {
   const files = {}, M = await toMedia(L, tell, files);
@@ -296,6 +299,11 @@ function useFiles(L) {
 }
 const chosen = (v) => (v ? [v] : Array.from(V.ck)).filter((id) => cur().project.media.some((m) => m.id === id));
 
+const ctx = (c) => (c ? { site: c.site || '', scope: c.sc || 'me', name: c.name, credit: c.credit || '', url: c.su || '', tid: c.tid || '', tat: c.tat || 0 } : null);
+const metaOf = (m) => (m.cred ? { url: m.cred.dl || '', page: m.cred.page || m.cred.su || '', site: ctx(m.cred) } : null);
+/** 素材のファイルの中身（ブラウザ版は IndexedDB、デスクトップ版は PC のファイル） */
+async function fileOf(e, m) { if (!DESK) return webFile(e, m.id); const r = await fetch(await X.srcOf(m.path)); if (!r.ok) throw new Error('「' + fname(m) + '」が見つかりません'); return r.blob(); }
+
 export const PROJ_ACT = {
   pjReload: () => { const e = cur(); if (e && e.cloud) { e.project = null; e.inf = null; X.draw(); loadOne(e); } else projLoad(true); },
   pjTab: (v) => { V.tab = v; X.draw(); },
@@ -305,8 +313,8 @@ export const PROJ_ACT = {
   pjAll: (v, ev) => { const e = cur(), i = info(e), on = ev.target.checked; document.querySelectorAll('[data-a="pjCk"]').forEach((x) => { if (on) V.ck.add(x.dataset.v); else V.ck.delete(x.dataset.v); }); if (!i) V.ck.clear(); X.draw(); },
   pjNo: () => projClose(),
   pjPick: (v, ev) => { const d = V.dlg; if (!d) return; if (ev.target.type === 'radio') d.pick = new Set([v]); else if (d.pick.has(v)) d.pick.delete(v); else d.pick.add(v); X.draw(); },
-  pjAdd: () => { V.dlg = { t: 'add', pick: new Set(), q: '' }; X.draw(); },
-  pjSwap: (v) => { V.dlg = { t: 'swap', id: v, pick: new Set(), q: '' }; X.draw(); },
+  pjAdd: () => { V.dlg = { t: 'add', pick: new Set(), q: '' }; X.draw(); X.loadTm(); },
+  pjSwap: (v) => { V.dlg = { t: 'swap', id: v, pick: new Set(), q: '' }; X.draw(); X.loadTm(); },
   pjLink: (v) => { V.dlg = { t: 'link', id: v }; X.draw(); PROJ_ACT.pjFile(); },
   pjDel: (v) => { V.dlg = { t: 'del', ids: chosen(v) }; X.draw(); },
   pjCopy: () => { V.dlg = { t: 'copy', ids: chosen(), pick: new Set() }; X.draw(); },
@@ -348,7 +356,6 @@ export const PROJ_ACT = {
     if (!L.length) { X.toast('追加できる素材がありません'); return; }
     if (!DESK && !X.pv()) { X.toast('クラウドにログインしてください'); return; }
     run('追加しています…', async (tell) => {
-      const ctx = (c) => (c ? { site: c.site || '', scope: c.sc || 'me', name: c.name, credit: c.credit || '', url: c.su || '', tid: c.tid || '', tat: c.tat || 0 } : null);
       let n = 0;
       if (DESK) n = await call('mb_library_add', { items: L.map((m) => { const c = m.cred || {}; return { id: uid('p'), at: Date.now(), name: String(m.path).split(/[\\/]/).pop(), path: m.path, url: c.dl || '', page: c.page || '', ctx: ctx(m.cred) || {}, state: 'done', size: +m.size || 0 }; }) });
       else {
@@ -356,16 +363,36 @@ export const PROJ_ACT = {
         for (const m of L) {
           const b = await webFile(e, m.id); if (!b || have.has(dupKey(m.f, b.size))) continue;
           tell('アップロードしています ' + (n + 1) + '／' + L.length);
-          await X.upload(m.f, b, m.cred ? { url: m.cred.dl || '', page: m.cred.page || m.cred.su || '', site: ctx(m.cred) } : null); n++;
+          await X.upload(m.f, b, metaOf(m)); n++;
         }
       }
       V.ck.clear(); if (n) await X.reloadMats();
       X.toast(n ? 'すべての素材に ' + n + ' 件を追加しました' : 'すでに追加されています');
     });
   },
+  pjTm: () => { const T = X.tms(); V.dlg = { t: 'tm', ids: chosen(), pick: new Set(T.length === 1 ? [T[0].pv] : []) }; X.draw(); },
+  pjTmOk: () => {
+    const e = cur(), pv = Array.from(V.dlg.pick)[0], L = V.dlg.ids.map((id) => e.project.media.find((m) => m.id === id)).filter((m) => m && m.file && !m.missing);
+    run('追加しています…', async (tell) => {
+      if (!L.length) throw new Error('追加できる素材がありません');
+      const have = await X.tmHas(pv); let n = 0;
+      for (const m of L) {
+        const b = await fileOf(e, m); if (!b || have.has(dupKey(m.f, b.size))) continue;
+        tell('アップロードしています ' + (n + 1) + '／' + L.length);
+        await X.upload(m.f, b, metaOf(m), pv); n++;
+      }
+      V.ck.clear(); if (n) X.tmReload(pv);
+      X.toast(n ? 'チームの保存先に ' + n + ' 件を追加しました' : 'すでに追加されています');
+    });
+  },
   pjCopyCred: () => { const e = cur(); X.copyText(credits(e, info(e))).then(() => X.toast('コピーしました'), () => X.toast('コピーできませんでした')); },
   pjOpen: () => {
     const e = cur(); if (!e) return;
+    if (e.cloud && e.cloud.startsWith('tm:')) {
+      if (DESK) call('app_open_gd', { id: 'tm:' + e.id, name: e.cloud }).catch((x) => X.toast(msg(x)));
+      else location.href = new URL('../editor/', location.href).href + '?share=' + encodeURIComponent(e.cloud.slice(3)) + '&cloud=tm&id=' + encodeURIComponent(e.id);
+      return;
+    }
     if (DESK) (e.cloud ? call('app_open_gd', { id: (e.cloud === 'od' ? 'od:' : '') + e.id, name: e.file }) : call('app_open_project', { dir: e.dir })).catch((x) => X.toast(msg(x)));
     else location.href = new URL('../editor/', location.href).href + (e.cloud ? '?cloud=' + e.cloud + '&id=' : '?open=') + encodeURIComponent(e.id);
   },

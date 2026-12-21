@@ -7,7 +7,7 @@
 import { applyOps, pkgJsonAt } from '../core/projMedia';
 import { parseLib } from '../core/webLib';
 import { slimForSnapshot, summarize } from '../core/history';
-import { CL, cloudExpired, cloudOn, cloudProjects, cloudRange, cloudUser } from './cloud';
+import { CL, cloudExpired, TEAM, cloudName, cloudOn, cloudProjects, cloudRange, cloudUser, isTm, tmPvs } from './cloud';
 
 const T = window.__TAURI_INTERNALS__, DESK = !!T;
 const call = (c, a) => T.invoke(c, a || {});
@@ -34,8 +34,8 @@ const norm = (p) => { ['media', 'clips', 'tracks'].forEach((k) => { if (!Array.i
 /** つながっているクラウドの .matsuko。中身（project）は開いたときに読む */
 export async function cloudList() {
   const out = [], errs = [];
-  await Promise.all(['od', 'gd'].filter((pv) => CL.cfg && cloudOn(pv) && cloudUser(pv) && !cloudExpired(pv)).map(async (pv) => {
-    try { (await cloudProjects(pv)).forEach((x) => out.push({ key: 'c:' + pv + ':' + x.id, cloud: pv, id: x.id, file: x.name, name: x.name.replace(/\.matsuko$/i, ''), at: x.mt, bytes: x.size, thumb: '', place: pv === 'od' ? 'OneDrive' : 'Google ドライブ', project: null })); }
+  await Promise.all(['od', 'gd'].filter((pv) => CL.cfg && cloudOn(pv) && cloudUser(pv) && !cloudExpired(pv)).concat(tmPvs()).map(async (pv) => {
+    try { (await cloudProjects(pv)).forEach((x) => out.push({ key: 'c:' + pv + ':' + x.id, cloud: pv, id: x.id, file: x.name, name: x.name.replace(/\.matsuko$/i, ''), at: x.mt, bytes: x.size, thumb: '', place: cloudName(pv), project: null })); }
     catch (e) { errs.push([pv, e]); }
   }));
   const keys = out.map((x) => x.cloud + ':' + x.id);
@@ -43,6 +43,13 @@ export async function cloudList() {
   if (DESK) th = await call('thumb_get', { keys }).catch(() => ({}));
   else { try { th = JSON.parse(localStorage.getItem('matsuko.thumbs') || '{}') || {}; } catch (e) { } }
   out.forEach((x) => { const v = th[x.cloud + ':' + x.id], u = v && typeof v === 'object' ? v.t : v; if (typeof u === 'string' && u.startsWith('data:image/')) x.thumb = u; });
+  /* チームの保存先のサムネイルは、サイトのサーバーにある */
+  const tm = out.filter((x) => isTm(x.cloud)), tk = (x) => x.cloud + '.' + x.id, t = TEAM.who();
+  if (tm.length && t) try {
+    const r = await fetch(TEAM.api + 'edthumbs', { method: 'POST', headers: { 'content-type': 'application/json', 'x-pid': t.pid, 'x-tok': t.tok }, body: JSON.stringify({ keys: tm.slice(0, 100).map(tk) }) });
+    const o = r.ok ? (await r.json()).thumbs || {} : {};
+    tm.forEach((x) => { const u = o[tk(x)]; if (typeof u === 'string' && u.startsWith('data:image/')) x.thumb = u; });
+  } catch (e) { /* 絵がなくても一覧は出す */ }
   return { list: out.sort((a, b) => b.at - a.at), errs };
 }
 

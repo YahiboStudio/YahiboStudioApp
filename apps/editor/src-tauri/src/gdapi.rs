@@ -246,6 +246,21 @@ fn src_url(pv: &str, id: &str, drive: Option<&str>) -> Result<String, String> {
     if !item_ok(id) {
         return Err("ファイルの ID が正しくありません".into());
     }
+    if let Some(pj) = pv.strip_prefix("tm:") {
+        let ok = !pj.is_empty()
+            && pj.len() <= 40
+            && pj
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        if !ok || !id_ok(id) {
+            return Err("ファイルの ID が正しくありません".into());
+        }
+        // u＝/drive/v3/files/<ID>?alt=media
+        return Ok(format!(
+            "{}api/p/{pj}/gdr?u=%2Fdrive%2Fv3%2Ffiles%2F{id}%3Falt%3Dmedia",
+            crate::apps::SITE
+        ));
+    }
     match pv {
         "gd" if id_ok(id) => Ok(format!("{FILES}{id}?alt=media")),
         "od" => match drive {
@@ -281,7 +296,12 @@ pub async fn cloud_download(
     let dest = mirror_dir(&app)?.join(safe_name(&name));
     let part = dest.with_extension("matsuko.part");
     let c = client()?;
-    let src = Src { c, url, at };
+    let src = Src {
+        c,
+        url,
+        at,
+        pid: None,
+    };
     let mut prog = Prog {
         app: Some(&app),
         done: 0,
@@ -304,6 +324,8 @@ struct Src {
     c: reqwest::Client,
     url: String,
     at: String,
+    /// チームの保存先（サイトの中継）：メンバーの ID。at は合い言葉
+    pid: Option<String>,
 }
 struct Prog<'a> {
     app: Option<&'a AppHandle>,
@@ -325,7 +347,11 @@ impl Prog<'_> {
 
 impl Src {
     async fn get(&self, range: Option<(u64, u64)>) -> Result<reqwest::Response, String> {
-        let mut q = self.c.get(&self.url).bearer_auth(&self.at);
+        let q = self.c.get(&self.url);
+        let mut q = match &self.pid {
+            Some(p) => q.header("x-pid", p).header("x-tok", &self.at),
+            None => q.bearer_auth(&self.at),
+        };
         if let Some((a, b)) = range {
             q = q.header("Range", format!("bytes={a}-{}", b - 1));
         }
@@ -409,8 +435,14 @@ pub async fn cloud_media_get(
     id: String,
     drive: Option<String>,
     name: String,
+    pid: Option<String>,
 ) -> Result<String, String> {
     let url = src_url(&pv, &id, drive.as_deref())?;
+    // 合い言葉は、チームの保存先のときだけサイトへ送る
+    let pid = pid.filter(|_| pv.starts_with("tm:"));
+    if pv.starts_with("tm:") && pid.is_none() {
+        return Err("Yahibo Studio にログインしてください".into());
+    }
     let d = app
         .path()
         .app_cache_dir()
@@ -424,6 +456,7 @@ pub async fn cloud_media_get(
             c: client()?,
             url,
             at,
+            pid,
         };
         let mut prog = Prog {
             app: Some(&app),
@@ -779,6 +812,11 @@ mod tests {
         assert!(item_ok("ABC!123"));
         assert!(src_url("od", "a/b", None).is_err());
         assert!(src_url("gd", "ABC!1", None).is_err());
+        assert!(src_url("tm:p1", "F_1", None)
+            .unwrap()
+            .ends_with("/api/p/p1/gdr?u=%2Fdrive%2Fv3%2Ffiles%2FF_1%3Falt%3Dmedia"));
+        assert!(src_url("tm:p/1", "F1", None).is_err());
+        assert!(src_url("tm:p1", "F1&x=1", None).is_err());
     }
 
     /// 目次の読み取り（zip を作って確かめる）
@@ -935,6 +973,7 @@ mod tests {
                 c: client().unwrap(),
                 url,
                 at: "x".into(),
+                pid: None,
             };
             let mut p = Prog {
                 app: None,

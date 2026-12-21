@@ -222,6 +222,7 @@ pub fn run() {
             mediabrowser::mb_copy_retry,
             mediabrowser::mb_library,
             mediabrowser::mb_library_add,
+            mediabrowser::mb_keep,
             projmedia::pm_projects,
             projmedia::pm_read,
             projmedia::pm_write,

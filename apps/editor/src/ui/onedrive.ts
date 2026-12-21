@@ -24,13 +24,13 @@ import { bytes, progressHide, progressOn, progressSet, progressShow } from './pr
 import { CM, buildProjectFile, openProjectBlob, openRemote } from './projectFile';
 import { webCurId, webCurSrc, webDrop, webMark } from './webProjects';
 import { GD, gdInit, gdPick, gdPickId, gdText } from './gdrive';
-import { TM, tmList, tmOn as TM_ON } from './teamDrive';
+import { TM, tmList, tmOn as TM_ON, tmWho } from './teamDrive';
 import { LIB } from './library';
 import { importFiles } from './importWeb';
 import { draw } from './render';
 import { kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
-import { CL, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, token as mcToken } from '../media/cloud';
+import { CL, cloudName, cloudWrite, isTm, tmPvs, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, token as mcToken } from '../media/cloud';
 import { IDB, syncUnsaved } from './store';
 
 var AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
@@ -960,13 +960,14 @@ export function init(rerender) {
 var MEDIA_DIR = 'Yahibo Media';
 function metaCred(m) { return m && typeof m === 'object' ? credFromDownload({ url: m.url, page: m.page, at: m.at, ctx: m.site }) : null; }
 function webItem(pv, x, meta, where) {
-  var c = metaCred(meta), dl = pv === 'gd' ? GD.download : odDownload;
+  var c = metaCred(meta), dl = isTm(pv) ? function (id) { return cloudBlob(pv, id); } : pv === 'gd' ? GD.download : odDownload;
   return { key: pv + ':' + x.id, name: x.name, path: '', at: (meta && meta.at) || x.mt || 0, size: x.size || 0, src: c ? c.name : '', where: where, cred: c, kind: kindOfName(x.name), thumb: x.thumb || '',
     web: function (each, done) {
       toast('「' + x.name + '」を読み込んでいます');
       if (HOST) {
         /* デスクトップ版：PC に置いて（前に置いたものは使い回す）、ファイルとして読み込む */
-        (pv === 'gd' ? mcToken('gd') : token()).then(function (at) { return window.__TAURI_INTERNALS__.invoke('cloud_media_get', { pv: pv, at: at, id: x.id, drive: null, name: x.name }); })
+        var tw = isTm(pv) ? tmWho() : null;
+        (tw ? Promise.resolve(tw.tok) : pv === 'gd' ? mcToken('gd') : token()).then(function (at) { return window.__TAURI_INTERNALS__.invoke('cloud_media_get', { pv: pv, at: at, pid: tw ? tw.pid : null, id: x.id, drive: null, name: x.name }); })
           .then(function (path) { importPaths([path], each, function (a) { if (done && a[0]) done(a[0]); }); }, function (e) { var m = String(e && e.message || e); if (m === 'LOGIN' || isLoginErr(e)) relogin(pv); else toast('読み込めませんでした：' + m); });
         return;
       }
@@ -996,26 +997,31 @@ function odMedia() {
   return walk(MEDIA_DIR, 0).then(function () { return pair(all, function (id) { return odDownload(id).then(function (b) { return b.text(); }); }, 'od', 'OneDrive'); });
 }
 /* ---------- 素材ブラウザ：つないだクラウドの「Yahibo Media」を自動で並べる・クラウドへ素材を追加する（ブラウザ版） ---------- */
-var AUTO = { at: 0, busy: 0 };
+var AUTO = { at: 0, busy: 0, tm: 0 };
 function clOk(pv) { if (!OD.cfg) return false; CL.cfg = { od: OD.cfg.clientId || '', gd: OD.cfg.googleId || '' }; return pv === 'gd' ? gdOn() && !!GD.user() : odOn() && !!odUser(); }
 /** つないだクラウドの素材を一覧に出す（force：すぐに読み直す） */
 export function libAuto(force) {
   if (AUTO.busy || (!force && Date.now() - AUTO.at < 60000)) return;
   var pvs = ['od', 'gd'].filter(clOk);
-  AUTO.at = Date.now(); if (!pvs.length) return;
+  AUTO.at = Date.now(); if (!pvs.length && !TM_ON()) return;
   AUTO.busy = 1; draw();
-  Promise.all(pvs.map(function (pv) {
+  /* チームの保存先（管理者がつないだ Google ドライブ）の素材も並べる */
+  /* 中継の回数を増やさないよう、10 分に 1 度だけ */
+  var tmGo = force || Date.now() - AUTO.tm > 600000; if (tmGo) AUTO.tm = Date.now();
+  tmList().then(tmPvs, function () { return []; }).then(function (tms) {
+    LIB.web = LIB.web.filter(function (x) { return x.key.indexOf('tm:') !== 0 || tms.some(function (pv) { return x.key.indexOf(pv + ':') === 0; }); });
+    return Promise.all(pvs.concat(tmGo ? tms : []).map(function (pv) {
     return mcList(pv).then(function (r) {
-      var where = pv === 'gd' ? 'Google ドライブ' : 'OneDrive';
+      var where = cloudName(pv);
       return { pv: pv, items: r.items.map(function (x) { return webItem(pv, { id: x.id, name: x.name, size: x.size, mt: x.mt, thumb: x.thumb }, x.meta, where); }).filter(function (x) { return x.kind !== 'その他'; }) };
     }, function () { return null; });
-  })).then(function (R) {
+  })); }).then(function (R) {
     R.forEach(function (r) {
       if (!r) return;
       var have = {}; r.items.forEach(function (x) { have[x.key] = 1; });
       LIB.web = LIB.web.filter(function (x) { return x.key.indexOf(r.pv + ':') !== 0 || !have[x.key] && r.pv === 'gd'; }).concat(r.items);
     });
-  }).then(function () { AUTO.busy = 0; draw(); });
+  }).catch(function () { }).then(function () { AUTO.busy = 0; draw(); });
 }
 /** クラウドの状態：{ od: 'ok'|'login'|'', gd: … } */
 export function libAutoBusy() { return !!AUTO.busy; }
@@ -1023,14 +1029,14 @@ export function libCloudState() { var o = {}; ['od', 'gd'].forEach(function (pv)
 /** 「＋ OneDrive に追加…」：ファイルを選んで「Yahibo Media/Matsuko Editor」に送る */
 /** 「メディアを読み込む」：ファイルを選び、つないだクラウドが 2 つなら保存先を選ぶ */
 var UPF = null;
-export function libUpPick() {
-  var pvs = ['od', 'gd'].filter(clOk); if (!pvs.length) { libConnPick(); return; }
+export function libUpPick(v) {
+  var pvs = v === 'team' ? tmPvs().filter(cloudWrite) : ['od', 'gd'].filter(clOk); if (!pvs.length) { libConnPick(); return; }
   var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'video/*,audio/*,image/*';
   inp.onchange = function () {
     var L = [].slice.call(inp.files || []); if (!L.length) return;
     if (pvs.length === 1) { libUp(pvs[0], L); return; }
     UPF = L;
-    dlg('保存先を選ぶ', '<p class="mu">' + L.length + ' 件</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('OneDrive', 'libUpTo', 'od', 'sec') + btn('Google ドライブ', 'libUpTo', 'gd', 'pri'), 420);
+    dlg('保存先を選ぶ', '<p class="mu">' + L.length + ' 件</p>', btn('キャンセル', 'dlgNo', '', 'sec') + pvs.map(function (pv, i) { return btn(cloudName(pv), 'libUpTo', pv, i === pvs.length - 1 ? 'pri' : 'sec'); }).join(''), 420);
   };
   inp.click();
 }
@@ -1042,15 +1048,15 @@ export function libConnPick() {
   dlg('クラウドに接続', '', btn('キャンセル', 'dlgNo', '', 'sec') + (st.od === 'login' ? btn('OneDrive', 'libConnTo', 'od', 'sec') : '') + (st.gd === 'login' ? btn('Google ドライブ', 'libConnTo', 'gd', 'pri') : ''), 420);
 }
 export function libUp(pv, files) {
-  if (!clOk(pv)) { libConnect(pv); return; }
+  if (!isTm(pv) && !clOk(pv)) { libConnect(pv); return; }
   var go = function (L) {
-    var name = pv === 'gd' ? 'Google ドライブ' : 'OneDrive', i = 0, ok = 0;
+    var name = cloudName(pv), i = 0, ok = 0;
     progressShow(name + 'に追加しています');
     (function next() {
       if (i >= L.length) { progressHide(); toast(ok + '件を' + name + 'に追加しました'); libAuto(true); return; }
       var f = L[i++];
       progressSet(0, f.name + '（' + i + '/' + L.length + '）');
-      mcUpload(pv, 'Matsuko Editor', f, { name: f.name, at: Date.now(), site: 'Matsuko Editor' }, function (d, t) { progressSet(t ? d / t : null); })
+      mcUpload(pv, 'Matsuko Editor', f, isTm(pv) ? null : { name: f.name, at: Date.now(), site: 'Matsuko Editor' }, function (d, t) { progressSet(t ? d / t : null); })
         .then(function () { ok++; next(); }, function (e) { progressHide(); var m = String(e && e.message || e); if (m === 'LOGIN') relogin(pv, function () { libUp(pv, L.slice(i - 1)); }); else toast('追加できませんでした：' + m); });
     })();
   };

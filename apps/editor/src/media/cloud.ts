@@ -3,6 +3,9 @@
 // - ログインの鍵は、同じサイトの Matsuko Editor と同じ（localStorage の matsuko.od・matsuko.gd）。どちらかでログインすれば両方で使える
 // - OneDrive：Files.ReadWrite。「Yahibo Media」を 2 段まで見る。横の .ymeta.json がダウンロード元
 // - Google ドライブ：drive.file。このアプリが作ったファイルと、Picker で選んだファイル・フォルダーだけが見える
+// - チームの保存先（pv は「tm:<プロジェクトの ID>」）：管理者がつないだ Google ドライブを、サーバーの中継（/api/p/<ID>/gdr）で使う。
+//   メンバーは Google にログインしない。チームのフォルダー（appProperties の yteam）の中の「Yahibo Media」。
+//   中継の回数を増やさないよう、ダウンロード元は横のファイルではなく、ファイルの説明（description）に書く
 // - 整理の記録（スター・タグなど）は「Yahibo Media/.yahibo-library.json」（core/cloudLib.ts）
 import { LIB_FILE, MEDIA_DIR, mergeLib, parseLib } from '../core/cloudLib';
 
@@ -18,6 +21,25 @@ const FOLDER = 'application/vnd.google-apps.folder';
 const KEYS = { od: 'matsuko.od', gd: 'matsuko.gd' };
 export const NAMES = { od: 'OneDrive', gd: 'Google ドライブ' };
 
+/* ---------- チームの保存先 ---------- */
+/** 使う側（web.ts・onedrive.ts）が入れる。list は保存先のあるプロジェクト：{ id, name, viewer } */
+export const TEAM = { api: '', who: () => null, list: [] };
+export const isTm = (pv) => typeof pv === 'string' && pv.startsWith('tm:');
+const tmOf = (pv) => (isTm(pv) && TEAM.who() ? TEAM.list.find((p) => p.id === pv.slice(3)) || null : null);
+export const tmPvs = () => (TEAM.who() ? TEAM.list.map((p) => 'tm:' + p.id) : []);
+/** 変えられるか（閲覧者は見るだけ。サーバーでも確かめる） */
+export const cloudWrite = (pv) => { if (!isTm(pv)) return true; const p = tmOf(pv); return !!p && !p.viewer; };
+export const cloudName = (pv) => { if (!isTm(pv)) return NAMES[pv] || ''; const p = tmOf(pv); return 'チーム：' + ((p && p.name) || '保存先'); };
+async function tmReq(pv, url, o) {
+  const t = TEAM.who(); if (!t) throw new Error('Yahibo Studio にログインしてください');
+  const u = url.startsWith('https://www.googleapis.com') ? url.slice(26) : url;
+  const go = () => fetch(TEAM.api + 'p/' + encodeURIComponent(pv.slice(3)) + '/gdr?u=' + encodeURIComponent(u), Object.assign({}, o, { headers: Object.assign({ 'x-pid': t.pid, 'x-tok': t.tok }, o.headers || {}), cache: 'no-store' }));
+  let r = await go();
+  /* サーバーの鍵が切れた直後は、もう一度送ると新しい鍵になる */
+  if (r.status === 401 && !o.method) r = await go();
+  return r;
+}
+
 export const CL = { cfg: null };
 const now = () => Math.floor(Date.now() / 1000);
 function load(pv) { try { return JSON.parse(localStorage.getItem(KEYS[pv]) || 'null'); } catch (e) { return null; } }
@@ -30,7 +52,7 @@ function q(v) { return "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'
 async function okJson(r) {
   if (r.ok) return r.status === 204 ? null : r.json();
   const j = await r.json().catch(() => ({}));
-  const e = new Error((j.error && (j.error.message || j.error_description)) || j.error_description || 'HTTP ' + r.status); e.status = r.status; throw e;
+  const e = new Error((typeof j.error === 'string' && !j.error_description && j.error) || (j.error && (j.error.message || j.error_description)) || j.error_description || 'HTTP ' + r.status); e.status = r.status; throw e;
 }
 
 /** サイトの設定（OneDrive・Google のクライアント ID）。サイトの上でだけ使える */
@@ -41,9 +63,10 @@ export async function cloudCfg(api) {
   try { const r = await fetch(api + 'ping', { cache: 'no-store' }); const j = r.ok ? await r.json() : {}; CL.cfg = { od: j.clientId || '', gd: j.googleId || '' }; gaInit(j.googleId || '', !!j.gcode, api); GA.redir = redir; } catch (e) { }
   return CL.cfg;
 }
-export const cloudOn = (pv) => !!(CL.cfg && CL.cfg[pv]);
+export const cloudOn = (pv) => (isTm(pv) ? !!tmOf(pv) : !!(CL.cfg && CL.cfg[pv]));
 /** ログインしている人（なければ null） */
 export function cloudUser(pv) {
+  if (isTm(pv)) { const t = tmOf(pv) && TEAM.who(); return t ? { name: t.name || '', email: '' } : null; }
   const t = load(pv);
   if (pv === 'od') return t && t.rt ? { name: t.name || '', email: t.email || '' } : null;
   return gaUser();
@@ -53,7 +76,7 @@ export function cloudUser(pv) {
 export function odGet() { return load('od'); }
 export function odSet(v) { if (!v || typeof v.at !== 'string' || typeof v.exp !== 'number') return false; store('od', { at: v.at, rt: v.rt || '', exp: v.exp, name: v.name || '', email: v.email || '' }); return true; }
 export function cloudExpired(pv) { return pv === 'gd' ? gaState() === 'expired' : false; }
-export function cloudLogout(pv) { if (pv === 'gd') { gaClear(); G.root = null; } else store(pv, null); }
+export function cloudLogout(pv) { if (pv === 'gd') { gaClear(); delete G.gd; } else store(pv, null); }
 
 /* ---------- ログイン（ポップアップ。戻り先はサイトの /scenario/） ---------- */
 function popup(name) {
@@ -87,7 +110,7 @@ export async function cloudLogin(pv) {
   }
   const before = (gaUser() || {}).email || '';
   const u = await gaLogin(before);
-  if (before && u && u.email !== before) G.root = null;
+  if (before && u && u.email !== before) delete G.gd;
   return u;
 }
 async function odToken(p) {
@@ -108,6 +131,7 @@ export async function token(pv) {
 }
 async function req(pv, url, o) {
   o = o || {};
+  if (isTm(pv)) return tmReq(pv, url, o);
   const at = await token(pv);
   const r = await fetch(url, Object.assign({}, o, { headers: Object.assign({ Authorization: 'Bearer ' + at }, o.headers || {}) }));
   if (r.status === 401) { if (pv === 'gd') gaExpire(); else { const t = load(pv); if (t) { t.exp = 0; store(pv, t); } } throw new Error('LOGIN'); }
@@ -156,45 +180,63 @@ async function odSetText(rel, text) { await okJson(await req('od', odPath(rel) +
 async function odDel(id) { const r = await req('od', GRAPH + '/me/drive/items/' + encodeURIComponent(id), { method: 'DELETE' }); if (!r.ok && r.status !== 404) await okJson(r); }
 
 /* ---------- Google ドライブ ---------- */
-const G = { root: null };
-async function gFind(qs, fields) {
-  const r = await req('gd', GAPI + '/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&fields=' + encodeURIComponent('files(' + (fields || 'id,name') + ')') + '&pageSize=1000&spaces=drive');
+const G = {}; // gd・tm:<ID> → 「Yahibo Media」フォルダーの ID
+/** チームのフォルダー（ui/gdrive.ts の driveCore と同じ目印・同じ名前） */
+async function tmDir(pv, make) {
+  const id = pv.slice(3);
+  const L = await gFind(pv, "appProperties has { key='yteam' and value=" + q(id) + ' } and mimeType=' + q(FOLDER) + " and 'root' in parents");
+  if (L.length) return L[0].id;
+  if (!make) return null;
+  return gMkdir(pv, 'Yahibo チーム - ' + ((tmOf(pv) || {}).name || id), 'root', { yteam: id });
+}
+async function gMkdir(pv, name, parent, appProperties) {
+  const m = { name, mimeType: FOLDER, parents: [parent] }; if (appProperties) m.appProperties = appProperties;
+  return (await okJson(await req(pv, GAPI + '/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m) }))).id;
+}
+async function gFind(pv, qs, fields) {
+  const r = await req(pv, GAPI + '/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&fields=' + encodeURIComponent('files(' + (fields || 'id,name') + ')') + '&pageSize=1000&spaces=drive');
   return (await okJson(r)).files || [];
 }
 function rootKey() { return 'ymb.gdroot.' + ((cloudUser('gd') || {}).email || ''); }
 /** 「Yahibo Media」フォルダー（make：なければ作る） */
-async function gRoot(make) {
-  if (G.root) return G.root;
+async function gRoot(pv, make) {
+  if (G[pv]) return G[pv];
+  if (isTm(pv)) {
+    const d = await tmDir(pv, make); if (!d) return null;
+    const L = await gFind(pv, 'name=' + q(MEDIA_DIR) + ' and mimeType=' + q(FOLDER) + ' and ' + q(d) + ' in parents');
+    if (L.length) return (G[pv] = L[0].id);
+    return make ? (G[pv] = await gMkdir(pv, MEDIA_DIR, d)) : null;
+  }
   let id = ''; try { id = localStorage.getItem(rootKey()) || ''; } catch (e) { }
   if (id) {
-    const r = await req('gd', GAPI + '/files/' + encodeURIComponent(id) + '?fields=id,trashed');
-    if (r.ok) { const j = await r.json(); if (!j.trashed) return (G.root = id); }
+    const r = await req(pv, GAPI + '/files/' + encodeURIComponent(id) + '?fields=id,trashed');
+    if (r.ok) { const j = await r.json(); if (!j.trashed) return (G.gd = id); }
   }
-  const L = await gFind('name=' + q(MEDIA_DIR) + ' and mimeType=' + q(FOLDER) + " and 'root' in parents");
+  const L = await gFind(pv, 'name=' + q(MEDIA_DIR) + ' and mimeType=' + q(FOLDER) + " and 'root' in parents");
   if (L.length) return setRoot(L[0].id);
   if (!make) return null;
-  const j = await okJson(await req('gd', GAPI + '/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: MEDIA_DIR, mimeType: FOLDER, parents: ['root'] }) }));
-  return setRoot(j.id);
+  return setRoot(await gMkdir(pv, MEDIA_DIR, 'root'));
 }
-function setRoot(id) { G.root = id; try { localStorage.setItem(rootKey(), id); } catch (e) { } return id; }
-async function gList(lib) {
-  const files = [], root = await gRoot(false), seen = {};
-  const F = 'id,name,size,modifiedTime,mimeType,thumbnailLink';
+function setRoot(id) { G.gd = id; try { localStorage.setItem(rootKey(), id); } catch (e) { } return id; }
+async function gList(pv, lib) {
+  const files = [], root = await gRoot(pv, false), seen = {};
+  const F = 'id,name,size,modifiedTime,mimeType,thumbnailLink' + (isTm(pv) ? ',description' : '');
+  const note = (x) => { if (!x.description) return {}; try { const m = JSON.parse(x.description); return m && typeof m === 'object' ? { meta: m } : {}; } catch (e) { return {}; } };
   async function walk(id, rel, depth) {
-    const v = await gFind(q(id) + ' in parents', F);
+    const v = await gFind(pv, q(id) + ' in parents', F);
     const subs = [];
     v.forEach((x) => {
       const p = rel ? rel + '/' + x.name : x.name;
       if (x.mimeType === FOLDER) { if (depth < 2 && x.name[0] !== '.') subs.push(walk(x.id, p, depth + 1)); }
-      else { seen[x.id] = 1; files.push({ id: x.id, name: x.name, rel: p, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, thumb: x.thumbnailLink || '', parent: id }); }
+      else { seen[x.id] = 1; files.push({ id: x.id, name: x.name, rel: p, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, thumb: x.thumbnailLink || '', parent: id, ...note(x) }); }
     });
     await Promise.all(subs);
   }
   if (root) await walk(root, '', 0);
   /* Picker で選んだファイル（フォルダーの外にあるもの） */
-  const more = (lib && lib.gd || []).filter((id) => !seen[id]).slice(0, 300);
+  const more = (!isTm(pv) && lib && lib.gd || []).filter((id) => !seen[id]).slice(0, 300);
   await Promise.all(more.map(async (id) => {
-    const r = await req('gd', GAPI + '/files/' + encodeURIComponent(id) + '?fields=' + encodeURIComponent(F + ',trashed'));
+    const r = await req(pv, GAPI + '/files/' + encodeURIComponent(id) + '?fields=' + encodeURIComponent(F + ',trashed'));
     if (!r.ok) return;
     const x = await r.json();
     if (x.trashed) return;
@@ -203,37 +245,38 @@ async function gList(lib) {
   }));
   return files;
 }
-async function gBlob(id) { const r = await req('gd', GAPI + '/files/' + encodeURIComponent(id) + '?alt=media'); if (!r.ok) await okJson(r); return r.blob(); }
-async function gSub(name, make) {
-  const root = await gRoot(make);
+async function gBlob(pv, id) { const r = await req(pv, GAPI + '/files/' + encodeURIComponent(id) + '?alt=media'); if (!r.ok) await okJson(r); return r.blob(); }
+async function gSub(pv, name, make) {
+  const root = await gRoot(pv, make);
   if (!root) return null;
   if (!name) return root;
-  const L = await gFind('name=' + q(name) + ' and mimeType=' + q(FOLDER) + ' and ' + q(root) + ' in parents');
+  const L = await gFind(pv, 'name=' + q(name) + ' and mimeType=' + q(FOLDER) + ' and ' + q(root) + ' in parents');
   if (L.length) return L[0].id;
   if (!make) return null;
-  const j = await okJson(await req('gd', GAPI + '/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, mimeType: FOLDER, parents: [root] }) }));
-  return j.id;
+  return gMkdir(pv, name, root);
 }
 /** 大きさにかかわらず、分けてアップロードする（id があれば中身を置き換える） */
-async function gPut(meta, blob, id, onp) {
+async function gPut(pv, meta, blob, id, onp) {
   const url = id ? GUP + '/files/' + encodeURIComponent(id) + '?uploadType=resumable&fields=id,name' : GUP + '/files?uploadType=resumable&fields=id,name';
-  const r0 = await req('gd', url, { method: id ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(id ? {} : meta) });
+  const r0 = await req(pv, url, { method: id ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(id ? {} : meta) });
   if (!r0.ok) await okJson(r0);
-  const loc = r0.headers.get('location');
-  if (!blob.size) return okJson(await fetch(loc, { method: 'PUT', body: blob }));
+  const loc = r0.headers.get(isTm(pv) ? 'x-gdr-location' : 'location');
+  if (!loc) throw new Error('アップロードを始められませんでした');
+  const put = (o) => (isTm(pv) ? tmReq(pv, loc, o) : fetch(loc, o));
+  if (!blob.size) return okJson(await put({ method: 'PUT', body: blob }));
   const C = 256 * 1024 * 20;
   let j = null;
   for (let o = 0; o < blob.size; o += C) {
     const e = Math.min(blob.size, o + C);
-    const r = await fetch(loc, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + o + '-' + (e - 1) + '/' + blob.size }, body: blob.slice(o, e) });
+    const r = await put({ method: 'PUT', headers: { 'Content-Range': 'bytes ' + o + '-' + (e - 1) + '/' + blob.size }, body: blob.slice(o, e) });
     if (r.status === 308) { if (onp) onp(e, blob.size); continue; }
     j = await okJson(r);
     if (onp) onp(e, blob.size);
   }
   return j;
 }
-async function gTrash(id) { const r = await req('gd', GAPI + '/files/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); if (!r.ok && r.status !== 404) await okJson(r); }
-async function gLibFile() { const root = await gRoot(false); if (!root) return null; const L = await gFind('name=' + q(LIB_FILE) + ' and ' + q(root) + ' in parents'); return L[0] || null; }
+async function gTrash(pv, id) { const r = await req(pv, GAPI + '/files/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); if (!r.ok && r.status !== 404) await okJson(r); }
+async function gLibFile(pv) { const root = await gRoot(pv, false); if (!root) return null; const L = await gFind(pv, 'name=' + q(LIB_FILE) + ' and ' + q(root) + ' in parents'); return L[0] || null; }
 
 /* ---------- Picker（Google ドライブ） ---------- */
 let gapiP = null;
@@ -266,35 +309,40 @@ export async function gdPick() {
 export function gdUseRoot(id) { setRoot(id); }
 
 /* ---------- まとめ ---------- */
-function pair(files, metas) {
+function pair(files) {
   const M = {};
   files.forEach((x) => { if (/\.ymeta\.json$/i.test(x.name)) M[x.rel.replace(/\.ymeta\.json$/i, '')] = x; });
   return files.filter((x) => !/\.ymeta\.json$/i.test(x.name) && x.name[0] !== '.' && x.name.indexOf('~$') !== 0 && !/\.part$/i.test(x.name))
-    .map((x) => Object.assign(x, { metaFile: M[x.rel] || null, meta: metas[x.rel] || null }));
+    .map((x) => Object.assign(x, { metaFile: M[x.rel] || null, meta: x.meta || null }));
 }
 /** 一覧：素材（ダウンロード元つき）と整理の記録 */
 export async function cloudList(pv) {
+  try { return await listOf(pv); }
+  /* 管理者が Google ドライブをつなぎ直すと、覚えているフォルダーがなくなる。探し直す */
+  catch (e) { if (!isTm(pv) || !G[pv] || e.status !== 404) throw e; delete G[pv]; return listOf(pv); }
+}
+async function listOf(pv) {
   const lib = await cloudLib(pv);
-  const files = pv === 'od' ? await odList() : await gList(lib);
-  const L = pair(files, {});
-  const need = L.filter((x) => x.metaFile).slice(0, 300);
+  const files = pv === 'od' ? await odList() : await gList(pv, lib);
+  const L = pair(files);
+  const need = L.filter((x) => x.metaFile && !x.meta).slice(0, 300);
   await Promise.all(need.map(async (x) => {
     try { const t = await (await cloudBlob(pv, x.metaFile.id)).text(); const m = JSON.parse(t); if (m && typeof m === 'object') x.meta = m; } catch (e) { }
   }));
   return { items: L, lib };
 }
-export function cloudBlob(pv, id) { return pv === 'od' ? odBlob(id) : gBlob(id); }
+export function cloudBlob(pv, id) { return pv === 'od' ? odBlob(id) : gBlob(pv, id); }
 export async function cloudLib(pv) {
   if (pv === 'od') return parseLib(await odText(LIB_FILE));
-  const f = await gLibFile();
-  return parseLib(f ? await (await gBlob(f.id)).text() : '');
+  const f = await gLibFile(pv);
+  return parseLib(f ? await (await gBlob(pv, f.id)).text() : '');
 }
 /** 整理の記録を保存する（その時点のクラウドの記録と合わせてから書く） */
 export async function cloudLibSave(pv, lib) {
   const cur = await cloudLib(pv);
   const m = mergeLib(cur, lib), text = JSON.stringify(m);
   if (pv === 'od') await odSetText(LIB_FILE, text);
-  else { const f = await gLibFile(); await gPut({ name: LIB_FILE, parents: [await gRoot(true)], mimeType: 'application/json' }, new Blob([text], { type: 'application/json' }), f ? f.id : '', null); }
+  else { const f = await gLibFile(pv); await gPut(pv, { name: LIB_FILE, parents: [await gRoot(pv, true)], mimeType: 'application/json' }, new Blob([text], { type: 'application/json' }), f ? f.id : '', null); }
   return m;
 }
 /** アップロード：「Yahibo Media/<フォルダー>/<名前>」と、横にダウンロード元の記録 */
@@ -306,15 +354,16 @@ export async function cloudUpload(pv, folder, file, meta, onp) {
     if (meta) await odSetText(folder + '/' + name + '.ymeta.json', JSON.stringify(Object.assign({}, meta, { name }), null, 2));
     return name;
   }
-  const dir = await gSub(folder, true);
-  const j = await gPut({ name, parents: [dir] }, file, '', onp);
+  const dir = await gSub(pv, folder, true);
+  if (isTm(pv)) { const m = { name, parents: [dir] }; if (meta) m.description = JSON.stringify(meta); const j = await gPut(pv, m, file, '', onp); return (j && j.name) || name; }
+  const j = await gPut(pv, { name, parents: [dir] }, file, '', onp);
   name = j && j.name ? j.name : name;
-  if (meta) await gPut({ name: name + '.ymeta.json', parents: [dir], mimeType: 'application/json' }, new Blob([JSON.stringify(Object.assign({}, meta, { name }), null, 2)], { type: 'application/json' }), '', null);
+  if (meta) await gPut(pv, { name: name + '.ymeta.json', parents: [dir], mimeType: 'application/json' }, new Blob([JSON.stringify(Object.assign({}, meta, { name }), null, 2)], { type: 'application/json' }), '', null);
   return name;
 }
 /** 削除（OneDrive はごみ箱、Google ドライブはゴミ箱へ。ダウンロード元の記録も一緒に） */
 export async function cloudDelete(pv, x) {
-  const del = pv === 'od' ? odDel : gTrash;
+  const del = pv === 'od' ? odDel : (id) => gTrash(pv, id);
   await del(x.id);
   if (x.metaFile) await del(x.metaFile.id).catch(() => { });
 }
@@ -329,11 +378,9 @@ export async function cloudProjects(pv) {
     if (r.status === 404) return [];
     L = ((await okJson(r)).value || []).filter((x) => x.file).map((x) => ({ id: x.id, name: x.name, size: x.size || 0, mt: Date.parse(x.lastModifiedDateTime) || 0 }));
   } else {
-    const q = (s) => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
-    const find = async (qs, f) => (await okJson(await req('gd', GAPI + '/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&fields=' + encodeURIComponent('files(' + f + ')') + '&pageSize=1000&spaces=drive'))).files || [];
-    const d = await find('name=' + q(ED_DIR) + " and mimeType='application/vnd.google-apps.folder' and 'root' in parents", 'id');
-    if (!d.length) return [];
-    L = (await find(q(d[0].id) + ' in parents', 'id,name,size,modifiedTime')).map((x) => ({ id: x.id, name: x.name, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0 }));
+    const d = isTm(pv) ? await tmDir(pv, false) : ((await gFind(pv, 'name=' + q(ED_DIR) + ' and mimeType=' + q(FOLDER) + " and 'root' in parents", 'id'))[0] || {}).id;
+    if (!d) return [];
+    L = (await gFind(pv, q(d) + ' in parents', 'id,name,size,modifiedTime')).map((x) => ({ id: x.id, name: x.name, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0 }));
   }
   return L.filter((x) => /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0).map((x) => Object.assign(x, { pv })).sort((a, b) => b.mt - a.mt);
 }
@@ -346,7 +393,7 @@ export async function cloudRange(pv, id) {
     size = +m.size || 0; get = (h) => fetch(url, { headers: h });
   } else {
     const u = GAPI + '/files/' + encodeURIComponent(id);
-    size = +(await okJson(await req('gd', u + '?fields=size'))).size || 0; get = (h) => req('gd', u + '?alt=media', { headers: h });
+    size = +(await okJson(await req(pv, u + '?fields=size'))).size || 0; get = (h) => req(pv, u + '?alt=media', { headers: h });
   }
   return {
     size,
@@ -360,7 +407,7 @@ export async function cloudRange(pv, id) {
   };
 }
 /** Matsuko Editor のプロジェクトをごみ箱へ（OneDrive はごみ箱、Google ドライブはゴミ箱。あとで戻せる） */
-export async function cloudProjTrash(pv, id) { if (pv === 'od') await odDel(id); else await gTrash(id); }
+export async function cloudProjTrash(pv, id) { if (pv === 'od') await odDel(id); else await gTrash(pv, id); }
 /** 自分の「Matsuko Editor」フォルダー（なければ作る）。OneDrive は { id, drive }、Google ドライブは { id } */
 async function edFolder(pv) {
   if (pv === 'od') {
@@ -369,7 +416,7 @@ async function edFolder(pv) {
     const j = await okJson(r);
     return { id: j.id, drive: j.parentReference && j.parentReference.driveId };
   }
-  const L = await gFind('name=' + q(ED_DIR) + " and mimeType='application/vnd.google-apps.folder' and 'root' in parents", 'id');
+  const L = await gFind(pv, 'name=' + q(ED_DIR) + " and mimeType='application/vnd.google-apps.folder' and 'root' in parents", 'id');
   if (L.length) return { id: L[0].id };
   const j = await okJson(await req('gd', GAPI + '/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: ED_DIR, mimeType: 'application/vnd.google-apps.folder', parents: ['root'] }) }));
   return { id: j.id };
@@ -401,19 +448,19 @@ export const PROJ_DIR = '.projects';
 export async function projMediaList(pv) {
   const o = {};
   if (pv === 'od') { (await odKids(PROJ_DIR)).forEach((x) => { if (x.file) o[x.name] = { id: x.id, size: x.size || 0 }; }); return o; }
-  const d = await gSub(PROJ_DIR, false); if (!d) return o;
-  (await gFind(q(d) + ' in parents', 'id,name,size')).forEach((x) => { o[x.name] = { id: x.id, size: +x.size || 0 }; });
+  const d = await gSub(pv, PROJ_DIR, false); if (!d) return o;
+  (await gFind(pv, q(d) + ' in parents', 'id,name,size')).forEach((x) => { o[x.name] = { id: x.id, size: +x.size || 0 }; });
   return o;
 }
 /** 素材を 1 つ送る（ブラウザ版）。{ id } を返す */
 export async function projMediaPut(pv, name, blob, onp) {
   if (pv === 'od') { const j = await odPut(PROJ_DIR + '/' + name, blob, onp); return { id: j && j.id }; }
-  const d = await gSub(PROJ_DIR, true);
-  const j = await gPut({ name, parents: [d] }, blob, null, onp);
+  const d = await gSub(pv, PROJ_DIR, true);
+  const j = await gPut(pv, { name, parents: [d] }, blob, null, onp);
   return { id: j && j.id };
 }
 /** デスクトップ版の送り先：OneDrive は Graph の場所、Google ドライブはフォルダーの ID */
 export async function projMediaWhere(pv, name) {
   if (pv === 'od') return '/me/drive/root:/' + [MEDIA_DIR, PROJ_DIR, name].map(encodeURIComponent).join('/') + ':';
-  return gSub(PROJ_DIR, true);
+  return gSub(pv, PROJ_DIR, true);
 }
