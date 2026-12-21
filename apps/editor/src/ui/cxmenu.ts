@@ -4,10 +4,12 @@
    それ以外（素材・シーン・仮編集・エフェクト・キーフレーム・録音・テイク・台本の行・書き出しキュー・プレビュー・文字の欄・ページの空いた所）をここで出す。
    ブラウザや WebView の標準のメニュー（再読み込みなど）は出さない
    ================================================================ */
+import { easeNow, easeRecent } from './easePop';
+import { easeNumName } from '../core/keyframes';
 import { ACT } from './actions';
 import { S } from './state';
 import { C, M, P } from './project';
-import { E } from './engine';
+import { E, setProg } from './engine';
 import { HOST } from './desktop';
 import { closeMenu, openCx, toast } from './menus';
 import { draw, go } from './render';
@@ -60,11 +62,12 @@ function fxList() { return [].map.call(document.querySelectorAll('[data-fxu][dat
 
 /** キーフレームの列 */
 export function kfItems() {
-  var c = fxClip(), dis = !c;
+  var c = fxClip(), dis = !c, e = easeNow(), mode = function (l, v) { return [l, 'kfEase@' + v, '', e === v, dis]; };
   return [['キーフレームを追加／削除', 'kfToggle', '', '', dis], ['前のキーフレームへ', 'kfPrev', '', '', dis], ['次のキーフレームへ', 'kfNext', '', '', dis], '-',
-    ['リニア', 'kfEase@linear', '', '', dis], ['ベジェ', 'kfEase@ease', '', '', dis], ['停止', 'kfEase@hold', '', '', dis], ['イン', 'kfEase@in', '', '', dis], ['アウト', 'kfEase@out', '', '', dis], '-',
+    mode('リニア', 'linear'), mode('ベジェ', 'ease'), mode('停止', 'hold'), mode('イン', 'in'), mode('アウト', 'out'), '-',
+    ['イージング…', 'ezOpen', '', !!e && (/^n\d+$/.test(e) || e.indexOf('bz:') === 0), dis], { h: 'よく使う番号' }].concat(easeRecent().map(function (n) { return [n + '　' + easeNumName(n), 'ezNum@' + n, '', e === 'n' + n, dis]; }), ['-',
     ['選んだキーフレームをコピー', 'copy', 'Ctrl+C', '', !(S.kfSel || []).length], ['選んだキーフレームを切り取り', 'cut2', 'Ctrl+X', '', !(S.kfSel || []).length], ['キーフレームを貼り付け', 'paste', 'Ctrl+V', '', dis || !S.kfClip], '-',
-    ['このプロパティのキーフレームをすべて削除', 'kfClear', '', '', dis]];
+    ['このプロパティのキーフレームをすべて削除', 'kfClear', '', '', dis]]);
 }
 
 /** プレビュー */
@@ -120,6 +123,17 @@ function itemsFor(t) {
   if (el) return [['選んでいるクリップに適用', 'fxApply@' + el.dataset.v, '', '', !fxClip()]];
   el = q('[data-fxu]');
   if (el) { var fs = fxSecItems(el); if (fs) return fs; }
+  /* キーフレームの◇：選んでいなければ、それだけを選んでから出す（イージングなどがそのキーフレームに掛かる） */
+  el = q('[data-kfd]');
+  if (el) {
+    var kc = fxClip(), kp = el.dataset.kfd.split('|'), kl = kc && kc.kf && kc.kf[kp[0]], kk = kl && kl[+kp[1]];
+    if (kk) {
+      var inSel = S.kfSelC === kc.id && (S.kfSel || []).some(function (x) { return x[0] === kp[0] && Math.abs(x[1] - kk.t) < 1e-4; });
+      if (!inSel) { S.kfSel = [[kp[0], kk.t]]; S.kfSelC = kc.id; setProg(kc.start + (kk.t - kc.in)); }
+      S.kfProp = kp[0]; draw();
+    }
+    return kfItems();
+  }
   if (q('[data-kfarea]')) { var ka = q('[data-kfarea]'); if (ka.dataset.kfarea && S.kfProp !== ka.dataset.kfarea) { S.kfProp = ka.dataset.kfarea; draw(); } return kfItems(); }
   /* 録音・テイク */
   el = q('[data-a="recRow"]');

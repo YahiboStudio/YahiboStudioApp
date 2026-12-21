@@ -68,6 +68,31 @@ function curEase(g: Target | null): string | undefined {
     k = (kfList(g.c, p as never) || []).find((x) => Math.abs(x.t - t) < 1e-4);
   return k ? k.e || 'linear' : undefined;
 }
+/* よく使う番号：最近適用した番号（新しい順に 5 個。まだなければ、よく使われる番号） */
+const RECENT_KEY = 'me.ezRecent';
+export function easeRecent(): number[] {
+  try {
+    const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    if (Array.isArray(a) && a.length) return a.filter((n) => n >= 2 && n <= EASE_MAX).slice(0, 5);
+  } catch (_) {
+    /* 読めなければ既定の番号 */
+  }
+  return [7, 8, 31, 35, 39];
+}
+function remember(e: string): void {
+  if (!/^n\d+$/.test(e)) return;
+  const n = +e.slice(1),
+    a = [n].concat(easeRecent().filter((x) => x !== n)).slice(0, 5);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(a));
+  } catch (_) {
+    /* 保存できなくても適用はする */
+  }
+}
+/** 今の対象のキーフレームの変わり方（右クリックのメニューの ✓ に使う） */
+export function easeNow(): string | undefined {
+  return curEase(targets());
+}
 function apply(e: Ease): void {
   const g = targets();
   if (!g) return toast('キーフレームを選ぶか、再生ヘッドをキーフレームに合わせてください');
@@ -77,7 +102,10 @@ function apply(e: Ease): void {
     speedKfPrep(g.c, p);
     if (setEase(g.c, p as never, g.c.start + (t - g.c.in), e)) ok++;
   });
-  if (ok) changed();
+  if (ok) {
+    remember(e);
+    changed();
+  }
 }
 
 /* ---------- ウィンドウ ---------- */
@@ -340,7 +368,7 @@ export function easeRefresh(): void {
 }
 
 export function init(): void {
-  Object.assign(ACT, { ezOpen: easeOpen });
+  Object.assign(ACT, { ezOpen: easeOpen, ezNum: (v: string) => apply(('n' + v) as Ease) });
   document.addEventListener(
     'mousedown',
     (e) => {

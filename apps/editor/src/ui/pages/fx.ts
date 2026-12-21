@@ -25,7 +25,7 @@ import { canvasAttrs } from '../projectSettings';
 import { COLOR_PRESETS, hasColor } from '../../core/color';
 import { fxIcon } from '../fxIcons';
 import { FX_KF, fxKfKeys, kfName } from '../fxkf';
-import { KF_EPS, KF_PROPS, MOTION_PRESETS, kfIndex, kfList, kfTimes, srcTime, valueAt } from '../../core/keyframes';
+import { KF_EPS, KF_PROPS, MOTION_PRESETS, easeNumName, kfIndex, kfList, kfTimes, srcTime, valueAt } from '../../core/keyframes';
 import { TRANSITIONS } from '../transitions';
 import { primary } from '../editOps';
 import { blendRow, colorRow, trColorRow, insClosed, insWidth, offBtn, styleForms, PROPS, colorForm, maskForm, numRow, titleAnimForm, titleBgForm, inspectorSecs, motionForm, titleMotion, maskRows } from './edit';
@@ -142,10 +142,18 @@ function kfTimeline(c) {
     /* 値の線（クリップの長さを 80 に分けて計算）。選んでいないプロパティも、細い行に薄い色で描く */
     if (L.length) {
       var lo = Infinity, hi = -Infinity, pts = [];
-      for (var k = 0; k <= 80; k++) { var t = Math.max(ca, Math.min(cb, a + len * k / 80)), v = valueAt(c, p, t); pts.push([k / 80 * 100, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      for (var k = 0; k <= 240; k++) { var t = Math.max(ca, Math.min(cb, a + len * k / 240)), v = valueAt(c, p, t); pts.push([k / 240 * 100, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
       if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
       ar += '<svg style="position:absolute;left:0;top:' + (y + (on ? 6 : 4)) + 'px;width:100%;height:' + (hgt - (on ? 12 : 8)) + 'px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (on ? 'var(--ac)' : 'var(--tx2)') + '" stroke-opacity="' + (on ? 1 : 0.7) + '" stroke-width="' + (on ? 1.5 : 1.2) + '" vector-effect="non-scaling-stroke" points="' + pts.map(function (q) { return q[0].toFixed(2) + ',' + (100 - (q[1] - lo) / (hi - lo) * 100).toFixed(2); }).join(' ') + '"/></svg>';
     }
+    /* 番号・ベジェのイージングの区間に、名前を出す（選んでいるプロパティだけ。区間が狭いときは出さない） */
+    if (on) L.forEach(function (k, j) {
+      var nx = L[j + 1], nm = k.e && /^n\d+$/.test(k.e) ? k.e.slice(1) + ' ' + easeNumName(+k.e.slice(1)) : k.e && k.e.indexOf('bz:') === 0 ? 'ベジェ' : '';
+      if (!nm || !nx) return;
+      var p0 = pct(ca + (k.t - c.in)), p1 = pct(ca + (nx.t - c.in));
+      if (p1 - p0 < 9 || p1 < 0 || p0 > 100) return;
+      ar += '<div class="kfez" style="left:' + ((Math.max(0, p0) + Math.min(100, p1)) / 2) + '%;top:' + (y + 3) + 'px">' + h(nm) + '</div>';
+    });
     L.forEach(function (k, j) {
       var T0 = ca + (k.t - c.in), at = Math.abs(T0 - S.t.edit) < 0.02;
       ar += '<div class="kd' + (kfIsSel(c, p, k.t) ? ' sel' : '') + '" data-kfd="' + p + '|' + j + '" title="' + h(KF_LABEL[p]) + '　' + tc(T0) + '　' + (+k.v.toFixed(2)) + '" style="left:' + pct(T0) + '%;top:' + (y + hgt / 2 - 6) + 'px;cursor:ew-resize">' + diamond(at) + '</div>';
