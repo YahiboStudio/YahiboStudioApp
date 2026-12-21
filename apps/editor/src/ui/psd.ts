@@ -5,6 +5,8 @@
 //    再生ヘッドの位置に同じ順番でトラックに重ねて置く（大きさをそろえてあるので、位置は動かさなくてよい）
 // 調整レイヤー・レイヤースタイル・描画モードは反映しない（不透明度は反映する）。
 import { P, uid } from './project';
+import { makeGroup } from './trackGroup';
+import { addTrack } from '../core/timeline';
 import { S } from './state';
 import { h } from './util';
 import { changed, mark } from './store';
@@ -104,12 +106,13 @@ function placeLayers(name, added) {
   var b = { id: uid('bin'), name: name };
   bins().push(b);
   added.forEach(function (m) { m.bin = b.id; });
-  var t = S.t.edit, base = null, made = [];
+  var t = S.t.edit, base = null, made = [], tids = [];
   added.forEach(function (m) {
-    var tr = freeTrack(base, [[t, t + 5]], []);
+    var tr = addTrack(P, 'v');
     made = made.concat(placeMedia(m, tr.id, t, 0, 5, false) || []);
-    base = tr.id;
+    base = tr.id; tids.push(tr.id);
   });
+  if (tids.length > 1) makeGroup(tids, name, true);
   S.sel = made.map(function (c) { return c.id; });
   S.bin = 'b:' + b.id;
   changed();

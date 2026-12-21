@@ -97,6 +97,8 @@ export interface Track {
   ah?: number;
   /** オーディオページの音声タイムラインの表示：w 波形・s スペクトル・ws 両方（なしで w） */
   view?: string;
+  /** トラックのグループ（Project.tgroups の id）。同じグループのトラックは続けて並ぶ */
+  grp?: string;
 }
 
 /** センド：トラックの音（フェーダーの後）を、この量（dB）だけバスへも送る */
@@ -232,6 +234,8 @@ export interface Project {
   sample: 0 | 1;
   media: Media[];
   tracks: Track[];
+  /** トラックのグループ（fold で畳む） */
+  tgroups?: { id: string; name: string; fold?: boolean }[];
   clips: Clip[];
   /** 書き出し範囲のイン点・アウト点（秒） */
   pin?: number | null;
