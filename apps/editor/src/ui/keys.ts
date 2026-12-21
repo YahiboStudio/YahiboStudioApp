@@ -9,6 +9,9 @@ import { nudge, primary } from './editOps';
 import { draw, go } from './render';
 import { openPrefs } from './prefs';
 import { ACT, jump } from './actions';
+import { P } from './project';
+import { toast } from './menus';
+import { mediaList } from './pages/media';
 
 /* ---------- キーボードショートカット（ファイル → 環境設定 で変えられる） ----------
    [動作の id, 分類, 名前, 初期のキー]。キーは「Ctrl+Shift+Z」のように書く（Ctrl は Mac の ⌘ も含む） */
@@ -23,7 +26,9 @@ export function saveKeys(){var o={};KB.forEach(function(k){if(JSON.stringify(KEY
 export function comboOf(e){var k=e.key;if(!k||['Control','Shift','Alt','Meta','Dead','Process','Unidentified'].indexOf(k)>=0)return null;if(k===' ')k='Space';else if(k.length===1)k=k.toUpperCase();
   var sym=k.length===1&&!/[A-Z0-9]/.test(k),p=[];if(e.ctrlKey||e.metaKey)p.push('Ctrl');if(e.altKey)p.push('Alt');if(e.shiftKey&&!sym)p.push('Shift');p.push(k);return p.join('+');}
 export function keyLabel(c){if(!c)return '';return c.split('+').map(function(x){return {Ctrl:IS_MAC?'⌘':'Ctrl',Alt:IS_MAC?'⌥':'Alt',Shift:IS_MAC?'⇧':'Shift',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Space',Escape:'Esc'}[x]||x;}).join(IS_MAC?'':'+');}
-export function keyOf(id){return KEYMAP[id]&&KEYMAP[id][0]?keyLabel(KEYMAP[id][0]):'';}
+/* 以前のオーディオページだけのキーの id は、共通のキーに統一した（メニューの表示用に読み替える） */
+var A2C={aSelAll:'selAll',aDel:'delSel',aRdel:'rdel',aCut:'cut2',aCopy:'copy',aPaste:'paste',aSplitHead:'split',aZin:'zin',aZout:'zout',aZfit:'zfit',aTSel:'tSel',aTSplit:'tSplit'};
+export function keyOf(id){if(!KEYMAP[id]&&A2C[id])id=A2C[id];return KEYMAP[id]&&KEYMAP[id][0]?keyLabel(KEYMAP[id][0]):'';}
 export function actionFor(c){for(var i=0;i<KB.length;i++)if(KB[i][1]!=='オーディオ'&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];for(var j=0;j<KB.length;j++)if(KEYMAP[KB[j][0]].indexOf(c)>=0)return KB[j][0];return null;}
 /** オーディオページのタイムラインのキーの動作（なければ null） */
 export function audioActionFor(c){for(var i=0;i<KB.length;i++)if(KB[i][1]==='オーディオ'&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];return null;}
@@ -42,37 +47,44 @@ export function runKey(a,e){var pg=S.page;
   /* エフェクトページ：キーフレームのコピー・切り取り・貼り付け（キーフレームを選んでいなければ、クリップ） */
   if(pg==='fx'&&(a==='copy'||a==='cut2'||a==='paste')){e.preventDefault();ACT[a]();return;}
   /* エフェクトページのタイムラインでも、編集ページと同じ操作 */
-  /* オーディオページのタイムライン：選択と分割の道具 */
-  if(pg==='audio'&&(a==='tSel'||a==='tSplit')&&ACT.atlTool){e.preventDefault();ACT.atlTool(a==='tSel'?'sel':'split');return;}
-  if(pg!=='edit'&&pg!=='fx')return;e.preventDefault();
+  if(a==='keyList'||a==='help'){e.preventDefault();a==='help'?ACT.help():openPrefs('keys');return;}
+  /* メディアページ：↑↓（PageUp・PageDown）で素材を選ぶ、Enter でタイムラインに追加、Delete で削除 */
+  if(pg==='media'){var L=mediaList(),i=L.findIndex(function(m){return m.id===S.media;});
+    if((a==='prev'||a==='next')&&L.length){e.preventDefault();var n=L[Math.max(0,Math.min(L.length-1,i<0?0:i+(a==='prev'?-1:1)))];S.media=n.id;draw();var r=document.querySelector('.selr[data-a="mrow"]');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest'});}
+    else if(a==='mAdd'&&S.media){e.preventDefault();ACT.addtl(S.media);}
+    else if((a==='delSel'||a==='rdel')&&S.media){e.preventDefault();ACT.mdel(S.media);}
+    return;}
+  /* タイムラインのキーは、編集・エフェクト・オーディオで共通（オーディオだけの動作は audioTlOps.ts が先に受ける） */
+  if(pg==='audio'&&!AUDIO_OK[a])return;
+  if(pg!=='edit'&&pg!=='fx'&&pg!=='audio')return;e.preventDefault();
   var step={fb:-frameSec(),ff:frameSec(),sb:-1,sf:1};if(a in step){if(E.playing)progStop();setProg(S.t.edit+step[a]);heads(true);return;}
   if(a==='prev'||a==='next'){jump(a==='prev'?-1:1);return;}if(a==='top'||a==='end'){ACT[a]();heads(true);return;}
   var tool={tSel:'select',tSplit:'split',tHand:'hand'};if(tool[a]){S.tool=tool[a];draw();return;}
   if(a==='nl'||a==='nr'){nudge(a==='nl'?-frameSec():frameSec());return;}
+  if(a==='gin'||a==='gout'){var t=a==='gin'?P.pin:P.pout;if(t==null){toast(a==='gin'?'イン点がありません':'アウト点がありません');return;}if(E.playing)progStop();setProg(t);heads(true);return;}
   if(a==='addTitle'){ACT.addTitle('center');return;}if(ACT[a])ACT[a]();}
+/* オーディオページでも効く、共通のタイムラインのキー */
+var AUDIO_OK={fb:1,ff:1,sb:1,sf:1,prev:1,next:1,top:1,end:1,gin:1,gout:1,nl:1,nr:1,dup:1,lnk:1,snapT:1,thUp:1,thDn:1,selFwd:1,selNone:1};
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
 KB=[['play','再生','再生／停止',['Space']],
   ['fb','再生','1 フレーム戻る',['ArrowLeft']],['ff','再生','1 フレーム進む',['ArrowRight']],['sb','再生','1 秒戻る',['Shift+ArrowLeft']],['sf','再生','1 秒進む',['Shift+ArrowRight']],
-  ['prev','再生','前の編集点へ',['ArrowUp']],['next','再生','次の編集点へ',['ArrowDown']],['top','再生','先頭へ',['Home']],['end','再生','最後へ',['End']],
-  ['pin','再生','イン点（編集：書き出し範囲／カット：ソース）',['I']],['pout','再生','アウト点',['O']],
+  ['prev','再生','前の編集点へ（メディア：前の素材）',['ArrowUp','PageUp']],['next','再生','次の編集点へ（メディア：次の素材）',['ArrowDown','PageDown']],['top','再生','先頭へ',['Home']],['end','再生','最後へ',['End']],
+  ['pin','再生','イン点（編集：書き出し範囲／カット：ソース）',['I']],['pout','再生','アウト点',['O']],['gin','再生','イン点へ移動',['Shift+I']],['gout','再生','アウト点へ移動',['Shift+O']],['pclear','再生','イン点・アウト点を消去',['Alt+X']],
   ['tSel','ツール','選択ツール',['V']],['tSplit','ツール','分割ツール',['C']],['tHand','ツール','ハンドツール',['H']],['addTitle','ツール','テロップを追加',['T']],['snapT','ツール','スナップのオン／オフ',['N']],
-  ['split','編集','再生ヘッドで分割',['S']],['delSel','編集','削除（すき間を残す）',['Delete','Backspace']],['rdel','編集','削除して詰める',['Shift+Delete','Shift+Backspace']],
+  ['split','編集','再生ヘッドで分割',['S','Ctrl+K']],['delSel','編集','削除（すき間を残す）',['Delete','Backspace']],['rdel','編集','削除して詰める',['Shift+Delete','Shift+Backspace']],
   ['nl','編集','選んだクリップを左へ 1 フレーム',['Alt+ArrowLeft']],['nr','編集','選んだクリップを右へ 1 フレーム',['Alt+ArrowRight']],
   ['cut2','編集','切り取り',['Ctrl+X']],['copy','編集','コピー',['Ctrl+C']],['paste','編集','再生ヘッドに貼り付け',['Ctrl+V']],['dup','編集','すぐ後ろに複製',['Ctrl+D']],
-  ['selAll','編集','すべて選択',['Ctrl+A']],['lnk','編集','リンク／リンク解除',['Ctrl+L']],['undo','編集','元に戻す',['Ctrl+Z']],['redo','編集','やり直し',['Ctrl+Y','Ctrl+Shift+Z']],
+  ['selAll','編集','すべて選択',['Ctrl+A']],['selFwd','編集','再生ヘッドから後ろのクリップをすべて選択',['A']],['selNone','編集','選択を解除',['Ctrl+Shift+A']],['lnk','編集','リンク／リンク解除',['Ctrl+L']],['undo','編集','元に戻す',['Ctrl+Z']],['redo','編集','やり直し',['Ctrl+Y','Ctrl+Shift+Z']],
   ['zin','表示','タイムラインを拡大',['+','=',';']],['zout','表示','タイムラインを縮小',['-']],['zfit','表示','タイムライン全体を表示',['\\','¥']],['pvMax','表示','プレビューを最大化／元に戻す（編集）',['F']],['thUp','表示','トラックを高くする（選んだクリップのトラック、なければすべて）',['Alt+ArrowUp']],['thDn','表示','トラックを低くする（同じ）',['Alt+ArrowDown']],
-  ['aPlaySel','オーディオ','選択範囲を再生',['Shift+Space']],['aSelAll','オーディオ','全体を選ぶ',['Ctrl+A']],['aDel','オーディオ','選択範囲を削除（すき間を残す）',['Delete','Backspace']],['aRdel','オーディオ','選択範囲を削除して詰める',['Shift+Delete','Shift+Backspace']],
-  ['aSil','オーディオ','選択範囲を無音化',['Ctrl+L']],['aSplit','オーディオ','選択範囲の端で分割',['Ctrl+I']],['aKeep','オーディオ','選択範囲だけ残す',['Ctrl+T']],['aCut','オーディオ','選択範囲を切り取り',['Ctrl+X']],['aCopy','オーディオ','選択範囲をコピー',['Ctrl+C']],['aPaste','オーディオ','貼り付け（選択範囲のはじめ、なければ再生ヘッド）',['Ctrl+V']],
-  ['aMark','オーディオ','マーカーを追加',['M']],['aTEnv','オーディオ','エンベロープツール',['E']],['aTSil','オーディオ','無音化ツール',['B']],
-  ['aSplitHead','オーディオ','再生ヘッドで分割（選んだクリップ、なければすべての音声トラック）',['S']],['aFin','オーディオ','選択範囲をフェードイン',['Shift+I']],['aFout','オーディオ','選択範囲をフェードアウト',['Shift+O']],
+  ['aPlaySel','オーディオ','選択範囲を再生',['Shift+Space']],['aSil','オーディオ','選択範囲を無音化',['Ctrl+L']],['aSplit','オーディオ','選択範囲の端で分割',['Ctrl+I']],['aKeep','オーディオ','選択範囲だけ残す',['Ctrl+T']],['aMark','オーディオ','マーカーを追加',['M']],['aTEnv','オーディオ','エンベロープツール',['E']],['aTSil','オーディオ','無音化ツール',['B']],
+  ['aFin','オーディオ','選択範囲をフェードイン',['Shift+I']],['aFout','オーディオ','選択範囲をフェードアウト',['Shift+O']],
   ['aNorm','オーディオ','選択範囲をノーマライズ',['Shift+N']],['aGain','オーディオ','選択範囲の音量…',['Shift+G']],['aRev','オーディオ','選択範囲を逆再生',['Shift+R']],
   ['aSelClip','オーディオ','選んだクリップの範囲を選ぶ',['Shift+A']],['aLoop','オーディオ','ループ再生のオン／オフ',['L']],['aStop','オーディオ','停止して再生開始位置へ戻る',['Shift+Enter']],
   ['aMkPrev','オーディオ','前のマーカーへ',[',']],['aMkNext','オーディオ','次のマーカーへ',['.']],
-  ['aZin','オーディオ','タイムラインを拡大',['+','=',';']],['aZout','オーディオ','タイムラインを縮小',['-']],['aZfit','オーディオ','タイムライン全体を表示',['\\','¥']],['aMix','オーディオ','ミキサーを開く／たたむ',['X']],
-  ['aTSel','オーディオ','選択ツール',['V']],['aTSplit','オーディオ','分割ツール',['C']],
-  ['open','ファイル','プロジェクトを開く',['Ctrl+O']],['save','ファイル','保存',['Ctrl+S']],['saveAs','ファイル','名前を付けて保存',['Ctrl+Shift+S']],['imp','ファイル','素材を読み込む',['Ctrl+I']],['toExport','ファイル','書き出し',['Ctrl+M']],['prefs','ファイル','環境設定',['Ctrl+,']]];
+  ['aMix','オーディオ','ミキサーを開く／たたむ',['X']],
+  ['open','ファイル','プロジェクトを開く',['Ctrl+O']],['save','ファイル','保存',['Ctrl+S']],['saveAs','ファイル','名前を付けて保存',['Ctrl+Shift+S']],['imp','ファイル','素材を読み込む',['Ctrl+I']],['toExport','ファイル','書き出し',['Ctrl+M']],['prefs','ファイル','環境設定',['Ctrl+,']],['keyList','ファイル','ショートカットの一覧',['?']],['help','ファイル','使い方（ガイド）',['F1']],['mAdd','メディア','選んだ素材をタイムラインに追加',['Enter']]];
 MOUSE=[['クリック','選ぶ（リンクしたクリップも一緒に）'],['Shift／Ctrl＋クリック','選択に追加・解除'],['Alt＋クリック','リンク先を含めずに選ぶ'],['何もないところからドラッグ','囲んで選ぶ'],
   ['ドラッグ','移動（トラック間も移動可能）。重なる位置には配置できず、近くの空きスペースに配置します'],['Ctrl を押しながら離す','挿入（後ろをずらす）'],['Alt を押しながら離す','複製して置く'],['端をドラッグ','長さの調整（Ctrl でリップル）'],
   ['Ctrl＋ホイール','タイムラインの拡大・縮小'],['Shift＋ホイール','タイムラインを横に動かす'],['Esc','選択を解除'],['Alt＋1〜7','ページを切り替える']];
