@@ -106,6 +106,9 @@ ACT={
   /* 右クリックした所（トラックと時刻）に貼り付ける */
   dup:function(){var L=copySel();if(!L)return;var end=Math.max.apply(null,L.map(cEnd));pasteAt(end);},
   selAll:function(){S.sel=P.clips.filter(function(c){return !locked(c);}).map(function(c){return c.id;});draw();},
+  /* 再生ヘッドから後ろ（再生ヘッドにかかるものも）のクリップをすべて選ぶ／選択を解除 */
+  selFwd:function(){var t=S.t.edit;S.sel=P.clips.filter(function(c){return !locked(c)&&cEnd(c)>t+1e-3;}).map(function(c){return c.id;});draw();},
+  selNone:function(){if(!S.sel.length)return;S.sel=[];draw();},
   lnk:function(){toggleLink();},
   snapT:function(){S.snap=!S.snap;draw();toast('スナップを'+(S.snap?'オンにしました':'オフにしました'));},
   /* 編集ページのプレビューを、上の帯の下の全体に広げる／元に戻す（F キー・Esc） */

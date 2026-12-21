@@ -8,7 +8,7 @@ import { draw } from './render';
 import { E, progPlay, progStop, setProg, sync } from './engine';
 import { ACT } from './actions';
 import { openCx, toast } from './menus';
-import { audioActionFor, comboOf, keyOf } from './keys';
+import { actionFor, audioActionFor, comboOf, keyOf } from './keys';
 import { RC, recStart, recStop, switchTake, takeGroup } from './recorder';
 import { btn, h } from './util';
 import { ctx } from './editOps';
@@ -153,6 +153,8 @@ export function onSelField(k, v) {
 var NEED_SEL = { aDel: 'atlDel', aRdel: 'atlRdel', aSil: 'atlSil', aSplit: 'atlSplit', aKeep: 'atlKeep', aCut: 'atlCut', aCopy: 'atlCopy', aFin: 'atlFin', aFout: 'atlFout', aNorm: 'atlNorm', aGain: 'atlGain', aRev: 'atlRev' };
 /* 範囲がなく、クリップを選んでいるとき：クリップに対して */
 var CLIP_SEL = { aDel: 'delSel', aRdel: 'rdel', aCopy: 'copy', aCut: 'cut2' };
+/* 共通のタイムラインのキー → オーディオページの動作 */
+var COMMON2A = { selAll: 'aSelAll', delSel: 'aDel', rdel: 'aRdel', cut2: 'aCut', copy: 'aCopy', paste: 'aPaste', split: 'aSplitHead', zin: 'aZin', zout: 'aZout', zfit: 'aZfit', tSel: 'aTSel', tSplit: 'aTSplit' };
 var ALWAYS = { aPlaySel: 'atlPlaySel', aSelAll: 'atlSelAll', aMark: 'atlMkAdd', aSplitHead: 'atlSplitHead', aSelClip: 'atlSelClip', aLoop: 'atlLoop', aStop: 'atlStop', aMkPrev: 'atlMkPrev', aMkNext: 'atlMkNext', aZin: 'atlZin', aZout: 'atlZout', aZfit: 'atlZfit', aMix: 'atlMix' };
 var TOOL_KEY = { aTEnv: 'env', aTSil: 'sil', aTSel: 'sel', aTSplit: 'split' };
 function onKey(e) {
@@ -161,7 +163,8 @@ function onKey(e) {
   var dlg = document.getElementById('dlg'); if (dlg && !dlg.hidden) return;
   var s = sel(), stop = function () { e.preventDefault(); e.stopImmediatePropagation(); };
   if (e.key === 'Escape' && (s || atl().gainPop)) { stop(); clearSel(); return; }
-  var c = comboOf(e), id = c && audioActionFor(c); if (!id) return;
+  /* オーディオだけの動作が先。なければ、共通のタイムラインのキーをオーディオの動作に置き換える */
+  var c = comboOf(e), id = c && (audioActionFor(c) || COMMON2A[actionFor(c)]); if (!id) return;
   if (ALWAYS[id]) { stop(); ACT[ALWAYS[id]](); return; }
   if (TOOL_KEY[id]) { stop(); ACT.atlTool(TOOL_KEY[id]); return; }
   if (id === 'aPaste') { if (S.clipboard) { stop(); ACT.atlPaste(); } return; }
