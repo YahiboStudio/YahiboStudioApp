@@ -366,7 +366,13 @@ function onField(e) {
   else if (q[2] === 'iv') o.iv = Math.max(0.5, Math.min(30, +el.value || 4));
   clearFxCache(); changed(); redrawProg();
 }
+/* 一覧のスクロールの位置を、描き直したあとも保つ（操作のたびに一番上に戻らないように） */
+var TOP = 0;
+function keepTop() { var f = function () { var el = document.querySelector('.tcl'); if (el && el.scrollTop !== TOP) el.scrollTop = TOP; }; f(); requestAnimationFrame(f); setTimeout(f, 60); }
 export function init() {
+  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('tcl')) TOP = t.scrollTop; }, true);
+  document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tcl,[data-a^="tc"]')) keepTop(); }, true);
+  document.addEventListener('change', function () { keepTop(); }, true);
   document.addEventListener('change', onField);
   /* 動作確認用 */
   window.__tachie = { effVis: effVis, levelAt: levelAt };
