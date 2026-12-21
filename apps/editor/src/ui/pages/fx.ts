@@ -139,7 +139,7 @@ function kfTimeline(c) {
   var laneH = 44;
   props.forEach(function (p) {
     var on = p === cur, hgt = laneH, L = kfList(c, p) || [];
-    hd += '<div class="hd" style="top:' + y + 'px;height:' + hgt + 'px;box-shadow:inset 0 -1px 0 var(--ln)' + (on ? ';color:var(--ac)' : '') + '" role="button" tabindex="0"' + A('kfProp', p) + '><span>' + h(KF_LABEL[p]) + '</span></div>';
+    hd += '<div class="hd" style="top:' + y + 'px;height:' + hgt + 'px;box-sizing:border-box' + (on ? ';color:var(--ac)' : '') + '" role="button" tabindex="0"' + A('kfProp', p) + '><span>' + h(KF_LABEL[p]) + '</span></div>';
     ar += '<div class="lane" data-kfarea="' + p + '" style="top:' + y + 'px;height:' + hgt + 'px;box-shadow:inset 0 -1px 0 var(--ln)"></div>';
     /* 値の線（クリップの長さを 80 に分けて計算）。選んでいないプロパティも、細い行に薄い色で描く */
     if (L.length) {
