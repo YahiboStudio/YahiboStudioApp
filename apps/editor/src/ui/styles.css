@@ -1632,4 +1632,6 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .ezp .ezfrom{display:flex;align-items:center;gap:8px;margin-top:4px}.ezp .ezfrom select{flex:1;min-width:0}
 .kfez{position:absolute;transform:translateX(-50%);padding:0 5px;font-size:10px;line-height:15px;white-space:nowrap;background:var(--bg1);border:1px solid var(--ln);color:var(--tx2);pointer-events:none;z-index:1}
 .ezp .ezk2{width:auto;margin-left:14px}
-[data-fxtl] .kfh{position:absolute;z-index:6;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--bg1);border:2px solid var(--ac);cursor:grab;touch-action:none}[data-fxtl] .kfh:hover{background:var(--ac)}
+/* ベジェのつまみと線：ほかの線と見分けやすい青 */
+[data-fxtl]{--kfh:#2f7cf6}
+[data-fxtl] .kfh{position:absolute;z-index:6;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;border:2.5px solid var(--kfh);cursor:grab;touch-action:none}[data-fxtl] .kfh:hover{background:var(--kfh)}
