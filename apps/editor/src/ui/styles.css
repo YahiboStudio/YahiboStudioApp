@@ -1844,3 +1844,8 @@ html.phone #page.ph-open:is(.ph-cut,.ph-export)>.pc>.ph:first-child{display:none
 @media (max-height:620px){html.phone #page.ph-open:is(.ph-edit,.ph-fx,.ph-cut,.ph-export)>.pc>.mon{height:24vh!important}}
 html.phone #page.ph-export .ph-sheet .scroll>div>.row>.inp{min-width:0;width:0}
 html.phone #page.ph-export .ph-sheet .scroll>div{min-width:0}html.phone #page.ph-export .ph-sheet .scroll>div>*{min-width:0}
+html.phone .phsh{padding-top:14px}html.phone .phsh .grab{width:48px;height:5px;margin-left:-24px}html.phone .ph-drag .phsh .grab{background:var(--ac)}
+html.phone .ph-drag{transition:none!important;user-select:none;-webkit-user-select:none}
+html.phone #page.ph-audio>.pc>.amini canvas{height:100%!important;width:auto!important;max-height:none!important;max-width:100%}
+html.phone #page.ph-edit.ph-open>.pc>[data-pvh="editP"]>.mon>canvas[data-prog]{height:100%!important;width:auto!important}
+@media (max-height:620px){html.phone #page.ph-edit.ph-open>.pc>[data-pvh="editP"]>.mon{height:24vh!important}}

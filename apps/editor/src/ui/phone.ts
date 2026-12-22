@@ -5,11 +5,13 @@
    - 上の帯：ホーム・プロジェクト名（下に保存の状態）・同時編集の人・☰（メニューバーの中身）・書き出し
    - いちばん下：ページの切り替え（どのページでも同じ場所。出力は上の「書き出し」）
    - どのページも：映像 → 再生 → まん中の中身（タイムラインなど）→ 道具バー。左右のパネルは、道具バーから下のシートで出す。
-     シートは再生の列より下に出すので、映像を見ながら調整できる。見出しを上に引くと広がり、下に引くと戻る・閉じる
+     シートは再生の列より下に出すので、映像を見ながら調整できる。つまみを引くと高さを変えられる
    ================================================================ */
 import { S } from './state';
 import { h } from './util';
 import { C } from './project';
+import { redrawProg } from './engine';
+import { draw } from './render';
 
 export var PHONE = false;
 /* 縦の画面で、幅が小さいとき（デスクトップ版は使わない） */
@@ -26,7 +28,7 @@ export function phoneLayout() {
   phoneNav();
   pg.className = pg.className.split(' ').filter(function (c) { return c && !/^ph-/.test(c); }).join(' ');
   var ps = [].filter.call(pg.children, function (e) { return e.classList.contains('pn') || e.classList.contains('pc'); });
-  if (S.phPg !== S.page) { S.phPg = S.page; S.phSheet = null; S.phBig = false;
+  if (S.phPg !== S.page) { S.phPg = S.page; S.phSheet = null;
     /* カット：素材を選ぶ前は、選ぶための一覧をはじめから出す */
     if (S.page === 'cut' && !pg.querySelector('[data-scrub="cut"]')) S.phSheet = 'l'; }
   if (BAR[S.page] && ps.length > 1) barLayout(pg, ps);
@@ -161,13 +163,19 @@ function barLayout(pg, ps) {
   pg.classList.add('ph-open');
   sheetFit(pg, open);
 }
-/* シートの大きさ：再生の列（なければ映像）のすぐ下から、道具バーの上まで。広げたときは、ページの上の端から */
+/* シートの大きさ：はじめは、再生の列（なければ映像）のすぐ下から道具バーの上まで。つまみで変えた高さは S.phH に覚えて、ほかのシートでも使う。
+   はじめより高くするときは、そのぶん映像を縮めて見えるままにする（映像の高さが MONMIN になったら、そこから先は上に重なる） */
+var MONMIN = 96, SHMIN = 120;
 function sheetFit(pg, el) {
   pg = pg || document.getElementById('page'); el = el || pg && pg.querySelector('.ph-sheet'); if (!el) return;
-  var b = pg.getBoundingClientRect(), tb = pg.querySelector('#phtb').getBoundingClientRect(), c = pg.querySelector('.pc'),
+  var c = pg.querySelector('.pc'), mon = S.page === 'media' ? null : c.querySelector(':scope>.mon,:scope>[data-pvh="editP"]>.mon');
+  if (mon) mon.style.removeProperty('height');
+  var b = pg.getBoundingClientRect(), tb = pg.querySelector('#phtb').getBoundingClientRect(),
     a = c.querySelector(S.page === 'audio' ? '.atl-tb' : '.tp') || (S.page === 'cut' ? c.querySelector('.mon') : null), H = tb.top - b.top;
-  var y = S.phBig ? 6 : a ? a.getBoundingClientRect().bottom - b.top : H * 0.34;
-  el.style.top = Math.max(0, Math.min(y, H - 170)) + 'px'; el.style.bottom = (b.bottom - tb.top) + 'px'; el.style.height = 'auto';
+  var y0 = Math.max(0, Math.min(a ? a.getBoundingClientRect().bottom - b.top : H * 0.34, H - 170)), h = S.phH ? Math.max(SHMIN, Math.min(H - 6, S.phH)) : H - y0, y = H - h;
+  if (mon && y < y0) { var mh = mon.getBoundingClientRect().height; mon.style.setProperty('height', Math.max(Math.min(mh, MONMIN), mh - (y0 - y)) + 'px', 'important'); }
+  el.style.top = y + 'px'; el.style.bottom = (b.bottom - tb.top) + 'px'; el.style.height = 'auto';
+  return { h: h, h0: H - y0, max: H - 6 };
 }
 addEventListener('resize', function () { if (PHONE) sheetFit(); });
 
@@ -186,16 +194,23 @@ function audioTop(l, c) {
   if (m.querySelector('canvas')) c.insertBefore(m, c.firstChild); else m.remove();
 }
 
-/* シートの見出しを引いて、広げる・戻す・閉じる */
+/* シートのつまみ（見出し）：引いたところで高さが止まる。下まで引くと閉じ、軽く押すと、はじめの高さといちばん上を切り替える */
 addEventListener('pointerdown', function (e) {
   var hd = PHONE && e.target.closest && e.target.closest('.phsh'); if (!hd || e.target.closest('button')) return;
-  var el = hd.parentNode, y0 = e.clientY, t0 = parseFloat(el.style.top) || 0, dy = 0;
-  var mv = function (ev) { if (ev.pointerId !== e.pointerId) return; dy = ev.clientY - y0; el.style.top = Math.max(0, t0 + dy) + 'px'; };
+  var f = sheetFit(); if (!f) return;
+  var el = hd.parentNode, y0 = e.clientY, was = S.phH, want = f.h, moved = false, raf = 0;
+  var paint = function () { raf = 0; S.phH = want; sheetFit(); redrawProg(); };
+  var mv = function (ev) { if (ev.pointerId !== e.pointerId) return;
+    if (!moved && Math.abs(ev.clientY - y0) < 5) return; moved = true; el.classList.add('ph-drag');
+    want = Math.min(f.max, f.h - (ev.clientY - y0)); if (!raf) raf = requestAnimationFrame(paint); };
   var up = function (ev) { if (ev.pointerId !== e.pointerId) return;
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    if (ev.type === 'pointerup' && dy > 40) { if (S.phBig) S.phBig = false; else { var x = hd.querySelector('button'); if (x) x.click(); return; } }
-    else if (ev.type === 'pointerup' && (dy < -40 || Math.abs(dy) < 5)) S.phBig = dy < 0 && dy < -40 ? true : !S.phBig;
-    sheetFit(); };
+    if (raf) cancelAnimationFrame(raf); el.classList.remove('ph-drag');
+    if (ev.type === 'pointercancel') S.phH = was;
+    else if (moved && want < SHMIN - 20) { S.phH = was; S.phSheet = null; }
+    else if (moved) S.phH = Math.abs(want - f.h0) < 12 ? null : Math.max(SHMIN, want);
+    else S.phH = f.h > f.h0 + 12 ? null : f.max;
+    draw(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
 
