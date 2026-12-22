@@ -22,7 +22,7 @@ import { HOST, drawWhenIdle, mediaUrl, queueJobs } from './desktop';
 import { peaksOf } from './importWeb';
 import { CoMedia } from '../core/coMedia';
 import { typed as asMedia } from '../core/mime';
-import { teamApi, teamBase, teamWho, coLock, coSavedBy } from './onedrive';
+import { teamApi, teamBase, teamWho, coLock, coPerm, coSavedBy } from './onedrive';
 import { LISTS, LOCAL, LOCAL_TOP, readProject, writeProject } from '../core/coDoc';
 import { CoRoom, MINE } from '../core/coRoom';
 import { cmDrop, cmGot, cmLoad } from './comments';
@@ -128,7 +128,7 @@ function link(k, w) {
   var again = function () { if (k.stop) return; clearTimeout(k.timer); k.timer = setTimeout(function () { link(k, w); }, k.wait); k.wait = Math.min(60000, k.wait * 2); };
   teamApi('p/' + encodeURIComponent(w.pj) + '/edticket', { prov: w.prov, fid: w.fid }).then(function (j) {
     if (k.stop) return;
-    if (K === k) cmLoad(k.key, w, j);
+    if (K === k) { cmLoad(k.key, w, j); if (j.write != null) coPerm(S.od, j.write); }
     if (!j.ws) { k.stop = true; return; }
     var ws = new WebSocket(teamBase().replace(/^http/, 'ws') + '/api/p/' + encodeURIComponent(w.pj) + '/edws?prov=' + w.prov + '&fid=' + encodeURIComponent(w.fid) + '&t=' + encodeURIComponent(j.t));
     ws.binaryType = 'arraybuffer';

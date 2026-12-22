@@ -418,7 +418,7 @@ export function odSave(asNew, force, nameIn) {
 function roDlg() {
   var c = cur(); if (c && c.pv) setPv(pvOf(c));
   if ((c.sh || c.pv === 'tm') && c.ro && (c.ro.viewer || c.ro.free)) {
-    dlg('読み取り専用で開いています', '<p>「' + h(c.name) + '」は' + (c.ro.viewer ? '閲覧者のため、上書き保存できません。' : '読み取り専用で開いています。') + '</p>', btn('キャンセル', 'dlgNo', '', 'sec') + (c.ro.viewer ? '' : btn('編集を始める', 'shTake', '', 'sec')) + btn('別の名前で保存', 'odSaveAs', 'dlg', 'pri'));
+    dlg('読み取り専用で開いています', '<p>「' + h(c.name) + '」は' + (c.ro.viewer ? '編集する権限がないため、上書き保存できません。' : '読み取り専用で開いています。') + '</p>', btn('キャンセル', 'dlgNo', '', 'sec') + (c.ro.viewer ? '' : btn('編集を始める', 'shTake', '', 'sec')) + btn('別の名前で保存', 'odSaveAs', 'dlg', 'pri'));
     return;
   }
   dlg('読み取り専用で開いています', '<p>「' + h(c.name) + '」は ' + h(who(c.ro)) + ' が編集中のため、上書き保存できません。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + (c.sh ? btn('編集を引き継ぐ', 'shTake', '', 'sec') : '') + btn('別の名前で保存', 'odSaveAs', 'dlg', 'pri')); }
@@ -520,7 +520,7 @@ function openItem(i, ok) {
   progressShow(J(b.name) + 'から読み込んでいます', x.name); progressSet(null);
   webOpen(b.id, x.id, '', x.name, function (d, t) { progressSet(t ? d / t : null, bytes(d) + (t ? '／' + bytes(t) : '')); }, false, function () {
     S.od = { pv: b.id, tm: b.id === 'tm' ? TM.pj : undefined, id: x.id, eTag: x.eTag, name: x.name, ro: x.lockedBy || (b.id === 'tm' && !TM.canWrite() ? { user: '', host: '', viewer: true } : null), p: P }; webMark(srcOf(b, x.id)); thumbSoon();
-    if (S.od.ro && S.od.ro.viewer) toast('閲覧者のため、読み取り専用で開きました');
+    if (S.od.ro && S.od.ro.viewer) toast('編集する権限がないため、読み取り専用で開きました');
     else if (x.lockedBy) toast(who(x.lockedBy) + ' が編集中のため、読み取り専用で開きました');
     else take(x.name);
     if (b.id !== 'tm') attachShare(); afterCfg();
@@ -613,6 +613,19 @@ export function coLock(c, lead) {
   if (lead) { if (!LOCK || LOCK.name !== c.name) take(c.name); return; }
   b.readLock(c.name).then(function (o) { var x = other(o, b); if (x) ro(x); else take(c.name); });
 }
+/** 同時編集のチケットで分かった、このファイルを編集できるか（管理者がファイルごとに決めた権限も含む）。画面をその状態に合わせる */
+export function coPerm(c, write) {
+  if (!c || c.p !== P) return;
+  if (!write && !(c.ro && c.ro.viewer)) {
+    var was = !c.ro;
+    c.ro = { user: '', host: '', viewer: true };
+    if (LOCK && LOCK.name === c.name) release();
+    toast(was ? '権限が「閲覧とコメント」のため、読み取り専用になりました' : '編集する権限がないため、読み取り専用で開きました'); afterCfg();
+  } else if (write && c.ro && c.ro.viewer) {
+    c.ro = null; coLock(c, false);
+    toast('このプロジェクトを編集できます'); if (c.sh) shStart(); afterCfg();
+  }
+}
 /** 同時編集：ほかの人が保存した（新しい版の印を受け取り、次の保存で「ほかの場所で保存されています」にならないようにする） */
 export function coSavedBy(v) {
   var c = S.od; if (!c || c.p !== P) return;
@@ -636,6 +649,7 @@ function shTick() {
   if (!c.ro) {
     shOp(c.sh, 'beat').then(function (j) {
       if (S.od !== c) return;
+      if (j.lost && j.viewer) { coPerm(c, false); return; }
       if (j.lost) { c.ro = { user: shName(j.share), host: '' }; c.sh.editorName = j.share.editorName; toast(shName(j.share) + 'が編集を引き継ぎました。読み取り専用になりました'); afterCfg(); }
     }).catch(function () { });
     return;
@@ -793,7 +807,7 @@ function shOpen(pj, x, ok) {
     S.od = { pv: pv, id: x.fid, eTag: info.eTag, name: info.name, ro: ro, p: P, sh: sh };
     if (!HOST) webMark(pv + ':' + x.fid);
     SHSEEN = sh.ver;
-    if (ro) toast(ro.viewer ? '閲覧者のため、読み取り専用で開きました' : ro.user + 'が編集中のため、読み取り専用で開きました');
+    if (ro) toast(ro.viewer ? '編集する権限がないため、読み取り専用で開きました' : ro.user + 'が編集中のため、読み取り専用で開きました');
     else if (mine) take(info.name);
     shStart(); afterCfg();
   }).catch(function (e) {

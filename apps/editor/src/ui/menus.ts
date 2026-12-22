@@ -84,7 +84,7 @@ export function init(){
 MENUS=[{n:'ファイル',i:'file'},
   {n:'編集',i:[['元に戻す','undo','Ctrl+Z'],['やり直し','redo','Ctrl+Y'],'-',['切り取り','cut2','Ctrl+X'],['コピー','copy','Ctrl+C'],['貼り付け','paste','Ctrl+V'],['複製','dup','Ctrl+D'],'-',['再生ヘッドで分割','split','S'],['削除','delSel','Delete'],['削除して詰める','rdel','Shift+Delete'],'-',['すべて選択','selAll','Ctrl+A'],['リンク／リンク解除','lnk','Ctrl+L'],'-',['映像トラックを追加','addV'],['音声トラックを追加','addA']]},
   {n:'表示',i:'view'},
-  {n:'プロジェクト',i:[['プロジェクト名を変更…','projRename'],['プロジェクト設定…','psOpen'],['メンバーと権限…'],['変更履歴・復元…','hist'],'-',['台本アプリと紐づけ…','go:script']]},
+  {n:'プロジェクト',i:[['プロジェクト名を変更…','projRename'],['プロジェクト設定…','psOpen'],['メンバーと権限…','members'],['変更履歴・復元…','hist'],'-',['台本アプリと紐づけ…','go:script']]},
   {n:'ヘルプ',i:[['使い方','help'],['キーボードショートカット…','keys'],['ヒントを表示','tipShow'],['バージョン情報','about']].concat(window.MatsukoHost&&window.MatsukoHost.desktop?['-',['更新を確認…','updCheck'],'-',['ログのフォルダーを開く','logOpen'],['ログを保存…','logSave']]:[])}];
 mbOpen=null;
 nativeLast='';

@@ -433,6 +433,7 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .dlg.hist.tm{width:720px}.dlg.hist .tabs{margin-bottom:10px}
 .hsnap.ht{grid-template-columns:88px 120px minmax(0,1fr) auto;padding:6px 12px 6px 16px}.hsnap.nm{background:var(--bg3)}
 .hwho{display:flex;align-items:center;gap:7px;min-width:0}.hwho>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hsnap.mrow{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 250px;padding:6px 12px 6px 16px}.mrow .sel{width:100%}
 .hds{min-width:0;display:flex;flex-direction:column;line-height:1.5}.hds b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* macOS のデスクトップ版：メニューは Mac のメニューバーに出すので、画面の中のメニューバーは隠す */
