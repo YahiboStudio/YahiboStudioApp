@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
 
+use matsuko_core::dvd::Standard;
 use matsuko_core::export::{Fps, Settings, TitleImage};
 use matsuko_core::model::{Clip, ClipType, Media, Project, Track, TrackKind, Transition};
 use matsuko_core::run::export;
@@ -383,20 +384,28 @@ fn exports_a_range_and_audio_only() {
 /// DVD の ISO：入れものと IFO の決まった場所の値、VOB の NAV パックの続き具合を確かめる
 #[test]
 fn makes_a_dvd_image() {
+    dvd_image(Standard::Ntsc, "30000/1001", 3003);
+}
+#[test]
+fn makes_a_pal_dvd_image() {
+    dvd_image(Standard::Pal, "25", 3600);
+}
+
+fn dvd_image(standard: Standard, rate: &str, frame: usize) {
     let Some(ffmpeg) = tool("ffmpeg") else {
         return;
     };
-    let dir = std::env::temp_dir().join(format!("matsuko-dvd-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("matsuko-dvd-{frame}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (mp4, pcm, iso) = (dir.join("in.mp4"), dir.join("a.f32"), dir.join("o.iso"));
-    let src = "testsrc2=s=1280x720:r=30000/1001:d=12";
+    let src = format!("testsrc2=s=1280x720:r={rate}:d=12");
     ff(
         &ffmpeg,
         &[
             "-f",
             "lavfi",
             "-i",
-            src,
+            &src,
             "-c:v",
             "mpeg4",
             "-q:v",
@@ -421,6 +430,7 @@ fn makes_a_dvd_image() {
     );
     let disc = matsuko_core::dvd::Disc {
         label: "朝の街".into(),
+        standard,
         wide: true,
         chapters: vec![5.0],
         time: 1_798_243_200,
@@ -459,6 +469,9 @@ fn makes_a_dvd_image() {
     let vts = vmg + n(srpt, 16);
     let ifo = at(vts);
     assert!(ifo.starts_with(b"DVDVIDEO-VTS"));
+    let pal = standard == Standard::Pal;
+    // 16:9 の印（アナモルフィック）と、PAL の印
+    assert_eq!(ifo[0x200], if pal { 0x5e } else { 0x4e });
     let vob = vts + n(ifo, 0xc4);
     let bup = vts + n(ifo, 0x0c) - n(ifo, 0x1c);
     assert_eq!(at(bup), ifo);
@@ -475,9 +488,21 @@ fn makes_a_dvd_image() {
             let next = n(map, 8 + k * 4);
             assert_eq!(n(nav, 0x2d + 16), n(at(vob + next), 0x2d + 12));
             assert_eq!(start + n(nav, 0x40f) + 1, next);
+            assert_eq!((n(nav, 0x2d + 16) - n(nav, 0x2d + 12)) % frame, 0);
         } else {
             assert_eq!(vob + start + n(nav, 0x40f) + 1, bup);
         }
+    }
+    // 映像：枠いっぱいに縮めて入れ、16:9 と書いてある
+    if let Some(ffprobe) = tool("ffprobe") {
+        let f = dir.join("t.vob");
+        std::fs::write(&f, &d[vob * 2048..bup * 2048]).unwrap();
+        let v = probe(&ffprobe, &f);
+        let v = stream(&v, "video").unwrap();
+        assert_eq!(v["width"], 720);
+        assert_eq!(v["height"], if pal { 576 } else { 480 });
+        assert_eq!(v["display_aspect_ratio"], "16:9");
+        assert_eq!(v["r_frame_rate"], if pal { "25/1" } else { "30000/1001" });
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

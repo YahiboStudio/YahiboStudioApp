@@ -2561,6 +2561,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "matsuko-burn"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+]
+
+[[package]]
 name = "matsuko-core"
 version = "0.1.0"
 dependencies = [
@@ -2582,6 +2591,7 @@ dependencies = [
  "hound",
  "log",
  "matsuko-audio",
+ "matsuko-burn",
  "matsuko-core",
  "matsuko-plug",
  "matsuko-whisper",

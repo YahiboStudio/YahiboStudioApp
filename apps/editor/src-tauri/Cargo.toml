@@ -19,6 +19,7 @@ tauri = { version = "2", features = ["protocol-asset", "unstable", "image-png"] 
 serde.workspace = true
 serde_json.workspace = true
 matsuko-core = { path = "../../../crates/matsuko-core" }
+matsuko-burn = { path = "../../../crates/matsuko-burn" }
 matsuko-audio = { path = "../../../crates/matsuko-audio" }
 # プラグインのホスト（CLAP。段階 5）
 matsuko-plug = { path = "../../../crates/matsuko-plug" }

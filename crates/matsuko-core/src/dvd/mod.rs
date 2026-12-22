@@ -2,7 +2,8 @@
 //!
 //! 流れ：[`vob::scan`] で映像のかたまり（VOBU）を調べる → [`ifo`] で再生の情報（IFO）を作る →
 //! [`write_iso`] で、案内の情報（NAV パック）を埋めながら ISO に書く。
-//! 作るのは、メニューなし・1 タイトル・NTSC（720×480・29.97 fps）・AC-3 の音声 1 本の形だけ。
+//! 作るのは、メニューなし・1 タイトル・AC-3 の音声 1 本の形だけ。映像は NTSC か PAL。
+//! 16:9 は、横長の絵を 720 画素の幅に縮めて入れ、再生するときに広げる形（アナモルフィック）で入れる。
 
 pub mod ifo;
 pub mod iso;
@@ -28,6 +29,44 @@ pub const AUDIO_BITRATE: u64 = 224_000;
 const V_MAX: u64 = 7_500_000;
 const V_MIN: u64 = 2_500_000;
 
+/// テレビの方式
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Standard {
+    /// 720×480・29.97 fps（日本・北米など）
+    #[default]
+    Ntsc,
+    /// 720×576・25 fps（ヨーロッパなど）
+    Pal,
+}
+
+impl Standard {
+    /// 1 フレームの長さ（90 kHz）
+    pub(crate) fn frame(self) -> u64 {
+        match self {
+            Self::Ntsc => 3003,
+            Self::Pal => 3600,
+        }
+    }
+    /// 時刻の表記で 1 秒にするフレームの数
+    fn rate(self) -> u64 {
+        match self {
+            Self::Ntsc => 30,
+            Self::Pal => 25,
+        }
+    }
+    /// フレームの数を DVD の時刻（BCD の 時・分・秒・フレーム。上の 2 ビットはフレームレートの印）にする
+    pub(crate) fn time(self, frames: u64) -> u32 {
+        let bcd = |v: u64| ((v / 10) * 16 + v % 10) as u32;
+        let s = frames / self.rate();
+        let mark = if self == Self::Pal { 0x40 } else { 0xc0 };
+        bcd(s / 3600 % 100) << 24
+            | bcd(s / 60 % 60) << 16
+            | bcd(s % 60) << 8
+            | bcd(frames % self.rate())
+            | mark
+    }
+}
+
 /// 長さ（秒）から、ディスクに収まる映像のビットレートを決める。長すぎて入らないときは None
 pub fn video_bitrate(seconds: f64) -> Option<u64> {
     if seconds <= 0.0 {
@@ -40,7 +79,7 @@ pub fn video_bitrate(seconds: f64) -> Option<u64> {
 }
 
 /// 映像（途中のファイル）と音から、DVD の形の .vob を作る FFmpeg の引数。`pcm` は 48 kHz・ステレオの f32le
-pub fn encode_args(video: &Path, pcm: &Path, out: &Path, wide: bool, bitrate: u64) -> Vec<String> {
+pub fn encode_args(video: &Path, pcm: &Path, out: &Path, disc: &Disc, bitrate: u64) -> Vec<String> {
     let p = |x: &Path| x.to_string_lossy().to_string();
     let mut a: Vec<String> = ["-hide_banner", "-nostdin", "-y", "-v", "error", "-nostats"]
         .map(String::from)
@@ -50,11 +89,20 @@ pub fn encode_args(video: &Path, pcm: &Path, out: &Path, wide: bool, bitrate: u6
     a.extend(["-f", "f32le", "-ar", "48000", "-ac", "2", "-i"].map(String::from));
     a.push(p(pcm));
     a.extend(["-map", "0:v:0", "-map", "1:a:0", "-vf"].map(String::from));
-    // 720×480 は正方形でない画素なので、縦横の比率はそのままにして大きさだけを合わせる
-    a.push("scale=720:480:flags=lanczos,setsar=1,format=yuv420p".into());
-    a.extend(["-target", "ntsc-dvd", "-aspect"].map(String::from));
-    a.push(if wide { "16:9" } else { "4:3" }.into());
-    a.extend(["-g", "15", "-bf", "2", "-b:v"].map(String::from));
+    let pal = disc.standard == Standard::Pal;
+    let (h, target, gop) = if pal {
+        (576, "pal-dvd", "12")
+    } else {
+        (480, "ntsc-dvd", "15")
+    };
+    // DVD の画素は正方形ではないので、絵を枠いっぱいに縮め（16:9 は横に圧縮される）、-aspect で元の比率を書く。
+    // 色は、HD の決まり（BT.709）から SD の決まり（BT.601）に直す
+    a.push(format!(
+        "scale=720:{h}:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt601,setsar=1,format=yuv420p"
+    ));
+    a.extend(["-target", target, "-aspect"].map(String::from));
+    a.push(if disc.wide { "16:9" } else { "4:3" }.into());
+    a.extend(["-g", gop, "-bf", "2", "-b:v"].map(String::from));
     a.push(bitrate.to_string());
     a.extend(["-maxrate", "8000000", "-ac", "2", "-b:a"].map(String::from));
     a.push(AUDIO_BITRATE.to_string());
@@ -68,7 +116,8 @@ pub fn encode_args(video: &Path, pcm: &Path, out: &Path, wide: bool, bitrate: u6
 pub struct Disc {
     /// ディスクの名前
     pub label: String,
-    /// 16:9（false なら 4:3）
+    pub standard: Standard,
+    /// 16:9 のアナモルフィック（false なら 4:3）
     pub wide: bool,
     /// チャプターの始まり（秒）。先頭の 0 はなくてもよい
     pub chapters: Vec<f64>,
@@ -86,7 +135,9 @@ pub fn write_iso(
 ) -> Result<u64, String> {
     let err = |e: std::io::Error| format!("ISO ファイルを作れませんでした：{e}");
     let mut src = BufReader::with_capacity(1 << 20, File::open(vob).map_err(err)?);
-    let map = vob::scan(&mut src, &disc.chapters, cancel, |p| progress(p * 0.4))?;
+    let map = vob::scan(&mut src, disc.standard, &disc.chapters, cancel, |p| {
+        progress(p * 0.4)
+    })?;
     let title = ifo::title_set(&map, disc.wide);
     let vmg = ifo::manager(&title, map.cells.len() as u16);
     let title_len = (title.len() / SECTOR) as u64;
@@ -163,7 +214,7 @@ pub fn make(
     let vob = work.join("dvd.vob");
     // 絵によってはビットレートを超えて大きくなるので、入りきらなければ下げてもう一度作る
     for last in [false, true] {
-        let args = encode_args(video, pcm, &vob, disc.wide, rate);
+        let args = encode_args(video, pcm, &vob, disc, rate);
         run_one(ffmpeg, work, &args, cancel, |l| {
             let us = l.strip_prefix("out_time_us=");
             if let Some(us) = us.and_then(|v| v.trim().parse::<f64>().ok()) {
@@ -197,13 +248,6 @@ pub(crate) fn p32(b: &mut [u8], at: usize, v: u32) {
     b[at..at + 4].copy_from_slice(&v.to_be_bytes());
 }
 
-/// フレームの数を DVD の時刻（BCD の 時・分・秒・フレーム。上の 2 ビットは 30 fps の印）にする
-pub(crate) fn dvd_time(frames: u64) -> u32 {
-    let bcd = |v: u64| ((v / 10) * 16 + v % 10) as u32;
-    let s = frames / 30;
-    bcd(s / 3600 % 100) << 24 | bcd(s / 60 % 60) << 16 | bcd(s % 60) << 8 | bcd(frames % 30) | 0xc0
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,8 +262,10 @@ mod tests {
 
     #[test]
     fn time_is_bcd() {
-        assert_eq!(dvd_time(0), 0xc0);
-        assert_eq!(dvd_time(2248), 0x0001_14e8);
-        assert_eq!(dvd_time(30 * 3661 + 29), 0x0101_01e9);
+        let (n, p) = (Standard::Ntsc, Standard::Pal);
+        assert_eq!(n.time(0), 0xc0);
+        assert_eq!(n.time(2248), 0x0001_14e8);
+        assert_eq!(n.time(30 * 3661 + 29), 0x0101_01e9);
+        assert_eq!(p.time(25 * 3661 + 24), 0x0101_0164);
     }
 }

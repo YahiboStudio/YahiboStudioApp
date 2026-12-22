@@ -1,7 +1,7 @@
 //! 再生の情報（IFO）を作る。VIDEO_TS.IFO（ディスク全体）と VTS_01_0.IFO（タイトル）。
 
 use super::vob::Map;
-use super::{dvd_time, p16, p32, SECTOR};
+use super::{p16, p32, Standard, SECTOR};
 
 /// ファイルの終わりを 16 セクター（読み取りエラーの訂正の単位）にそろえる。IFO と BUP が同じ傷で読めなくなるのを防ぐ
 const ECC: usize = 16;
@@ -22,7 +22,7 @@ fn table(b: &mut Vec<u8>, t: &[u8]) -> u32 {
 fn pgc(map: Option<&Map>, pre: Option<[u8; 8]>, post: Option<[u8; 8]>) -> Vec<u8> {
     let cells = map.map_or(0, |m| m.cells.len());
     let mut b = vec![0u8; 0xec + 16];
-    p32(&mut b, 4, dvd_time(map.map_or(0, Map::frames)));
+    p32(&mut b, 4, map.map_or(0xc0, |m| m.standard.time(m.frames())));
     p16(&mut b, 0xe4, 0xec);
     p16(&mut b, 0xec, pre.is_some() as u16);
     p16(&mut b, 0xee, post.is_some() as u16);
@@ -50,7 +50,7 @@ fn pgc(map: Option<&Map>, pre: Option<[u8; 8]>, post: Option<[u8; 8]>) -> Vec<u8
         let (a, z) = (&m.vobus[c.a], &m.vobus[c.b]);
         let mut e = [0u8; 24];
         e[0] = if k == 0 { 0x02 } else { 0x08 };
-        p32(&mut e, 4, dvd_time(z.first + z.frames - a.first));
+        p32(&mut e, 4, m.standard.time(z.first + z.frames - a.first));
         p32(&mut e, 8, a.start as u32);
         p32(&mut e, 16, z.start as u32);
         p32(&mut e, 20, m.end(c.b) as u32);
@@ -87,10 +87,11 @@ pub fn title_set(m: &Map, wide: bool) -> Vec<u8> {
     let pgci = table(&mut b, &t);
 
     // 時刻から位置を探す表。2048 個までなので、長いときは間を空ける
-    let secs = m.frames() * 1001 / 30_000;
+    let frame = m.standard.frame();
+    let secs = m.frames() * frame / 90_000;
     let unit = secs.div_ceil(2000).max(1);
     let at: Vec<usize> = (1..=secs / unit)
-        .filter_map(|k| m.near((k * unit * 30_000 + 500) / 1001))
+        .filter_map(|k| m.near((k * unit * 90_000 + frame / 2) / frame))
         .collect();
     let cell = |v: usize| m.cells.iter().position(|c| (c.a..=c.b).contains(&v));
     let mut t = vec![0u8; 16];
@@ -136,8 +137,11 @@ pub fn title_set(m: &Map, wide: bool) -> Vec<u8> {
     p32(&mut b, 0xd4, tmap);
     p32(&mut b, 0xe0, cadt);
     p32(&mut b, 0xe4, admap);
-    // 映像：MPEG-2・NTSC・720×480。16:9 は、4:3 のテレビでは上下に帯を付ける
+    // 映像：MPEG-2・720×480（PAL は 720×576）。16:9 は、4:3 のテレビでは上下に帯を付ける
     b[0x200] = if wide { 0x4e } else { 0x43 };
+    if m.standard == Standard::Pal {
+        b[0x200] |= 0x10;
+    }
     // 音声：AC-3・48 kHz・2 チャンネルが 1 本
     p16(&mut b, 0x202, 1);
     p16(&mut b, 0x204, 0x00c1);

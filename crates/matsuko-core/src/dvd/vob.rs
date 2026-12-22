@@ -4,10 +4,8 @@
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use super::{dvd_time, p16, p32, SECTOR};
+use super::{p16, p32, Standard, SECTOR};
 
-/// 1 フレームの長さ（90 kHz。29.97 fps）
-const FRAME: u64 = 3003;
 /// NAV パックの中の PCI・DSI の始まり
 const PCI: usize = 0x2d;
 const DSI: usize = 0x407;
@@ -42,6 +40,7 @@ pub struct Cell {
 
 #[derive(Debug, Default)]
 pub struct Map {
+    pub standard: Standard,
     pub sectors: u64,
     pub vobus: Vec<Vobu>,
     pub cells: Vec<Cell>,
@@ -93,12 +92,16 @@ struct Pictures {
 
 pub fn scan(
     r: &mut impl Read,
+    standard: Standard,
     chapters: &[f64],
     cancel: &AtomicBool,
     mut progress: impl FnMut(f64),
 ) -> Result<Map, String> {
     let bad = || "DVD の映像を読めませんでした".to_string();
-    let mut m = Map::default();
+    let mut m = Map {
+        standard,
+        ..Default::default()
+    };
     let mut b = vec![0u8; SECTOR];
     let mut pic = Pictures::default();
     let (mut first_pts, mut first_ref) = (None, None);
@@ -171,7 +174,7 @@ pub fn scan(
     // 初めに届く絵は、表示の順では temporal_reference 番目
     m.pts0 = first_pts
         .ok_or_else(bad)?
-        .saturating_sub(first_ref.unwrap_or(0) * FRAME);
+        .saturating_sub(first_ref.unwrap_or(0) * standard.frame());
     m.cells = cells(&m, chapters);
     progress(1.0);
     Ok(m)
@@ -220,7 +223,7 @@ fn cells(m: &Map, chapters: &[f64]) -> Vec<Cell> {
     let mut c: Vec<f64> = chapters.iter().copied().filter(|t| *t > 0.0).collect();
     c.sort_by(f64::total_cmp);
     for t in c {
-        let i = m.near((t * 90_000.0 / FRAME as f64).round() as u64);
+        let i = m.near((t * 90_000.0 / m.standard.frame() as f64).round() as u64);
         if let Some(i) = i.filter(|i| i > at.last().unwrap_or(&0)) {
             if at.len() < 99 {
                 at.push(i);
@@ -257,7 +260,7 @@ impl Map {
         })
     }
     fn ptm(&self, f: u64) -> u32 {
-        (self.pts0 + f * FRAME) as u32
+        (self.pts0 + f * self.standard.frame()) as u32
     }
 
     /// i 番目の VOBU の NAV パックの中身を書く
@@ -269,7 +272,8 @@ impl Map {
             .position(|c| (c.a..=c.b).contains(&i))
             .unwrap_or(0);
         let cell = self.cells[c];
-        let el = dvd_time(v.first - self.vobus[cell.a].first);
+        let frame = self.standard.frame();
+        let el = self.standard.time(v.first - self.vobus[cell.a].first);
         let (s, e) = (self.ptm(v.first), self.ptm(v.first + v.frames));
         b[PCI - 1] = 0;
         b[PCI..0x400].fill(0);
@@ -306,7 +310,7 @@ impl Map {
         for (k, st) in STEPS.iter().enumerate() {
             // 0.5 秒 = 45000（90 kHz）。その時刻が入っている VOBU を指す
             let d = st * 45_000;
-            let f = self.at(v.first + d / FRAME).filter(|j| *j <= cell.b);
+            let f = self.at(v.first + d / frame).filter(|j| *j <= cell.b);
             let (w, j) = far(
                 *st,
                 f.map(|j| (ahead(j), j)),
@@ -317,7 +321,7 @@ impl Map {
             pf = j.unwrap_or(cell.b);
             let r = v
                 .first
-                .checked_sub(d.div_ceil(FRAME))
+                .checked_sub(d.div_ceil(frame))
                 .and_then(|f| self.at(f))
                 .filter(|j| *j >= cell.a);
             let (w, j) = far(

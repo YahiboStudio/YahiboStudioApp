@@ -1,0 +1,14 @@
+[package]
+name = "matsuko-burn"
+version = "0.1.0"
+description = "ISO ファイルを DVD に書き込む：Windows は IMAPI2、Mac は hdiutil、Linux は growisofs"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_Imapi", "Win32_System_Com"] }
+windows-core = "0.62"
