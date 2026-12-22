@@ -87,3 +87,27 @@ export const eachSeq = (p: Pick<Project, 'clips' | 'tracks' | 'seqs' | 'seq'>): 
 export function mapOthers(p: Project, f: (clips: Clip[]) => Clip[]): void {
   if (p.seqs) p.seqs = p.seqs.map((s) => (s.id === p.seq || !s.clips ? s : { ...s, clips: f(copy(s.clips)) }));
 }
+
+// ---------- シーケンスごとのロック（C5-3） ----------
+// seqs の lk … 編集できるメンバー { pid, n }。守るのは画面（ui/seqLock.ts）。ここは形だけ
+/** 中身だけを取り出す（開いているシーケンスなら、上に置いてあるもの）。なければ null */
+export function seqBody(p: Project, id: string): Obj | null {
+  const s = seqList(p).find((x) => x.id === id);
+  return !s ? null : take((seqId(p) === id ? p : s) as unknown as Obj);
+}
+/** 中身を body に戻す。シーケンスがなくなっていれば、もう一度足す */
+export function putBody(p: Project, meta: Seq, body: Obj): void {
+  const L = begin(p), top = p as unknown as Obj, b = copy(body);
+  if (p.seq === meta.id) { for (const k of SEQ_KEYS) delete top[k]; Object.assign(top, { tracks: [], clips: [] }, b); }
+  else if (L.some((s) => s.id === meta.id)) p.seqs = L.map((s) => (s.id === meta.id ? { ...seqMeta(s), ...b } as Seq : s));
+  else p.seqs = [...L, { ...seqMeta(meta), ...b } as Seq];
+}
+export function setLock(p: Project, id: string, lk: Seq['lk'] | null): void {
+  p.seqs = begin(p).map((s) => { if (s.id !== id) return s; const o = { ...s }; delete o.lk; return lk ? { ...o, lk } : o; });
+}
+/** 元に戻す・履歴の復元で中身を入れ替えても、ロックは今のまま（from）にする */
+export function keepLocks(to: Project, from: Pick<Project, 'seqs'>): void {
+  const now = new Map((from.seqs || []).map((s) => [s.id, s.lk]));
+  if (!to.seqs) { if (now.get(MAIN)) setLock(to, MAIN, now.get(MAIN)); return; }
+  to.seqs = to.seqs.map((s) => { const lk = now.get(s.id); if (JSON.stringify(lk) === JSON.stringify(s.lk)) return s; const o = { ...s }; delete o.lk; return lk ? { ...o, lk } : o; });
+}

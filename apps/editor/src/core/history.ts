@@ -1,7 +1,7 @@
 // 変更履歴：プロジェクトの写し（スナップショット）を残し、あとから戻せるようにする。
 // 保存する場所は、デスクトップ版はプロジェクトフォルダーの history.sqlite、ブラウザ版はブラウザ内（IndexedDB）。
 import type { Clip, Media, Project, Seq } from './model';
-import { MAIN, canon, eachSeq, openSeq } from './seqs';
+import { MAIN, canon, eachSeq, openSeq, keepLocks } from './seqs';
 import { cEnd } from './timeline';
 
 /** 自動で写しを残す間隔（ミリ秒） */
@@ -83,6 +83,11 @@ export interface Restored {
  * 素材そのもの（ファイル・URL・サムネイルなど）は、いまのものを使う。いまはない素材のクリップは戻さない。
  */
 export function restoreFrom(cur: Project, snap: Project): Restored {
+  const r = restoreBody(cur, snap);
+  keepLocks(r.project, cur);
+  return r;
+}
+function restoreBody(cur: Project, snap: Project): Restored {
   // シーケンスを増やす前の写し：はじめのシーケンスだけを戻し、ほかのシーケンスは残す
   if (cur.seqs && !snap.seqs) { cur = { ...cur }; openSeq(cur, MAIN); }
   const now = new Map(cur.media.map((m) => [m.id, m]));

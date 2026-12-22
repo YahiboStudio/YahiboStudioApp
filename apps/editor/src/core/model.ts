@@ -258,6 +258,8 @@ export interface Project {
 export interface Seq extends Partial<Pick<Project, 'tracks' | 'clips' | 'tgroups' | 'pin' | 'pout' | 'buses' | 'master' | 'lufs' | 'marks'>> {
   id: string;
   name: string;
+  /** ロック：このメンバーだけが編集できる */
+  lk?: { pid: string; n: string };
 }
 
 /** マーカー：タイムラインの時間（秒）と名前 */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import type { Clip, Project } from './model';
 import { emptyProject } from './project';
-import { MAIN, addSeq, canon, delSeq, nameSeq, openSeq, seqList } from './seqs';
+import { MAIN, addSeq, canon, delSeq, nameSeq, openSeq, putBody, seqBody, seqList, setLock } from './seqs';
 import { readProject, writeProject } from './coDoc';
 import { restoreFrom, sameContent, slimForSnapshot, summarize } from './history';
 import { applyOps, useCounts } from './projMedia';
@@ -54,5 +54,16 @@ describe('複数のシーケンス', () => {
     expect(isUsed(p, p.media[0])).toBe(true); expect(isUsedHere(p, p.media[0])).toBe(false); expect(useCounts(p)).toEqual({ m1: 1, m2: 1 });
     expect(applyOps(p, [{ t: 'swap', from: 'm1', to: 'm2' }]).clips).toBe(1); expect(useCounts(p)).toEqual({ m1: 0, m2: 2 });
     expect(applyOps(p, [{ t: 'rm', ids: ['m2'] }]).clips).toBe(2); openSeq(p, MAIN); expect(p.clips).toEqual([]);
+  });
+  it('ロック：文書で往復・複製に付かない・履歴の復元で変わらない・中身を戻せる（消えていても）', () => {
+    const p = make(), b = j(p); setLock(p, MAIN, { pid: 'u1', n: '佐藤' }); setLock(p, MAIN, null); expect(p.seqs).toEqual([{ id: MAIN, name: 'シーケンス 1' }]);
+    addSeq(p, 'S2', '二'); const s = slimForSnapshot(p); setLock(p, MAIN, { pid: 'u1', n: '佐藤' });
+    const d = new Y.Doc(); writeProject(d, p); expect(j(readProject(d).seqs![0])).toEqual({ id: MAIN, name: 'シーケンス 1', lk: { pid: 'u1', n: '佐藤' } }); setLock(p, MAIN, null); writeProject(d, p); expect(readProject(d).seqs![0].lk).toBeUndefined(); setLock(p, MAIN, { pid: 'u1', n: '佐藤' });
+    addSeq(p, 'S3', '写し', MAIN); expect(p.seqs!.map((x) => !!x.lk)).toEqual([true, false, false]);
+    expect(restoreFrom(p, s).project.seqs![0].lk!.pid).toBe('u1'); expect(restoreFrom(p, slimForSnapshot(b)).project.seqs![0].lk!.pid).toBe('u1');
+    const one = { ...make() }; setLock(one, MAIN, { pid: 'u1', n: '' }); expect(restoreFrom(one, slimForSnapshot(b)).project.seqs![0].lk!.pid).toBe('u1');
+    const body = seqBody(p, MAIN)!, meta = p.seqs![0], t = JSON.stringify(body); p.seqs = p.seqs!.map((x) => (x.id === MAIN ? { ...x, clips: [] } : x)); putBody(p, meta, JSON.parse(t)); expect(JSON.stringify(seqBody(p, MAIN))).toBe(t);
+    openSeq(p, MAIN); p.clips[0].start = 9; delete p.pin; putBody(p, meta, JSON.parse(t)); expect(JSON.stringify(seqBody(p, MAIN))).toBe(t); expect(p.pin).toBe(1);
+    delSeq(p, MAIN); putBody(p, meta, JSON.parse(t)); expect(JSON.stringify(seqBody(p, MAIN))).toBe(t); expect(p.seqs!.length).toBe(3);
   });
 });

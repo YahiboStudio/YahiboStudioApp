@@ -14,12 +14,14 @@ import { stopAll } from './source';
 import { FAN } from './fanout';
 import { X } from './exporter';
 import { ask, openCx, toast } from './menus';
-import { coOld } from './collab';
+import { coAdmin, coOld, coPut, coTeam } from './collab';
+import { lockBase, lockHere, lockMine, lockName, lockOf, lockSee } from './seqLock';
+import { teamWho } from './onedrive';
 import { changed, mark, saveP } from './store';
 import { draw } from './render';
 import { nameDlg } from './myTemplates';
 import { uid } from '../core/model';
-import { MAIN, addSeq, delSeq, nameSeq, newName, openSeq, seqId, seqList } from '../core/seqs';
+import { MAIN, addSeq, delSeq, nameSeq, newName, openSeq, seqId, seqList, setLock } from '../core/seqs';
 
 var VIEW = {}; /* シーケンスごとの、画面の位置 */
 function one(id) { return seqList(P).filter(function (s) { return s.id === id; })[0]; }
@@ -44,25 +46,42 @@ export function goSeq(id) {
 /** 元に戻す・同時編集で中身が変わったとき：開いているシーケンスが変わったら、画面を合わせる（中身は入れ替わったあと） */
 export function seqMoved(was) { if (seqId(P) === was) return; stopAll(); arrive(); }
 
+var LK = '<svg class="seqlk" width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="7" width="10" height="7" rx="1" fill="currentColor"/></svg>';
+/* ロックの説明。ロックしていなければ '' */
+function lkText(id) { var lk = lockOf(id); return lk ? lockName(lk) + 'さんがロック中' : lockMine(id) ? '自分がロック中' : ''; }
 export function seqBtn(cls) {
-  var n = seqName();
-  return '<button class="b s seqb' + (cls ? ' ' + cls : '') + '" aria-haspopup="menu" aria-label="シーケンス：' + h(n) + '" title="シーケンス：' + h(n) + '"' + A('seqMenu') + '><span>' + h(n) + '</span><small>▾</small></button>';
+  lockSee();
+  var n = seqName(), t = lkText(seqId(P)), nm = n + (t ? '（' + t + '）' : '');
+  return '<button class="b s seqb' + (cls ? ' ' + cls : '') + '" aria-haspopup="menu" aria-label="シーケンス：' + h(nm) + '" title="シーケンス：' + h(nm) + '"' + A('seqMenu') + '>' + (t ? LK : '') + '<span>' + h(n) + '</span><small>▾</small></button>';
 }
 function edit(f, msg) { if (busy()) return; stopAll(); keep(); mark(); f(); arrive(); changed(); toast(msg); }
 
+function no() { toast(lockName(lockOf(seqId(P))) + 'さんがロックしているシーケンスは変更できません'); }
 function old() { if (coOld()) { toast('前のバージョンを開いているメンバーがいます。全員がページを再読み込みしてから追加してください'); return true; } return false; }
 
 export function init() {
   Object.assign(ACT, {
     seqMenu: function () {
-      var b = document.querySelector('[data-a="seqMenu"]'), r = b && b.offsetParent ? b.getBoundingClientRect() : { left: innerWidth / 2 - 100, bottom: 120 }, c = seqId(P);
-      openCx(r.left, r.bottom + 2, [{ h: 'シーケンス' }].concat(seqList(P).map(function (s) { return [h(s.name), 'seqGo@' + s.id, '', s.id === c]; }), ['-', ['新しいシーケンス', 'seqAdd'], ['このシーケンスを複製', 'seqDup'], ['名前を変更…', 'seqRen'], ['このシーケンスを削除…', 'seqDel', '', '', !seqMulti()]]));
+      var b = document.querySelector('[data-a="seqMenu"]'), r = b && b.offsetParent ? b.getBoundingClientRect() : { left: innerWidth / 2 - 100, bottom: 120 }, c = seqId(P), lk = lockOf(c), team = coTeam() && !(S.od && S.od.ro && S.od.ro.viewer);
+      openCx(r.left, r.bottom + 2, [{ h: 'シーケンス' }].concat(seqList(P).map(function (s) { var t = lkText(s.id); return [h(s.name) + (t ? '<span class="mu">　' + h(t) + '</span>' : ''), 'seqGo@' + s.id, '', s.id === c]; }), ['-', ['新しいシーケンス', 'seqAdd'], ['このシーケンスを複製', 'seqDup'], ['名前を変更…', 'seqRen', '', '', !!lk], ['このシーケンスを削除…', 'seqDel', '', '', !!lk || !seqMulti()]], team ? ['-', lk || lockMine(c) ? ['ロックを解除', 'seqUnlock', '', '', !!lk && !coAdmin()] : ['自分だけが編集できるようにロック', 'seqLock']] : []));
     },
     seqGo: function (id) { goSeq(id); },
     seqAdd: function () { if (old()) return; var n = newName(P); edit(function () { addSeq(P, uid('S'), n); }, '「' + n + '」を追加しました'); },
     seqDup: function () { if (old()) return; var n = seqName() + ' のコピー'; edit(function () { addSeq(P, uid('S'), n, seqId(P)); }, '「' + n + '」を追加しました'); },
-    seqRen: function () { var id = seqId(P), n = seqName(); nameDlg('シーケンス名を変更', n, '変更', function (v) { if (v === n) return; mark(); nameSeq(P, id, v); changed(); toast('シーケンス名を「' + v + '」にしました'); }, 60); },
+    seqLock: function () {
+      var id = seqId(P), me = teamWho(), n = seqName(); if (!me || !coTeam() || lockOf(id)) return;
+      if (coOld(3)) { toast('前のバージョンを開いているメンバーがいます。全員がページを再読み込みしてからロックしてください'); return; }
+      coPut(function () { setLock(P, id, { pid: me.pid, n: String(me.name || '').slice(0, 40) }); }); lockBase(); S.dirty = true; saveP(); draw(); toast('「' + n + '」をロックしました。ほかのメンバーは編集できません');
+    },
+    seqUnlock: function () {
+      var id = seqId(P), lk = lockOf(id), n = seqName(), go = function () { coPut(function () { setLock(P, id, null); }); lockBase(); S.dirty = true; saveP(); draw(); toast('「' + n + '」のロックを解除しました'); };
+      if (!lk) return lockMine(id) ? go() : null;
+      if (!coAdmin()) return toast('ロックを解除できるのは、' + lockName(lk) + 'さんと管理者です');
+      ask('ロックを解除しますか', lockName(lk) + 'さんが「' + n + '」をロックしています。解除すると、ほかのメンバーも編集できるようになります。', 'ロックを解除', function () { if (seqId(P) === id && lockOf(id)) go(); });
+    },
+    seqRen: function () { if (lockHere()) return no(); var id = seqId(P), n = seqName(); nameDlg('シーケンス名を変更', n, '変更', function (v) { if (v === n) return; mark(); nameSeq(P, id, v); changed(); toast('シーケンス名を「' + v + '」にしました'); }, 60); },
     seqDel: function () {
+      if (lockHere()) return no();
       if (!seqMulti()) return toast('最後のシーケンスは削除できません');
       var id = seqId(P), n = seqName();
       ask('シーケンスを削除しますか', '「' + n + '」のトラックとクリップを削除します。素材は残ります。', '削除', function () { if (one(id)) edit(function () { delSeq(P, id); }, '「' + n + '」を削除しました'); });

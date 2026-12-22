@@ -12,6 +12,7 @@ import { drawTL } from './pages/edit';
 import { go } from './render';
 import { toast } from './menus';
 import * as K from '../core/timeline';
+import { lockHere } from './seqLock';
 
 /* ================================================================
    タイムラインの編集操作（docs/timeline-spec.md）
@@ -21,7 +22,7 @@ export var EPS;
 export function rm(c){var i=P.clips.indexOf(c);if(i>=0)P.clips.splice(i,1);dropEl(c.id);}
 export function ctx(){return {p:P,id:uid,removed:function(c){dropEl(c.id);}};}
 export function linked(c){return K.linked(P,c);}
-export function locked(c){return K.locked(P,c)||coHeld(c);}
+export function locked(c){return K.locked(P,c)||coHeld(c)||lockHere();}
 /* 選択：リンク先も一緒に（alone=true なら単独） */
 export function selIds(id,alone){var c=C(id);if(!c)return [];return [id].concat(alone?[]:linked(c).map(function(x){return x.id;}));}
 export function selClips(){return S.sel.map(C).filter(function(c){return c&&!locked(c);});}

@@ -14,6 +14,7 @@ import { HOST, JOBS, mediaUrl, queueJobs, saveNow } from './desktop';
 import { E, dropEl, clearFxCache } from './engine';
 import { toast } from './menus';
 import { draw } from './render';
+import { lockUses } from './seqLock';
 
 export var PM_CH = 'matsuko.projmedia';
 export function pmLock(id) { return 'matsuko.proj.' + id; }
@@ -44,7 +45,8 @@ function webUrl(m) {
 
 /** 頼まれた操作を、開いているプロジェクトに当てて保存する */
 export function runOps(ops) {
-  var adds = []; ops.forEach(function (o) { if (o.t === 'add') adds = adds.concat(o.media); });
+  var adds = [], hit = []; ops.forEach(function (o) { if (o.t === 'add') adds = adds.concat(o.media); else if (o.t === 'rm') hit = hit.concat(o.ids); else if (o.t === 'swap') hit.push(o.from); });
+  if (hit.length && lockUses(hit)) return Promise.reject(new Error('ほかのメンバーがロックしているシーケンスで使用中の素材は、変更できません'));
   /* 追加する素材のファイルを先に読めるようにする（読めなければ、何も変えない） */
   return (HOST ? Promise.resolve() : Promise.all(adds.map(webUrl))).then(function () { return historyTick('media'); }).then(function () {
     mark();
