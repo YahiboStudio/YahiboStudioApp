@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
+use matsuko_core::dvd;
 use matsuko_core::export::{Deco, Fps, Seq, Settings, TitleImage, H264_ENCODERS, HW_H264};
 use matsuko_core::model::Project;
 use serde::Deserialize;
@@ -28,16 +29,36 @@ pub struct Exports {
     running: Mutex<Vec<(String, Arc<AtomicBool>)>>,
 }
 
+impl Exports {
+    pub fn allow(&self, p: PathBuf) {
+        self.outputs.lock().unwrap().insert(p);
+    }
+    pub fn allowed(&self, p: &std::path::Path) -> bool {
+        self.outputs.lock().unwrap().contains(p)
+    }
+    pub fn begin(&self, id: &str, cancel: Arc<AtomicBool>) {
+        self.running.lock().unwrap().push((id.into(), cancel));
+    }
+    /// 動いているか（id がなければ、どれか 1 つでも）
+    pub fn busy(&self, id: Option<&str>) -> bool {
+        let r = self.running.lock().unwrap();
+        r.iter().any(|(j, _)| id.map_or(true, |i| i == j))
+    }
+    pub fn end(&self, id: &str) {
+        self.running.lock().unwrap().retain(|(j, _)| j != id);
+    }
+}
+
 /// 保存先を選ぶ（name は最初に入れておく名前、ext は mp4 / m4a）
 #[tauri::command]
 pub async fn export_pick(app: AppHandle, name: String, ext: String) -> Option<String> {
     let a = app.clone();
     let start = state(&app).current().map(|p| p.dir);
     let picked = tauri::async_runtime::spawn_blocking(move || {
-        let label = if ext == "m4a" {
-            "音声（M4A）"
-        } else {
-            "動画（MP4）"
+        let label = match ext.as_str() {
+            "m4a" => "音声（M4A）",
+            "iso" => "DVD（ISO）",
+            _ => "動画（MP4）",
         };
         let mut d = a
             .dialog()
@@ -61,7 +82,7 @@ pub async fn export_pick(app: AppHandle, name: String, ext: String) -> Option<St
     Some(p.to_string_lossy().into_owned())
 }
 
-/// 画面の「書き出す」の画面（保存・開くと同じ画面）で選んだ保存先を、書き出してよい場所にする（mp4 / m4a だけ）
+/// 画面の「書き出す」の画面（保存・開くと同じ画面）で選んだ保存先を、書き出してよい場所にする（mp4 / m4a / iso だけ）
 #[tauri::command]
 pub fn export_allow(app: AppHandle, path: String) -> Result<String, String> {
     let p = PathBuf::from(&path);
@@ -70,7 +91,8 @@ pub fn export_allow(app: AppHandle, path: String) -> Result<String, String> {
         .and_then(|e| e.to_str())
         .map(|e| e.to_ascii_lowercase())
         .unwrap_or_default();
-    if !p.is_absolute() || !(ext == "mp4" || ext == "m4a") || p.file_name().is_none() {
+    if !p.is_absolute() || !matches!(ext.as_str(), "mp4" | "m4a" | "iso") || p.file_name().is_none()
+    {
         return Err("この場所には書き出せません".into());
     }
     if !p.parent().is_some_and(|d| d.is_dir()) {
@@ -150,9 +172,21 @@ pub struct ExportReq {
     /// ラウドネスを合わせる目標（LUFS。なしでそのまま）
     #[serde(default)]
     lufs: Option<f64>,
+    /// DVD（ISO）にするとき
+    #[serde(default)]
+    dvd: Option<DvdReq>,
 }
 
-fn emit(app: &AppHandle, id: &str, st: &str, p: f64, data: Value) {
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DvdReq {
+    label: String,
+    wide: bool,
+    #[serde(default)]
+    pal: bool,
+}
+
+pub fn emit(app: &AppHandle, id: &str, st: &str, p: f64, data: Value) {
     let _ = app.emit(
         "export-job",
         json!({"id": id, "state": st, "p": p, "data": data}),
@@ -207,6 +241,12 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
         .unwrap()
         .contains(&out)
     {
+        return Err("書き出す場所を選び直してください".into());
+    }
+    let is_iso = out
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("iso"));
+    if is_iso != req.dvd.is_some() {
         return Err("書き出す場所を選び直してください".into());
     }
     let project: Project = serde_json::from_value(req.project.clone())
@@ -312,6 +352,19 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
         .push((req.id.clone(), cancel.clone()));
     let id = req.id.clone();
     let lufs = req.lufs;
+    let dvd = req.dvd.map(|d| dvd::Disc {
+        label: d.label,
+        standard: if d.pal {
+            dvd::Standard::Pal
+        } else {
+            dvd::Standard::Ntsc
+        },
+        wide: d.wide,
+        chapters: vec![],
+        time: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |t| t.as_secs()),
+    });
     let app2 = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let ffmpeg = tools::tool_path("ffmpeg");
@@ -338,17 +391,29 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
             })
             .and_then(|_| {
                 settings.audio_pcm = Some(pcm.clone());
-                matsuko_core::run::export(
+                // DVD は、いったん MP4 にしてから DVD の形にする
+                let (mp4, part) = match dvd {
+                    Some(_) => (work.join("dvd.mp4"), 0.7),
+                    None => (out.clone(), 1.0),
+                };
+                let done = matsuko_core::run::export(
                     &ffmpeg,
                     &project,
                     &titles,
                     &settings,
                     &work,
-                    &out,
+                    &mp4,
                     &encoders,
                     &cancel,
-                    |p| tell(AW + p * (1.0 - AW)),
-                )
+                    |p| tell(AW + p * part * (1.0 - AW)),
+                )?;
+                if let Some(d) = &dvd {
+                    let (t0, t1) = settings.audio_range();
+                    dvd::make(&ffmpeg, &mp4, &pcm, &out, &work, t1 - t0, d, &cancel, |p| {
+                        tell(AW + (part + p * (1.0 - part)) * (1.0 - AW))
+                    })?;
+                }
+                Ok(done)
             });
         matsuko_core::run::clean(&work);
         app2.state::<Exports>()
@@ -369,7 +434,7 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
                 );
             }
             Err(e) => {
-                if out.is_file() && cancel.load(Ordering::Relaxed) {
+                if out.is_file() && (is_iso || cancel.load(Ordering::Relaxed)) {
                     let _ = std::fs::remove_file(&out);
                 }
                 emit(&app2, &id, "error", 0.0, json!({"message": e}));

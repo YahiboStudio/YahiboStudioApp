@@ -157,6 +157,16 @@ export interface Host {
     cancel(id: string): Promise<void>;
     onJob(fn: (e: { id: string; state: 'progress' | 'done' | 'error'; p: number; data: Record<string, unknown> | null }) => void): Promise<UnlistenFn>;
   };
+  /** DVD への書き込み（burn.rs）。進み具合・結果は export.onJob、中止は export.cancel */
+  burn: {
+    drives(): Promise<{ id: string; name: string }[]>;
+    media(drive: string): Promise<{ state: 'none' | 'blank' | 'rewritable' | 'used'; kind: string; sectors: number | null }>;
+    /** 書き込み用の ISO を置く場所 */
+    temp(id: string): Promise<string>;
+    /** 書き込み用の ISO を消す（id がなければ全部） */
+    clear(id?: string): Promise<void>;
+    start(id: string, path: string, drive: string, erase: boolean): Promise<void>;
+  };
   /** 台本連携：連携ファイル（○○.link.json）を選ぶ・読む・更新を見張る */
   script: {
     pick(): Promise<string | null>;
@@ -402,6 +412,13 @@ const host: Host = {
     start: (req) => invoke('export_start', { req }),
     cancel: (id) => invoke('export_cancel', { id }),
     onJob: (fn) => listen('export-job', (e) => fn(e.payload as Parameters<typeof fn>[0])),
+  },
+  burn: {
+    drives: () => invoke('burn_drives'),
+    media: (drive) => invoke('burn_media', { drive }),
+    temp: (id) => invoke<string>('burn_temp', { id }),
+    clear: (id) => invoke('burn_clear', { id: id || null }),
+    start: (id, path, drive, erase) => invoke('burn_start', { id, path, drive, erase }),
   },
   script: {
     pick: () => invoke('script_pick'),

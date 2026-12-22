@@ -35,6 +35,7 @@ import { HOST, JOBS, importPaths, createProject, ensureProject, newProjectDlg, o
 import { E, heads, progPlay, progStop, setProg } from './engine';
 import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
 import { addTitle, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
+import { burnDrop, burnJob, burnRe } from './burn';
 import { X, deskEnqueue, exportFrame, presetX, saveJobTo, xCancel, xPause, xStart } from './exporter';
 import { PROPS, detectSilence, drawTL, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
 import { newJob } from './pages/export';
@@ -190,7 +191,8 @@ ACT={
   qadd:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,false);draw();toast('キューに追加しました');},
   xrun:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,true);draw();if(X&&X.run)toast('現在の書き出しが完了したら開始します');else xStart(j);},
   xpause:function(){xPause();},xcancel:function(){xCancel();},
-  xdel:function(v){S.queue=S.queue.filter(function(q){return q.id!==v;});draw();},
+  burnRe:function(){burnRe();},burnJob:function(v){burnJob(v);},
+  xdel:function(v){burnDrop(v);S.queue=S.queue.filter(function(q){return q.id!==v;});draw();},
   xsave:function(v){saveJobTo(S.queue.filter(function(q){return q.id===v;})[0]);},
   xview:function(v){stopAll();S.xplay=v;draw();},xback:function(){S.xplay=null;draw();},
   chk:function(){S.bin='wn';var w=P.media.filter(function(m){return m.r==='wn';})[0];if(w)S.media=w.id;go('media');},

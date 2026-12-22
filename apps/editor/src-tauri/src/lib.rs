@@ -27,6 +27,7 @@ mod aicache;
 mod apps;
 mod asr;
 mod audio;
+mod burn;
 mod cloud;
 mod color;
 mod commands;
@@ -301,6 +302,11 @@ pub fn run() {
             export::export_allow,
             export::export_start,
             export::export_cancel,
+            burn::burn_drives,
+            burn::burn_media,
+            burn::burn_temp,
+            burn::burn_clear,
+            burn::burn_start,
             files::save_pick,
             files::save_write,
             files::save_to,

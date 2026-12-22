@@ -15,7 +15,8 @@ import { IMP, nextCode } from './importWeb';
 import { E, clampProg, clearFxCache, dropEl, redrawProg } from './engine';
 import { SRC, stopAll } from './source';
 import { draw, go, head } from './render';
-import { resetProject, toast } from './menus';
+import { ask, resetProject, toast } from './menus';
+import { X } from './exporter';
 import { bytes, progressHide, progressOn, progressSet, progressShow } from './progressDlg';
 import { ACT } from './actions';
 import { odOn, gdOn, openById, openShare, openTeamFile, shareOk } from './onedrive';
@@ -199,6 +200,8 @@ export function openPending(){return HOST.project.takePending().then(function(p)
 /* ---------- 閉じるとき：プロジェクトファイルに保存していない変更があれば聞く ----------
    変更は作業用のフォルダーに自動で残っている（最近使ったプロジェクトから開ける）が、.matsuko には「保存」するまで入らない */
 export function watchClose(){if(!HOST||!HOST.window)return;HOST.window.onCloseRequested(function(){
+  /* ディスクに書き込んでいる途中 */
+  if(X&&X.run&&X.j&&X.j.step){ask('ディスクに書き込んでいます','今閉じると、このディスクは使えなくなることがあります。','閉じる',function(){HOST.window.close();});return true;}
   if(!S.dirty||!HOST.project.current||!(P.media.length||P.clips.length))return false;
   var d=document.getElementById('dlg'),name=projName()||'無題のプロジェクト';
   d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:460px"><h2 id="dlgT">保存しますか</h2><p>「'+h(name)+'」には、プロジェクトファイル（.matsuko）に保存していない変更があります。</p>'+
