@@ -92,7 +92,7 @@ pub fn filter_to_file(exe: &Path, work: &Path, args: &[String]) -> Result<Vec<St
     Ok(v)
 }
 
-fn run_one(
+pub(crate) fn run_one(
     exe: &Path,
     work: &Path,
     args: &[String],

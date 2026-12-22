@@ -1,0 +1,20 @@
+//! 確かめる用：.vob から ISO を作る。`cargo run --example vob2iso -- 入力.vob 出力.iso 名前 [チャプターの秒…]`
+use matsuko_core::dvd::{write_iso, Disc};
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let disc = Disc {
+        label: a[2].clone(),
+        wide: true,
+        chapters: a[3..].iter().filter_map(|x| x.parse().ok()).collect(),
+        time: 1_798_243_200,
+    };
+    let r = write_iso(
+        a[0].as_ref(),
+        a[1].as_ref(),
+        &disc,
+        &Default::default(),
+        |_| {},
+    );
+    println!("{r:?}");
+}

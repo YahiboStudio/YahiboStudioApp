@@ -380,6 +380,108 @@ fn exports_a_range_and_audio_only() {
     let _ = std::fs::remove_dir_all(&fx.dir);
 }
 
+/// DVD の ISO：入れものと IFO の決まった場所の値、VOB の NAV パックの続き具合を確かめる
+#[test]
+fn makes_a_dvd_image() {
+    let Some(ffmpeg) = tool("ffmpeg") else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("matsuko-dvd-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (mp4, pcm, iso) = (dir.join("in.mp4"), dir.join("a.f32"), dir.join("o.iso"));
+    let src = "testsrc2=s=1280x720:r=30000/1001:d=12";
+    ff(
+        &ffmpeg,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            src,
+            "-c:v",
+            "mpeg4",
+            "-q:v",
+            "3",
+            mp4.to_str().unwrap(),
+        ],
+    );
+    let tone = "sine=440:r=48000:d=12";
+    ff(
+        &ffmpeg,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            tone,
+            "-ac",
+            "2",
+            "-f",
+            "f32le",
+            pcm.to_str().unwrap(),
+        ],
+    );
+    let disc = matsuko_core::dvd::Disc {
+        label: "朝の街".into(),
+        wide: true,
+        chapters: vec![5.0],
+        time: 1_798_243_200,
+    };
+    let mut last = 0.0;
+    matsuko_core::dvd::make(
+        &ffmpeg,
+        &mp4,
+        &pcm,
+        &iso,
+        &dir,
+        12.0,
+        &disc,
+        &AtomicBool::new(false),
+        |p| {
+            assert!(p >= last, "{last} → {p}");
+            last = p;
+        },
+    )
+    .unwrap();
+    assert_eq!(last, 1.0);
+    let d = std::fs::read(&iso).unwrap();
+    let at = |s: usize| &d[s * 2048..(s + 1) * 2048];
+    let n = |b: &[u8], i: usize| u32::from_be_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+    assert_eq!(d.len() % (16 * 2048), 0);
+    assert_eq!(&at(16)[1..6], b"CD001");
+    assert_eq!(&at(19)[1..6], b"NSR02");
+    assert_eq!((at(256)[0], at(d.len() / 2048 - 1)[0]), (2, 2));
+    // VIDEO_TS.IFO → タイトルの始まり → VTS_01_0.IFO → VOB
+    let vmg = (257..400)
+        .find(|s| at(*s).starts_with(b"DVDVIDEO-VMG"))
+        .unwrap();
+    assert_eq!(vmg % 16, 0);
+    let srpt = at(vmg + n(at(vmg), 0xc4));
+    assert_eq!(srpt[11], 2, "チャプターの数");
+    let vts = vmg + n(srpt, 16);
+    let ifo = at(vts);
+    assert!(ifo.starts_with(b"DVDVIDEO-VTS"));
+    let vob = vts + n(ifo, 0xc4);
+    let bup = vts + n(ifo, 0x0c) - n(ifo, 0x1c);
+    assert_eq!(at(bup), ifo);
+    let map = at(vts + n(ifo, 0xe4));
+    let count = (n(map, 0) + 1 - 4) / 4;
+    assert!((20..=26).contains(&count), "{count}");
+    for k in 0..count {
+        let start = n(map, 4 + k * 4);
+        let nav = at(vob + start);
+        assert_eq!(n(nav, 14), 0x1bb);
+        assert_eq!((n(nav, 0x2d), n(nav, 0x40b)), (start, start));
+        if k + 1 < count {
+            // 終わりの時刻が次の始まりと同じ。大きさも次の始まりまで
+            let next = n(map, 8 + k * 4);
+            assert_eq!(n(nav, 0x2d + 16), n(at(vob + next), 0x2d + 12));
+            assert_eq!(start + n(nav, 0x40f) + 1, next);
+        } else {
+            assert_eq!(vob + start + n(nav, 0x40f) + 1, bup);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn cancel_stops_quickly() {
     let Some(ffmpeg) = tool("ffmpeg") else { return };
