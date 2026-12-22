@@ -5,6 +5,7 @@
    - 画面の状態は S.atl（t0：左端の秒、pps：1 秒あたりの px、fmt：時間の表示）。保存しない
    - ズーム・横の移動・トラックの高さは、ページ全体を描き直さず paintAtl() で描き直す
    マウスとキーは audioTlInput.ts */
+import { PHONE } from './phone';
 import { M, P, T, cEnd, cLen, fades, gainFrac, progDur } from './project';
 import { S } from './state';
 import { A, btn, filmStyle, h, ibtn, ic, playBtn, waveCols, chCols, revCols } from './util';
@@ -114,7 +115,7 @@ export function viewSel(tr) {
   return '<select class="inp" data-in="atlView" data-id="' + h(tr.id) + '" aria-label="' + h(tr.id) + ' の表示">' + VIEWS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
 }
 function mixerPart() {
-  var open = !!pw('audMix'), H = pw('audMixH') || MIX_H;
+  var open = PHONE ? S.phSheet === 'mx' : !!pw('audMix'), H = pw('audMixH') || MIX_H;
   var sum = aTracks().map(function (t) { return h(t.id) + ' ' + dbText(stripVal(t, 'vol', S.t.edit)); }).join('　') + '　マスター ' + dbText(stripVal(P.master || {}, 'vol', S.t.edit));
   return '<div class="atl-mxb"><button class="atl-mxt"' + A('atlMix') + ' aria-expanded="' + open + '">' + ic(open ? 'chevD' : 'chevR', 14) + '<b>ミキサー</b></button>' + (open ? '' : '<span class="mu atl-mxsum">' + sum + '</span>') + '</div>' +
     (open ? '<div class="atl-mx" data-atlmx style="height:' + H + 'px"><div class="atl-mxrs" data-atlmxrs role="separator" aria-orientation="horizontal" aria-label="ミキサーの高さ" title="ドラッグで高さを変える"></div><div class="mxwrap">' + strips() + '</div></div>' : '');

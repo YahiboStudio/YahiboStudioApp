@@ -4,6 +4,7 @@
    真ん中：上の帯（録音の状態・ラウドネス）と、音声タイムライン（audioTl.ts。道具の帯・ミキサーを含む）
    右：トラック（選んだチャンネル・エフェクトの設定）とテイク（その行のテイク・入力）
    録音の仕組みは recorder.ts、ミキサーは mixer.ts */
+import { PHONE } from '../phone';
 import { P, T, progDur } from '../project';
 import { S } from '../state';
 import { A, btn, h, ibtn, ic, ph, playBtn, tc, waveOf } from '../util';
@@ -52,7 +53,7 @@ function audioList() {
 /* ---------------- 左：台本・音声 ---------------- */
 function leftPanel() {
   var lt = S.audLt === 'au' ? 'au' : 'sc', nm = lt === 'au' ? '音声' : '台本';
-  if (pw('audC')) return '<div class="pn l arail"><button class="pcol"' + A('audLc', '0') + ' aria-label="' + nm + 'を開く" title="' + nm + 'を開く">' + ic('chevR', 16) + '</button><span class="vt">' + nm + '</span></div>';
+  if (pw('audC') && !PHONE) return '<div class="pn l arail"><button class="pcol"' + A('audLc', '0') + ' aria-label="' + nm + 'を開く" title="' + nm + 'を開く">' + ic('chevR', 16) + '</button><span class="vt">' + nm + '</span></div>';
   var sync = S.rmode !== 'free';
   var mini = '<div class="amini mon"' + (sync ? '' : ' style="height:80px"') + '>' + (sync ? '<canvas data-prog ' + canvasAttrs() + ' style="width:100%;height:auto;aspect-ratio:var(--ar,16/9);max-height:260px;object-fit:contain;display:block"></canvas><span class="tcx" data-time="edit">' + tc(S.t.edit) + '</span>' : '<span class="mu">映像なし</span>') + '</div>';
   var tabs = '<div class="tabs" role="tablist" aria-label="左のパネル" style="flex:1">' + [['sc', '台本'], ['au', '音声']].map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === lt) + '"' + A('audLt', t[0]) + '>' + t[1] + '</button>'; }).join('') + '</div>';

@@ -274,7 +274,7 @@ export function drawTitleClip(cx,W,H,c,t){c=fxEval(c,t==null?S.t.edit:t);var T0=
   f=Math.ceil(f*4)/4;if(DRAFT.on)f=0.5;var TW=Math.round(W*f),TH=Math.round(H*f);
   /* 同じテロップ・同じエフェクト・同じ大きさなら、前に作った結果を使う（動き・拡大率・回転のキーフレームでは作り直さない）。
      登場・退場のアニメーションの途中や、流れるクレジットは毎回作る */
-  var ckT=!ti.anim&&ti.st!=='credit'?(GEOM.on?'tg|':'t|')+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0):null,hitT=ckT&&ucGet(ckT);
+  var ckT=!ti.anim&&ti.st!=='credit'?(GEOM.on?'tg|':'t|')+(on?'':'off|')+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0):null,hitT=ckT&&ucGet(ckT);
   if(hitT){cx.imageSmoothingQuality='high';cx.drawImage(hitT,0,0,W,H);cx.restore();return;}
   var tb=drawTitleClip.tb||(drawTitleClip.tb=document.createElement('canvas'));if(tb.width!==TW||tb.height!==TH){tb.width=TW;tb.height=TH;}
   var tx=tb.getContext('2d');tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,TW,TH);tx.scale(TW/W,TH/H);drawTitle(tx,W,H,ti,t);tx.setTransform(1,0,0,1,0,0);

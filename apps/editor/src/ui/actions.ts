@@ -24,7 +24,7 @@ import { historyMore, historyName, historyNameOk, openHistory, restoreHistory, r
 import { D } from './data';
 import { openProjectFile, saveProjectFile } from './projectFile';
 import { webCreate, webDelete, webNewDlg, webOpen, webOpenDlg } from './webProjects';
-import { setPhonePane, phMenuWas } from './phone';
+import { PHONE, phMenuWas } from './phone';
 import { atlReveal } from './audioTl';
 import { C, M, P, T, cEnd, cLen, emptyProject, isUsed, progDur, sampleProject } from './project';
 import { S } from './state';
@@ -75,7 +75,7 @@ export function jump(dir){var pts=[0,progDur()];P.clips.forEach(function(c){pts.
 export function init(){
 ACT={
   go:go,
-  bin:function(v){S.bin=v;S.asrc='proj';draw();},mrow:function(v){S.media=v;draw();},mview:function(v){S.mview=v;draw();},
+  bin:function(v){S.bin=v;S.asrc='proj';if(PHONE)S.phSheet=null;draw();},mrow:function(v){S.media=v;draw();},mview:function(v){S.mview=v;draw();},
   imp:openPicker,addtl:function(v){var m=M(v);if(m)addToTimeline(m);},
   mdel:function(v){var m=M(v);if(!m)return;if(isUsed(m))return toast('タイムラインで使用中のため削除できません。先にクリップを削除してください');
     ask('素材を削除','「'+m.n+'」をプロジェクトから削除します。元のファイルはパソコンに残ります。','削除',function(){if(HOST){HOST.media.cancel([m.id]);delete JOBS[m.id];}else{if(m.url)URL.revokeObjectURL(m.url);IDB.del('files',m.id);}delete E.imgs[m.id];P.media=P.media.filter(function(x){return x!==m;});S.media=P.media[0]?P.media[0].id:null;if(S.src===m.id)S.src=null;saveP();draw();});},
@@ -209,7 +209,6 @@ ACT={
   /* プロジェクトを開く：デスクトップ版はプロジェクトファイル（.matsuko）とプロジェクトフォルダー（project.json）のどちらでも。ブラウザ版はプロジェクトファイル */
   open:function(){fileDlg('open');},
   /* ブラウザ版：このブラウザに保存したプロジェクト（webProjects.ts） */
-  phPane:function(v){setPhonePane(v);draw();},
   webOpen:function(v){webOpen(v);},webDel:function(v){webDelete(v);},webFile:function(){document.getElementById('dlg').hidden=true;openProjectFile();},webNew:function(){openNewProject();},
 
   npOk:function(){npCreate();},closeSave:function(){closeSave();},closeNoSave:function(){closeNoSave();},relink:function(v){var m=M(v);if(m&&HOST)relink(m);},
@@ -236,6 +235,9 @@ ACT={
   phMenu:function(){if(phMenuWas())return;var b=document.querySelector('#top [data-a="phMenu"]');if(b)openPhoneMenu(b);},
   phSheet:function(v){S.phSheet=S.phSheet===v?null:(v||null);draw();},
   phTool:function(v){if(S.phSheet==='l'&&S.etab===v){S.phSheet=null;}else{S.etab=v;S.phSheet='l';}draw();},
+  /* v：シート,S の名前,値（例 'l,audLt,sc'）。同じものをもう一度押すと閉じる */
+  phOpen:function(v){var q=v.split(','),same=S.phSheet===q[0]&&(!q[1]||S[q[1]]===q[2]);if(same)S.phSheet=null;else{S.phSheet=q[0];if(q[1])S[q[1]]=q[2];}draw();},
+  phTl:function(v){S.phSheet=null;ACT.fxTl(v);},
   phDesel:function(){S.sel=[];if(S.phSheet==='r')S.phSheet=null;draw();},
   insToggle:function(){toggleInspector();},insTab:function(v){S.insTab=v;draw();},
   binAdd:function(){addBin();},binRen:function(v){S.binEdit=v;S.bin='b:'+v;draw();focusBinName();},binDel:function(v){deleteBin(v);},

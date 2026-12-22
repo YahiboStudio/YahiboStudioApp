@@ -959,14 +959,14 @@ html.phone #page.ph-edit>.pc{display:flex;flex-direction:column;overflow:hidden}
 html.phone #page.ph-edit>.pc>[data-pvh="editP"]{height:auto!important}
 html.phone #page.ph-edit>.pc>[data-pvh="editP"]>.ph{display:none}
 html.phone #page.ph-edit>.pc>[data-pvh="editP"]>.mon{flex:none!important;height:min(calc(100vw * 9 / 16),34vh)!important;background:#000}
-html.phone #page.ph-edit .tp{flex-wrap:nowrap;height:44px!important;padding:0 6px 0 10px;gap:4px;background:var(--bg2);border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)!important}
-html.phone #page.ph-edit .tp .tc{font-size:13px;flex:none}
-html.phone #page.ph-edit .tp .mid{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
-html.phone #page.ph-edit .tp .mid::-webkit-scrollbar{display:none}
-html.phone #page.ph-edit .tp .mid>*{flex:none}
-html.phone #page.ph-edit .tp .end{flex:none}
-html.phone #page.ph-edit .tp .end .b{display:none}
-html.phone #page.ph-edit .tp .phi{width:32px;height:32px}
+html.phone #page:is(.ph-edit,.ph-fx) .tp{flex-wrap:nowrap;height:44px!important;padding:0 6px 0 10px;gap:4px;background:var(--bg2);border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)!important}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .tc{font-size:13px;flex:none}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .mid{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .mid::-webkit-scrollbar{display:none}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .mid>*{flex:none}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .end{flex:none}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .end .b{display:none}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .phi{width:32px;height:32px}
 html.phone #page.ph-edit .tlbar{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;min-height:40px!important}
 /* 下の道具バー */
 html.phone #phtb{flex:none;display:flex;align-items:stretch;height:64px;padding:0 2px env(safe-area-inset-bottom);background:var(--bg2);border-top:1px solid var(--ln);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;z-index:42}
@@ -1459,8 +1459,8 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 /* ☰ のメニュー */
 :root.phone[data-skin="mac"] #dd.phm{border-radius:22px;padding:6px}:root.phone[data-skin="mac"] #dd.phm .it{border-radius:16px}
 /* 編集ページの再生の帯：線をなくして、コンテンツになじませる */
-:root.phone[data-skin="mac"] #page.ph-edit .tp{background:var(--content);border-top:0;border-bottom:0!important}
-:root.phone[data-skin="mac"] #page.ph-edit .tp .phi{border-radius:50%}
+:root.phone[data-skin="mac"] #page:is(.ph-edit,.ph-fx) .tp{background:var(--content);border-top:0;border-bottom:0!important}
+:root.phone[data-skin="mac"] #page:is(.ph-edit,.ph-fx) .tp .phi{border-radius:50%}
 :root.phone[data-skin="mac"] .dlg{border-radius:30px}
 @media (prefers-reduced-transparency:reduce){:root.phone[data-skin="mac"] #top .phi,:root.phone[data-skin="mac"] #phtb,:root.phone[data-skin="mac"] #page>.pn.ph-sheet,:root.phone[data-skin="mac"] #dd.phm,:root.phone[data-skin="mac"] #phb{background-color:var(--glSolid);background-image:none;-webkit-backdrop-filter:none;backdrop-filter:none}:root.phone[data-skin="mac"] #page>.pn.ph-sheet{background-color:var(--glSolid);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){:root.phone[data-skin="mac"] #top .phi,:root.phone[data-skin="mac"] #phtb,:root.phone[data-skin="mac"] #page>.pn.ph-sheet,:root.phone[data-skin="mac"] #dd.phm,:root.phone[data-skin="mac"] #phb,:root.phone[data-skin="mac"] #page>.pn.ph-sheet{background-color:var(--glSolid);background-image:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 1px var(--tx2)}}
@@ -1717,22 +1717,22 @@ html.phone #phtb{height:58px;padding:0 2px;background:var(--bg1)}
 html.phone .pht{min-width:60px;margin:3px 0;gap:4px}
 html.phone .tlside{display:none!important}
 html.phone #page.ph-edit>.pc>[data-pvh="editP"]>.mon{height:min(calc(100vw * 9 / 16),32vh)!important}
-html.phone #page.ph-edit .tp{position:relative;height:48px!important;padding:0 6px 0 12px;justify-content:space-between}
-html.phone #page.ph-edit .tp .tpl,html.phone #page.ph-edit .tp .end{flex:1 1 0;min-width:0}
-html.phone #page.ph-edit .tp .end{display:flex;justify-content:flex-end;gap:0}
-html.phone #page.ph-edit .tp .tc{color:var(--tx2);font-size:12px}
-html.phone #page.ph-edit .tp .mid{flex:none;overflow:visible;gap:4px}
-html.phone #page.ph-edit .tp .mid .vsep,html.phone #page.ph-edit .tp .mid [data-a=pin],html.phone #page.ph-edit .tp .mid [data-a=pout],html.phone #page.ph-edit .tp .mid [data-a=fb],html.phone #page.ph-edit .tp .mid [data-a=ff],html.phone #page.ph-edit .tp .mid [data-a=split]{display:none}
-html.phone #page.ph-edit .tp .ib,html.phone #page.ph-edit .tp .phi{width:38px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-html.phone #page.ph-edit .tp .ib.play{width:50px}
-html.phone #page.ph-edit .tl2{grid-template-columns:92px 1fr}
-html.phone #page.ph-edit .tl2 .corner{font-size:0}
-html.phone #page.ph-edit .tl2 .hrow{padding:0 4px 0 8px;gap:2px}
-html.phone #page.ph-edit .tlfoot{height:38px;opacity:1;gap:6px;padding:0 8px}
-html.phone #page.ph-edit .tlfoot .ib{width:34px;height:32px;padding:0}
-html.phone #page.ph-edit .tlfoot .seqb{width:auto;height:30px;line-height:normal;font-size:12px;padding:0 8px;margin:0;max-width:112px;color:var(--tx2)}
-html.phone #page.ph-edit .tlfoot button[data-a=zout],html.phone #page.ph-edit .tlfoot button[data-a=zin]{width:32px;height:32px;font-size:18px;line-height:30px}
-html.phone #page.ph-edit .tlfoot input[type=range]{width:84px;flex:0 1 84px;min-width:40px}
+html.phone #page:is(.ph-edit,.ph-fx) .tp{position:relative;height:48px!important;padding:0 6px 0 12px;justify-content:space-between}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .tpl,html.phone #page:is(.ph-edit,.ph-fx) .tp .end{flex:1 1 0;min-width:0}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .end{display:flex;justify-content:flex-end;gap:0}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .tc{color:var(--tx2);font-size:12px}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .mid{flex:none;overflow:visible;gap:4px}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .mid .vsep,html.phone #page:is(.ph-edit,.ph-fx) .tp .mid [data-a=pin],html.phone #page:is(.ph-edit,.ph-fx) .tp .mid [data-a=pout],html.phone #page:is(.ph-edit,.ph-fx) .tp .mid [data-a=fb],html.phone #page:is(.ph-edit,.ph-fx) .tp .mid [data-a=ff],html.phone #page:is(.ph-edit,.ph-fx) .tp .mid [data-a=split]{display:none}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .ib,html.phone #page:is(.ph-edit,.ph-fx) .tp .phi{width:38px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .ib.play{width:50px}
+html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tl2{grid-template-columns:92px 1fr}
+html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tl2 .corner{font-size:0}
+html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tl2 .hrow{padding:0 4px 0 8px;gap:2px}
+html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tlfoot{height:38px;opacity:1;gap:6px;padding:0 8px}
+html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tlfoot .ib{width:34px;height:32px;padding:0}
+html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tlfoot .seqb{width:auto;height:30px;line-height:normal;font-size:12px;padding:0 8px;margin:0;max-width:112px;color:var(--tx2)}
+html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tlfoot button[data-a=zout],html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tlfoot button[data-a=zin]{width:32px;height:32px;font-size:18px;line-height:30px}
+html.phone #page:is(.ph-edit,.ph-fx,.ph-audio) .tlfoot input[type=range]{width:84px;flex:0 1 84px;min-width:40px}
 /* シート：道具バーで選ぶので、同じ切り替えは出さない */
 html.phone #page>.pn.ph-sheet{bottom:58px;height:min(66%,560px);box-shadow:none}
 html.phone .ph-sheet>.aptabs{display:none}
@@ -1804,7 +1804,43 @@ html.phone #page.ph-edit:has(.pvmax) #phtb{display:none}
 html.phone .kfttl{overflow-x:auto;scrollbar-width:none}html.phone .kfttl>*{flex:none}html.phone .kfttl select{min-width:92px}
 html.phone input[data-in=mq]{flex:1 0 100%;width:100%!important;height:40px}
 @media (max-width:350px){
-html.phone #page.ph-edit .tp .mid .ib:not(.play){display:none}
+html.phone #page:is(.ph-edit,.ph-fx) .tp .mid .ib:not(.play){display:none}
 html.phone #phnav button{font-size:9px}
 }
 html.phone #page.ph-edit.ph-edit.ph-edit .pvmax>.mon{flex:1!important;height:auto!important}
+
+/* ===== スマホ：どのページも「映像・再生・中身・道具バー」（phone.ts の barLayout） ===== */
+html.phone .phsh{padding:9px 4px 0 16px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+html.phone .phsh .phi{width:40px;height:34px}
+html.phone .pht.go{color:var(--tx);font-weight:700}
+html.phone .ph-sheet>.tabs,html.phone .ph-sheet>.row:has(>.tabs){display:none!important}
+html.phone .ph-edit .ph-sheet>.tabs{display:flex!important}
+html.phone #page.ph-bar>.pc{display:flex;flex-direction:column}
+html.phone #page.ph-bar>.pc>.mon{flex:none;height:min(calc(100vw * 9 / 16),32vh)!important;background:#000}
+html.phone #page.ph-bar>.pc>.mon>canvas[data-prog],html.phone #page.ph-bar>.pc>.mon>[data-srcbox],html.phone #page.ph-bar>.pc>.mon>img,html.phone #page.ph-bar>.pc>.mon>video{height:100%!important;width:auto!important;max-height:none!important}
+/* エフェクト */
+html.phone #page.ph-fx>.pc{overflow:hidden}
+html.phone #page.ph-fx>.pc>.ph{display:none}
+html.phone #page.ph-fx .tp .seg,html.phone #page.ph-fx .tp .seqb{display:none}
+/* オーディオ */
+html.phone #page.ph-audio>.pc{overflow:hidden}
+html.phone #page.ph-audio>.pc>.amini{height:min(calc(100vw * 9 / 16),23vh)!important;margin:0;border-radius:0;display:flex;align-items:center;justify-content:center;position:relative}
+html.phone #page.ph-audio>.pc>.abar:not(:has(.arec)),html.phone #page.ph-audio>.pc .atl-mxb,html.phone #page.ph-audio>.pc .atl-sb{display:none}
+html.phone .ph-x .abar,html.phone .ph-x .atl-sb{flex-wrap:wrap!important;white-space:normal;overflow:auto;background:none;border:0;padding:10px 16px;gap:12px;align-items:center;align-content:flex-start}
+html.phone .ph-x .abar>.grow{display:none}html.phone .ph-x .abar>.row{padding:0!important;flex-wrap:wrap}
+html.phone .ph-x .atl-sb>b,html.phone .ph-x .atl-sb>.vsep{display:none}
+html.phone .ph-x .atl-sb .ib{width:44px;height:40px}
+html.phone .ph-x .atl-mx{flex:1;height:auto!important;max-height:none;min-height:0}html.phone .ph-x .atl-mxrs{display:none}
+/* カット・出力：スクロールしても映像は上に残す */
+html.phone #page:is(.ph-cut,.ph-export)>.pc{overflow-y:auto}
+html.phone #page:is(.ph-cut,.ph-export)>.pc>*{flex-shrink:0}
+html.phone #page:is(.ph-cut,.ph-export)>.pc>.mon{position:sticky;top:0;z-index:3}
+html.phone #page.ph-export .ph-sheet>.row{display:none}
+/* メディア：道具バーにあるボタンは、上の列に出さない */
+html.phone #page.ph-media>.pc>.row:first-child .seg,html.phone #page.ph-media>.pc>.row:first-child [data-a=mbSites],html.phone #page.ph-media>.pc>.row:first-child [data-a=imp],html.phone #page.ph-media>.pc>.row:first-child .grow{display:none}
+:root.phone[data-skin="mac"] #page>.pn.ph-sheet{left:0;right:0}
+/* シートを開いている間：見出しを省き、背の低い画面では映像を少し小さくして、再生の列とシートの場所を残す */
+html.phone #page.ph-open:is(.ph-cut,.ph-export)>.pc>.ph:first-child{display:none}
+@media (max-height:620px){html.phone #page.ph-open:is(.ph-edit,.ph-fx,.ph-cut,.ph-export)>.pc>.mon{height:24vh!important}}
+html.phone #page.ph-export .ph-sheet .scroll>div>.row>.inp{min-width:0;width:0}
+html.phone #page.ph-export .ph-sheet .scroll>div{min-width:0}html.phone #page.ph-export .ph-sheet .scroll>div>*{min-width:0}
