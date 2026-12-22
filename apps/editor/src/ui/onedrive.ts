@@ -935,7 +935,7 @@ export function cloudRelink(tries) {
     if (isLoginErr(er)) return whenFree(n, function () { relogin(e.pv, function () { cloudRelink(); }); });
     if (er && (er.status === 404 || er.status === 403)) return toast('クラウドのファイルが見つからないため、このブラウザに保存した内容を開きました');
     /* つながらないとき：間をあけてやり直す */
-    if (tries === 1) toast('クラウドに接続できないため、このブラウザに保存した内容を開きました。接続すると、自動でつなぎ直します');
+    if (tries === 1) toast('クラウドに接続できないため、このブラウザに保存した内容を開きました。接続すると、自動で接続し直します');
     setTimeout(function () { if (n === RLN && P === p) cloudRelink(tries + 1); }, Math.min(60000, 5000 * Math.pow(2, tries - 1)));
   });
 }
