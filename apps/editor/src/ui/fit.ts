@@ -5,7 +5,7 @@ import { draw } from './render';
 import { applyDesign, buildMb } from './menus';
 import { PREF } from './prefs';
 import { HOST } from './desktop';
-import { PHONE, phoneNow, setPhone } from './phone';
+import { PHONE, phoneNow, setPhone, viewSize } from './phone';
 
 /* 画面が小さいときは全体を縮小して表示する（横スクロールを出さない） */
 /* UI は等倍（環境設定の「表示サイズ」の倍率）で表示し、ウインドウが大きいときは広くなった分を作業スペースに使う。
@@ -26,7 +26,7 @@ export function fit(){
   /* スマホ（縦の画面）：縮めずに等倍で出し、パネルを 1 つずつ切り替える（phone.ts） */
   var ph=phoneNow(HOST);if(ph!==PHONE){setPhone(ph);draw();}
   if(ph){var a1=document.getElementById('app');['dd','cx','toast','dlg','drop'].forEach(function(id){var el=document.getElementById(id);if(el&&el.parentNode!==a1)a1.appendChild(el);});
-    SCALE=1;a1.classList.add('fit');document.body.classList.add('fit');a1.style.zoom='';a1.style.transform='none';a1.style.width=innerWidth+'px';a1.style.height=innerHeight+'px';
+    SCALE=1;a1.classList.add('fit');document.body.classList.add('fit');a1.style.zoom='';a1.style.transform='none';var v1=viewSize();a1.style.width=v1.w+'px';a1.style.height=v1.h+'px';
     a1.style.setProperty('--xh','0px');a1.style.setProperty('--xw','0px');document.documentElement.dataset.scale='phone';return;}
   var a=document.getElementById('app'),w=innerWidth,hh=innerHeight,s=Math.min(typeof PREF!=='undefined'?PREF.ui:1,w/BASE_W,hh/BASE_H);
   ['dd','cx','toast','dlg','drop'].forEach(function(id){var el=document.getElementById(id);if(el&&el.parentNode!==a)a.appendChild(el);});

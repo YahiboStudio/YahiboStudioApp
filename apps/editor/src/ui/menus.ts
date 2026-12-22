@@ -27,8 +27,8 @@ export function buildMb(){document.getElementById('mb').innerHTML=MENUS.map(func
 export function closeMenu(){var dd=document.getElementById('dd');dd.hidden=true;dd.classList.remove('phm');dd.style.right='';dd.style.maxHeight='';document.getElementById('cx').hidden=true;mbOpen=null;[].forEach.call(document.querySelectorAll('[data-menu]'),function(b){b.setAttribute('aria-expanded','false');});}
 export function openMenu(b){closeMenu();var m=MENUS[+b.dataset.menu],d=document.getElementById('dd'),r=b.getBoundingClientRect();d.innerHTML=items(m.i==='view'?viewItems():m.i==='file'?fileItems():m.i);d.style.left=(r.left/SCALE)+'px';d.style.top=(r.bottom/SCALE)+'px';d.style.position='fixed';d.hidden=false;mbOpen=b.dataset.menu;b.setAttribute('aria-expanded','true');var f=d.querySelector('.it');if(f)f.focus();}
 /* スマホの ☰：ページと、メニューバーの中身（ファイル・編集・プロジェクト・表示・ヘルプ）を 1 つの一覧にする */
-export function openPhoneMenu(b){closeMenu();var d=document.getElementById('dd'),v=viewItems(),cut=v.indexOf('-'),L=v.slice(0,cut);
-  MENUS.forEach(function(m){if(m.i==='view')return;L.push('-',{h:m.n});L=L.concat(m.i==='file'?fileItems():m.i);});
+export function openPhoneMenu(b){closeMenu();var d=document.getElementById('dd'),v=viewItems(),cut=v.indexOf('-'),L=[];/* ページは、いつも下にある切り替えを使う */
+  MENUS.forEach(function(m){if(m.i==='view')return;if(L.length)L.push('-');L.push({h:m.n});L=L.concat(m.i==='file'?fileItems():m.i);});
   L.push('-',{h:'表示'});L=L.concat(v.slice(cut+1).filter(function(x){return x!=='-';}));
   d.innerHTML=items(L);d.classList.add('phm');var r=b.getBoundingClientRect();d.style.position='fixed';d.style.left='auto';d.style.right='8px';d.style.top=(r.bottom+4)+'px';d.style.maxHeight=(innerHeight-r.bottom-16)+'px';d.hidden=false;b.setAttribute('aria-expanded','true');}
 export function openCx(x,y,list){var c=document.getElementById('cx');c.innerHTML=items(list||[]);

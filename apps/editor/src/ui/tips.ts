@@ -6,6 +6,7 @@ import { S } from './state';
 import { keyOf } from './keys';
 import { h } from './util';
 import { t } from './i18n';
+import { PHONE } from './phone';
 
 /* [ページ（all はどのページでも）, 文] */
 export var TIPS = [
@@ -172,6 +173,8 @@ export function resetTipPos() { try { localStorage.removeItem(PK); } catch (e) {
 /** ヒントを 1 つ出す（force：止めていても出す。ヘルプのメニューと「次のヒント」） */
 export function show(force) {
   /* コメントのタブでは、送信ボタンに重なるので出さない */
+  /* スマホ：ヒントはキーボードとマウスの操作の説明で、画面も狭いので出さない */
+  if (PHONE) { hide(); return; }
   if (!force && (!on() || (S.page === 'edit' && S.insTab === 'cm'))) return;
   var s = pick(S.page); if (!s) return;
   var b = ensure();

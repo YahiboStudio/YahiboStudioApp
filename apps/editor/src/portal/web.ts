@@ -11,13 +11,14 @@ import { settingsPage, settingsAction } from './settings';
 watchLook();
 import { h, when, thumb, ICON, logo, deskCode, imgBg } from './view';
 import { sortProjects, filterProjects, thumbBg, folderLink, folderService, type WebProject } from './webdata';
-import { parseLib, sorted as sortedLib, removeEntry, type WebLib } from '../core/webLib';
+import { parseLib, sorted as sortedLib, removeEntry, type WebLib, type WebEntry } from '../core/webLib';
 import { withMore, moreMenu, confirmBox, note, DOTS } from './more';
 import { copyDb } from './idbCopy';
 import { odGet, cloudCfg, cloudExpired, cloudLogin, cloudLogout, cloudOn, cloudUser, cloudProjects, cloudProjCopy, cloudProjTrash, copyFileName } from '../media/cloud';
 import { gaLoad, seal } from '../core/gauth';
 import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, type WStep, type Prov } from './welcome';
 import { mergeShares, shareKey, shareMeta, type EdShare, type TeamFile } from './share';
+import './phone.css';
 
 type Page = 'home' | 'apps' | 'projects' | 'account' | 'settings';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean; prov?: string }
@@ -128,7 +129,9 @@ function files(max: number): string {
   if (st.srv === 'none') return '<div class="empty">サーバーに接続できません</div>';
   const xs = filterProjects(st.list, st.q);
   if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
-  return '<div class="files">' + xs.slice(0, max).map((p) => {
+  return '<div class="files">' + xs.slice(0, max).map(teamCard).join('') + '</div>';
+}
+function teamCard(p: WebProject): string {
     // チームの共有フォルダー（段階 3）：開く（メンバー）・リンクを決める（管理者）
     const f = folderLink(p), admin = p.roles.includes('管理者');
     const fb = (f ? '<a class="fbtn" href="' + h(f) + '" target="_blank" rel="noopener noreferrer" title="' + h(folderService(f)) + ' を開く" aria-label="' + h(folderService(f)) + ' を開く">' + ICON.folder + '</a>' : '') +
@@ -136,7 +139,6 @@ function files(max: number): string {
     return '<div class="fw"><a class="file" href="' + h(SW + '?p=' + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'editor'))) + '"><span class="lg sw">S</span>' +
       '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></a>' +
       '<span class="fbs">' + fb + '<button class="fbtn" data-more="team:' + h(p.id) + '" title="その他の操作" aria-label="' + h(p.name + ' のその他の操作') + '" aria-haspopup="menu">' + DOTS + '</button></span></div>';
-  }).join('') + '</div>';
 }
 
 /* Matsuko Editor のブラウザ版（同じサイトの /editor/）が、このブラウザに保存したプロジェクト（core/webLib.ts）。?open=ID で開く */
@@ -150,11 +152,13 @@ function edList() {
 function edFiles(max: number): string {
   const xs = edList();
   if (!xs.length) return '';
-  return '<div class="sec"><span class="cat">Matsuko Editor（このブラウザ）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
+  return '<div class="sec"><span class="cat">Matsuko Editor（このブラウザ）</span></div><div class="files">' + xs.slice(0, max).map((e) => edCard(e)).join('') + '</div>';
+}
+/* here：保存場所のないものに「このブラウザ」と書く（スマホの、まとめた一覧） */
+function edCard(e: WebEntry, here = false): string {
     const nm = e.name || '無題のプロジェクト';
     const bg = e.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(e.thumb) ? 'url(' + e.thumb + ') center/cover no-repeat' : thumb(nm, 'editor');
-    return withMore('<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + (e.src ? (e.src.slice(0, 3) === 'gd:' ? 'Google ドライブ' : e.src.slice(0, 3) === 'tm:' ? 'チームの保存先' : 'OneDrive') + '・' : '') + when(e.at) + '</div></a>', 'web:' + e.id, nm);
-  }).join('') + '</div>';
+    return withMore('<a class="file" href="' + h(EDITOR + '?open=' + encodeURIComponent(e.id)) + '" title="' + h(nm) + '"><div class="th" style="background:' + h(bg) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + (e.src ? (e.src.slice(0, 3) === 'gd:' ? 'Google ドライブ' : e.src.slice(0, 3) === 'tm:' ? 'チームの保存先' : 'OneDrive') + '・' : here ? 'このブラウザ・' : '') + when(e.at) + '</div></a>', 'web:' + e.id, nm);
 }
 
 /* Matsuko Editor のブラウザ版が、クラウドのプロジェクトを保存したときに置いたサムネイル（ui/projThumb.ts） */
@@ -177,22 +181,54 @@ async function loadSrvThumbs(): Promise<void> {
 function cloudFiles(max: number): string {
   const xs = st.cprj;
   if (!xs.length) return '';
-  const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
-  return '<div class="sec"><span class="cat">Matsuko Editor（クラウド）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
+  return '<div class="sec"><span class="cat">Matsuko Editor（クラウド）</span></div><div class="files">' + xs.slice(0, max).map(cloudCard).join('') + '</div>';
+}
+function cloudCard(e: (typeof st.cprj)[number]): string {
+    const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ' };
     const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
     return withMore('<a class="file" href="' + h(EDITOR + '?cloud=' + e.pv + '&id=' + encodeURIComponent(e.id)) + '" title="' + h(nm + '（' + NM[e.pv] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(e.pv + ':' + e.id), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(NM[e.pv]) + '・' + when(e.mt) + '</div></a>', 'cl:' + e.pv + ':' + e.id, nm);
-  }).join('') + '</div>';
 }
 /* チームで共有された Matsuko Editor のプロジェクト：押すと Web 版の Matsuko Editor で開く */
 function shareFiles(max: number): string {
   const xs = st.esh;
   if (!xs.length) return '';
-  const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ', tm: 'チームの保存先' };
-  return '<div class="sec"><span class="cat">Matsuko Editor（チームで共有）</span></div><div class="files">' + xs.slice(0, max).map((e) => {
+  return '<div class="sec"><span class="cat">Matsuko Editor（チームで共有）</span></div><div class="files">' + xs.slice(0, max).map(shareCard).join('') + '</div>';
+}
+function shareCard(e: EdShare): string {
+    const NM: Record<string, string> = { od: 'OneDrive', gd: 'Google ドライブ', tm: 'チームの保存先' };
     const nm = e.name.replace(/\.matsuko$/i, '') || '無題のプロジェクト';
     const card = ('<a class="file" href="' + h(EDITOR + '?share=' + encodeURIComponent(e.pj) + '&cloud=' + e.prov + '&id=' + encodeURIComponent(e.fid)) + '" title="' + h(nm + '（' + NM[e.prov] + '）') + '"><div class="th" style="background:' + h(imgBg(thOf(shareKey(e)), thumb(nm, 'editor'))) + '"><span class="lg me">M</span></div><div class="nm">' + h(nm) + '</div><div class="mt">' + h(shareMeta(e)) + '・' + when(e.saved || e.at) + '</div></a>');
-    return e.prov === 'tm' ? card : withMore(card, 'esh:' + st.esh.indexOf(e), nm);
-  }).join('') + '</div>';
+    return e.prov === 'tm' ? '<div class="fw">' + card + '</div>' : withMore(card, 'esh:' + st.esh.indexOf(e), nm);
+}
+
+/* ---------- スマホ（幅 700px まで。phone.css） ----------
+   アプリ・保存場所ごとに分けず、台本と動画のプロジェクトを、新しい順の 1 つの一覧にまとめる */
+const PHQ = matchMedia('(max-width:700px)');
+PHQ.addEventListener('change', () => render());
+let phKind: '' | 'sw' | 'me' = '';
+function phList(max: number, kind: '' | 'sw' | 'me'): { html: string; n: number } {
+  const L: { at: number; html: () => string }[] = [];
+  if (kind !== 'me') filterProjects(st.list, st.q).forEach((p) => L.push({ at: p.edited || p.created || 0, html: () => teamCard(p) }));
+  if (kind !== 'sw') {
+    // このブラウザに写しのあるクラウドのプロジェクトは、写しのほうだけを出す（開くと元のファイルにつながる）
+    const eds = edList(), has = new Set(eds.map((e) => e.src).filter(Boolean));
+    eds.forEach((e) => L.push({ at: e.at, html: () => edCard(e, true) }));
+    st.cprj.filter((e) => !has.has(e.pv + ':' + e.id) && hit(e.name)).forEach((e) => L.push({ at: e.mt, html: () => cloudCard(e) }));
+    st.esh.filter((e) => !has.has(e.prov === 'tm' ? 'tm:' + e.pj + '/' + e.fid : e.prov + ':' + e.fid) && hit(e.name)).forEach((e) => L.push({ at: e.saved || e.at || 0, html: () => shareCard(e) }));
+  }
+  L.sort((a, b) => b.at - a.at);
+  if (!L.length) return { html: '<div class="empty">' + (st.srv === 'checking' || st.loading ? '読み込み中…' : st.q ? '見つかりません' : 'まだありません') + '</div>', n: 0 };
+  return { html: '<div class="files">' + L.slice(0, max).map((x) => x.html()).join('') + '</div>', n: L.length };
+}
+function phHome(): string {
+  const xs = WEB.filter((a) => hit(a.name + a.sub)), L = phList(st.q ? 500 : 6, '');
+  return '<h1 class="sro">ホーム</h1>' + (xs.length ? '<div class="phapps">' + xs.map((a) => '<a href="' + h(a.url) + '" aria-label="' + h(a.name) + ' を開く"><span class="lg l ' + a.cls + '">' + a.mark + '</span><span>' + h(a.name) + '</span></a>').join('') + '</div>' : '') +
+    '<div class="sec"><h2>最近のプロジェクト</h2>' + (L.n > 6 && !st.q ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + L.html;
+}
+function phProjects(): string {
+  const K: ['' | 'sw' | 'me', string][] = [['', 'すべて'], ['sw', '台本'], ['me', '動画']];
+  return '<h1>プロジェクト</h1><div class="phacts"><a class="b" href="' + h(EDITOR) + '">動画を編集</a>' + (st.srv === 'ok' ? '<button class="b" data-a="new">台本を作成</button><button class="b" data-a="join">招待コードで参加</button>' : '') + '</div>' +
+    '<div class="phkind" role="group" aria-label="種類">' + K.map(([k, n]) => '<button aria-pressed="' + (phKind === k) + '" data-a="phkind" data-v="' + k + '">' + n + '</button>').join('') + '</div>' + phList(500, phKind).html;
 }
 /* カードの「…」：複製・削除（ごみ箱へ） */
 const LIBK = 'matsuko.web.projects';
@@ -255,6 +291,7 @@ async function loadCloudProjects(): Promise<void> {
 }
 
 function home(): string {
+  if (PHQ.matches) return phHome();
   return '<h1>ホーム</h1>' + appSection('アプリ', 'Web 版', WEB) +
     '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) + edFiles(8) + shareFiles(8) + cloudFiles(8) +
     appSection('デスクトップ版', 'ダウンロード', DESK);
@@ -265,6 +302,7 @@ function apps(): string {
 }
 
 function projects(): string {
+  if (PHQ.matches) return phProjects();
   return '<h1>プロジェクト</h1><div class="sec"><span class="cat">Scenario Writer</span>' + projActs() + '</div>' + files(500) + edFiles(500) + shareFiles(500) + cloudFiles(500);
 }
 
@@ -438,6 +476,7 @@ function render(): void {
   beforeRender(app);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + '<span>' + t + '</span></button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : projects();
+  app.dataset.page = st.page;
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio</span></div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="hib" data-a="install" title="インストール" aria-label="インストール"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 8.5l4 4 4-4M4 15.5h12"/></svg></button>' : '') + account() + HELP_BTN + '</div></header>' +
@@ -527,6 +566,7 @@ document.addEventListener('click', (e) => {
   const a = ab?.dataset.a, v = ab?.dataset.v || '';
   if (a === 'umenu') { st.um = !st.um; render(); return; }
   if (settingsAction(a, v)) { render(); return; }
+  if (a === 'phkind') { phKind = v as typeof phKind; render(); return; }
   if (a === 'new' || a === 'join') openDlg(a);
   else if (a === 'gdesk-go' && st.gdesk) {
     const g = st.gdesk;

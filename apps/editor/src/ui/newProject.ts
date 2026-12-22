@@ -146,8 +146,8 @@ function render() {
     else NP.list.forEach(function (p, i) { grid += card('npTeam', String(i), !!(NP.src && NP.src.team === p), 'team', p.name || '無題のプロジェクト', 'チーム' + ((p.roles || []).length ? '・' + p.roles.join('・') : '')); });
   } else grid = PRESETS[NP.cat].map(function (p) { return card('npPreset', p.id, NP.preset === p.id, p.pic, p.n, p.w + ' × ' + p.h); }).join('');
   var land = NP.w >= NP.h;
-  d.innerHTML = '<div class="dlg npd' + (NP.anim ? ' npan' : '') + '" role="dialog" aria-modal="true" aria-labelledby="dlgT">' +
-    '<div class="npl"><h2 id="dlgT">新規プロジェクト</h2><nav class="nptab" role="tablist" aria-label="用途">' +
+  d.innerHTML = '<div class="dlg npd np-' + NP.cat + (NP.anim ? ' npan' : '') + '" role="dialog" aria-modal="true" aria-labelledby="dlgT">' +
+    '<div class="npl"><h2 id="dlgT">新規プロジェクト</h2><button class="npx"' + A('dlgNo', '') + ' aria-label="閉じる">' + SV('<path d="M12 12l24 24M36 12L12 36"/>', 24) + '</button><nav class="nptab" role="tablist" aria-label="用途">' +
     CATS.map(function (c) { return '<button role="tab" aria-selected="' + (NP.cat === c[0]) + '"' + A('npCat', c[0]) + '>' + c[1] + '</button>'; }).join('') + '</nav>' +
     '<div class="npg">' + grid + '</div></div>' +
     '<div class="npr"><h3>詳しい設定</h3>' +

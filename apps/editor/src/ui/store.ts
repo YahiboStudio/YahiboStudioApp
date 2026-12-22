@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { PHONE } from './phone';
 import { mirrorSel } from './speedOps';
 import { settleSel } from './editOps';
 import { historyTick } from './history';
@@ -27,7 +28,7 @@ export var saveTimer;
 /* 保存の状態（プロジェクト名の前の「（未保存）」「（保存済み）」。前の「● 自動保存済み」の表示もここにまとめた）
    デスクトップ版：プロジェクトファイル（.matsuko）に保存していない変更がある。ブラウザ版：自動保存がまだ終わっていない（または失敗した） */
 export function unsaved(){return HOST?!!(S.dirty&&HOST.project.current):!!S.webPend;}
-export function unsavedMark(){if(HOST&&!HOST.project.current)return '';return unsaved()?'（未保存）':'（保存済み）';}
+export function unsavedMark(){if(HOST&&!HOST.project.current)return '';return PHONE?(unsaved()?'未保存':'保存済み'):unsaved()?'（未保存）':'（保存済み）';}
 export function syncUnsaved(){var t=unsavedMark();document.querySelectorAll('[data-unsaved]').forEach(function(e){e.textContent=t;});}
 export function saveP(){fanApply();if(!coApplying())lockGuard();coTouch();historyTick();clearTimeout(saveTimer);if(HOST){if(HOST.project.current)saveTimer=setTimeout(saveNow,300);return;}S.webPend=true;syncUnsaved();saveTimer=setTimeout(putWeb,400);}
 /* ブラウザ版：開いているプロジェクトを、そのデータベースに入れる。一覧（webProjects.ts）の名前・日時も新しくする */
