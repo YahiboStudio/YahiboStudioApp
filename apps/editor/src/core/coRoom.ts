@@ -38,6 +38,9 @@ export interface Hooks {
   phase?(p: Phase): void;
   peers?(): void;
   denied?(reason: string): void;
+  /** 素材の受け渡し（core/coMedia.ts） */
+  note?(from: number, m: unknown): void;
+  part?(from: number, req: number, b: Uint8Array): void;
 }
 
 export const MINE = 'me';
@@ -106,7 +109,11 @@ export class CoRoom {
   }
 
   receive(d: string | Uint8Array) {
-    if (typeof d !== 'string') { this.update(d); return; }
+    if (typeof d !== 'string') {
+      if (d[0] === 0) this.update(d.slice(1));
+      else if (d[0] === 1 && d.length > 9) { const v = new DataView(d.buffer, d.byteOffset); this.h.part?.(v.getUint32(1), v.getUint32(5), d.slice(9)); }
+      return;
+    }
     const m = JSON.parse(d);
     if (m.k === 'hello') {
       this.id = m.id;
@@ -120,6 +127,8 @@ export class CoRoom {
       this.peers.set(m.id, { id: m.id, w: m.w, s: m.s, at: Date.now() });
       this.need();
       this.h.peers?.();
+    } else if (m.k === 'from') {
+      this.h.note?.(m.id, m.m);
     } else if (m.k === 'gone') {
       this.peers.delete(m.id);
       this.asked = false;
@@ -202,5 +211,8 @@ export class CoRoom {
   }
 
   private text(o: unknown) { this.sock?.send(JSON.stringify(o)); }
-  private bytes(u: Uint8Array) { this.sock?.send(u); }
+  private bytes(u: Uint8Array) { const b = new Uint8Array(u.length + 1); b.set(u, 1); this.sock?.send(b); }
+  /** 1 人だけに伝える・素材の一部を送る */
+  sendNote(to: number, m: unknown) { this.text({ k: 'to', id: to, m }); }
+  sendPart(to: number, req: number, u: Uint8Array) { const b = new Uint8Array(u.length + 9), v = new DataView(b.buffer); b[0] = 1; v.setUint32(1, to); v.setUint32(5, req); b.set(u, 9); this.sock?.send(b); }
 }

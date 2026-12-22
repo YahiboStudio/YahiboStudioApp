@@ -5,6 +5,7 @@
    - プロジェクト：検索・絞り込み・読み込む、種類とビンのチップ、種類ごとのまとまり（開閉）、サムネイル（大きさを変えられる）とリスト
    - サムネイル：記号・長さ・使用中・権利の点。マウスを乗せると映像の中身を見られ、＋で追加。ダブルクリックでも追加
    - 右クリック：cxmenu.ts の素材のメニュー（このファイルの assetCx を足す） */
+import { coText } from './collab';
 import { S } from './state';
 import { M, P, isUsed, uid } from './project';
 import { D } from './data';
@@ -64,6 +65,8 @@ function chips(all) {
 
 function canUse(m) { return (m.url && !m.loading) || (m.sample && m.k !== '音声' && m.k !== 'テイク'); }
 function bg(m) { return m.thumb ? '#000 url(' + m.thumb + ') center / cover' : m.k === '音声' ? '#2f6b45' : m.k === 'テイク' ? '#5a4a8a' : (m.col || ['#555'])[0]; }
+/* 同時編集：受け取っている途中の素材 */
+function coLab(m) { var t = coText(m); return t ? '<span class="apco" data-coprog="' + m.id + '">' + t + '</span>' : ''; }
 function code(m) { return m.c && (!m.file || m.cSet) ? m.c : ''; }
 function rdot(m) { var r = D.rights[m.r] || ['—', '']; return '<span class="apdot ' + (m.r === 'wn' ? 'wn' : m.r === 'free' ? 'fr' : 'ok') + '" title="' + h(r[0]) + '"></span>'; }
 function dur(m) { return m.k === '画像' ? '' : mmss(m.d); }
@@ -72,7 +75,7 @@ function card(m, cols) {
   var can = canUse(m), on = S.asel === m.id, wv = !m.thumb && (m.k === '音声' || m.k === 'テイク') && m.d ? '<span class="tbw">' + waveOf(m, 0, m.d, cols === 1 ? 260 : 120, m.k === 'テイク' ? '#c9b8f2' : '#9fe0b4') + '</span>' : '';
   var cd = code(m), d = dur(m);
   return '<div class="apc' + (on ? ' on' : '') + '"' + (can ? ' data-am="' + m.id + '"' : '') + A('asel', m.id) + ' title="' + h(m.n) + '">' +
-    '<div class="apth" style="background:' + bg(m) + '"' + (m.k === '映像' && m.url ? ' data-scv="' + m.id + '"' : '') + '>' + wv +
+    '<div class="apth" style="background:' + bg(m) + '"' + (m.k === '映像' && m.url ? ' data-scv="' + m.id + '"' : '') + '>' + coLab(m) + wv +
       (cd ? '<span class="apb tl">' + h(cd) + '</span>' : '') + (d ? '<span class="apb br">' + d + '</span>' : '') +
       (isUsed(m) ? '<span class="apu" title="使用中">' + SV('<path d="M5 12l5 5 9-10"/>').replace('width="16" height="16"', 'width="10" height="10"').replace('stroke-width="1.8"', 'stroke-width="3.2"') + '</span>' : '') +
       (can ? '<button class="apadd" aria-label="「' + h(m.n) + '」をタイムラインに追加" title="タイムラインに追加"' + A('addtl', m.id) + '>' + ic('plus', 14) + '</button>' : '') +
@@ -82,7 +85,7 @@ function row(m) {
   var can = canUse(m), on = S.asel === m.id, r = D.rights[m.r] || ['—', ''];
   var wv = !m.thumb && (m.k === '音声' || m.k === 'テイク') && m.d ? '<span class="tbw">' + waveOf(m, 0, m.d, 52, m.k === 'テイク' ? '#c9b8f2' : '#9fe0b4') + '</span>' : '';
   return '<div class="apr' + (on ? ' on' : '') + '"' + (can ? ' data-am="' + m.id + '"' : '') + A('asel', m.id) + '>' +
-    '<span class="apth" style="background:' + bg(m) + '">' + wv + '</span>' +
+    '<span class="apth" style="background:' + bg(m) + '">' + coLab(m) + wv + '</span>' +
     '<span class="aprn"><b>' + h(m.n) + '</b><span class="' + (m.r === 'wn' ? 't-wn' : 'mu') + '">' + rdot(m) + h(r[0]) + '</span></span>' +
     '<span class="mu apcd">' + h(code(m)) + '</span><span class="mu apdu">' + dur(m) + '</span></div>';
 }

@@ -130,7 +130,7 @@ function buildFile(cm) {
   var proj = JSON.parse(JSON.stringify(P, function (k, v) { return k === 'url' || k === 'loading' ? undefined : v; }));
   var files = P.media.filter(function (m) { return m.file && !(cm && cm[m.id]); });
   proj.media.forEach(function (m) { if (cm && cm[m.id]) m.cm = cm[m.id]; else delete m.cm; });
-  return Promise.all(files.map(function (m) { return IDB.get('files', m.id).then(function (b) { return b ? { m: m, b: b } : null; }); })).then(function (L) {
+  return Promise.all(files.map(function (m) { return IDB.get('files', m.id).then(function (b) { return b && b.arrayBuffer ? { m: m, b: b } : null; }); })).then(function (L) { /* ない素材では b が true になる */
     L = L.filter(Boolean);
     /* 進み具合：素材を読み終えたバイト数 */
     var total = L.reduce(function (a, x) { return a + x.b.size; }, 0), done = 0;

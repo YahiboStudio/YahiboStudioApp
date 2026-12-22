@@ -9,7 +9,7 @@
 import { S } from './state';
 import { P, C } from './project';
 import { h } from './util';
-import { E, clampProg, sync } from './engine';
+import { E, clampProg, clearFxCache, sync } from './engine';
 import { X } from './exporter';
 import { toast } from './menus';
 import { draw, head } from './render';
@@ -17,7 +17,11 @@ import { progressOn } from './progressDlg';
 import { DRAG } from './pointer';
 import { FAN } from './fanout';
 import { ROWS } from './pages/edit';
-import { saveP, setHIST, setREDO } from './store';
+import { IDB, saveP, setHIST, setREDO } from './store';
+import { HOST, drawWhenIdle, mediaUrl, queueJobs } from './desktop';
+import { peaksOf } from './importWeb';
+import { CoMedia } from '../core/coMedia';
+import { typed as asMedia } from '../core/mime';
 import { teamApi, teamBase, teamWho, coLock, coSavedBy } from './onedrive';
 import { LISTS, LOCAL, LOCAL_TOP, readProject, writeProject } from '../core/coDoc';
 import { CoRoom, MINE } from '../core/coRoom';
@@ -70,7 +74,7 @@ function apply(first) {
     n.media = (n.media || []).map(function (m) {
       var o = now[m.id] || {}, l = STASH[m.id];
       Object.keys(o).forEach(function (k) { if (m[k] === undefined && LOCAL.indexOf(k) < 0) delete o[k]; });
-      Object.assign(o, m, now[m.id] ? null : l || (m.file ? { missing: 1, coBy: 1 } : null));
+      Object.assign(o, m, now[m.id] ? null : l || (m.file ? (HOST ? { missing: 1, coBy: 1 } : { coBy: 1 }) : null));
       return o;
     });
     Object.keys(P).forEach(function (k) { if (n[k] === undefined && LOCAL_TOP.indexOf(k) < 0) delete P[k]; });
@@ -98,16 +102,18 @@ function leave() {
   k.room.stop();
   /* 同時に編集していたあいだの「元に戻す」の記録は、ほかの人の変更も戻してしまうので使わない */
   if (live && k.c.p === P) { setHIST([]); setREDO([]); }
-  was = {}; leadWas = false;
+  was = {}; leadWas = false; PROG = {};
 }
 function start(w, key) {
-  var k = K = { key: key, c: S.od, stop: false, wait: 2000, timer: 0, ws: null, room: null };
+  var k = K = { media: new CoMedia(mediaHooks()), key: key, c: S.od, stop: false, wait: 2000, timer: 0, ws: null, room: null };
   k.room = new CoRoom({
     connect: function (room) { k.room = room; link(k, w); },
     hold: hold, flush: flush, apply: apply,
     seed: function (doc) { writeProject(doc, P, 'seed'); },
     phase: function (p) { if (K !== k) return; if (p === 'live') { setHIST([]); setREDO([]); } head(); },
     peers: function () { if (K === k) peersChanged(); },
+    note: function (from, m) { if (K === k) k.media.note(from, m); },
+    part: function (from, r, b) { if (K === k) k.media.part(from, r, b); },
     denied: function (r) {
       if (K !== k) return;
       BAD[key] = 1; leave();
@@ -178,8 +184,77 @@ export function coHeld(c) {
 }
 
 /* ---------- 保存 ---------- */
-/** 手元にない素材があって保存できないとき、その数（onedrive.ts の odSave） */
-export function coLack() { return P.media.filter(function (m) { return m.coBy; }).length; }
+/** ほかの人が追加した素材を、まだ受け取り終えていない数（onedrive.ts の odSave）。だれも持っていないものは数えない（保存できなくなるため） */
+export function coLack() { return K ? P.media.filter(function (m) { return m.coBy && K.media.hope(m.id); }).length : 0; }
+
+/* ---------- 素材のファイル（core/coMedia.ts） ---------- */
+var PROG = {}; /* 受け取っている素材の進み具合 */
+/** 受け取っている途中なら 0〜1、待っている間は 0、受け取っていなければ null */
+export function coProg(m) { return PROG[m.id] != null ? PROG[m.id] : m.coBy && K && coLive() && K.media.hope(m.id) ? 0 : null; }
+/** 素材欄に出す言葉（受け取り中・受け取れなかった）。ふつうの素材は '' */
+export function coText(m) { var p = coProg(m); return p != null ? '受け取り中 ' + Math.round(p * 100) + '%' : m.coBy ? '受け取れませんでした' : ''; }
+/* だれも持っていないと分かった素材を、一度だけ知らせる */
+var LOST = {};
+function lost() {
+  P.media.forEach(function (m) {
+    if (!m.coBy) { delete LOST[m.id]; return; }
+    if (LOST[m.id] || !people().length || K.media.hope(m.id)) return;
+    LOST[m.id] = 1; delete PROG[m.id]; drawWhenIdle();
+    toast('「' + (m.n || m.f) + '」を受け取れませんでした。追加した人に、もう一度読み込んでもらってください');
+  });
+}
+function lacks(m) { return !!m.file && !m.loading && (HOST ? !!(m.missing || !m.path) : !m.url); }
+function mediaOf(id) { return P.media.filter(function (m) { return m.id === id; })[0] || null; }
+function mediaHooks() {
+  return {
+    peers: function () { return people().filter(function (p) { return p.w; }).map(function (p) { return p.id; }); },
+    note: function (to, n) { if (K) K.room.sendNote(to, n); },
+    part: function (to, r, b) { if (K) K.room.sendPart(to, r, b); },
+    source: function (id) {
+      var m = mediaOf(id); if (!m || !m.file || (HOST && lacks(m))) return Promise.resolve(null);
+      var th = m.thumb && m.thumb.length < 40000 ? m.thumb : undefined;
+      if (HOST) return Promise.resolve({ size: m.size || 0, th: th, read: function (a, b) {
+        return fetch(HOST.media.url(m.path), { headers: { Range: 'bytes=' + a + '-' + (b - 1) } }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(function (x) { return new Uint8Array(x); }); } });
+      return IDB.get('files', id).then(function (f) { return f && f.arrayBuffer ? { size: f.size, th: th, read: function (a, b) { return f.slice(a, b).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } } : null; });
+    },
+    sink: function (id, size, th) {
+      var m = mediaOf(id) || {}, p = P, name = m.f || m.n || 'media', parts = [], path = '';
+      return {
+        write: function (b, at) {
+          if (P !== p) return Promise.reject(new Error('closed'));
+          if (HOST) return HOST.media.coPart(id, name, at, size, b).then(function (x) { path = x; });
+          parts.push(new Blob([b])); return Promise.resolve();
+        },
+        end: function () {
+          var x = mediaOf(id); if (P !== p || !x) return Promise.resolve();
+          if (HOST) return Promise.resolve(got(x, path, null, th));
+          var f = asMedia(new Blob(parts), name);
+          return IDB.put('files', id, f).then(function (ok) { if (!ok) throw new Error('store'); got(x, '', f, th); });
+        }
+      };
+    },
+    progress: function (id, v) {
+      PROG[id] = v; var t = '受け取り中 ' + Math.round(v * 100) + '%';
+      document.querySelectorAll('[data-coprog]').forEach(function (e) { if (e.dataset.coprog === id) e.textContent = t; });
+      if (!v) drawWhenIdle();
+    }
+  };
+}
+/* 受け取り終えた素材を使えるようにする */
+function got(m, path, f, th) {
+  delete PROG[m.id]; delete m.coBy; delete m.missing;
+  if (th && !m.thumb) m.thumb = th;
+  if (path) {
+    m.path = path; delete m.rel; delete m.proxyPath;
+    HOST.media.probe([path]).then(function (l) { var i = l[0] && l[0].info; if (i) { m.size = l[0].size; m.pl = i.playable ? 1 : 0; m.np = i.needsProxy ? 1 : 0; m.px = m.np ? 0 : -1; } }).catch(function () { })
+      .then(function () { m.url = mediaUrl(m); queueJobs(m); ready(m); });
+    return;
+  }
+  m.url = URL.createObjectURL(f);
+  if (m.k !== '画像' && !m.noAudio && !m.peaks) peaksOf(m, f);
+  ready(m);
+}
+function ready(m) { delete E.imgs[m.id]; clearFxCache(); saveP(); drawWhenIdle(); toast('「' + (m.n || m.f) + '」を受け取りました'); }
 /** 保存したことを、ほかの人に知らせる（新しい版の印。次に保存する人が使う） */
 export function coSaved(c) {
   if (!coLive() || !K.room.write) return;
@@ -202,6 +277,8 @@ function tick() {
   K.c = S.od;
   K.room.drain(); watchSaved(); tell();
   if (!coLive()) return;
+  K.media.want(P.media.filter(lacks).map(function (m) { return m.id; }));
+  lost();
   /* ロックを持っている人と同時に編集していれば、読み取り専用を解除する */
   if (K.c.ro && !K.c.ro.viewer && K.room.write && people().some(function (p) { return p.w && p.s && p.s.ok; })) { K.c.ro = null; tell(); draw(); }
   var lead = K.room.lead() && !K.c.ro;

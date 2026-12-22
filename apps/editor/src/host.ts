@@ -131,6 +131,8 @@ export interface Host {
     url(path: string): string;
     /** PSD から作った PNG を、プロジェクトの「PSD」フォルダーに書いてパスを返す */
     psdPut(name: string, png: Blob): Promise<string>;
+    /** 同時編集：ほかの人から届いた素材を書き足す。最後まで届いたらパス（途中は ''） */
+    coPart(id: string, name: string, at: number, size: number, b: Uint8Array): Promise<string>;
   };
   /** 変更履歴（プロジェクトフォルダーの history.sqlite） */
   history: {
@@ -394,6 +396,7 @@ const host: Host = {
     onJob: (fn) => listen<JobEvent>('media-job', (e) => fn(e.payload)),
     url: (path) => (mediaBase ? mediaBase + encodeURIComponent(path) : convertFileSrc(path)),
     psdPut: async (name, png) => invoke<string>('psd_put', new Uint8Array(await png.arrayBuffer()), { headers: { 'x-name': encodeURIComponent(name) } }),
+    coPart: (id, name, at, size, b) => invoke<string>('co_media_part', b, { headers: { 'x-id': id, 'x-name': encodeURIComponent(name), 'x-at': String(at), 'x-size': String(size) } }),
   },
   history: {
     add: (at, kind, summary, project) => invoke('history_add', { at, kind, summary, project }),

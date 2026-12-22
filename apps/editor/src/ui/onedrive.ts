@@ -372,7 +372,7 @@ function who(o) { return (o.user || '') + (o.host ? '（' + o.host + '）' : '')
 /** OneDrive に保存（asNew：別の名前で保存） */
 export function odSave(asNew, force, nameIn) {
   if (P.media.some(function (m) { return m.loading; })) return toast('素材の読み込みが完了してから保存してください');
-  if (coLive() && coLack()) return toast('ほかの人が追加した素材がこの PC にないため、保存できません。追加した人が保存してください');
+  if (coLive() && coLack()) return toast('ほかの人が追加した素材を受け取っています。完了してから保存してください');
   return needLogin(function () {
     if (cur() && cur().ro && !asNew && !force) { roDlg(); return; }
     if (asNew && !nameIn) { nameDlg(); return; }
@@ -889,7 +889,7 @@ function cmPrep(pv, onp) {
     var out = {}, seq = Promise.resolve();
     L.forEach(function (m, i) {
       seq = seq.then(function () {
-        return (HOST ? Promise.resolve({ size: m.size || 0 }) : IDB.get('files', m.id).then(function (b) { return b ? { size: b.size, b: b } : null; })).then(function (x) {
+        return (HOST ? Promise.resolve({ size: m.size || 0 }) : IDB.get('files', m.id).then(function (b) { return b && b.arrayBuffer ? { size: b.size, b: b } : null; })).then(function (x) {
           if (!x) return;
           var key = cmKey(m, x.size), o = have[key];
           if (o) { out[m.id] = { pv: pv, id: o.id, n: key, size: x.size }; return; }

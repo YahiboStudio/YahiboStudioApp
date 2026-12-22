@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { coText } from '../collab';
 import { D } from '../data';
 import { M, P, cEnd, isUsed } from '../project';
 import { S } from '../state';
@@ -26,6 +27,7 @@ export function mediaList(){var q=S.mq.trim(),L=P.media.filter(function(m){
   return L;}
 export function binCount(id){return P.media.filter(function(m){return inBin(m,id);}).length;}
 export function mthumb(m,w,hh){var sz=w==='fill'?'width:100%;aspect-ratio:16/9':'width:'+w+'px;height:'+hh+'px';
+  var cp=coText(m);if(cp)return '<div class="th" data-coprog="'+m.id+'" style="'+sz+';background:var(--bg3);display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:10px">'+cp+'</div>';
   if(m.loading)return '<div class="th" style="'+sz+';background:var(--bg3);display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:10px">読み込み中</div>';
   if(m.thumb)return '<div class="th" style="'+sz+';background:#000 url('+m.thumb+') center / cover"></div>';
   if(m.k==='音声'||m.k==='テイク')return '<div class="th" style="'+sz+';background:#2f78b7;border-color:#8cc4ee">'+waveOf(m,0,m.d||1,160)+'</div>';

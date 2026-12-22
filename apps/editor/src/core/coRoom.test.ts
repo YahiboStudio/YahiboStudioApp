@@ -13,13 +13,13 @@ class Hub {
     r.opened({ close: () => this.leave(r), send: (d) => {
       if (typeof d !== 'string') {
         if (!w) { r.receive(JSON.stringify({ k: 'deny', r: 'perm' })); return; }
-        this.log.push('u'); Y.applyUpdate(this.doc, d);
+        this.log.push('u'); Y.applyUpdate(this.doc, d.slice(1));
         if (!this.ep) { this.ep = 'e' + this.n; this.socks.forEach((x) => x.r.receive(JSON.stringify({ k: 'open', ep: this.ep }))); } else others().forEach((x) => x.r.receive(d));
         return;
       }
       const m = JSON.parse(d);
       if (m.k === 'aw') { me.s = m.s; others().forEach((x) => x.r.receive(JSON.stringify({ k: 'aw', id: me.id, w, s: m.s }))); }
-      if (m.k === 'sync') { r.receive(Y.encodeStateAsUpdate(this.doc, Uint8Array.from(atob(m.sv), (c) => c.charCodeAt(0)))); r.receive(JSON.stringify({ k: 'synced', sv: btoa(String.fromCharCode(...Y.encodeStateVector(this.doc))) })); }
+      if (m.k === 'sync') { r.receive(Uint8Array.of(0, ...Y.encodeStateAsUpdate(this.doc, Uint8Array.from(atob(m.sv), (c) => c.charCodeAt(0))))); r.receive(JSON.stringify({ k: 'synced', sv: btoa(String.fromCharCode(...Y.encodeStateVector(this.doc))) })); }
       if (m.k === 'seed' && !this.ep) r.receive(JSON.stringify({ k: 'seed' }));
     } });
     const peers = this.socks.map((x) => ({ id: x.id, w: x.w, s: x.s }));

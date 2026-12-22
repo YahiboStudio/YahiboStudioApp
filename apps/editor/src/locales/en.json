@@ -2187,6 +2187,7 @@
   "同時編集に参加しました": "Joined the live session",
   "プロジェクトが大きすぎるため、同時編集できません": "This project is too large for live editing",
   "同時編集を続けられませんでした": "Live editing was interrupted",
-  "ほかの人が追加した素材がこの PC にないため、保存できません。追加した人が保存してください": "Can't save: media added by someone else isn't on this PC. Ask the person who added it to save",
+  "受け取れませんでした": "Not received",
+  "ほかの人が追加した素材を受け取っています。完了してから保存してください": "Receiving media added by someone else. Save after it finishes",
   "同じプロジェクトを開いているメンバー": "Members in this project"
 }

@@ -343,6 +343,7 @@ pub fn run() {
             audio::audio_peaks,
             audio::audio_analyze,
             psd::psd_put,
+            psd::co_media_part,
             rec::rec_devices,
             rec::rec_start,
             rec::rec_stop,
