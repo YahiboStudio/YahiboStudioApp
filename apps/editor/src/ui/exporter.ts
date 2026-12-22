@@ -6,11 +6,13 @@ import { setNoFade } from './fxExtra';
 import { loadFont } from './titleStyles';
 import { ps, seqWH } from './projectSettings';
 import { numberIn } from '../core/silence';
+import { audioBits, videoBits, workBytes } from '../core/exportInfo';
+import { DVD_AUDIO, dvdBitrate } from '../core/dvd';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { D } from './data';
 import { P, cEnd, progDur } from './project';
 import { S } from './state';
-import { hm, mmss, tc } from './util';
+import { hm, mb, mmss, tc } from './util';
 import { HOST, forDisk, projName } from './desktop';
 import { exportDlg } from './fileDialog';
 import { canSave } from './storeLicense';
@@ -40,6 +42,25 @@ export function supported(list){if(HOST)return list;if(!window.MediaRecorder||!M
 export function defFile(p){var base=projName()||(P.sample?'地元商店街':'無題のプロジェクト');return String(p.file||'').replace(/^地元商店街/,base)||base;}
 export function presetX(i){var p=D.presets[i],fm=supported(p.audio?AM:VM);return {fileAuto:true,file:defFile(p),res:p.res,fps:p.fps,br:p.br,au:p.au,audio:!!p.audio,fmt:fm.length?fm[0][0]:'—'};}
 export function xFmt(){var L=supported(S.x.audio?AM:VM);for(var i=0;i<L.length;i++)if(L[i][0]===S.x.fmt)return L[i];return L[0]||null;}
+/** 選んでいる出力形式のタイル（mp4・mov・dvd など） */
+export function xTile(){var f=S.x&&xFmt();return f?f[3]:'';}
+/** タイルを選ぶ。映像と音声が変わるときは、合うプリセットの設定に替える */
+export function pickTile(id){var au=supported(AM).some(function(f){return f[3]===id;}),f=supported(au?AM:VM).filter(function(f){return f[3]===id;})[0];if(!f)return;
+  if(!!S.x.audio!==au){D.presets.some(function(p,i){if(!!p.audio===au){S.preset=i;return true;}});var o=S.x;S.x=presetX(S.preset);S.x.range=o.range;S.x.lufs=o.lufs;S.x.crTxt=o.crTxt;if(o.fileAuto===false){S.x.fileAuto=false;S.x.file=o.file;}}
+  S.x.fmt=f[0];draw();}
+/** 今のタイルの中で、コーデックを替える */
+export function pickCodec(n){var t=xTile(),f=supported(S.x.audio?AM:VM).filter(function(f){return f[3]===t&&codecName(f[0])===n;})[0];if(f){S.x.fmt=f[0];draw();}}
+/** コーデックの表示（形式の名前のかっこの中） */
+export function codecName(l){var m=/（(.+)）/.exec(l);return m?m[1]:l;}
+/** 今のコーデックの映像・音声のビットレート（見積もり） */
+export function estBits(){var f=xFmt(),b=xBits(),c=f?f[1]:'',wh=String(S.x.res).split('×');if(!HOST)return b;return {v:S.x.audio?0:videoBits(c,+wh[0]||1920,+wh[1]||1080,num(S.x.fps)||30,b.v),a:audioBits(c,ps().ar||48000,b.a)};}
+/* 作業に使うディスクの空き容量（調べるのは 15 秒に 1 回まで） */
+var SPC={v:null,at:0};
+export function spaceCheck(sec){if(!HOST)return null;
+  if(Date.now()-SPC.at>15000){SPC.at=Date.now();HOST.export.space().then(function(v){var was=SPC.v;SPC.v=v;if(was==null||Math.abs(was-v)>1e8)draw();}).catch(function(){SPC.v=null;});}
+  if(SPC.v==null)return null;var b=estBits(),need=isDvd()?workBytes(sec,16e6,b.a,(dvdBitrate(sec)||0)+DVD_AUDIO):workBytes(sec,b.v,b.a,0),t='約 '+gb(need);
+  return need>SPC.v?['er','PC の空き容量','空き容量が足りません。書き出しに'+t+' 必要です（空き '+gb(SPC.v)+'）']:['ok','PC の空き容量','書き出しに'+t+' 使います（空き '+gb(SPC.v)+'）'];}
+function gb(n){return n>=1e10?Math.round(n/1e9)+' GB':mb(n);}
 /** 書き出しの形式が DVD か（デスクトップ版だけ） */
 export function isDvd(){var f=xFmt();return !!f&&f[1]==='dvd';}
 /** DVD の画面の比率：選んでいなければ、シーケンスに近いほう */
@@ -143,7 +164,7 @@ export function splitSpeedClips(clips,fps){var out=[];
   return out;}
 export function deskStart(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
   var proj=forDisk(),SP=splitSpeedClips(P.clips,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
-  var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:ps().ar,lufs:set.lufs!=null?set.lufs:null,dvd:set.dvd||null};
+  var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:ps().ar,lufs:set.lufs!=null?set.lufs:null,dvd:set.dvd||null,codec:set.dvd||set.audio?null:set.mime};
   j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true};draw();
   /* テロップのフォントを読み込んでから画像にする（読み込む前だと、ほかのフォントで描かれてしまう） */
   /* 色補正の LUT（プレビューと同じもの。読み込んだ LUT は読み終えてから） */
@@ -202,7 +223,16 @@ VM=[['MP4（H.264）','video/mp4;codecs=avc1.640028,mp4a.40.2','mp4'],['MP4（H.
 AM=[['MP4（AAC 音声）','audio/mp4','mp4'],['WebM（Opus 音声）','audio/webm;codecs=opus','webm'],['WebM（音声）','audio/webm','webm']];
 X=null;
 DL=null;
-if(HOST){VM=[['MP4（H.264・AAC）','ffmpeg','mp4'],['DVD（DVD-Video）','dvd','iso']];AM=[['M4A（AAC 音声）','ffmpeg','m4a']];HOST.export.onJob(deskEvent);}
+if(HOST){
+  VM=[['MP4（H.264・AAC）','h264','mp4','mp4'],['MOV（ProRes 422・PCM）','prores','mov','mov'],['MOV（H.264・AAC）','h264','mov','mov'],['AVI（Motion JPEG・PCM）','mjpeg','avi','avi'],['WebM（VP9・Opus）','vp9','webm','webm'],
+    ['DVD（DVD-Video）','dvd','iso','dvd'],['ISO ファイル（DVD-Video）','dvd','iso','iso']];
+  AM=[['M4A（AAC）','aac','m4a','m4a'],['WAV（PCM 16 bit）','pcm','wav','wav'],['MP3','mp3','mp3','mp3']];
+  HOST.export.onJob(deskEvent);
+  /* 同梱の FFmpeg にない形式は出さない（Mac 版の VP9・MP3） */
+  HOST.export.codecs().then(function(c){if(!c)return;var no=function(e){return c.indexOf(e)<0;};
+    VM=VM.filter(function(f){return !(f[1]==='vp9'&&(no('libvpx-vp9')||no('libopus')))&&!(f[1]==='prores'&&no('prores_ks'))&&!(f[1]==='mjpeg'&&no('mjpeg'));});
+    AM=AM.filter(function(f){return !(f[1]==='mp3'&&no('libmp3lame'));});if(S.page==='export')draw();}).catch(function(){});}
+else{VM.forEach(function(f){f[3]=f[2];});AM.forEach(function(f){f[3]=f[2]==='mp4'?'m4a':'weba';});}
 try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(function(d){DL=d;}).catch(function(){});}catch(e){}
 }
 

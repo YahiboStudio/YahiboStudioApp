@@ -5,12 +5,11 @@ import { S } from './state';
 import { HOST } from './desktop';
 import { draw } from './render';
 import { ask, toast } from './menus';
-import { X, deskBurn, xStart } from './exporter';
+import { X, deskBurn, xStart, xTile } from './exporter';
 import { canSave } from './storeLicense';
 
-export const ISO = 'ISO ファイル';
 /* ドライブの一覧（null はまだ調べていない）と、選んだドライブに入っているディスク */
-let DR = null, MD = { id: null, m: null, err: '', busy: false };
+let DR = null, LOAD = false, MD = { id: null, m: null, err: '', busy: false };
 /* 書き込むたびに増える番号。「消してよい」の返事は、返事のあとで最初に書く 1 枚だけに使う */
 let SEQ = 0;
 
@@ -18,17 +17,18 @@ let SEQ = 0;
 export function burnLoad(force) {
   if (!HOST || (DR && !force)) return;
   if (!DR) DR = [];
-  HOST.burn.drives().then(function (l) { DR = l || []; MD.id = null; draw(); }).catch(function (e) { DR = []; toast(String(e)); });
+  LOAD = true;
+  HOST.burn.drives().then(function (l) { DR = l || []; MD.id = null; }).catch(function (e) { DR = []; toast(String(e)); }).then(function () { LOAD = false; draw(); });
 }
 function label(d) { var i = DR.indexOf(d), same = DR.slice(0, i).filter(function (x) { return x.name === d.name; }).length; return (d.name || 'DVD ドライブ') + (same ? '（' + (same + 1) + '）' : ''); }
-/** 出力先の選択肢（ドライブと ISO ファイル） */
-export function burnTargets() { return (DR || []).map(label).concat([ISO]); }
-/** 選んでいるドライブ。ISO ファイルなら null。まだ選んでいなければ 1 台目 */
+/** ドライブの選択肢 */
+export function burnTargets() { return (DR || []).map(label); }
+/** 書き込むドライブ。出力形式が「DVD に書き込み」でなければ null。まだ選んでいなければ 1 台目 */
 export function burnDrive() {
-  if (S.x && S.x.dst === ISO) return null;
+  if (xTile() !== 'dvd') return null;
   return (DR || []).filter(function (d) { return label(d) === (S.x && S.x.dst); })[0] || (DR || [])[0] || null;
 }
-export function burnTarget() { var d = burnDrive(); return d ? label(d) : ISO; }
+export function burnTarget() { var d = burnDrive(); return d ? label(d) : ''; }
 
 function peek(d) {
   if (MD.busy || MD.id === d.id || (X && X.run)) return;
@@ -37,7 +37,9 @@ function peek(d) {
 }
 /** 書き出し前のチェックの「ディスク」 */
 export function burnCheck() {
-  var d = burnDrive(); if (!d) return null;
+  if (xTile() !== 'dvd') return null;
+  var d = burnDrive();
+  if (!d) return LOAD ? ['ok', 'ディスク', '確認しています…'] : ['er', 'ディスク', 'DVD に書き込めるドライブが見つかりません', '再確認', 'burnRe'];
   peek(d);
   var m = MD.id === d.id ? MD.m : null, re = ['再確認', 'burnRe'];
   if (MD.err) return ['er', 'ディスク', MD.err].concat(re);

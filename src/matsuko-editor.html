@@ -1658,6 +1658,33 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .hrow.tgh .tgn{font-size:10px}
 .lane.tgl{background:var(--bg3);opacity:.75;pointer-events:none}
 .lane.tgl span{position:absolute;top:5px;height:12px;background:var(--ac);opacity:.55}
+
+/* ---------- 出力ページ：チェック・キュー（左）と、出力形式のタイル（右） ---------- */
+.xb{flex:1 1 0;min-height:0;display:flex}
+.xl{flex:1 1 56%;min-width:0;display:flex;flex-direction:column}
+.xr{flex:1 1 44%;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--ln)}
+.xcks{flex:0 1 auto;min-height:80px}
+.xq{flex:1 1 88px;min-height:44px}
+.xck{display:grid;grid-template-columns:48px 100px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:38px;padding:0 14px;border-bottom:1px solid var(--dv)}
+.xts{flex:1;min-height:0;padding:0 16px 14px}
+.xts h4{margin:12px 0 7px;font-size:11px;font-weight:400;color:var(--mu)}
+.xt{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.xt button{height:88px;min-width:0;padding:4px;border:1px solid var(--bdb);border-radius:4px;background:var(--bg0);color:var(--tx2);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.xt button:hover{border-color:var(--bdh)}
+.xt button[aria-pressed=true]{background:var(--sel);border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.xt b{margin-top:5px;font-size:13px;font-weight:600;color:var(--tx)}
+.xt small{margin-top:2px;font-size:10.5px;color:var(--mu)}
+.xt b,.xt small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xch{display:flex;align-items:center;border-bottom:1px solid var(--dv);padding-right:6px}
+.xch>button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:6px;align-items:center;height:40px;padding:0 8px 0 14px;border:0;background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer}
+.xch>button:first-child:hover{background:var(--bg3)}
+.xch .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xcks+.ph{border-top:1px solid var(--ln)}
+/* 低い画面：説明を隠して、タイルを詰める */
+@media(max-height:860px){.xts h4{margin:8px 0 5px}.xt{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.xt button{height:60px}.xt svg{width:22px;height:22px}.xt b{margin-top:3px;font-size:12px}.xt small{display:none}}
+html.phone .xb{flex:none;flex-direction:column}
+html.phone .xb>div{flex:none}
+html.phone .xr{order:-1;border-left:0}
 /*! 98.css 0.1.21 を、テーマ「レトロ」（data-skin="win95"）のときだけ効くように書き換えたもの。scripts/skin98.mjs で作る。直接は直さない
 Modifications by Yahibo Studio: selectors are scoped to :root[data-skin="win95"], button styles are applied to the app own button classes without their minimum sizes, some rules (headings, tables, tree view, label-based checkboxes, windows, title bars, tabs) are omitted, fonts are embedded as data URLs.
 
@@ -3951,7 +3978,68 @@ const en = {
   "自動で取り込む": "Auto import",
   "更新されたら差分を自動で取り込む（確認が必要な変更は、確認の画面を表示）": "Automatically import changes when updated (changes that need review open the review screen)",
   "台本の更新を自動で取り込みました（書き出し #": "Script changes imported automatically (Export #",
-  "台本が更新されました。確認が必要な変更があります。台本ページの「取り込む」から反映できます": "Script updated. Some changes need review. Import them from the Script page"
+  "台本が更新されました。確認が必要な変更があります。台本ページの「取り込む」から反映できます": "Script updated. Some changes need review. Import them from the Script page",
+  "出力形式": "Output Format",
+  "動画ファイル": "Video File",
+  "音声ファイル": "Audio File",
+  "ディスク": "Disc",
+  "ほかのソフトで編集": "Edit in other apps",
+  "古い機器・ソフト": "Older devices and apps",
+  "Web サイト": "Websites",
+  "AAC 音声": "AAC audio",
+  "Opus 音声": "Opus audio",
+  "無圧縮": "Uncompressed",
+  "配布・試聴": "Sharing and preview",
+  "DVD に書き込み": "Burn DVD",
+  "ISO ファイル": "ISO File",
+  "コーデック": "Codec",
+  "DVD の設定": "DVD Settings",
+  "ドライブ": "Drive",
+  "画面の比率": "Aspect Ratio",
+  "16:9（アナモルフィック）": "16:9 (Anamorphic)",
+  "NTSC（720×480・29.97 fps）": "NTSC (720×480, 29.97 fps)",
+  "PAL（720×576・25 fps）": "PAL (720×576, 25 fps)",
+  "ディスク名": "Disc Name",
+  "チャプター": "Chapters",
+  "マーカーの位置": "At markers",
+  "5 分ごと": "Every 5 minutes",
+  "先頭": "Start",
+  "＋ 再生位置に追加": "+ Add at Playhead",
+  "マーカーを削除": "Delete Marker",
+  "書き込み": "Burn",
+  "PC の空き容量": "Free Disk Space",
+  "DVD の容量": "DVD Capacity",
+  "再確認": "Check Again",
+  "書き込めます": "Ready to burn",
+  "{0}　書き込めます": "{0}　Ready to burn",
+  "確認しています…": "Checking…",
+  "書き出しのあとに確認します": "Will be checked after export",
+  "書き出しに約 {0} 使います（空き {1}）": "Export uses about {0} ({1} free)",
+  "空き容量が足りません。書き出しに約 {0} 必要です（空き {1}）": "Not enough free space. Export needs about {0} ({1} free)",
+  "DVD に書き込めるドライブが見つかりません": "No drive that can burn DVDs was found",
+  "{0}（片面 1 層 4.7 GB に収まります）": "{0} (fits on a single-layer 4.7 GB disc)",
+  "{0} は、片面 1 層（4.7 GB）に収まりません。範囲を短くしてください": "{0} does not fit on a single-layer disc (4.7 GB). Shorten the range",
+  "PAL は、日本の DVD プレーヤーやテレビでは再生できないことがあります": "PAL discs may not play on DVD players and TVs in Japan",
+  "ディスクが入っていません": "No disc inserted",
+  "ディスクが入っていません。何も書き込まれていない DVD を入れてください": "No disc inserted. Insert a blank DVD",
+  "書き込めないディスクです。何も書き込まれていない DVD を入れてください": "This disc cannot be written. Insert a blank DVD",
+  "{0}　書き込めないディスクです。何も書き込まれていない DVD を入れてください": "{0}　This disc cannot be written. Insert a blank DVD",
+  "{0}　データが書き込まれています。書き込むと、今のデータは消去されます": "{0}　Contains data. Burning will erase it",
+  "ディスクのデータを消去しますか": "Erase the disc?",
+  "消去して書き込む": "Erase and Burn",
+  "入っている {0} のデータをすべて消去してから書き込みます。消去したデータは元に戻せません。": "All data on the {0} will be erased before burning. This cannot be undone.",
+  "書き込みを中止しますか": "Stop burning?",
+  "途中で中止すると、このディスクは使えなくなることがあります。": "Stopping now may make this disc unusable.",
+  "中止する": "Stop",
+  "ディスクに書き込んでいます": "Burning the disc",
+  "今閉じると、このディスクは使えなくなることがあります。": "Closing now may make this disc unusable.",
+  "ディスクを消去しています…": "Erasing the disc…",
+  "ディスクを仕上げています…": "Finalizing the disc…",
+  "ディスクに書き込む": "Burn to Disc",
+  "もう 1 枚書き込む": "Burn Another Copy",
+  "ディスクへの書き込みが終わりました": "Finished burning the disc",
+  "書き込みを中止しました": "Burning stopped",
+  "DVD（片面 1 層）に収まらない長さです": "Too long for a single-layer DVD"
 };
 var LANGS$1 = [["ja", "日本語", null], ["en", "English", en]];
 var I18N = { lang: "ja", t: null };
@@ -14628,19 +14716,21 @@ function init$G() {
     if (L && L.store) refresh();
   });
 }
-const ISO = "ISO ファイル";
-let DR$1 = null, MD$2 = { id: null, m: null, err: "", busy: false };
+let DR$1 = null, LOAD = false, MD$2 = { id: null, m: null, err: "", busy: false };
 let SEQ = 0;
 function burnLoad(force) {
   if (!HOST || DR$1 && !force) return;
   if (!DR$1) DR$1 = [];
+  LOAD = true;
   HOST.burn.drives().then(function(l) {
     DR$1 = l || [];
     MD$2.id = null;
-    draw();
   }).catch(function(e) {
     DR$1 = [];
     toast(String(e));
+  }).then(function() {
+    LOAD = false;
+    draw();
   });
 }
 function label$1(d) {
@@ -14650,17 +14740,17 @@ function label$1(d) {
   return (d.name || "DVD ドライブ") + (same2 ? "（" + (same2 + 1) + "）" : "");
 }
 function burnTargets() {
-  return (DR$1 || []).map(label$1).concat([ISO]);
+  return (DR$1 || []).map(label$1);
 }
 function burnDrive() {
-  if (S.x && S.x.dst === ISO) return null;
+  if (xTile() !== "dvd") return null;
   return (DR$1 || []).filter(function(d) {
     return label$1(d) === (S.x && S.x.dst);
   })[0] || (DR$1 || [])[0] || null;
 }
 function burnTarget() {
   var d = burnDrive();
-  return d ? label$1(d) : ISO;
+  return d ? label$1(d) : "";
 }
 function peek(d) {
   if (MD$2.busy || MD$2.id === d.id || X && X.run) return;
@@ -14675,8 +14765,9 @@ function peek(d) {
   });
 }
 function burnCheck() {
+  if (xTile() !== "dvd") return null;
   var d = burnDrive();
-  if (!d) return null;
+  if (!d) return LOAD ? ["ok", "ディスク", "確認しています…"] : ["er", "ディスク", "DVD に書き込めるドライブが見つかりません", "再確認", "burnRe"];
   peek(d);
   var m = MD$2.id === d.id ? MD$2.m : null, re = ["再確認", "burnRe"];
   if (MD$2.err) return ["er", "ディスク", MD$2.err].concat(re);
@@ -14799,6 +14890,39 @@ function keepSegments(marks2, a, b3) {
 function numberIn(s) {
   const m = String(s).match(/[\d.]+/);
   return m ? parseFloat(m[0]) : 0;
+}
+const HD = 1920 * 1080 * 30;
+function videoBits(codec, w, h2, fps, picked) {
+  const k = w * h2 * fps / HD;
+  return codec === "prores" ? 147e6 * k : codec === "mjpeg" ? 6e7 * k : picked;
+}
+function audioBits(codec, rate, picked) {
+  return codec === "prores" || codec === "mjpeg" || codec === "pcm" ? rate * 32 : picked;
+}
+function workBytes(seconds, v, a, dvd) {
+  return seconds * (48e3 * 8 + (dvd ? v * 2 + a + dvd * 2 : (v + a) * 2) / 8);
+}
+const CHAPS = ["マーカーの位置", "5 分ごと", "なし"];
+function chapters(mode, marks2, from, to) {
+  const out = [{ t: 0, name: "先頭", i: -1 }], len = to - from;
+  const add = (t2, name, i) => {
+    if (t2 >= out[out.length - 1].t + 1 && t2 <= len - 1 && out.length < 99) out.push({ t: t2, name, i });
+  };
+  if (mode === CHAPS[1]) for (let t2 = 300; t2 < len; t2 += 300) add(t2, t2 / 60 + " 分", -1);
+  else if (mode !== CHAPS[2])
+    marks2.map((m, i) => ({ t: m.t - from, name: m.name || "マーカー", i })).sort((x, y) => x.t - y.t).forEach((m) => {
+      if (Math.abs(m.t) < 0.5 && out.length === 1) out[0] = { t: 0, name: m.name, i: m.i };
+      else add(m.t, m.name, m.i);
+    });
+  return out;
+}
+const DVD_BYTES = 2298496 * 2048;
+const DVD_AUDIO = 224e3;
+const V_MAX = 75e5, V_MIN = 25e5;
+function dvdBitrate(seconds) {
+  if (seconds <= 0) return V_MAX;
+  const v = DVD_BYTES * 8 * 0.94 / seconds - DVD_AUDIO;
+  return v >= V_MIN ? Math.min(Math.floor(v), V_MAX) : null;
 }
 var ON = false, LAST$2 = -1;
 function progressShow(title, text2) {
@@ -19780,6 +19904,75 @@ function xFmt() {
   for (var i = 0; i < L2.length; i++) if (L2[i][0] === S.x.fmt) return L2[i];
   return L2[0] || null;
 }
+function xTile() {
+  var f2 = S.x && xFmt();
+  return f2 ? f2[3] : "";
+}
+function pickTile(id) {
+  var au = supported(AM).some(function(f22) {
+    return f22[3] === id;
+  }), f2 = supported(au ? AM : VM).filter(function(f22) {
+    return f22[3] === id;
+  })[0];
+  if (!f2) return;
+  if (!!S.x.audio !== au) {
+    D$3.presets.some(function(p, i) {
+      if (!!p.audio === au) {
+        S.preset = i;
+        return true;
+      }
+    });
+    var o = S.x;
+    S.x = presetX(S.preset);
+    S.x.range = o.range;
+    S.x.lufs = o.lufs;
+    S.x.crTxt = o.crTxt;
+    if (o.fileAuto === false) {
+      S.x.fileAuto = false;
+      S.x.file = o.file;
+    }
+  }
+  S.x.fmt = f2[0];
+  draw();
+}
+function pickCodec(n) {
+  var t2 = xTile(), f2 = supported(S.x.audio ? AM : VM).filter(function(f22) {
+    return f22[3] === t2 && codecName(f22[0]) === n;
+  })[0];
+  if (f2) {
+    S.x.fmt = f2[0];
+    draw();
+  }
+}
+function codecName(l) {
+  var m = /（(.+)）/.exec(l);
+  return m ? m[1] : l;
+}
+function estBits() {
+  var f2 = xFmt(), b3 = xBits(), c = f2 ? f2[1] : "", wh = String(S.x.res).split("×");
+  if (!HOST) return b3;
+  return { v: S.x.audio ? 0 : videoBits(c, +wh[0] || 1920, +wh[1] || 1080, num$1(S.x.fps) || 30, b3.v), a: audioBits(c, ps().ar, b3.a) };
+}
+var SPC = { v: null, at: 0 };
+function spaceCheck(sec2) {
+  if (!HOST) return null;
+  if (Date.now() - SPC.at > 15e3) {
+    SPC.at = Date.now();
+    HOST.export.space().then(function(v) {
+      var was = SPC.v;
+      SPC.v = v;
+      if (was == null || Math.abs(was - v) > 1e8) draw();
+    }).catch(function() {
+      SPC.v = null;
+    });
+  }
+  if (SPC.v == null) return null;
+  var b3 = estBits(), need2 = isDvd() ? workBytes(sec2, 16e6, b3.a, (dvdBitrate(sec2) || 0) + DVD_AUDIO) : workBytes(sec2, b3.v, b3.a, 0), t2 = "約 " + gb(need2);
+  return need2 > SPC.v ? ["er", "PC の空き容量", "空き容量が足りません。書き出しに" + t2 + " 必要です（空き " + gb(SPC.v) + "）"] : ["ok", "PC の空き容量", "書き出しに" + t2 + " 使います（空き " + gb(SPC.v) + "）"];
+}
+function gb(n) {
+  return n >= 1e10 ? Math.round(n / 1e9) + " GB" : mb(n);
+}
 function isDvd() {
   var f2 = xFmt();
   return !!f2 && f2[1] === "dvd";
@@ -20179,7 +20372,7 @@ function deskStart(j) {
   var set = j.set, wh = set.res.split("×"), W2 = +wh[0] || 1920, H = +wh[1] || 1080, to = set.to != null ? set.to : progDur();
   var proj = forDisk(), SP = splitSpeedClips(P.clips, set.fps), CL2 = set.audio ? SP : splitFxClips(SP, set.fps);
   proj.clips = JSON.parse(JSON.stringify(CL2));
-  var req2 = { id: j.id, out: j.out, project: proj, titles: [], width: W2, height: H, fps: String(set.fps), from: set.from || 0, to, audioOnly: !!set.audio, videoBitrate: Math.round(set.v || 8e6), audioBitrate: Math.round(set.a || 192e3), audioRate: ps().ar, lufs: set.lufs != null ? set.lufs : null, dvd: set.dvd || null };
+  var req2 = { id: j.id, out: j.out, project: proj, titles: [], width: W2, height: H, fps: String(set.fps), from: set.from || 0, to, audioOnly: !!set.audio, videoBitrate: Math.round(set.v || 8e6), audioBitrate: Math.round(set.a || 192e3), audioRate: ps().ar, lufs: set.lufs != null ? set.lufs : null, dvd: set.dvd || null, codec: set.dvd || set.audio ? null : set.mime };
   j.st = "run";
   j.p = 0;
   j.t0 = Date.now();
@@ -20414,9 +20607,38 @@ function init$B() {
   X = null;
   DL = null;
   if (HOST) {
-    VM = [["MP4（H.264・AAC）", "ffmpeg", "mp4"], ["DVD（DVD-Video）", "dvd", "iso"]];
-    AM = [["M4A（AAC 音声）", "ffmpeg", "m4a"]];
+    VM = [
+      ["MP4（H.264・AAC）", "h264", "mp4", "mp4"],
+      ["MOV（ProRes 422・PCM）", "prores", "mov", "mov"],
+      ["MOV（H.264・AAC）", "h264", "mov", "mov"],
+      ["AVI（Motion JPEG・PCM）", "mjpeg", "avi", "avi"],
+      ["WebM（VP9・Opus）", "vp9", "webm", "webm"],
+      ["DVD（DVD-Video）", "dvd", "iso", "dvd"],
+      ["ISO ファイル（DVD-Video）", "dvd", "iso", "iso"]
+    ];
+    AM = [["M4A（AAC）", "aac", "m4a", "m4a"], ["WAV（PCM 16 bit）", "pcm", "wav", "wav"], ["MP3", "mp3", "mp3", "mp3"]];
     HOST.export.onJob(deskEvent);
+    HOST.export.codecs().then(function(c) {
+      if (!c) return;
+      var no = function(e) {
+        return c.indexOf(e) < 0;
+      };
+      VM = VM.filter(function(f2) {
+        return !(f2[1] === "vp9" && (no("libvpx-vp9") || no("libopus"))) && !(f2[1] === "prores" && no("prores_ks")) && !(f2[1] === "mjpeg" && no("mjpeg"));
+      });
+      AM = AM.filter(function(f2) {
+        return !(f2[1] === "mp3" && no("libmp3lame"));
+      });
+      if (S.page === "export") draw();
+    }).catch(function() {
+    });
+  } else {
+    VM.forEach(function(f2) {
+      f2[3] = f2[2];
+    });
+    AM.forEach(function(f2) {
+      f2[3] = f2[2] === "mp4" ? "m4a" : "weba";
+    });
   }
   try {
     if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(function(d) {
@@ -36740,6 +36962,7 @@ function init$i() {
     shrink: '<path d="M8 5h2v5H5V8h3zm6 0h2v3h3v2h-5zM5 14h5v5H8v-3H5zm9 0h5v2h-3v3h-2z"/>',
     select: '<path d="M6 3l12 9-5 1 3 6-2.5 1-3-6-4 3z"/>',
     split: '<path d="M11 3h2v18h-2zM4 7l5 5-5 5zM20 7l-5 5 5 5z"/>',
+    pen: '<path d="M3 21v-4.2L15.6 4.2l4.2 4.2L7.2 21zM17 2.8l1-1a1.4 1.4 0 012 0l2.2 2.2a1.4 1.4 0 010 2l-1 1z"/>',
     trash: '<path d="M8 4h8l1 2h4v2H3V6h4zM5 9h14l-1 12H6z"/>',
     hand: '<path d="M9 11V5.5a1.5 1.5 0 013 0V10h1V4.5a1.5 1.5 0 013 0V10h1V6.5a1.5 1.5 0 013 0V15c0 4-3 7-7 7-3 0-5-1.5-6-4l-2-4a1.5 1.5 0 012.5-1.5L9 14z"/>',
     text: '<path d="M5 5h14v3h-5.5v11h-3V8H5z"/>',
@@ -37301,14 +37524,6 @@ function init$h() {
     put2("error", "Promise: " + (r && r.stack ? r.stack : String(r)));
   });
 }
-const DVD_BYTES = 2298496 * 2048;
-const DVD_AUDIO = 224e3;
-const V_MAX = 75e5, V_MIN = 25e5;
-function dvdBitrate(seconds) {
-  if (seconds <= 0) return V_MAX;
-  const v = DVD_BYTES * 8 * 0.94 / seconds - DVD_AUDIO;
-  return v >= V_MIN ? Math.min(Math.floor(v), V_MAX) : null;
-}
 function lufsOf(label2) {
   var t2 = LUFS_TARGETS.filter(function(x) {
     return x[1] === label2;
@@ -37390,11 +37605,58 @@ function checks() {
     if (xw[0] && Math.abs(xw[0] / xw[1] - sw[0] / sw[1]) > 0.01) o.push(["wn", "解像度", "シーケンスは " + sw[0] + "×" + sw[1] + "、書き出しは " + S.x.res + " です。縦横の比率が違うので、黒い帯が付きます"]);
     if (xf && sf && Math.abs(xf - sf) > 0.01) o.push(["wn", "フレームレート", "シーケンスは " + ps().fps + " fps、書き出しは " + S.x.fps + " です"]);
   }
+  if (S.x) {
+    var sr = xRange(), sc = spaceCheck(sr[1] - sr[0]);
+    if (sc) o.push(sc);
+  }
   var cn = counts();
   if (P.script) o.push(cn.orphan ? ["wn", "台本", "台本で削除された行に紐づいたクリップ " + cn.orphan + "件", "台本を見る", "scrOrphan"] : ["ok", "台本", "孤立したクリップはありません"]);
   var f2 = xFmt();
   o.push(f2 ? ["ok", "書き出し形式", f2[0] + (HOST ? "　FFmpeg で書き出します" : "　このブラウザで書き出せます")] : ["er", "書き出し形式", "このブラウザは書き出しに対応していません（Chrome・Edge・Safari の新しいバージョンで開いてください）"]);
   return o;
+}
+var TILES = [
+  ["動画ファイル", [
+    ["mp4", "MP4", "YouTube・SNS", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/>'],
+    ["mov", "MOV", "ほかのソフトで編集", '<path d="M3.5 10h17v9.5h-17z"/><path d="M3.5 10 3 6.6l16.4-2.9.6 3.3L3.5 10M7.6 5.8l2.2 3M12.2 5l2.2 3M16.8 4.2l2 2.9"/>'],
+    ["avi", "AVI", "古い機器・ソフト", '<rect x="3" y="4.5" width="18" height="15" rx="1"/><path d="M7 4.5v15M17 4.5v15M3 8.3h4M3 12h4M3 15.7h4M17 8.3h4M17 12h4M17 15.7h4M7 12h10"/>'],
+    ["webm", "WebM", "Web サイト", '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>']
+  ]],
+  ["音声ファイル", [
+    ["m4a", "M4A", "AAC 音声", '<path d="M9 17.5V5.5l10-2v12"/><circle cx="6.7" cy="17.5" r="2.3"/><circle cx="16.7" cy="15.5" r="2.3"/>'],
+    ["wav", "WAV", "無圧縮", '<path d="M3 10.5v3M6 7.5v9M9 4.5v15M12 8.5v7M15 5.5v13M18 9v6M21 10.8v2.4"/>'],
+    ["mp3", "MP3", "配布・試聴", '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.3"/><rect x="17" y="14" width="4" height="6" rx="1.3"/>'],
+    ["weba", "WebM", "Opus 音声", '<path d="M3 10.5v3M6 7.5v9M9 4.5v15M12 8.5v7M15 5.5v13M18 9v6M21 10.8v2.4"/>']
+  ]],
+  ["ディスク", [
+    ["dvd", "DVD に書き込み", "DVD-Video", '<circle cx="11" cy="12" r="8"/><circle cx="11" cy="12" r="2.2"/><path d="M11 6.7a5.3 5.3 0 0 0-5.3 5.3"/><path d="M19.5 13.5v7M16.8 17.9l2.7 2.7 2.7-2.7"/>'],
+    ["iso", "ISO ファイル", "DVD-Video", '<path d="M5 3.5h9l5 5v12H5z"/><path d="M14 3.5v5h5"/><circle cx="12" cy="14" r="3.7"/><circle cx="12" cy="14" r=".8"/>']
+  ]]
+];
+function tiles() {
+  var have2 = {}, on2 = xTile();
+  supported(VM).concat(supported(AM)).forEach(function(f2) {
+    have2[f2[3]] = 1;
+  });
+  var o = TILES.map(function(g2) {
+    var L2 = g2[1].filter(function(t2) {
+      return have2[t2[0]];
+    });
+    return L2.length ? "<h4>" + g2[0] + '</h4><div class="xt" role="group" aria-label="' + g2[0] + '">' + L2.map(function(t2) {
+      return "<button" + A("xtile", t2[0]) + ' title="' + t2[1] + "　" + t2[2] + '" aria-pressed="' + (t2[0] === on2) + '"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + t2[3] + "</svg><b>" + t2[1] + "</b><small>" + t2[2] + "</small></button>";
+    }).join("") + "</div>" : "";
+  }).join("");
+  return o || '<div class="t-er" style="padding:14px 0">対応形式なし</div>';
+}
+function chapList() {
+  var rg = xRange();
+  return chapters(S.x.chap || CHAPS[0], P.marks || [], rg[0], rg[1]);
+}
+function chapPanel() {
+  var L2 = chapList(), mk = (S.x.chap || CHAPS[0]) === CHAPS[0], t0 = xRange()[0];
+  return '<div class="pn l" style="width:280px">' + ph("チャプター", '<span class="x">' + L2.length + "</span>") + '<div class="scroll">' + L2.map(function(c, i) {
+    return '<div class="xch"><button' + A("xseek", (t0 + c.t).toFixed(3)) + '><span class="t2">' + (i + 1) + '</span><span class="n">' + h(c.name) + '</span><span class="t2">' + mmss(c.t) + "</span></button>" + (c.i >= 0 ? ibtn("pen", "名前を変更", "atlMkRen").replace('data-a="atlMkRen"', 'data-a="atlMkRen" data-v="' + c.i + '"') + ibtn("trash", "マーカーを削除", "atlMkDel").replace('data-a="atlMkDel"', 'data-a="atlMkDel" data-v="' + c.i + '"') : "") + "</div>";
+  }).join("") + (mk ? '<div style="padding:14px">' + btn("＋ 再生位置に追加", "atlMkAdd", "", "", "", "width:100%") + "</div>" : "") + "</div></div>";
 }
 function newJob() {
   var f2 = xFmt(), rg = xRange();
@@ -37419,12 +37681,18 @@ function newJob() {
     return null;
   }
   var x = S.x, b3 = xBits(), j = { id: uid("j"), n: (x.file || "書き出し").replace(/[\\/:*?"<>|]/g, "_") + "." + f2[2], st: "wait", p: 0, set: { from: rg[0], to: rg[1], audio: x.audio, res: x.res, fps: num$1(x.fps) || 30, v: b3.v, a: b3.a, mime: f2[1], lufs: lufsOf(x.lufs) }, crTxt: x.crTxt ? creditTextNow() : "" };
+  if (xTile() === "dvd" && !burnDrive()) {
+    toast("DVD に書き込めるドライブが見つかりません");
+    return null;
+  }
   if (isDvd()) {
     var w = dvdAspect() === "16:9";
     j.set.res = w ? "1280×720" : "960×720";
     j.set.fps = dvdPal() ? 25 : 29.97;
     j.set.v = 16e6;
-    j.set.dvd = { label: (x.disc || x.file || "DVD").trim(), wide: w, pal: dvdPal() };
+    j.set.dvd = { label: (x.disc || x.file || "DVD").trim(), wide: w, pal: dvdPal(), chapters: chapList().slice(1).map(function(c) {
+      return c.t;
+    }) };
     var bd = burnDrive();
     if (bd) {
       j.burn = bd.id;
@@ -37443,26 +37711,28 @@ function init$g() {
   R.export = function() {
     if (!S.x) S.x = presetX(S.preset);
     if (S.x.fileAuto !== false) S.x.file = defFile(D$3.presets[S.preset]);
-    var x = S.x, f2 = xFmt(), bits = xBits(), dur2 = progDur(), rg = xRange(), dvd = isDvd();
+    var x = S.x, f2 = xFmt(), bits = estBits(), dur2 = progDur(), rg = xRange(), dvd = isDvd();
     if (dvd) burnLoad(false);
-    var est = (dvd ? (dvdBitrate(rg[1] - rg[0]) || 0) + DVD_AUDIO : bits.v + bits.a) * (rg[1] - rg[0]) / 8, burn = dvd && !!burnDrive(), ck = checks(), nw = ck.filter(function(c) {
+    var est = (dvd ? (dvdBitrate(rg[1] - rg[0]) || 0) + DVD_AUDIO : bits.v + bits.a) * (rg[1] - rg[0]) / 8, burn = xTile() === "dvd", ck = checks(), nw = ck.filter(function(c) {
       return c[0] !== "ok";
-    }).length, ext = f2 ? f2[2] : "mp4", fmts = supported(x.audio ? AM : VM).map(function(z) {
+    }).length, ext = f2 ? f2[2] : "mp4", cds = supported(x.audio ? AM : VM).filter(function(z) {
+      return f2 && z[3] === f2[3];
+    }).map(function(z) {
       return z[0];
-    });
+    }), raw = f2 && (f2[1] === "prores" || f2[1] === "mjpeg" || f2[1] === "pcm");
     var pl = S.queue.filter(function(q2) {
       return q2.id === S.xplay;
     })[0];
     var mon = pl ? '<video src="' + pl.url + '" controls autoplay style="height:calc(225px + var(--xh,0px)*.5);width:auto;aspect-ratio:16/9;max-width:100%;object-fit:contain;background:#000"></video><button class="b s" style="position:absolute;right:8px;top:8px"' + A("xback") + ">プレビューに戻る</button>" : "<canvas data-prog " + canvasAttrs() + ' style="height:calc(225px + var(--xh,0px)*.5);width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>';
-    return '<div class="pn l" style="width:280px">' + ph("書き出しプリセット（用途別）") + '<div class="scroll">' + D$3.presets.map(function(p, i) {
+    return (dvd ? chapPanel() : '<div class="pn l" style="width:280px">' + ph("書き出しプリセット（用途別）") + '<div class="scroll">' + D$3.presets.map(function(p, i) {
       return '<div class="li' + (S.preset === i ? " selr" : "") + '" role="button" tabindex="0"' + A("preset", i) + ' style="padding:16px 16px 14px;border-bottom:1px solid var(--dv)"><div style="font-size:13px">' + h(p.n) + '</div><div class="t2" style="margin-top:8px">' + h(p.d) + "</div></div>";
-    }).join("") + '<div style="padding:14px">' + btn("＋ プリセットを追加", "todo", "", "", "", "width:100%") + '</div></div></div><div class="pc">' + ph("プレビュー　シーケンス全体", '<span class="x">' + (x.audio ? "音声のみ" : dvd ? "DVD　" + (dvdPal() ? "PAL" : "NTSC") + "　" + dvdAspect() : h(x.res) + "　" + h(x.fps)) + "　" + mmss(dur2) + "</span>") + '<div class="mon" style="height:calc(246px + var(--xh,0px)*.5)">' + mon + '<div style="position:absolute;left:0;right:0;bottom:0;height:7px;background:var(--bg0)"><i data-bar="edit" style="display:block;height:7px;width:' + (dur2 ? S.t.edit / dur2 * 100 : 0) + '%;background:var(--ac)"></i></div></div><div class="tp" style="border-top:0"><span class="tc" style="width:220px"><span data-time="edit">' + tc(S.t.edit) + "</span> / " + tc(dur2) + '</span><span class="mid">' + ibtn("toStart", "先頭へ", "top") + playBtn(E.playing) + ibtn("nextCut", "末尾へ", "end") + '</span><span class="end" style="width:220px"></span></div>' + ph("書き出し前のチェック", nw ? '<span style="font-weight:400" class="t-wn">要確認 ' + nw + "件</span>" : '<span class="t-ok" style="font-weight:400">問題なし</span>') + ck.map(function(c) {
-      return '<div style="display:grid;grid-template-columns:48px 120px 1fr 90px;gap:18px;align-items:center;min-height:41px;padding:0 16px;border-bottom:1px solid var(--dv)"><span class="chip ' + (c[0] === "ok" ? "c-ok" : c[0] === "wn" ? "c-wn" : "c-er") + '" style="text-align:center">' + (c[0] === "ok" ? "OK" : c[0] === "wn" ? "警告" : "エラー") + "</span><span>" + h(c[1]) + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + h(c[2]) + '">' + h(c[2]) + '</span><span style="text-align:right">' + (c[3] ? btn(c[3], c[4], "", "s") : "") + "</span></div>";
-    }).join("") + ph("書き出しキュー", X && X.run && !HOST ? '<span class="x">書き出し中はこのタブを表示したままにしてください</span>' : "") + '<div class="scroll">' + (S.queue.length ? S.queue.map(function(q2) {
+    }).join("") + '<div style="padding:14px">' + btn("＋ プリセットを追加", "todo", "", "", "", "width:100%") + "</div></div></div>") + '<div class="pc">' + ph("プレビュー　シーケンス全体", '<span class="x">' + (x.audio ? "音声のみ" : dvd ? "DVD　" + (dvdPal() ? "PAL" : "NTSC") + "　" + dvdAspect() : h(x.res) + "　" + h(x.fps)) + "　" + mmss(dur2) + "</span>") + '<div class="mon" style="height:calc(246px + var(--xh,0px)*.5)">' + mon + '<div style="position:absolute;left:0;right:0;bottom:0;height:7px;background:var(--bg0)"><i data-bar="edit" style="display:block;height:7px;width:' + (dur2 ? S.t.edit / dur2 * 100 : 0) + '%;background:var(--ac)"></i></div></div><div class="tp" style="border-top:0"><span class="tc" style="width:220px"><span data-time="edit">' + tc(S.t.edit) + "</span> / " + tc(dur2) + '</span><span class="mid">' + ibtn("toStart", "先頭へ", "top") + playBtn(E.playing) + ibtn("nextCut", "末尾へ", "end") + '</span><span class="end" style="width:220px"></span></div><div class="xb"><div class="xl">' + ph("書き出し前のチェック", nw ? '<span style="font-weight:400" class="t-wn">要確認 ' + nw + "件</span>" : '<span class="t-ok" style="font-weight:400">問題なし</span>') + '<div class="scroll xcks">' + ck.map(function(c) {
+      return '<div class="xck"><span class="chip ' + (c[0] === "ok" ? "c-ok" : c[0] === "wn" ? "c-wn" : "c-er") + '" style="text-align:center">' + (c[0] === "ok" ? "OK" : c[0] === "wn" ? "警告" : "エラー") + "</span><span>" + h(c[1]) + '</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + h(c[2]) + '">' + h(c[2]) + '</span><span style="text-align:right">' + (c[3] ? btn(c[3], c[4], "", "s") : "") + "</span></div>";
+    }).join("") + "</div>" + ph("書き出しキュー", X && X.run && !HOST ? '<span class="x">書き出し中はこのタブを表示したままにしてください</span>' : "") + '<div class="scroll xq">' + (S.queue.length ? S.queue.map(function(q2) {
       var st, btns;
       if (q2.st === "done") {
         st = '<span class="t-ok">' + (q2.burned ? "書き込み完了　" : "完了　") + q2.at + "　" + mb(q2.size) + (q2.secs != null ? "（" + mmss(q2.secs) + "で書き出し）" : "") + "</span>";
-        btns = (q2.set.dvd ? bb(q2) + (q2.burn ? btn("削除", "xdel", q2.id, "s") : "") : btn("再生", "xview", q2.id, "s")) + (HOST ? "" : btn("保存", "xsave", q2.id, "s on"));
+        btns = (q2.set.dvd ? bb(q2) + (q2.burn ? btn("削除", "xdel", q2.id, "s") : "") : /\.(mp4|m4a|webm|wav|mp3)$/i.test(q2.n) ? btn("再生", "xview", q2.id, "s") : "") + (HOST ? "" : btn("保存", "xsave", q2.id, "s on"));
       } else if (q2.st === "wait") {
         st = '<span class="mu">待機中</span>';
         btns = btn("取り消し", "xdel", q2.id, "s");
@@ -37474,11 +37744,11 @@ function init$g() {
         btns = (HOST ? "" : btn(q2.st === "pause" ? "再開" : "一時停止", "xpause", q2.id, "s")) + (q2.step === "close" ? "" : btn("中止", "xcancel", q2.id, "s"));
       }
       return '<div class="row" data-qrow="' + q2.id + '" style="height:43px;gap:12px;padding:0 16px;border-bottom:1px solid var(--dv)"><span style="width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + h(q2.n) + '">' + h(q2.n) + '</span><span class="grow">' + st + '</span><span class="row" style="gap:6px">' + btns + "</span></div>";
-    }).join("") : "") + '</div></div><div class="pn r" style="width:350px">' + ph("書き出し設定", '<span class="x">' + h(D$3.presets[S.preset].n) + "</span>") + '<div class="scroll" style="padding:4px 14px">' + (burn ? [] : [["ファイル名", '<span class="row" style="gap:6px"><input class="inp grow" aria-label="ファイル名" data-in="xfile" value="' + h(x.file) + '"><span class="mu">.' + ext + "</span></span>"]]).concat([["範囲", sel("範囲", D$3.opts.range, x.range || "シーケンス全体", "width:100%", "xrange")], ["形式", fmts.length ? sel("形式", fmts, x.fmt, "width:100%", "xfmt") : '<span class="t-er">対応形式なし</span>']]).concat(dvd ? [["出力先", sel("出力先", burnTargets(), burnTarget(), "width:100%", "xdst")], ["方式", sel("方式", DVD_STD, DVD_STD[dvdPal() ? 1 : 0], "width:100%", "xdstd")], ["画面の比率", sel("画面の比率", DVD_ASP, DVD_ASP[dvdAspect() === "4:3" ? 1 : 0], "width:100%", "xasp")], ["ディスク名", '<input class="inp" style="width:100%" aria-label="ディスク名" data-in="xdisc" value="' + h(x.disc != null ? x.disc : x.file) + '">']] : x.audio ? [["音声", sel("音声", D$3.opts.au, x.au, "width:100%", "xau")]] : [["解像度", sel("解像度", D$3.opts.res, x.res, "width:100%", "xres")], ["フレームレート", sel("フレームレート", D$3.opts.fps, x.fps, "width:100%", "xfps")], ["ビットレート", sel("ビットレート", D$3.opts.br, x.br, "width:100%", "xbr")], ["音声", sel("音声", D$3.opts.au, x.au, "width:100%", "xau")]]).concat([["ラウドネス", sel("ラウドネス", ["そのまま"].concat(LUFS_TARGETS.map(function(t2) {
+    }).join("") : "") + '</div></div><div class="xr">' + ph("出力形式") + '<div class="scroll xts">' + tiles() + '</div></div></div></div><div class="pn r" style="width:350px">' + ph(dvd ? "DVD の設定" : "書き出し設定", dvd ? "" : '<span class="x">' + h(D$3.presets[S.preset].n) + "</span>") + '<div class="scroll" style="padding:4px 14px">' + (burn ? [] : [["ファイル名", '<span class="row" style="gap:6px"><input class="inp grow" aria-label="ファイル名" data-in="xfile" value="' + h(x.file) + '"><span class="mu">.' + ext + "</span></span>"]]).concat([["範囲", sel("範囲", D$3.opts.range, x.range || "シーケンス全体", "width:100%", "xrange")]].concat(dvd || !f2 ? [] : [["コーデック", cds.length > 1 ? sel("コーデック", cds.map(codecName), codecName(f2[0]), "width:100%", "xcodec") : "<span>" + h(codecName(f2[0])) + "</span>"]])).concat(dvd ? (burn ? [["ドライブ", burnTargets().length ? sel("ドライブ", burnTargets(), burnTarget(), "width:100%", "xdst") : '<span class="mu">見つかりません</span>']] : []).concat([["方式", sel("方式", DVD_STD, DVD_STD[dvdPal() ? 1 : 0], "width:100%", "xdstd")], ["画面の比率", sel("画面の比率", DVD_ASP, DVD_ASP[dvdAspect() === "4:3" ? 1 : 0], "width:100%", "xasp")], ["チャプター", sel("チャプター", CHAPS, x.chap || CHAPS[0], "width:100%", "xchap")], ["ディスク名", '<input class="inp" style="width:100%" aria-label="ディスク名" data-in="xdisc" value="' + h(x.disc != null ? x.disc : x.file) + '">']]) : x.audio ? raw ? [] : [["音声", sel("音声", D$3.opts.au, x.au, "width:100%", "xau")]] : [["解像度", sel("解像度", D$3.opts.res, x.res, "width:100%", "xres")], ["フレームレート", sel("フレームレート", D$3.opts.fps, x.fps, "width:100%", "xfps")]].concat(raw ? [] : [["ビットレート", sel("ビットレート", D$3.opts.br, x.br, "width:100%", "xbr")], ["音声", sel("音声", D$3.opts.au, x.au, "width:100%", "xau")]])).concat([["ラウドネス", sel("ラウドネス", ["そのまま"].concat(LUFS_TARGETS.map(function(t2) {
       return t2[1];
     })), x.lufs || "そのまま", "width:100%", "xlufs")]]).concat(creditCount() && !burn ? [["クレジット", '<label class="ck"><input type="checkbox" data-in="xcrtxt"' + (x.crTxt ? " checked" : "") + "> 文も保存する</label>"]] : []).map(function(r) {
       return '<div style="display:grid;grid-template-columns:100px 1fr;align-items:center;height:40px"><span class="t2">' + r[0] + "</span>" + r[1] + "</div>";
-    }).join("") + '<div class="box" style="margin-top:12px;padding:14px;border:1px solid var(--dv);line-height:1.9">推定サイズ　約 ' + mb(est || 0) + (HOST ? "<br>" : "<br>書き出しにかかる時間　約 " + mmss(rg[1] - rg[0]) + "（実際の長さと同じ）<br>") + '</div></div><div class="row" style="gap:8px;padding:12px 16px;border-top:1px solid var(--dv)">' + btn("キューに追加", "qadd", "", "sec", "", "flex:1;height:36px") + btn("書き出し", "xrun", "", "pri", "", "flex:1;height:36px") + "</div></div>";
+    }).join("") + '<div class="box" style="margin-top:12px;padding:14px;border:1px solid var(--dv);line-height:1.9">推定サイズ　約 ' + mb(est || 0) + (HOST ? "<br>" : "<br>書き出しにかかる時間　約 " + mmss(rg[1] - rg[0]) + "（実際の長さと同じ）<br>") + '</div></div><div class="row" style="gap:8px;padding:12px 16px;border-top:1px solid var(--dv)">' + btn("キューに追加", "qadd", "", "sec", "", "flex:1;height:36px") + btn(burn ? "書き込み" : "書き出し", "xrun", "", "pri", "", "flex:1;height:36px") + "</div></div>";
   };
 }
 var PRESET = ["#ffffff", "#d9d9d9", "#8c8c8c", "#404040", "#000000", "#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#00c7be", "#30b0ff", "#007aff", "#5856d6", "#af52de", "#ff2d55", "#a2845e"];
@@ -39846,6 +40116,13 @@ function init$d() {
     end: function() {
       setProg(progDur());
     },
+    xseek: function(v) {
+      if (E.playing) progStop();
+      setProg(+v);
+    },
+    xtile: function(v) {
+      pickTile(v);
+    },
     preset: function(v) {
       S.preset = +v;
       S.x = presetX(S.preset);
@@ -40183,7 +40460,7 @@ function init$d() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.53.0（ブラウザ版）"], ["更新日時", "2026/12/22 19:02"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.53.0（ブラウザ版）"], ["更新日時", "2026/12/22 19:35"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
@@ -42117,6 +42394,8 @@ function init$6() {
     } else if (k === "xcrtxt") {
       S.x.crTxt = !!e.target.checked;
       draw();
+    } else if (k === "xcodec") {
+      pickCodec(e.target.value);
     } else if (k.charAt(0) === "x" && k !== "xfile") {
       S.x[k.slice(1)] = e.target.value;
       draw();

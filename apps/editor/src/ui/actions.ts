@@ -36,7 +36,7 @@ import { E, heads, progPlay, progStop, setProg } from './engine';
 import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
 import { addTitle, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
 import { burnDrop, burnJob, burnRe } from './burn';
-import { X, deskEnqueue, exportFrame, presetX, saveJobTo, xCancel, xPause, xStart } from './exporter';
+import { X, deskEnqueue, exportFrame, pickTile, presetX, saveJobTo, xCancel, xPause, xStart } from './exporter';
 import { PROPS, detectSilence, drawTL, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
 import { newJob } from './pages/export';
 import { fxTlMode, fxZoom } from './pages/fx';
@@ -187,6 +187,8 @@ ACT={
   play:function(){if(S.page==='cut')srcPlay();else progPlay();},
   prev:function(){jump(-1);},next:function(){jump(1);},fb:function(){if(E.playing)progStop();setProg(S.t.edit-frameSec());},ff:function(){if(E.playing)progStop();setProg(S.t.edit+frameSec());},
   top:function(){setProg(0);},end:function(){setProg(progDur());},
+  xseek:function(v){if(E.playing)progStop();setProg(+v);},
+  xtile:function(v){pickTile(v);},
   preset:function(v){S.preset=+v;S.x=presetX(S.preset);draw();},
   qadd:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,false);draw();toast('キューに追加しました');},
   xrun:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,true);draw();if(X&&X.run)toast('現在の書き出しが完了したら開始します');else xStart(j);},

@@ -153,6 +153,10 @@ export interface Host {
     cloudPath(name: string): Promise<string>;
     /** 書き出す画面で選んだ場所に、画像などをそのまま書く */
     write(path: string, data: Blob): Promise<void>;
+    /** H.264・AAC のほかに使えるエンコーダー */
+    codecs(): Promise<string[]>;
+    /** 作業用のフォルダーがあるディスクの空き容量（バイト） */
+    space(): Promise<number>;
     start(req: Record<string, unknown>): Promise<void>;
     cancel(id: string): Promise<void>;
     onJob(fn: (e: { id: string; state: 'progress' | 'done' | 'error'; p: number; data: Record<string, unknown> | null }) => void): Promise<UnlistenFn>;
@@ -410,6 +414,8 @@ const host: Host = {
       await invoke('save_write', new Uint8Array(await data.arrayBuffer()));
     },
     start: (req) => invoke('export_start', { req }),
+    codecs: () => invoke('export_codecs'),
+    space: () => invoke('export_space'),
     cancel: (id) => invoke('export_cancel', { id }),
     onJob: (fn) => listen('export-job', (e) => fn(e.payload as Parameters<typeof fn>[0])),
   },
