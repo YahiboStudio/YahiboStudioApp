@@ -41,6 +41,8 @@ export interface Hooks {
   /** 素材の受け渡し（core/coMedia.ts） */
   note?(from: number, m: unknown): void;
   part?(from: number, req: number, b: Uint8Array): void;
+  /** ほかの人がコメントを書いた・直した・削除した */
+  comment?(c: unknown): void;
 }
 
 export const MINE = 'me';
@@ -83,10 +85,10 @@ export class CoRoom {
     s?.close();
   }
 
-  /** 自分の状態（名前・再生ヘッド・選択など）を知らせる。同じなら送らない */
+  /** 自分の状態（名前・再生ヘッド・選択など）を知らせる。同じなら送らない。1 人だけのあいだも送らない（だれかが来たら、次の知らせで送る） */
   setState(o: Record<string, unknown>) {
     const j = JSON.stringify(o);
-    if (j === this.state) return;
+    if (j === this.state || (this.state !== null && this.sock && !this.peers.size)) return;
     this.state = j;
     this.text({ k: 'aw', s: o });
   }
@@ -129,6 +131,8 @@ export class CoRoom {
       this.h.peers?.();
     } else if (m.k === 'from') {
       this.h.note?.(m.id, m.m);
+    } else if (m.k === 'cm') {
+      this.h.comment?.(m.c);
     } else if (m.k === 'gone') {
       this.peers.delete(m.id);
       this.asked = false;
@@ -214,5 +218,6 @@ export class CoRoom {
   private bytes(u: Uint8Array) { const b = new Uint8Array(u.length + 1); b.set(u, 1); this.sock?.send(b); }
   /** 1 人だけに伝える・素材の一部を送る */
   sendNote(to: number, m: unknown) { this.text({ k: 'to', id: to, m }); }
+  sendComment(c: unknown) { if (this.peers.size) this.text({ k: 'cm', c }); }
   sendPart(to: number, req: number, u: Uint8Array) { const b = new Uint8Array(u.length + 9), v = new DataView(b.buffer); b[0] = 1; v.setUint32(1, to); v.setUint32(5, req); b.set(u, 9); this.sock?.send(b); }
 }

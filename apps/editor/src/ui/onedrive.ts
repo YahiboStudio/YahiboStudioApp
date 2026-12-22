@@ -581,8 +581,8 @@ function deskLogin(pv) {
    - 持ち主が「チームに共有」で、チームのプロジェクト（Scenario Writer）のメンバーに、クラウドのファイルを共有する
      （メンバーが Yahibo アカウントに紐づけたクラウドのメールアドレスに、編集者として。中身はクラウドにだけ置く）
    - 編集するのは 1 人。サーバー（/api/p/<id>/edshare）に、編集中の人・保存の回数を置く。ほかの人は読み取り専用で開く
-   - 編集中は 30 秒ごとに知らせる。読み取り専用のあいだは 30 秒ごとに調べ、新しい版が保存されたら知らせる */
-var SHB = 30000, SHT = 0, SHSEEN = 0;
+   - 編集中は 55 秒ごとに知らせる（サーバーは 2 分とだえたら、編集していないと見なす）。読み取り専用のあいだは 55 秒ごと（見ていないときは休む）に調べ、新しい版が保存されたら知らせる */
+var SHB = 55000, SHT = 0, SHSEEN = 0;
 export function teamWho() { var t = null; try { t = JSON.parse(localStorage.getItem(HOST ? 'yahibo.acct' : 'ysw.team') || 'null'); } catch (e) { } return t && t.pid && t.tok ? t : null; }
 export function teamBase() { if (HOST) return SITE.replace(/\/$/, ''); return /^https:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : ''; }
 /** チームで共有できるか（Yahibo Studio にログインしているか） */
@@ -621,6 +621,7 @@ function shRelease(keep) {
   var c = S.od; if (!c || !c.sh || c.ro) return Promise.resolve();
   return shOp(c.sh, 'release', null, keep).catch(function () { });
 }
+document.addEventListener('visibilitychange', function () { if (!document.hidden && SHT && S.od && S.od.ro) shTick(); });
 function shStart() {
   clearInterval(SHT);
   SHT = setInterval(shTick, SHB);
@@ -635,6 +636,7 @@ function shTick() {
     }).catch(function () { });
     return;
   }
+  if (document.hidden) return;
   tapi('p/' + encodeURIComponent(c.sh.pj) + '/edshare').then(function (j) {
     if (S.od !== c) return;
     var x = (j.shares || []).filter(function (y) { return y.prov === c.sh.pv && y.fid === c.sh.fid; })[0];

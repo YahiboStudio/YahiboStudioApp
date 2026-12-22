@@ -59,6 +59,7 @@ import { init as iMix } from './mixer';
 import { init as iPdev } from './prefsDev';
 import { init as iOd } from './onedrive';
 import { init as iCo } from './collab';
+import { init as iCm } from './comments';
 import { init as iFd } from './fileDialog'
 import { init as iAp } from './assetPanel';
 import { init as iMs } from './mediaState';
@@ -121,6 +122,7 @@ iPdev();
 /* OneDrive（ブラウザ版）：使えるとわかったとき・ログインしたときに、環境設定（開いていれば）とメニューを描き直す */
 iOd(function(){var d=document.getElementById('dlg');if(d&&!d.hidden&&d.querySelector('.prefs'))renderPrefs();draw();});
 iCo();
+iCm();
 iFd();iAp();iMs(); // 保存・開くの画面
 i26();
 initMediaLink(); // Media Browser でダウンロードした素材を取り込む（デスクトップ版）

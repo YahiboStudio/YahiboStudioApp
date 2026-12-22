@@ -25,9 +25,10 @@ import { typed as asMedia } from '../core/mime';
 import { teamApi, teamBase, teamWho, coLock, coSavedBy } from './onedrive';
 import { LISTS, LOCAL, LOCAL_TOP, readProject, writeProject } from '../core/coDoc';
 import { CoRoom, MINE } from '../core/coRoom';
+import { cmDrop, cmGot, cmLoad } from './comments';
 
 var COLORS = ['#e5484d', '#3e9b4f', '#0090ff', '#f76b15', '#8e4ec6', '#12a594', '#d6409f', '#ad7f58'];
-var TICK = 500, HELD = 8000, LOCKT = 30000;
+var TICK = 500, HELD = 8000, LOCKT = 55000;
 var K = null; /* いまの部屋：{ key, c, room, ws, stop, wait, timer, bad } */
 var BAD = {}; /* 使えなかった部屋（大きすぎるなど）。開き直すまで、つなぎ直さない */
 var STASH = {}; /* 素材の、PC ごとの項目（id ごと）。素材の追加を元に戻して、やり直したときのため */
@@ -114,6 +115,7 @@ function start(w, key) {
     peers: function () { if (K === k) peersChanged(); },
     note: function (from, m) { if (K === k) k.media.note(from, m); },
     part: function (from, r, b) { if (K === k) k.media.part(from, r, b); },
+    comment: function (c) { if (K === k) cmGot(c); },
     denied: function (r) {
       if (K !== k) return;
       BAD[key] = 1; leave();
@@ -126,6 +128,7 @@ function link(k, w) {
   var again = function () { if (k.stop) return; clearTimeout(k.timer); k.timer = setTimeout(function () { link(k, w); }, k.wait); k.wait = Math.min(60000, k.wait * 2); };
   teamApi('p/' + encodeURIComponent(w.pj) + '/edticket', { prov: w.prov, fid: w.fid }).then(function (j) {
     if (k.stop) return;
+    if (K === k) cmLoad(k.key, w, j);
     if (!j.ws) { k.stop = true; return; }
     var ws = new WebSocket(teamBase().replace(/^http/, 'ws') + '/api/p/' + encodeURIComponent(w.pj) + '/edws?prov=' + w.prov + '&fid=' + encodeURIComponent(w.fid) + '&t=' + encodeURIComponent(j.t));
     ws.binaryType = 'arraybuffer';
@@ -136,11 +139,20 @@ function link(k, w) {
 }
 
 /* ---------- 人の表示 ---------- */
+var PLAY = null; /* 再生を始めた位置と時刻（知らせたもの） */
+/** その人の再生ヘッド。再生中なら、知らせが来てからの時間を足す */
+function headOf(p) { return (+p.s.t || 0) + (p.s.pl ? (Date.now() - p.at) / 1000 : 0); }
 /** 自分の状態。ok：このファイルに保存できる（ロックを持っているか、持っている人と同時に編集している） */
 function tell() {
   if (!K) return;
   var t = teamWho() || {}, held = DRAG && (DRAG.k === 'move' || DRAG.k === 'trim' || DRAG.k === 'gain' || DRAG.k === 'fade') && DRAG.moved;
-  K.room.setState({ n: String(t.name || '').slice(0, 40), t: Math.round(S.t.edit * 20) / 20, sel: S.sel.slice(0, 12), ed: held ? S.sel.slice(0, 12) : [], ok: !(S.od && S.od.ro), b: held ? Math.floor(Date.now() / 3000) : 0 });
+  var o = { n: String(t.name || '').slice(0, 40), sel: S.sel.slice(0, 12), ed: held ? S.sel.slice(0, 12) : [], ok: !(S.od && S.od.ro), b: held ? Math.floor(Date.now() / 3000) : 0 };
+  /* 再生中は、始めた位置だけを送り、進みは受け取る側で計算する（ずれたとき・20 秒ごとに送り直す） */
+  var now = Date.now(), at = Math.round(S.t.edit * 20) / 20, key = JSON.stringify(o);
+  if (!E.playing) PLAY = null;
+  else if (!PLAY || PLAY.key !== key || now - PLAY.at > 20000 || Math.abs(PLAY.t + (now - PLAY.at) / 1000 - S.t.edit) > 0.8) PLAY = { t: at, at: now, key: key };
+  o.t = PLAY ? PLAY.t : at; if (PLAY) o.pl = 1;
+  K.room.setState(o);
 }
 function peersChanged() {
   var now = {}; people().forEach(function (p) { if (p.s) now[p.id] = nameOf(p); });
@@ -166,7 +178,7 @@ export function coMarks() {
       var ed = (p.s.ed || []).indexOf(id) >= 0;
       o += '<div class="coc' + (ed ? ' ed' : '') + '" style="left:' + (c.start * pps).toFixed(1) + 'px;width:' + Math.max(2, (c.out - c.in) * pps).toFixed(1) + 'px;top:' + r.y + 'px;height:' + r.h + 'px;--co:' + col + '">' + (i ? '' : '<span>' + nm + '</span>') + '</div>';
     });
-    return o + '<div class="coh" style="left:' + ((+p.s.t || 0) * pps).toFixed(1) + 'px;--co:' + col + '"><span>' + nm + '</span></div>';
+    return o + '<div class="coh" style="left:' + (headOf(p) * pps).toFixed(1) + 'px;--co:' + col + '"><span>' + nm + '</span></div>';
   }).join('');
 }
 export function coLayer() { return K ? '<div data-co aria-hidden="true">' + coMarks() + '</div>' : ''; }
@@ -272,11 +284,13 @@ function watchSaved() {
 function tick() {
   var w = want(), key = w ? w.pj + '/' + w.prov + '/' + w.fid : '';
   if (K && (K.key !== key || K.c.p !== P)) { leave(); draw(); }
+  cmDrop(key);
   if (!K && key && !BAD[key]) start(w, key);
   if (!K) return;
   K.c = S.od;
   K.room.drain(); watchSaved(); tell();
   if (!coLive()) return;
+  if (people().some(function (p) { return p.s && p.s.pl; })) marks();
   K.media.want(P.media.filter(lacks).map(function (m) { return m.id; }));
   lost();
   /* ロックを持っている人と同時に編集していれば、読み取り専用を解除する */
@@ -285,6 +299,11 @@ function tick() {
   if (lead && (!leadWas || Date.now() - lockAt > LOCKT)) { lockAt = Date.now(); coLock(K.c, true); }
   leadWas = lead;
 }
+
+/** コメントを、つながっている人に伝える（comments.ts） */
+export function coComment(c) { if (K) K.room.sendComment(c); }
+/** コメントを受け取れるか（部屋につながっているか） */
+export function coLinked() { return !!(K && K.room.phase !== 'off'); }
 
 export function init() {
   document.addEventListener('pointerdown', function () { down = true; }, true);

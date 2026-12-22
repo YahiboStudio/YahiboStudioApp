@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { coLayer } from '../collab';
+import { cmFlags, cmPanel, cmTab } from '../comments';
 import { armTrack } from '../recorder';
 import { addedFx, refreshKfSplit } from './fx';
 import { myGallery } from '../myTemplates';
@@ -124,7 +125,7 @@ export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelect
   var step=tickStep(pps),lab='';for(var t=0;t*pps<W;t+=step)lab+='<div class="rl" style="left:'+(t*pps).toFixed(1)+'px">'+tc(t)+'</div>';
   var rng=P.pin!=null||P.pout!=null?'<div class="rng" style="left:'+((P.pin||0)*pps)+'px;width:'+(((P.pout!=null?P.pout:dur)-(P.pin||0))*pps)+'px" title="書き出し範囲"></div>':'',ph0=S.t.edit*pps;
   return '<div class="corner" data-time="edit">'+tc(S.t.edit)+'</div>'+
-    '<div class="rul" data-rul><div class="rin" style="width:'+W+'px;background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px '+(step*pps/5).toFixed(2)+'px)">'+lab+'<div class="rd" style="width:'+(dur*pps)+'px;right:auto"></div>'+rng+'<div class="phk" data-head="edit" style="left:'+ph0+'px;top:16px"></div></div></div>'+
+    '<div class="rul" data-rul><div class="rin" style="width:'+W+'px;background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px '+(step*pps/5).toFixed(2)+'px)">'+lab+'<div class="rd" style="width:'+(dur*pps)+'px;right:auto"></div>'+rng+(S.page==='edit'?cmFlags(pps):'')+'<div class="phk" data-head="edit" style="left:'+ph0+'px;top:16px"></div></div></div>'+
     '<div class="heads" data-heads><div class="hin" style="height:'+H+'px">'+hd+'</div></div>'+
     '<div class="body" data-body><div class="tlc" style="width:'+W+'px;height:'+Math.max(H,10)+'px">'+ln+cl+
       '<div class="phl" data-head="edit" style="left:'+ph0+'px"></div>'+coLayer()+'<div class="snapl" data-snapl hidden></div><div class="marq" data-marq hidden></div><div class="ghost" data-ghost hidden></div></div></div>';}
@@ -399,6 +400,7 @@ R.edit=function(){
   /* インスペクタ：幅は固定（前にドラッグで広げられた最大の幅の 85%）。見出しの右のボタンで閉じて、細い帯にできる */
   (insClosed()?'<div class="pn r insc"><button class="ib" aria-label="インスペクタを開く" title="インスペクタを開く"'+A('insToggle')+'>'+ic('chevL',16)+'</button><span class="vt">インスペクタ</span></div>':
   (asrTab()?'<div class="pn r" style="width:'+insWidth()+'px">'+insHead('')+asrPanel()+'</div>':
+  cmOn()?'<div class="pn r" style="width:'+insWidth()+'px">'+insHead('')+cmPanel()+'</div>':
   '<div class="pn r" style="width:'+insWidth()+'px">'+insHead(h(ins.name))+'<div class="scroll">'+ins.html+
     (P.sample?'<div style="padding:10px 16px 12px"><div style="font-weight:500;margin-bottom:6px">コメント</div><div class="box"><span class="t-lb">山本（講師）</span><br>質問テロップを入れて意図を伝えましょう。</div></div>':'')+'</div></div>'));
 };
@@ -423,8 +425,9 @@ export function loadAview(){loadAp();}
 
 /* 右パネルの見出し：文字起こしのテロップがあれば「インスペクタ／文字起こし」を切り替えられる */
 function asrTab(){return S.insTab==='asr';}
+function cmOn(){return S.insTab==='cm';}
 function insHead(x){
-  return '<div style="display:flex;align-items:stretch;border-bottom:1px solid var(--dv);background:var(--bg1);flex:none">'+tabs([['ins','インスペクタ'],['asr','文字起こし']],asrTab()?'asr':'ins','insTab','インスペクタの表示').replace('class="tabs"','class="tabs" style="flex:1;border-bottom:0"')+
+  return '<div style="display:flex;align-items:stretch;border-bottom:1px solid var(--dv);background:var(--bg1);flex:none">'+tabs([['ins','インスペクタ'],['asr','文字起こし'],['cm',cmTab()]],asrTab()?'asr':cmOn()?'cm':'ins','insTab','インスペクタの表示').replace('class="tabs"','class="tabs" style="flex:1;border-bottom:0"')+
     '<button class="ib" style="align-self:center;margin-right:6px" aria-label="インスペクタを閉じる" title="インスペクタを閉じる"'+A('insToggle')+'>'+ic('chevR',16)+'</button></div>'+
     (x?'<div class="mu" style="flex:none;padding:6px 16px;border-bottom:1px solid var(--dv);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+x+'</div>':'');}
 /* インスペクタを閉じているか（このブラウザに覚える） */

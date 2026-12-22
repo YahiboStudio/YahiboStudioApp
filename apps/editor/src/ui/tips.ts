@@ -171,7 +171,8 @@ function drag(b) {
 export function resetTipPos() { try { localStorage.removeItem(PK); } catch (e) {} place(); }
 /** ヒントを 1 つ出す（force：止めていても出す。ヘルプのメニューと「次のヒント」） */
 export function show(force) {
-  if (!force && !on()) return;
+  /* コメントのタブでは、送信ボタンに重なるので出さない */
+  if (!force && (!on() || (S.page === 'edit' && S.insTab === 'cm'))) return;
   var s = pick(S.page); if (!s) return;
   var b = ensure();
   b.querySelector('.tipb').innerHTML = s;

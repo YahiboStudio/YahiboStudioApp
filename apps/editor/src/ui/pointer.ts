@@ -47,6 +47,7 @@ document.addEventListener('pointerdown',function(e){if(e.button!==0)return;
   if(e.target.matches&&e.target.matches('input.rg')){mark();S.rgMark=Date.now();return;}
   var hot=e.target.closest('[data-hot]');if(hot){e.preventDefault();mark();DRAG={k:'hot',el:hot,x0:e.clientX,v0:propVal(C(hot.dataset.cid)||{},hot.dataset.k),moved:false};return;}
   var sc=e.target.closest('[data-scrub="cut"]');if(sc){var r=sc.getBoundingClientRect();srcSeek((e.clientX-r.left)/r.width*TOTAL.cut);DRAG={k:'scut',el:sc};e.preventDefault();return;}
+  if(e.target.closest('[data-cmfl]'))return;
   var ru=e.target.closest('[data-rul]'),bd=e.target.closest('[data-body]');if(!ru&&!bd)return;
   var ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))ae.blur();
   var pps=S.pps||10;

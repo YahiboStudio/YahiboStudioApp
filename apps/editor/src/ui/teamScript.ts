@@ -105,7 +105,7 @@ export function teamImport() {
 }
 export function teamOff() { setScriptSetting('team'); setScriptSetting('teamName'); draw(); }
 
-/* ---------- 監視：1 分ごとに、台本の部分が変わったか調べる ---------- */
+/* ---------- 監視：2 分ごとに、台本の部分が変わったか調べる ---------- */
 var timer = null;
 function check() {
   var st = scriptSettings();
@@ -116,7 +116,7 @@ function check() {
     if (ch && !S.scrNotice) { S.scrNotice = true; toast('チームのプロジェクトの台本が更新されました'); draw(); }
   }).catch(function () { });
 }
-export function teamWatch() { if (!timer) timer = setInterval(check, 60000); }
+export function teamWatch() { if (!timer) timer = setInterval(check, 120000); }
 export function teamBadge() {
   var st = scriptSettings();
   return st.team ? '<span class="chip c-mu" title="チームのプロジェクト">' + h(st.teamName || st.team) + '</span><button class="x" aria-label="チームのプロジェクトの紐づけを解除" title="チームのプロジェクトの紐づけを解除"' + A('teamOff') + '>×</button>' : '';
