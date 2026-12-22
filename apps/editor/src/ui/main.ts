@@ -62,6 +62,7 @@ import { init as iCo } from './collab';
 import { init as iCm } from './comments';
 import { init as iTh } from './teamHistory';
 import { init as iMb } from './members';
+import { init as iSq } from './seqs';
 import { init as iFd } from './fileDialog'
 import { init as iAp } from './assetPanel';
 import { init as iMs } from './mediaState';
@@ -127,6 +128,7 @@ iCo();
 iCm();
 iTh();
 iMb();
+iSq();
 iFd();iAp();iMs(); // 保存・開くの画面
 i26();
 initMediaLink(); // Media Browser でダウンロードした素材を取り込む（デスクトップ版）

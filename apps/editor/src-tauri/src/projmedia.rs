@@ -186,7 +186,7 @@ pub async fn pm_projects(app: AppHandle) -> Result<Vec<Value>, String> {
                     "name": project_name(&dir, None),
                     "mt": mt,
                     "pkg": crate::package::linked_file(&dir).map(|f| f.to_string_lossy().into_owned()),
-                    "project": {"media": p.get("media"), "clips": p.get("clips"), "tracks": p.get("tracks")},
+                    "project": {"media": p.get("media"), "clips": p.get("clips"), "tracks": p.get("tracks"), "seqs": p.get("seqs"), "seq": p.get("seq")},
                 }))
             })
             .collect()

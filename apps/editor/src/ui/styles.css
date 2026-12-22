@@ -1132,7 +1132,8 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .apcd{width:36px;flex:none;font-size:11px}.apdu{width:34px;flex:none;text-align:right;font-size:11px}
 .apemp{display:flex;flex-direction:column;gap:10px;align-items:center;padding:36px 10px;text-align:center;color:var(--mu)}
 .apft{flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-top:1px solid var(--dv)}
-.tpl{width:150px;flex:none;gap:2px}.tpl .tc{width:auto;margin-right:12px}
+.tpl{flex:1 1 0;min-width:150px;gap:2px}.tpl~.mid{flex:none}.tpl~.end{flex:1 1 0;min-width:150px}
+.seqb{max-width:150px;min-width:0;gap:4px;display:inline-flex;align-items:center;margin-left:6px}.seqb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seqb.w{max-width:none;width:100%;margin:0;justify-content:space-between}.tpl .tc{width:auto;margin-right:12px}
 /* なめらかな動き（短く・小さく。目が疲れないように、動きを減らす設定のときは出さない） */
 :root{--ease:cubic-bezier(.32,.72,0,1)}
 @media (prefers-reduced-motion:no-preference){

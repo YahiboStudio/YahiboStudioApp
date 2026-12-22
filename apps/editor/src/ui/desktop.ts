@@ -202,7 +202,7 @@ export function openPending(){return HOST.project.takePending().then(function(p)
 export function watchClose(){if(!HOST||!HOST.window)return;HOST.window.onCloseRequested(function(){
   /* ディスクに書き込んでいる途中 */
   if(X&&X.run&&X.j&&X.j.step){ask('ディスクに書き込んでいます','今閉じると、このディスクは使えなくなることがあります。','閉じる',function(){HOST.window.close();});return true;}
-  if(!S.dirty||!HOST.project.current||!(P.media.length||P.clips.length))return false;
+  if(!S.dirty||!HOST.project.current||!(P.media.length||P.clips.length||P.seqs))return false;
   var d=document.getElementById('dlg'),name=projName()||'無題のプロジェクト';
   d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" style="width:460px"><h2 id="dlgT">保存しますか</h2><p>「'+h(name)+'」には、プロジェクトファイル（.matsuko）に保存していない変更があります。</p>'+
     '<div class="row" style="gap:8px;justify-content:flex-end">'+btn('キャンセル','dlgNo','','sec')+btn('保存しないで閉じる','closeNoSave','','sec')+btn('保存して閉じる','closeSave','','pri')+'</div></div>';

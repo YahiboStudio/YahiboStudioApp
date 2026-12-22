@@ -26,6 +26,8 @@ import { dupKey, expState } from '../core/library';
 import { parseLib, relOf } from '../core/cloudLib';
 import { swapClips } from '../core/projMedia';
 import { draw, go } from './render';
+import { eachSeq, mapOthers } from '../core/seqs';
+import { goSeq } from './seqs';
 
 var ORG = { meta: {}, libs: [], at: 0, busy: false };
 function readMeta() { try { return JSON.parse(localStorage.getItem('ymb.meta') || '{}') || {}; } catch (e) { return {}; } }
@@ -116,7 +118,7 @@ export function mbItems(m) {
   return o;
 }
 /** クリップの素材を from から to に変える。位置と長さは保つ。変えたクリップの数を返す */
-export function replaceMedia(from, to) { return swapClips(P.clips, from.id, to); }
+export function replaceMedia(from, to) { var n = swapClips(P.clips, from.id, to); mapOthers(P, function (L) { n += swapClips(L, from.id, to); return L; }); return n; }
 function doReplace(fromId, to) {
   var from = M(fromId); if (!from || !to || from.id === to.id) return;
   mark(); var n = replaceMedia(from, to); changed();
@@ -179,6 +181,8 @@ export function init() {
     mrvMedia: function (v) { var m = M(v); if (!m) return; close(); S.bin = 'all'; S.media = m.id; go('media'); },
     mrvMb: function () { close(); mbSites(); },
     mrvTl: function (v) {
+      var at = eachSeq(P).filter(function (s) { return s.clips.some(function (x) { return x.m === v; }); })[0];
+      if (!at || !goSeq(at.id)) return;
       var c = P.clips.filter(function (x) { return x.m === v; }).sort(function (a, b) { return a.start - b.start; })[0];
       if (!c) return;
       close(); go('edit'); S.sel = [c.id]; S.t.edit = c.start; draw();

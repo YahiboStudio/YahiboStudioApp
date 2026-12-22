@@ -192,7 +192,7 @@ export class CoRoom {
   private live() {
     if (!this.undo && this.doc) {
       // 元に戻す：自分の変更だけ。区切りは ui/collab.ts が操作ごとに入れる
-      this.undo = new Y.UndoManager([this.doc.getMap('p'), ...LISTS.map((l) => this.doc!.getMap(l))], { trackedOrigins: new Set([MINE]), captureTimeout: 1e9 });
+      this.undo = new Y.UndoManager([this.doc.getMap('p'), ...LISTS.map((l) => this.doc!.getMap(l)), this.doc.getMap('seqs'), this.doc.getMap('sq')], { trackedOrigins: new Set([MINE]), captureTimeout: 1e9 });
     }
     this.setPhase('live');
   }

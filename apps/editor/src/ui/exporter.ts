@@ -31,6 +31,7 @@ import { srcDims } from './tracking';
 import { mixLufs } from './autoMix';
 import { animDur, hasTitleAnim } from './titleAnim';
 import { maskPreload, maskUnpin } from './segment';
+import { goSeq } from './seqs';
 
 /* ================================================================
    書き出し（canvas と Web Audio をそのまま録画する。実時間かかる）
@@ -72,7 +73,10 @@ export var num=numberIn;
 export function xBits(){return {v:S.x.audio?0:num(S.x.br)*1e6,a:num(S.x.au)*1e3};}
 export var X; /* 実行中の書き出し */
 export function xNext(){if(X&&X.run)return;var j=S.queue.filter(function(q){return q.st==='wait';})[0];if(j)xStart(j);}
-export function xStart(j){if(HOST)return deskStart(j);if(!P.clips.length){j.st='err';j.msg='タイムラインが空です';draw();return;}
+export function xStart(j){
+  /* キューに入れたときのシーケンスを書き出す */
+  if(j.sq&&!goSeq(j.sq)){j.st='err';j.msg='シーケンスが見つかりません';draw();return;}
+  if(HOST)return deskStart(j);if(!P.clips.length){j.st='err';j.msg='タイムラインが空です';draw();return;}
   /* 人物の切り抜き・顔を隠すのマスクを、先に読んでおく */
   var pre=maskPreload(j.set.from||0,j.set.to!=null?j.set.to:progDur());
   if(pre){j.st='run';j.p=0;X={j:j,run:true,prep:true,paused:false};draw();pre.then(function(){if(!X||X.j!==j)return;if(X.cancel){maskUnpin();X=null;j.st='err';j.msg='中止しました';draw();xNext();return;}X=null;xStartWeb(j);});return;}
@@ -163,15 +167,15 @@ export function splitSpeedClips(clips,fps){var out=[];
       if(i)delete o.fin,delete o.xin,delete o.xa;if(i<g.length-1)delete o.fout;out.push(o);});});
   return out;}
 export function deskStart(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
-  var proj=forDisk(),SP=splitSpeedClips(P.clips,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
+  var proj=forDisk();delete proj.seqs;delete proj.seq;var SP=splitSpeedClips(P.clips,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
   var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:ps().ar,lufs:set.lufs!=null?set.lufs:null,dvd:set.dvd||null,codec:set.dvd||set.audio?null:set.mime};
-  j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true};draw();
+  j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true,prep:true};draw();
   /* テロップのフォントを読み込んでから画像にする（読み込む前だと、ほかのフォントで描かれてしまう） */
   /* 色補正の LUT（プレビューと同じもの。読み込んだ LUT は読み終えてから） */
   var inRange=CL.filter(function(c){return cEnd(c)>(set.from||0)&&c.start<to;});
   Promise.all(P.clips.filter(function(c){return c.type==='title';}).map(function(c){return loadFont(c.font,c.weight);}).concat([set.audio?null:cubesReady(inRange)])).then(function(){req.titles=set.audio?[]:titleImages(set.from||0,to,W,H,set.fps);req.luts=set.audio?[]:exportLuts(inRange);
     /* スタイルの重ねる絵・見える範囲（書き出しの画面に合わせた 100% の大きさ。プレビューと同じ描き方） */
-    req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&needsOrder(c);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));o.clip=c.id;return o;});return deskPrep(proj,fpsNum(set.fps)).then(function(){return HOST.export.start(req);});}).catch(function(e){j.st='err';j.msg=String(e);X=null;draw();xNext();});}
+    req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&needsOrder(c);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));o.clip=c.id;return o;});return deskPrep(proj,fpsNum(set.fps)).then(function(){if(X&&X.j===j)X.prep=false;return HOST.export.start(req);});}).catch(function(e){j.st='err';j.msg=String(e);X=null;draw();xNext();});}
 /* できた ISO をディスクに書く（burn.ts から） */
 export function deskBurn(j,drive,erase){j.st='run';j.p=0;j.step=erase?'erase':'write';j.t0=Date.now();X={j:j,run:true,desk:true};draw();
   HOST.burn.start(j.id,j.out,drive,erase).catch(function(e){deskEvent({id:j.id,state:'error',p:0,data:{message:String(e),step:'burned'}});});}

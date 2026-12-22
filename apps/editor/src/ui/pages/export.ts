@@ -20,6 +20,8 @@ import { LUFS_TARGETS } from '../../core/mix';
 import { DVD_AUDIO, dvdBitrate } from '../../core/dvd';
 import { CHAPS, chapters } from '../../core/exportInfo';
 import { burnBtn, burnCheck, burnDrive, burnLoad, burnTarget, burnTargets, stepText } from '../burn';
+import { seqBtn, seqMulti, seqName } from '../seqs';
+import { seqId } from '../../core/seqs';
 /* 書き出しのラウドネス（デスクトップ版）：そのまま・目標の LUFS */
 function lufsOf(label){var t=LUFS_TARGETS.filter(function(x){return x[1]===label;})[0];return t?t[0]:null;}
 
@@ -84,6 +86,7 @@ export function newJob(){var f=xFmt(),rg=xRange();if(S.x.range==='イン点〜�
   /* DVD：途中の映像は DVD と同じフレームレートの、高いビットレートで作り、そのあと DVD の形にする */
   if(isDvd()){var w=dvdAspect()==='16:9';j.set.res=w?'1280×720':'960×720';j.set.fps=dvdPal()?25:29.97;j.set.v=16e6;j.set.dvd={label:(x.disc||x.file||'DVD').trim(),wide:w,pal:dvdPal(),chapters:chapList().slice(1).map(function(c){return c.t;})};
     var bd=burnDrive();if(bd){j.burn=bd.id;j.n=j.set.dvd.label;j.crTxt='';}}
+  j.sq=seqId(P);if(seqMulti())j.n=j.burn?j.n:j.n.replace(/(\.[^.]+)$/,'_'+seqName().replace(/[\\/:*?"<>|]/g,'_')+'$1');
   if(!HOST)S.queue.push(j);return j;}
 
 function bb(q){var b=burnBtn(q);return b?btn(b[0],b[1],q.id,'s'):'';}
@@ -113,7 +116,7 @@ R.export=function(){
       return '<div class="row" data-qrow="'+q.id+'" style="height:43px;gap:12px;padding:0 16px;border-bottom:1px solid var(--dv)"><span style="width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+h(q.n)+'">'+h(q.n)+'</span><span class="grow">'+st+'</span><span class="row" style="gap:6px">'+btns+'</span></div>';}).join('')
       :'')+'</div></div><div class="xr">'+ph('出力形式')+'<div class="scroll xts">'+tiles()+'</div></div></div></div>'+
   '<div class="pn r" style="width:'+insWidth()+'px">'+ph(dvd?'DVD の設定':'書き出し設定',dvd?'':'<span class="x">'+h(D.presets[S.preset].n)+'</span>')+'<div class="scroll" style="padding:4px 14px">'+
-    (burn?[]:[['ファイル名','<span class="row" style="gap:6px"><input class="inp grow" aria-label="ファイル名" data-in="xfile" value="'+h(x.file)+'"><span class="mu">.'+ext+'</span></span>']]).concat([['範囲',sel('範囲',D.opts.range,x.range||'シーケンス全体','width:100%','xrange')]].concat(dvd||!f?[]:[['コーデック',cds.length>1?sel('コーデック',cds.map(codecName),codecName(f[0]),'width:100%','xcodec'):'<span>'+h(codecName(f[0]))+'</span>']]))
+    (seqMulti()?[['シーケンス',seqBtn('w')]]:[]).concat(burn?[]:[['ファイル名','<span class="row" style="gap:6px"><input class="inp grow" aria-label="ファイル名" data-in="xfile" value="'+h(x.file)+'"><span class="mu">.'+ext+'</span></span>']]).concat([['範囲',sel('範囲',D.opts.range,x.range||'シーケンス全体','width:100%','xrange')]].concat(dvd||!f?[]:[['コーデック',cds.length>1?sel('コーデック',cds.map(codecName),codecName(f[0]),'width:100%','xcodec'):'<span>'+h(codecName(f[0]))+'</span>']]))
      .concat(dvd?(burn?[['ドライブ',burnTargets().length?sel('ドライブ',burnTargets(),burnTarget(),'width:100%','xdst'):'<span class="mu">見つかりません</span>']]:[]).concat([['方式',sel('方式',DVD_STD,DVD_STD[dvdPal()?1:0],'width:100%','xdstd')],['画面の比率',sel('画面の比率',DVD_ASP,DVD_ASP[dvdAspect()==='4:3'?1:0],'width:100%','xasp')],['チャプター',sel('チャプター',CHAPS,x.chap||CHAPS[0],'width:100%','xchap')],['ディスク名','<input class="inp" style="width:100%" aria-label="ディスク名" data-in="xdisc" value="'+h(x.disc!=null?x.disc:x.file)+'">']]):x.audio?(raw?[]:[['音声',sel('音声',D.opts.au,x.au,'width:100%','xau')]]):[['解像度',sel('解像度',D.opts.res,x.res,'width:100%','xres')],['フレームレート',sel('フレームレート',D.opts.fps,x.fps,'width:100%','xfps')]].concat(raw?[]:[['ビットレート',sel('ビットレート',D.opts.br,x.br,'width:100%','xbr')],['音声',sel('音声',D.opts.au,x.au,'width:100%','xau')]]))
      .concat([['ラウドネス',sel('ラウドネス',['そのまま'].concat(LUFS_TARGETS.map(function(t){return t[1];})),x.lufs||'そのまま','width:100%','xlufs')]])
      .concat(creditCount()&&!burn?[['クレジット','<label class="ck"><input type="checkbox" data-in="xcrtxt"'+(x.crTxt?' checked':'')+'> 文も保存する</label>']]:[])

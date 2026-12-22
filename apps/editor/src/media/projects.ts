@@ -8,6 +8,7 @@ import { uid } from '../core/model';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { probeWeb } from './probeWeb';
 import { cloudList, localProjects, readCloud, saveOps, webFile } from './projStore';
+import { eachSeq } from '../core/seqs';
 
 const DESK = !!window.__TAURI_INTERNALS__;
 const call = (c, a) => window.__TAURI_INTERNALS__.invoke(c, a || {});
@@ -286,7 +287,7 @@ function useFiles(L) {
       const m = e.project.media.find((y) => y.id === d.id), files = {}; if (!m) throw new Error('素材が見つかりません');
       const N = (await toMedia([S[0]], tell, files))[0];
       if (!sameGroup(m.k, N.k)) throw new Error(m.k + 'のファイルを選んでください');
-      const len = Math.max(0, ...e.project.clips.filter((c) => c.m === m.id).map((c) => c.out));
+      const len = Math.max(0, ...eachSeq(e.project).flatMap((s) => s.clips.filter((c) => c.m === m.id).map((c) => c.out)));
       if (N.k !== '画像' && N.d + 0.1 < len) throw new Error('選んだファイルは、使っている範囲より短いため、つなぎ直せません');
       await commit(e, [{ t: 'link', id: m.id, path: N.path, f: N.f, size: N.size }], S[0].blob ? { [m.id]: S[0].blob } : {});
       X.toast('ファイルをつなぎ直しました');

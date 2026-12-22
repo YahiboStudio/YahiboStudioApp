@@ -19,6 +19,7 @@ import { fileDlg } from './fileDialog';
 import { grabThumb, putThumb } from './projThumb';
 import { typed } from '../core/mime';
 import { holdWeb } from './projOps';
+import { mapOthers } from '../core/seqs';
 
 export var WEB_KEY = 'matsuko.web.projects';
 export var LIB = null;
@@ -34,7 +35,7 @@ export function loadWeb() {
     if (!o || !o.media) { draw(); historyReset(); return; }
     return Promise.all(o.media.map(function (m) { if (!m.file) return null; return IDB.get('files', m.id).then(function (b) { if (b) m.url = URL.createObjectURL(typed(b, m.f || '')); }); })).then(function () {
       o.media = o.media.filter(function (m) { return !m.file || m.url; }); setP(migrate(o));
-      var ids = {}; P.media.forEach(function (m) { ids[m.id] = 1; }); P.clips = P.clips.filter(function (c) { return !c.m || ids[c.m]; });
+      var ids = {}; P.media.forEach(function (m) { ids[m.id] = 1; }); var has = function (c) { return !c.m || ids[c.m]; }; P.clips = P.clips.filter(has); mapOthers(P, function (L) { return L.filter(has); });
       if (!M(S.media)) S.media = P.media[0] ? P.media[0].id : null;
       if (!M(S.src)) S.src = (P.media.filter(function (m) { return m.k === '映像'; })[0] || {}).id || null;
       S.sel = S.sel.filter(function (id) { return !!C(id); }); S.pps = null; clampProg(); S.savedAt = null; draw(); historyReset(); historyTick('open');

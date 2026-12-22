@@ -249,6 +249,15 @@ export interface Project {
   lufs?: number;
   /** マーカー（オーディオページの音声タイムライン。時間順） */
   marks?: TimeMark[];
+  /** シーケンス（core/seqs.ts）。上の tracks・clips などは、開いているシーケンス（seq）の中身。増やしていなければない */
+  seqs?: Seq[];
+  seq?: string;
+}
+
+/** シーケンス。開いていないものは、中身（tracks・clips など）も持つ */
+export interface Seq extends Partial<Pick<Project, 'tracks' | 'clips' | 'tgroups' | 'pin' | 'pout' | 'buses' | 'master' | 'lufs' | 'marks'>> {
+  id: string;
+  name: string;
 }
 
 /** マーカー：タイムラインの時間（秒）と名前 */

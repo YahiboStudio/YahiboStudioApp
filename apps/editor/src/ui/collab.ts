@@ -26,6 +26,8 @@ import { teamApi, teamBase, teamWho, coLock, coPerm, coSavedBy } from './onedriv
 import { LISTS, LOCAL, LOCAL_TOP, readProject, writeProject } from '../core/coDoc';
 import { CoRoom, MINE } from '../core/coRoom';
 import { cmDrop, cmGot, cmLoad } from './comments';
+import { MAIN, eachSeq, openSeq, seqId } from '../core/seqs';
+import { goSeq, seqMoved } from './seqs';
 
 var COLORS = ['#e5484d', '#3e9b4f', '#0090ff', '#f76b15', '#8e4ec6', '#12a594', '#d6409f', '#ad7f58'];
 var TICK = 500, HELD = 8000, LOCKT = 55000;
@@ -41,6 +43,10 @@ export function coLead() { return coLive() && K.room.lead(); }
 function canSend() { return !!(K && K.room.doc && K.room.write && (K.room.phase === 'live' || (K.room.phase === 'off' && K.room.undo)) && K.c.p === P); }
 function people() { return K ? [].slice.call(Array.from(K.room.peers.values())).sort(function (a, b) { return a.id - b.id; }) : []; }
 function color(id) { return COLORS[id % COLORS.length]; }
+/** シーケンスを知らない前の版の画面が、同時編集に入っているか（保存でほかのシーケンスが消えるので、増やさない） */
+export function coOld() { return people().some(function (p) { return p.s && !(p.s.v >= 2); }); }
+/* 同じシーケンスを開いている人か */
+function here(p) { return (p.s.q || MAIN) === seqId(P); }
 function nameOf(p) { return (p.s && p.s.n) || 'メンバー'; }
 
 /* ---------- 手元の変更を送る ---------- */
@@ -50,14 +56,17 @@ function flush() { if (canSend() && !applying) writeProject(K.room.doc, P, MINE)
 export function coTouch() { if (!applying) flush(); }
 /** 元に戻すの区切り（store.ts の mark から。変える前に呼ばれる） */
 export function coMark() { if (!canSend() || !K.room.undo) return; flush(); K.room.undo.stopCapturing(); }
+function texts() { if (!P.seqs) return null; var o = {}; eachSeq(P).forEach(function (s) { o[s.id] = JSON.stringify([s.clips, s.tracks]); }); return o; }
 /** 元に戻す・やり直し：自分の変更だけ。同時に編集していなければ false（今までの方法を使う） */
 export function coUndo(re) {
   if (!coLive() || !K.room.write) return false;
   flush(); stash();
-  var u = K.room.undo; u.stopCapturing();
+  var u = K.room.undo, a = texts(); u.stopCapturing();
   if (!(re ? u.redoStack : u.undoStack).length) { toast(re ? 'やり直せる操作はありません' : '元に戻せる操作はありません'); return true; }
   if (re) u.redo(); else u.undo();
   apply(false);
+  /* 戻したのがほかのシーケンスなら、それを開く */
+  var b = a && texts(); if (b) { var c = seqId(P), to = Object.keys(b).filter(function (k) { return a[k] !== b[k]; }); if (to.length && to.indexOf(c) < 0) goSeq(to[0]); }
   toast(re ? 'やり直しました' : '元に戻しました');
   return true;
 }
@@ -69,7 +78,8 @@ function apply(first) {
   applying = true;
   try {
     stash();
-    var n = readProject(K.room.doc, null), now = {};
+    var n = readProject(K.room.doc, null), now = {}, was = seqId(P);
+    openSeq(n, was);
     P.media.forEach(function (m) { now[m.id] = m; });
     /* 素材は、読み込みの途中の処理が同じものを指しているので、入れ物を変えずに中身だけを合わせる */
     n.media = (n.media || []).map(function (m) {
@@ -84,6 +94,7 @@ function apply(first) {
     S.sel = S.sel.filter(function (id) { return C(id); });
     FAN.snap = null;
     S.dirty = true;
+    seqMoved(was);
     clampProg(); saveP(); draw(); sync(S.t.edit, !!E.playing);
   } finally { applying = false; }
   if (first) { setHIST([]); setREDO([]); toast('同時編集に参加しました'); }
@@ -146,7 +157,7 @@ function headOf(p) { return (+p.s.t || 0) + (p.s.pl ? (Date.now() - p.at) / 1000
 function tell() {
   if (!K) return;
   var t = teamWho() || {}, held = DRAG && (DRAG.k === 'move' || DRAG.k === 'trim' || DRAG.k === 'gain' || DRAG.k === 'fade') && DRAG.moved;
-  var o = { n: String(t.name || '').slice(0, 40), sel: S.sel.slice(0, 12), ed: held ? S.sel.slice(0, 12) : [], ok: !(S.od && S.od.ro), b: held ? Math.floor(Date.now() / 3000) : 0 };
+  var o = { v: 2, n: String(t.name || '').slice(0, 40), q: P.seqs ? seqId(P) : undefined, sel: S.sel.slice(0, 12), ed: held ? S.sel.slice(0, 12) : [], ok: !(S.od && S.od.ro), b: held ? Math.floor(Date.now() / 3000) : 0 };
   /* 再生中は、始めた位置だけを送り、進みは受け取る側で計算する（ずれたとき・20 秒ごとに送り直す） */
   var now = Date.now(), at = Math.round(S.t.edit * 20) / 20, key = JSON.stringify(o);
   if (!E.playing) PLAY = null;
@@ -171,7 +182,7 @@ export function coMarks() {
   if (!coLive()) return '';
   var pps = S.pps || 10;
   return people().map(function (p) {
-    if (!p.s) return '';
+    if (!p.s || !here(p)) return '';
     var col = color(p.id), nm = h(nameOf(p)), o = '';
     (Array.isArray(p.s.sel) ? p.s.sel : []).forEach(function (id, i) {
       var c = C(id), r = c && ROWS.filter(function (z) { return z.id === c.tr; })[0]; if (!r) return;
@@ -192,7 +203,7 @@ export function coHead() {
 /** ほかの人がドラッグしているクリップか（editOps.ts の locked）。知らせが 8 秒とだえたら解除する */
 export function coHeld(c) {
   if (!K || !c || !coLive()) return false;
-  return people().some(function (p) { return p.s && p.s.ed && p.s.ed.indexOf(c.id) >= 0 && Date.now() - p.at < HELD; });
+  return people().some(function (p) { return p.s && here(p) && p.s.ed && p.s.ed.indexOf(c.id) >= 0 && Date.now() - p.at < HELD; });
 }
 
 /* ---------- 保存 ---------- */

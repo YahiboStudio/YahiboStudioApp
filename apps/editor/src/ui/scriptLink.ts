@@ -12,6 +12,7 @@ import { A, btn, h, tc } from './util';
 import { ACT } from './actions';
 import { CHANGE_AUTO, CHANGE_LABEL, ROW_TEXT_KEYS, applyLink, diffLink, linkState, rowNumbers, rowText } from '../core/link';
 import { isSwdxProject, looksZip, swdxToLink, unzipSwdx } from '../core/swdx';
+import { eachSeq } from '../core/seqs';
 
 export function scriptSettings() { return (P.settings && P.settings.script) || {}; }
 export function setScriptSetting(k, v) {
@@ -26,7 +27,7 @@ export function linksOfClip(cid) { return links().filter(function (l) { return l
 export function linksOfRow(rid) { return links().filter(function (l) { return l.rowId === rid && C(l.clipId); }); }
 export function stateOf(l) { return linkState(l, P.script); }
 /* 消えたクリップの紐づけは捨てる */
-export function pruneLinks() { if (!P.links) return; P.links = P.links.filter(function (l) { return !!C(l.clipId); }); }
+export function pruneLinks() { if (!P.links) return; var ids = {}; eachSeq(P).forEach(function (s) { s.clips.forEach(function (c) { ids[c.id] = 1; }); }); P.links = P.links.filter(function (l) { return !!ids[l.clipId]; }); }
 export function counts() {
   var o = { unplaced: 0, stale: 0, orphan: 0 };
   if (!P.script) return o;

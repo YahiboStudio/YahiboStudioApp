@@ -9,7 +9,7 @@
    素材サイトの一覧は、Media Browser と同じ場所から読む（ログインしていればサイトの API、していなければこのブラウザの ymb.sites） */
 import { S } from './state';
 import { SITE } from '../core/site';
-import { P, M, isUsed } from './project';
+import { P, M, isUsedHere } from './project';
 import { HOST, importPaths, onImported } from './desktop';
 import { saveP } from './store';
 import { toast } from './menus';
@@ -279,7 +279,7 @@ export function credOff(mid) {
 }
 
 /* ---------- クレジット一覧（出力のページ） ---------- */
-function usedMap() { var u = {}; P.media.forEach(function (m) { if (isUsed(m)) u[m.id] = 1; }); return u; }
+function usedMap() { var u = {}; P.media.forEach(function (m) { if (isUsedHere(m)) u[m.id] = 1; }); return u; }
 /** エンドロールに入れる文（MB9-4） */
 export function rollText() { return '素材提供\n\n' + creditFormat(creditRows(P.media, usedMap()), 'roll'); }
 export function creditCount() { return creditRows(P.media, usedMap()).length; }

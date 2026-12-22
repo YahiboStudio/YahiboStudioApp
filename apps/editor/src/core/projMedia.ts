@@ -1,6 +1,7 @@
 // プロジェクトの素材の管理（Yahibo Media Browser の「プロジェクト」）。
 // 素材の状態（使用の数・見つからない・ダウンロード元）を求め、追加・削除・差し替えなどの操作をプロジェクトに当てる。
 // Media Browser が閉じているプロジェクトを直接変えるときも、開いている Matsuko Editor が頼まれて変えるときも、同じ applyOps を使う。
+import { eachSeq, mapOthers } from './seqs';
 import type { Clip, Media, Project } from './model';
 import { cleanCred, type Cred } from './credits';
 import { dupKey } from './library';
@@ -19,7 +20,7 @@ export type PmOp =
 export interface PmResult { added: string[]; removed: string[]; linked: string[]; clips: number }
 
 /** 素材ごとの使っている数：クリップの素材と、エフェクトなどの中で指している素材（画像の縁取り・重ねる素材） */
-export function useCounts(p: Pick<Project, 'media' | 'clips' | 'tracks'>): Record<string, number> {
+export function useCounts(p: Pick<Project, 'media' | 'clips' | 'tracks' | 'seqs' | 'seq'>): Record<string, number> {
   const n: Record<string, number> = {};
   (p.media || []).forEach((m) => { n[m.id] = 0; });
   const own = (id: unknown): id is string => typeof id === 'string' && Object.prototype.hasOwnProperty.call(n, id);
@@ -28,15 +29,17 @@ export function useCounts(p: Pick<Project, 'media' | 'clips' | 'tracks'>): Recor
     if (!v || typeof v !== 'object' || depth > 8) return;
     Object.values(v as object).forEach((x) => seen(x, hit, depth + 1));
   };
+  eachSeq(p).forEach((sq) => {
   const links: Record<string, 1> = {};
-  (p.clips || []).forEach((c) => {
+  sq.clips.forEach((c) => {
     const hit: Record<string, 1> = {};
     Object.keys(c).forEach((k) => { if (k !== 'id' && k !== 'tr' && k !== 'link' && k !== 'label' && k !== 'm') seen((c as unknown as Record<string, unknown>)[k], hit, 0); });
     /* 同じ素材から作った映像と音声の組は 1 か所と数える */
     if (own(c.m)) { const lk = c.link ? c.m + '\n' + c.link : ''; if (!lk || !links[lk]) hit[c.m] = 1; if (lk) links[lk] = 1; }
     Object.keys(hit).forEach((id) => { n[id]++; });
   });
-  (p.tracks || []).forEach((t) => { const hit: Record<string, 1> = {}; seen(t.fx, hit, 0); Object.keys(hit).forEach((id) => { n[id]++; }); });
+  sq.tracks.forEach((t) => { const hit: Record<string, 1> = {}; seen(t.fx, hit, 0); Object.keys(hit).forEach((id) => { n[id]++; }); });
+  });
   return n;
 }
 
@@ -120,9 +123,8 @@ export function applyOps(p: Project, ops: PmOp[]): PmResult {
     } else if (o.t === 'rm') {
       const del = o.ids.filter((id) => by(id));
       p.media = p.media.filter((m) => !del.includes(m.id));
-      const n = p.clips.length;
-      p.clips = p.clips.filter((c) => !c.m || !del.includes(c.m));
-      r.clips += n - p.clips.length; r.removed.push(...del);
+      const cut = (L: Clip[]) => { const o = L.filter((c) => !c.m || !del.includes(c.m)); r.clips += L.length - o.length; return o; };
+      p.clips = cut(p.clips); mapOthers(p, cut); r.removed.push(...del);
     } else if (o.t === 'cred') {
       const c = o.cred ? cleanCred(o.cred) : null;
       o.ids.forEach((id) => {
@@ -139,7 +141,7 @@ export function applyOps(p: Project, ops: PmOp[]): PmResult {
       delete m.missing; delete m.rel; delete m.cm;
       r.linked.push(m.id);
     } else if (o.t === 'swap') {
-      const to = by(o.to); if (to && by(o.from) && o.to !== o.from) r.clips += swapClips(p.clips, o.from, to);
+      const to = by(o.to); if (to && by(o.from) && o.to !== o.from) { r.clips += swapClips(p.clips, o.from, to); mapOthers(p, (L) => { r.clips += swapClips(L, o.from, to); return L; }); }
     }
   });
   return r;

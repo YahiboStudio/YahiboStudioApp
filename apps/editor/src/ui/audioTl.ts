@@ -25,6 +25,7 @@ import { autoFx, autoList, autoRange, faderPos, plugAutoOf, stripVal } from '../
 import { plugAutoBase, plugAutoName, plugAutoText } from './plugState';
 import { HOST } from './desktop';
 import { fmtTime, rulerStep, rulerText } from '../core/timefmt';
+import { seqBtn } from './seqs';
 
 export var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS = 100000, MIX_H = 390;
 
@@ -90,7 +91,7 @@ function toolbar() {
     '<span class="row" style="gap:4px"><button class="b s' + (S.snap ? ' on' : '') + '" aria-pressed="' + !!S.snap + '"' + A('snapT') + ' title="スナップ（N キー）">スナップ</button>' +
     '<select class="inp atl-snapto" data-in="atlSnapTo" aria-label="スナップの対象">' + SNAPS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === atl().snapTo ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></span>' +
     '<select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + autoChoices().map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === au ? ' selected' : '') + '>オートメーション：' + x[1] + '</option>'; }).join('') + '</select>' +
-    '<span class="grow"></span>' +
+    '<span class="grow"></span>' + seqBtn() +
     '<label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? ' checked' : '') + (lv ? ' disabled' : '') + ' style="margin:0">カウントイン</label></div>';
 }
 function slider(k, id, pos, label, val, vk) {

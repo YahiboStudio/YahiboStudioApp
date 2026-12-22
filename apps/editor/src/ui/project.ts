@@ -31,6 +31,7 @@ export function vTracks(){return K.tracksOf(P,'v');}
 export function aTracks(){return K.tracksOf(P,'a');}
 export var hasAudio=K.hasAudio;
 export function isUsed(m){return K.isUsed(P,m);}
+export function isUsedHere(m){return K.isUsedHere(P,m);}
 /* 素材の中で使える範囲（テロップなどは制限なし） */
 export var srcMin=K.srcMin;
 export function srcMax(c){return K.srcMax(P,c);}

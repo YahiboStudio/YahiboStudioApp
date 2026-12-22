@@ -1,6 +1,7 @@
 // 変更履歴：プロジェクトの写し（スナップショット）を残し、あとから戻せるようにする。
 // 保存する場所は、デスクトップ版はプロジェクトフォルダーの history.sqlite、ブラウザ版はブラウザ内（IndexedDB）。
-import type { Media, Project } from './model';
+import type { Clip, Media, Project, Seq } from './model';
+import { MAIN, canon, eachSeq, openSeq } from './seqs';
 import { cEnd } from './timeline';
 
 /** 自動で写しを残す間隔（ミリ秒） */
@@ -32,7 +33,8 @@ export function slimForSnapshot(p: Project): Project {
     for (const k of SNAP_MEDIA_KEYS) if (m[k] !== undefined) o[k] = m[k];
     return o as unknown as Media;
   });
-  return JSON.parse(JSON.stringify({ v: 2, sample: p.sample, media, tracks: p.tracks, tgroups: p.tgroups || [], clips: p.clips, pin: p.pin, pout: p.pout })) as Project;
+  const sq = p.seqs ? { seqs: p.seqs, seq: p.seq, buses: p.buses, master: p.master, lufs: p.lufs, marks: p.marks } : {};
+  return JSON.parse(JSON.stringify({ v: 2, sample: p.sample, media, tracks: p.tracks, tgroups: p.tgroups || (p.seqs ? undefined : []), clips: p.clips, pin: p.pin, pout: p.pout, ...sq })) as Project;
 }
 
 const mmss = (s: number): string => {
@@ -42,8 +44,8 @@ const mmss = (s: number): string => {
 
 /** 一覧に出す要約 */
 export function summarize(p: Project): string {
-  const len = p.clips.reduce((a, c) => Math.max(a, cEnd(c)), 0);
-  return `クリップ ${p.clips.length}・長さ ${mmss(len)}・素材 ${p.media.filter((m) => !m.sample).length}`;
+  const L = eachSeq(p), len = L.reduce((n, s) => n + s.clips.reduce((a, c) => Math.max(a, cEnd(c)), 0), 0);
+  return `${p.seqs ? `シーケンス ${p.seqs.length}・` : ''}クリップ ${L.reduce((n, s) => n + s.clips.length, 0)}・長さ ${mmss(len)}・素材 ${p.media.filter((m) => !m.sample).length}`;
 }
 
 /** 前の写しから、自動で写しを残す時間がたったか */
@@ -54,6 +56,11 @@ export function dueForSnapshot(lastAt: number | null, now: number, interval = SN
 /** 前の写しと中身が同じか（同じなら残さない） */
 export function sameContent(a: Project | null, b: Project): boolean {
   if (!a) return false;
+  if (a.seqs || b.seqs) {
+    // どのシーケンスを開いているかだけの違いは、違いとしない
+    a = canon(a); b = canon(b);
+    if (JSON.stringify(a.seqs) !== JSON.stringify(b.seqs)) return false;
+  }
   return JSON.stringify(a.clips) === JSON.stringify(b.clips) && JSON.stringify(a.tracks) === JSON.stringify(b.tracks) &&
     JSON.stringify(a.media.map((m) => [m.id, m.inP, m.outP, m.r, m.marks])) === JSON.stringify(b.media.map((m) => [m.id, m.inP, m.outP, m.r, m.marks])) &&
     a.pin === b.pin && a.pout === b.pout;
@@ -76,16 +83,26 @@ export interface Restored {
  * 素材そのもの（ファイル・URL・サムネイルなど）は、いまのものを使う。いまはない素材のクリップは戻さない。
  */
 export function restoreFrom(cur: Project, snap: Project): Restored {
+  // シーケンスを増やす前の写し：はじめのシーケンスだけを戻し、ほかのシーケンスは残す
+  if (cur.seqs && !snap.seqs) { cur = { ...cur }; openSeq(cur, MAIN); }
   const now = new Map(cur.media.map((m) => [m.id, m]));
   const media: Media[] = cur.media.map((m) => {
     const old = snap.media.find((x) => x.id === m.id);
     if (!old) return m;
     return { ...m, inP: old.inP, outP: old.outP, r: old.r, marks: old.marks, rate: old.rate };
   });
-  const clips = snap.clips.filter((c) => c.type !== 'media' || (c.m != null && now.has(c.m)));
+  let all = 0, kept = 0;
+  const alive = (L: Clip[]) => { const o = L.filter((c) => c.type !== 'media' || (c.m != null && now.has(c.m))); all += L.length; kept += o.length; return o; };
+  const clips = alive(snap.clips);
+  const sq: Partial<Project> = {};
+  if (snap.seqs) {
+    const s = JSON.parse(JSON.stringify(snap)) as Project;
+    Object.assign(sq, { seq: s.seq, buses: s.buses, master: s.master, lufs: s.lufs, marks: s.marks, seqs: (s.seqs as Seq[]).map((x) => (x.clips ? { ...x, clips: alive(x.clips) } : x)) });
+    for (const k of Object.keys(sq) as (keyof Project)[]) if (sq[k] == null) { delete sq[k]; cur = { ...cur }; delete (cur as Partial<Project>)[k]; }
+  }
   return {
-    project: { ...cur, media, tracks: JSON.parse(JSON.stringify(snap.tracks)), ...(snap.tgroups ? { tgroups: JSON.parse(JSON.stringify(snap.tgroups)) } : {}), clips: JSON.parse(JSON.stringify(clips)), pin: snap.pin, pout: snap.pout },
-    dropped: snap.clips.length - clips.length,
+    project: { ...cur, media, tracks: JSON.parse(JSON.stringify(snap.tracks)), ...(snap.tgroups ? { tgroups: JSON.parse(JSON.stringify(snap.tgroups)) } : {}), clips: JSON.parse(JSON.stringify(clips)), pin: snap.pin, pout: snap.pout, ...sq },
+    dropped: all - kept,
   };
 }
 

@@ -18,6 +18,9 @@ import { drawWhenIdle } from './desktop';
 import { teamApi, teamWho } from './onedrive';
 import { coComment, coLinked } from './collab';
 import { close, dlg } from './mediaLink';
+import { MAIN, seqId, seqList } from '../core/seqs';
+import { goSeq } from './seqs';
+import { P } from './project';
 
 var COLORS = ['#c4373b', '#2f7a3d', '#0068bd', '#b3480a', '#7a3aae', '#0b7469', '#b02e80', '#7d5a3a'];
 var MAX = 1000;
@@ -68,7 +71,7 @@ function post(o) {
 function send() {
   var el = document.querySelector('[data-cmt]'), v = (el ? el.value : TEXT).trim();
   if (!v) return el && el.focus();
-  var m = MODE, o = m && m.k === 'ed' ? { op: 'edit', id: m.id, body: v } : m ? { op: 'add', root: m.id, body: v } : { op: 'add', t: Math.round(S.t.edit * 1000) / 1000, body: v };
+  var m = MODE, o = m && m.k === 'ed' ? { op: 'edit', id: m.id, body: v } : m ? { op: 'add', root: m.id, body: v } : { op: 'add', sq: P.seqs ? seqId(P) : '', t: Math.round(S.t.edit * 1000) / 1000, body: v };
   post(o).then(function (c) { if (!c) return; TEXT = ''; MODE = null; ON = c.root || c.id; if (o.op === 'add' && !c.root) F = 'open'; draw(); });
 }
 
@@ -98,7 +101,7 @@ function who(c) { return '<span class="cmav" style="background:' + color(c.pid) 
 function acts(c) { var own = c.pid === me().pid; return own ? btn('編集', 'cmEd', c.id, 's') + btn('削除', 'cmDel', c.id, 's') : ''; }
 function row(x) {
   var on = ON === x.id;
-  return '<div class="cmr' + (on ? ' on' : '') + '" data-cmrow="' + h(x.id) + '"><div class="cmh">' + who(x) + '<button class="cmtc" title="この位置へ移動"' + A('cmGo', x.id) + '>' + tc(x.t) + '</button></div><div class="cmb">' + bodyHtml(x.body) + '</div>' +
+  return '<div class="cmr' + (on ? ' on' : '') + '" data-cmrow="' + h(x.id) + '"><div class="cmh">' + who(x) + '<button class="cmtc" title="この位置へ移動"' + A('cmGo', x.id) + '>' + (P.seqs && sqOf(x) !== seqId(P) ? h(sqName(x)) + ' ' : '') + tc(x.t) + '</button></div><div class="cmb">' + bodyHtml(x.body) + '</div>' +
     replies(x.id).map(function (r) { return '<div class="cmrp"><div class="cmh">' + who(r) + '</div><div class="cmb">' + bodyHtml(r.body) + '</div>' + (on && acts(r) ? '<div class="cma">' + acts(r) + '</div>' : '') + '</div>'; }).join('') +
     '<div class="cma">' + btn('返信', 'cmRe', x.id, 's') + btn(x.done ? '未解決に戻す' : '解決', 'cmDone', x.id, 's') + (on ? acts(x) : '') + (x.done && x.dname ? '<span class="mu">' + h(x.dname) + 'さんが解決</span>' : '') + '</div></div>';
 }
@@ -116,9 +119,14 @@ export function cmPanel() {
     '<div data-cmsug class="cms"></div><textarea class="inp" data-cmt rows="2" maxlength="' + MAX + '" aria-label="コメント" placeholder="コメントを入力（@ で名前を指定）">' + h(TEXT) + '</textarea>' +
     '<div class="cmm">' + (c ? '<span></span>' : '<span class="mu">再生ヘッドの位置：<span data-time="edit">' + tc(S.t.edit) + '</span></span>') + btn(m && m.k === 'ed' ? '保存' : '送信', 'cmSend', '', 's pri') + '</div></div>';
 }
+/* コメントのシーケンス（増やす前のものは、はじめのシーケンス） */
+function sqOf(x) { return x.sq || MAIN; }
+function here(x) { return sqOf(x) === seqId(P); }
+function hasSeq(x) { return seqList(P).some(function (s) { return s.id === sqOf(x); }); }
+function sqName(x) { var s = seqList(P).filter(function (y) { return y.id === sqOf(x); })[0]; return s ? s.name : '（削除したシーケンス）'; }
 /** タイムラインの目盛りに出す印（未解決だけ。pages/edit.ts） */
 export function cmFlags(pps) {
-  return CM ? pick('open').map(function (x) { var t = (x.name || 'メンバー') + '：' + x.body.slice(0, 80); return '<button class="cmfl' + (ON === x.id ? ' on' : '') + '" data-cmfl' + A('cmGo', x.id) + ' style="left:' + (x.t * pps).toFixed(1) + 'px;background:' + color(x.pid) + '" title="' + h(t) + '" aria-label="' + h('コメント：' + t) + '">' + first(x.name) + '</button>'; }).join('') : '';
+  return CM ? pick('open').filter(function (x) { return here(x); }).map(function (x) { var t = (x.name || 'メンバー') + '：' + x.body.slice(0, 80); return '<button class="cmfl' + (ON === x.id ? ' on' : '') + '" data-cmfl' + A('cmGo', x.id) + ' style="left:' + (x.t * pps).toFixed(1) + 'px;background:' + color(x.pid) + '" title="' + h(t) + '" aria-label="' + h('コメント：' + t) + '">' + first(x.name) + '</button>'; }).join('') : '';
 }
 function suggest(el) {
   var box = document.querySelector('[data-cmsug]'); if (!box) return;
@@ -131,7 +139,7 @@ export function init() {
   Object.assign(ACT, {
     cmF: function (v) { F = v; draw(); },
     cmGo: function (id) {
-      var x = one(id); if (!x) return; ON = id; S.insTab = 'cm'; F = x.done ? 'done' : F === 'me' && mine(x) ? 'me' : 'open'; setProg(x.t); draw();
+      var x = one(id); if (!x) return; ON = id; S.insTab = 'cm'; F = x.done ? 'done' : F === 'me' && mine(x) ? 'me' : 'open'; if (hasSeq(x)) goSeq(sqOf(x)); setProg(x.t); draw();
       var r = document.querySelector('[data-cmrow="' + id + '"]'); if (r) r.scrollIntoView({ block: 'nearest' });
     },
     cmRe: function (id) { MODE = { k: 're', id: id }; ON = id; TEXT = ''; draw(); focus(); },

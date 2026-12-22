@@ -14,6 +14,8 @@ import { FAN, fanApply } from './fanout';
 import { webTouch } from './webProjects';
 import { coMark, coTouch, coUndo } from './collab';
 import { LEGACY_DB } from '../core/webLib';
+import { seqId } from '../core/seqs';
+import { seqMoved } from './seqs';
 
 /* ================================================================
    ブラウザ内保存（IndexedDB）：素材ファイルとプロジェクト
@@ -34,9 +36,13 @@ export function flushWeb(){if(!saveTimer)return Promise.resolve();clearTimeout(s
 
 /* 元に戻す／やり直し（タイムラインと素材の評価・権利） */
 export var HIST, REDO;
-export function snap(){return JSON.stringify({tracks:P.tracks,clips:P.clips,pin:P.pin,pout:P.pout,bins:P.bins||[],tgroups:P.tgroups||null,buses:P.buses||null,master:P.master||null,lufs:P.lufs==null?null:P.lufs,media:P.media.map(function(m){return [m.id,m.inP,m.outP,m.rate,m.r,m.marks,m.bin];})});}
+/* ほかのシーケンスの中身は、変わっていなければ同じ文字列を使い回す（記録ごとに写しを作らない） */
+var SQT=new WeakMap();
+function seqText(){if(!P.seqs)return '';return ',"seq":'+JSON.stringify(P.seq)+',"seqs":['+P.seqs.map(function(s){var t=SQT.get(s);if(!t){t=JSON.stringify(s);SQT.set(s,t);}return t;}).join(',')+']}';}
+export function snap(){var q=seqText(),t=snapTop();return q?t.slice(0,-1)+q:t;}
+function snapTop(){return JSON.stringify({tracks:P.tracks,clips:P.clips,pin:P.pin,pout:P.pout,bins:P.bins||[],tgroups:P.tgroups||null,buses:P.buses||null,master:P.master||null,lufs:P.lufs==null?null:P.lufs,marks:P.marks||null,media:P.media.map(function(m){return [m.id,m.inP,m.outP,m.rate,m.r,m.marks,m.bin];})});}
 export function mark(){if(FAN.noMark)return;coMark();HIST.push(snap());if(HIST.length>100)HIST.shift();REDO=[];}
-export function restore(s){var o=JSON.parse(s);P.tracks=o.tracks;P.clips=o.clips;P.pin=o.pin;P.pout=o.pout;P.bins=o.bins||[];['tgroups','buses','master','lufs'].forEach(function(k){if(o[k]==null)delete P[k];else P[k]=o[k];});o.media.forEach(function(a){var m=M(a[0]);if(m){/* 記録のときになかった値は null になっているので、消す（null のまま保存すると、デスクトップ版の書き出しが読めない） */['inP','outP','rate','r','marks'].forEach(function(k,i){var v=a[i+1];if(v==null)delete m[k];else m[k]=v;});if(a[6])m.bin=a[6];else delete m.bin;}});S.sel=S.sel.filter(function(id){return !!C(id);});}
+export function restore(s){var o=JSON.parse(s),was=seqId(P);['seqs','seq'].forEach(function(k){if(o[k]===undefined)delete P[k];else P[k]=o[k];});P.tracks=o.tracks;P.clips=o.clips;P.pin=o.pin;P.pout=o.pout;P.bins=o.bins||[];['tgroups','buses','master','lufs','marks'].forEach(function(k){if(o[k]==null)delete P[k];else P[k]=o[k];});o.media.forEach(function(a){var m=M(a[0]);if(m){/* 記録のときになかった値は null になっているので、消す（null のまま保存すると、デスクトップ版の書き出しが読めない） */['inP','outP','rate','r','marks'].forEach(function(k,i){var v=a[i+1];if(v==null)delete m[k];else m[k]=v;});if(a[6])m.bin=a[6];else delete m.bin;}});S.sel=S.sel.filter(function(id){return !!C(id);});seqMoved(was);}
 export function undo(){if(coUndo(false))return;if(!HIST.length)return toast('元に戻せる操作はありません');REDO.push(snap());restore(HIST.pop());changed();toast('元に戻しました');}
 export function redo(){if(coUndo(true))return;if(!REDO.length)return toast('やり直せる操作はありません');HIST.push(snap());restore(REDO.pop());changed();toast('やり直しました');}
 /* 編集のたびに、再生速度をリンクしたクリップにそろえる（speedOps.ts） */

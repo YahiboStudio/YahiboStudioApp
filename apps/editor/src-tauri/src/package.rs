@@ -440,21 +440,23 @@ fn replace_file(tmp: &Path, dest: &Path) -> Result<(), String> {
 
 /// クリップが使っている人物のマスクのファイルの名前
 fn mask_names(p: &Value) -> Vec<String> {
-    let mut out: Vec<String> = p
-        .get("clips")
-        .and_then(Value::as_array)
-        .map(|l| {
-            l.iter()
-                .flat_map(|c| {
-                    ["/sg/f", "/fc/f", "/fc/j", "/fc/all"]
-                        .into_iter()
-                        .filter_map(move |k| c.pointer(k).and_then(Value::as_str))
-                })
-                .filter(|n| !n.is_empty() && !n.contains(['/', '\\']) && !n.starts_with('.'))
-                .map(String::from)
-                .collect()
+    // 開いていないシーケンス（seqs）のクリップも
+    let seqs = p.get("seqs").and_then(Value::as_array);
+    let clips: Vec<&Value> = std::iter::once(p)
+        .chain(seqs.into_iter().flatten())
+        .filter_map(|s| s.get("clips").and_then(Value::as_array))
+        .flatten()
+        .collect();
+    let mut out: Vec<String> = clips
+        .iter()
+        .flat_map(|c| {
+            ["/sg/f", "/fc/f", "/fc/j", "/fc/all"]
+                .into_iter()
+                .filter_map(move |k| c.pointer(k).and_then(Value::as_str))
         })
-        .unwrap_or_default();
+        .filter(|n| !n.is_empty() && !n.contains(['/', '\\']) && !n.starts_with('.'))
+        .map(String::from)
+        .collect();
     out.sort();
     out.dedup();
     out
@@ -789,11 +791,15 @@ mod lifecycle {
         std::fs::write(src.join("cache").join("mask").join("unused.gray"), b"X").unwrap();
         let mut p = proj(&media);
         p["clips"] = json!([{"id":"c1","tr":"V1","type":"media","sg":{"f":"c1_a.gray","w":192,"h":192,"fps":30,"t0":0,"n":1}},{"id":"c2","sg":{"f":"../evil"}}]);
+        // 開いていないシーケンスで使っているマスクも入れる
+        std::fs::write(src.join("cache").join("mask").join("c9_b.gray"), b"SEQ2").unwrap();
+        p["seqs"] = json!([{"id":"S1","name":"1"},{"id":"S2","name":"2","clips":[{"id":"c9","sg":{"f":"c9_b.gray"}}]}]);
         let pkg = base.join("m.matsuko");
         pack(&src, p, &pkg, &mut Progress::none()).unwrap();
         let dir = unpack(&pkg, &base.join("work"), &mut Progress::none()).unwrap();
         let md = dir.join("cache").join("mask");
         assert_eq!(std::fs::read(md.join("c1_a.gray")).unwrap(), b"MASK");
+        assert_eq!(std::fs::read(md.join("c9_b.gray")).unwrap(), b"SEQ2");
         assert!(!md.join("unused.gray").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
