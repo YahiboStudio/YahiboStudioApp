@@ -105,4 +105,11 @@ describe('coDoc', () => {
     expect(orders([null, null])).toEqual([0, 1]);
     expect(orders([0, null, 1e-9])).toEqual([0, 1, 2]);
   });
+  it('PC ごとの値（保存先の場所・サムネイル）は送らず、手元のものを使う', () => {
+    const d = new Y.Doc(), p = { v: 2, saveFile: 'C:\\me\\a.matsuko', saveId: 's1', media: [{ id: 'm1', n: 'a', thumb: 'T' }], tracks: [], clips: [] } as unknown as Project;
+    writeProject(d, p);
+    const sent = JSON.stringify([...d.share.values()].map((v) => (v as unknown as Y.Map<unknown>).toJSON()));
+    expect(sent).not.toMatch(/saveFile|saveId|thumb/);
+    expect(readProject(d, p)).toEqual(p);
+  });
 });

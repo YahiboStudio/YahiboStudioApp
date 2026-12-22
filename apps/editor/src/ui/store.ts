@@ -12,6 +12,7 @@ import { draw } from './render';
 import { toast } from './menus';
 import { FAN, fanApply } from './fanout';
 import { webTouch } from './webProjects';
+import { coMark, coTouch, coUndo } from './collab';
 import { LEGACY_DB } from '../core/webLib';
 
 /* ================================================================
@@ -24,7 +25,7 @@ export var saveTimer;
 export function unsaved(){return HOST?!!(S.dirty&&HOST.project.current):!!S.webPend;}
 export function unsavedMark(){if(HOST&&!HOST.project.current)return '';return unsaved()?'（未保存）':'（保存済み）';}
 export function syncUnsaved(){var t=unsavedMark();document.querySelectorAll('[data-unsaved]').forEach(function(e){e.textContent=t;});}
-export function saveP(){fanApply();historyTick();clearTimeout(saveTimer);if(HOST){if(HOST.project.current)saveTimer=setTimeout(saveNow,300);return;}S.webPend=true;syncUnsaved();saveTimer=setTimeout(putWeb,400);}
+export function saveP(){fanApply();coTouch();historyTick();clearTimeout(saveTimer);if(HOST){if(HOST.project.current)saveTimer=setTimeout(saveNow,300);return;}S.webPend=true;syncUnsaved();saveTimer=setTimeout(putWeb,400);}
 /* ブラウザ版：開いているプロジェクトを、そのデータベースに入れる。一覧（webProjects.ts）の名前・日時も新しくする */
 function putWeb(){saveTimer=null;var o=JSON.parse(JSON.stringify(P,function(k,v){return k==='url'||k==='loading'?undefined:v;}));
   return IDB.put('kv','project',o).then(function(ok){if(ok){S.webPend=false;syncUnsaved();webTouch();S.savedAt=hm();}});}
@@ -34,10 +35,10 @@ export function flushWeb(){if(!saveTimer)return Promise.resolve();clearTimeout(s
 /* 元に戻す／やり直し（タイムラインと素材の評価・権利） */
 export var HIST, REDO;
 export function snap(){return JSON.stringify({tracks:P.tracks,clips:P.clips,pin:P.pin,pout:P.pout,bins:P.bins||[],tgroups:P.tgroups||null,buses:P.buses||null,master:P.master||null,lufs:P.lufs==null?null:P.lufs,media:P.media.map(function(m){return [m.id,m.inP,m.outP,m.rate,m.r,m.marks,m.bin];})});}
-export function mark(){if(FAN.noMark)return;HIST.push(snap());if(HIST.length>100)HIST.shift();REDO=[];}
+export function mark(){if(FAN.noMark)return;coMark();HIST.push(snap());if(HIST.length>100)HIST.shift();REDO=[];}
 export function restore(s){var o=JSON.parse(s);P.tracks=o.tracks;P.clips=o.clips;P.pin=o.pin;P.pout=o.pout;P.bins=o.bins||[];['tgroups','buses','master','lufs'].forEach(function(k){if(o[k]==null)delete P[k];else P[k]=o[k];});o.media.forEach(function(a){var m=M(a[0]);if(m){/* 記録のときになかった値は null になっているので、消す（null のまま保存すると、デスクトップ版の書き出しが読めない） */['inP','outP','rate','r','marks'].forEach(function(k,i){var v=a[i+1];if(v==null)delete m[k];else m[k]=v;});if(a[6])m.bin=a[6];else delete m.bin;}});S.sel=S.sel.filter(function(id){return !!C(id);});}
-export function undo(){if(!HIST.length)return toast('元に戻せる操作はありません');REDO.push(snap());restore(HIST.pop());changed();toast('元に戻しました');}
-export function redo(){if(!REDO.length)return toast('やり直せる操作はありません');HIST.push(snap());restore(REDO.pop());changed();toast('やり直しました');}
+export function undo(){if(coUndo(false))return;if(!HIST.length)return toast('元に戻せる操作はありません');REDO.push(snap());restore(HIST.pop());changed();toast('元に戻しました');}
+export function redo(){if(coUndo(true))return;if(!REDO.length)return toast('やり直せる操作はありません');HIST.push(snap());restore(REDO.pop());changed();toast('やり直しました');}
 /* 編集のたびに、再生速度をリンクしたクリップにそろえる（speedOps.ts） */
 export function changed(){mirrorSel();settleSel();S.dirty=true;clampProg();saveP();draw();syncUnsaved();}
 /* ほかのモジュールから置き換えるための関数 */

@@ -19,6 +19,7 @@ import { R } from './pages/media';
 import { tlAfter } from './pages/edit';
 import { closeMenu } from './menus';
 import { cloudBadge } from './onedrive';
+import { coHead } from './collab';
 
 /* ================================================================
    全体の描画
@@ -33,7 +34,7 @@ export function head(){var m=D.meta[S.page],top=document.getElementById('top');
   /* スマホ：上の帯を作り直す（phone.ts）。メニューバーは ☰ の中に出すので、帯の中に入れて隠す */
   if(PHONE){top.innerHTML=phoneHead({portal:PORTAL_URL,unsaved:unsavedMark(),name:projName()||(P.sample?D.title:'新規プロジェクト'),saved:S.savedAt?'自動保存済み '+S.savedAt:'このブラウザに自動保存',title:(D.pages.filter(function(p){return p[0]===S.page;})[0]||[0,''])[1],bare:m.bare});if(mb)top.appendChild(mb);return;}
   top.innerHTML=(HOST?'<button class="pthome"'+A('openPortal')+' title="Yahibo Studio" aria-label="Yahibo Studio">':'<a class="pthome" href="'+PORTAL_URL+'" title="Yahibo Studio" aria-label="Yahibo Studio">')+'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l7-6 7 6v8H12v-5H8v5H3z"/></svg>'+(HOST?'</button>':'</a>')+'<span class="logo">Matsuko Editor</span><span class="grow"></span>'+(m.bare?'':'<button class="pjn"'+A('projRename')+'><span data-unsaved>'+unsavedMark()+'</span>'+h(projName()||(P.sample?D.title:'新規プロジェクト'))+'</button>')+'<span class="grow"></span>'+
-    (m.bare?'':(P.sample?'<span class="mu">'+m.role+'</span>':'')+cloudBadge()+(S.pkgRo?'<span class="t-wn" title="'+h((S.pkgRo.user||'')+(S.pkgRo.host?'（'+S.pkgRo.host+'）':'')+' が編集中')+'">読み取り専用</span>':'')+''+
+    (m.bare?'':(P.sample?'<span class="mu">'+m.role+'</span>':'')+cloudBadge()+coHead()+(S.pkgRo?'<span class="t-wn" title="'+h((S.pkgRo.user||'')+(S.pkgRo.host?'（'+S.pkgRo.host+'）':'')+' が編集中')+'">読み取り専用</span>':'')+''+
     (m.people&&P.sample?'<span class="av" aria-label="作業中のメンバー">'+D.people.map(function(p){return '<span style="background:'+p[1]+';color:'+p[2]+'">'+p[0]+'</span>';}).join('')+'</span>':''));
   /* テーマ「レトロ」：Windows のようにタイトルバーとメニューバーを分ける（メニューバーを帯のすぐ下に置く） */
   if(mb){mb.querySelectorAll('.pthome,.logo').forEach(function(x){x.remove();});

@@ -13,8 +13,10 @@ type Obj = Record<string, unknown>;
 
 /** 並びで持つもの（どれも id がある） */
 export const LISTS = ['media', 'tracks', 'clips', 'bins', 'buses', 'tgroups'] as const;
-/** 素材の、PC ごとに違う項目 */
-export const LOCAL = ['url', 'loading', 'path', 'proxyPath', 'missing', 'px'] as const;
+/** 素材の、PC ごとに違う項目。サムネイル（thumb）と波形（peaks）は大きいので送らず、それぞれの PC のものを使う。coBy：ほかの人が追加した、手元にない素材 */
+export const LOCAL = ['url', 'loading', 'path', 'proxyPath', 'missing', 'px', 'thumb', 'peaks', 'coBy'] as const;
+/** プロジェクトの、PC ごとに違う項目（保存先のファイルの場所など）。送らない */
+export const LOCAL_TOP = ['saveFile', 'saveId', 'scriptBackup'] as const;
 const ORD = '~o';
 /** 並び順の番号の間がこれより狭くなったら、番号を付け直す */
 const MIN_GAP = 1e-7;
@@ -81,7 +83,7 @@ export function writeProject(doc: Y.Doc, p: Project, origin?: unknown): boolean 
   doc.on('update', seen);
   doc.transact(() => {
     const top: Obj = {};
-    for (const k of Object.keys(p)) if ((LISTS as readonly string[]).indexOf(k) < 0) top[k] = (p as unknown as Obj)[k];
+    for (const k of Object.keys(p)) if ((LISTS as readonly string[]).indexOf(k) < 0 && (LOCAL_TOP as readonly string[]).indexOf(k) < 0) top[k] = (p as unknown as Obj)[k];
     // 空の並びと「並びがない」を分けておく（保存したときの形をそのままにする）
     top['~lists'] = LISTS.filter((l) => Array.isArray(p[l]));
     putFields(doc.getMap('p'), top, 'p');
@@ -116,6 +118,7 @@ export function readProject(doc: Y.Doc, local?: Project | null): Project {
     });
   }
   if (local) {
+    for (const k of LOCAL_TOP) { const v = (local as unknown as Obj)[k]; if (v !== undefined) out[k] = v; }
     const by = new Map(local.media.map((x) => [x.id, x as unknown as Obj]));
     for (const o of (out.media || []) as Obj[]) {
       const mine = by.get(o.id as string);

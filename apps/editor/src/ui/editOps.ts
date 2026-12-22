@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { coHeld } from './collab';
 import { defFont } from './fontPrefs';
 import { fontById } from './titleStyles';
 import { C, P, T, aTracks, activeAt, cEnd, cLen, hasAudio, onTrack, progDur, uid, v1End, vTracks } from './project';
@@ -20,7 +21,7 @@ export var EPS;
 export function rm(c){var i=P.clips.indexOf(c);if(i>=0)P.clips.splice(i,1);dropEl(c.id);}
 export function ctx(){return {p:P,id:uid,removed:function(c){dropEl(c.id);}};}
 export function linked(c){return K.linked(P,c);}
-export function locked(c){return K.locked(P,c);}
+export function locked(c){return K.locked(P,c)||coHeld(c);}
 /* 選択：リンク先も一緒に（alone=true なら単独） */
 export function selIds(id,alone){var c=C(id);if(!c)return [];return [id].concat(alone?[]:linked(c).map(function(x){return x.id;}));}
 export function selClips(){return S.sel.map(C).filter(function(c){return c&&!locked(c);});}

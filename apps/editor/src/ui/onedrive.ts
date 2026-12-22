@@ -32,6 +32,7 @@ import { kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
 import { CL, cloudName, cloudWrite, isTm, tmPvs, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, token as mcToken } from '../media/cloud';
 import { IDB, syncUnsaved } from './store';
+import { coLack, coLead, coLive, coSaved } from './collab';
 
 var AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 var GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -371,6 +372,7 @@ function who(o) { return (o.user || '') + (o.host ? '（' + o.host + '）' : '')
 /** OneDrive に保存（asNew：別の名前で保存） */
 export function odSave(asNew, force, nameIn) {
   if (P.media.some(function (m) { return m.loading; })) return toast('素材の読み込みが完了してから保存してください');
+  if (coLive() && coLack()) return toast('ほかの人が追加した素材がこの PC にないため、保存できません。追加した人が保存してください');
   return needLogin(function () {
     if (cur() && cur().ro && !asNew && !force) { roDlg(); return; }
     if (asNew && !nameIn) { nameDlg(); return; }
@@ -393,8 +395,9 @@ export function odSave(asNew, force, nameIn) {
       GDP = null; progressHide();
       if (HOST) { S.dirty = false; syncUnsaved(); }
       S.od = { pv: b.id, tm: b.id === 'tm' ? TM.pj : undefined, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null, diff: usedCm }; if (!HOST) webMark(srcOf(b, it.id)); putThumbNow();
+      coSaved(S.od);
       if (S.od.sh) shSaved(S.od); else { clearInterval(SHT); SHT = 0; }
-      if (!byId) take(it.name);
+      if (!byId && (!coLive() || coLead())) take(it.name);
       afterCfg();
       if (!S.od.sh && b.id !== 'tm') attachShare();
       toast(b.id === 'tm' ? '「' + TM.title() + '」のチームの保存先に「' + it.name + '」を保存しました' : J(b.name) + 'の「' + DIR + '」に「' + it.name + '」を保存しました');
@@ -580,8 +583,8 @@ function deskLogin(pv) {
    - 編集するのは 1 人。サーバー（/api/p/<id>/edshare）に、編集中の人・保存の回数を置く。ほかの人は読み取り専用で開く
    - 編集中は 30 秒ごとに知らせる。読み取り専用のあいだは 30 秒ごとに調べ、新しい版が保存されたら知らせる */
 var SHB = 30000, SHT = 0, SHSEEN = 0;
-function teamWho() { var t = null; try { t = JSON.parse(localStorage.getItem(HOST ? 'yahibo.acct' : 'ysw.team') || 'null'); } catch (e) { } return t && t.pid && t.tok ? t : null; }
-function teamBase() { if (HOST) return SITE.replace(/\/$/, ''); return /^https:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : ''; }
+export function teamWho() { var t = null; try { t = JSON.parse(localStorage.getItem(HOST ? 'yahibo.acct' : 'ysw.team') || 'null'); } catch (e) { } return t && t.pid && t.tok ? t : null; }
+export function teamBase() { if (HOST) return SITE.replace(/\/$/, ''); return /^https:$/.test(location.protocol) && /\/editor\//.test(location.pathname) ? location.origin : ''; }
 /** チームで共有できるか（Yahibo Studio にログインしているか） */
 export function shareOk() { return !!(teamBase() && teamWho()); }
 /* projThumb.ts からも使う */
@@ -597,6 +600,21 @@ function tapi(path, body, keep) {
 }
 function shOp(sh, op, extra, keep) { return tapi('p/' + encodeURIComponent(sh.pj) + '/edshare', Object.assign({ op: op, prov: sh.pv, fid: sh.fid }, extra || {}), keep); }
 function shName(x) { return (x.editorName || 'ほかのメンバー') + 'さん'; }
+/** 同時編集（collab.ts）：lead なら、編集中の人としてロックを持つ。lead でなければ（同時編集を続けられないとき）、空いていれば持ち、だめなら読み取り専用にする */
+export function coLock(c, lead) {
+  var ro = function (u) { if (S.od === c) { c.ro = u; afterCfg(); } };
+  if (c.sh) shOp(c.sh, 'take', lead ? { force: true } : null).then(function (r) { if (r.busy) ro({ user: shName(r.share), host: '' }); }).catch(function () { });
+  if (c.sh && !c.sh.mine) return;
+  setPv(pvOf(c)); var b = B();
+  if (lead) { if (!LOCK || LOCK.name !== c.name) take(c.name); return; }
+  b.readLock(c.name).then(function (o) { var x = other(o, b); if (x) ro(x); else take(c.name); });
+}
+/** 同時編集：ほかの人が保存した（新しい版の印を受け取り、次の保存で「ほかの場所で保存されています」にならないようにする） */
+export function coSavedBy(v) {
+  var c = S.od; if (!c || c.p !== P) return;
+  c.eTag = v.e; if (c.sh) { c.sh.ver = Math.max(c.sh.ver, v.v); SHSEEN = c.sh.ver; }
+  toast((v.n || 'メンバー') + 'さんが保存しました');
+}
 /** 共有をやめる（このプロジェクトを閉じる・切り替えるとき）：編集を手放す */
 function shRelease(keep) {
   clearInterval(SHT); SHT = 0;
@@ -609,6 +627,7 @@ function shStart() {
 }
 function shTick() {
   var c = S.od; if (!c || !c.sh || c.p !== P) { clearInterval(SHT); SHT = 0; return; }
+  if (coLive()) return; /* 同時に編集しているあいだは、collab.ts が知らせる（coLock） */
   if (!c.ro) {
     shOp(c.sh, 'beat').then(function (j) {
       if (S.od !== c) return;
@@ -813,6 +832,8 @@ function shTake() {
 /** 保存の前：共有のファイルなら、ほかの人が編集中でないか・新しい版がないかを確かめる */
 function shCheck(c, force) {
   if (!c || !c.sh) return Promise.resolve();
+  /* 同時に編集しているとき：保存する人が、いったん編集中の人になる（新しい版があるかは、クラウドの版の印で確かめる） */
+  if (coLive()) return shOp(c.sh, 'take', { force: true });
   return tapi('p/' + encodeURIComponent(c.sh.pj) + '/edshare').then(function (j) {
     var x = (j.shares || []).filter(function (y) { return y.prov === c.sh.pv && y.fid === c.sh.fid; })[0];
     if (!x) { c.sh = null; return; }
