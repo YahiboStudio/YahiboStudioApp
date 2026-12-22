@@ -5,7 +5,7 @@
    - 新規プロジェクト・プロジェクトを開く（一覧から／ファイルから）・削除
    - Yahibo Studio の Web 版（同じサイトの /app/）も、この一覧を読んで並べる。?open=ID で開く
    ================================================================ */
-import { parseLib, current, addEntry, select, removeEntry, touch, sorted, markSrc } from '../core/webLib';
+import { parseLib, current, addEntry, select, removeEntry, touch, sorted, markSrc, setUnsaved, unmarkSrc } from '../core/webLib';
 import { IDB, flushWeb } from './store';
 import { C, M, P, setP, migrate, emptyProject } from './project';
 import { S } from './state';
@@ -20,6 +20,8 @@ import { grabThumb, putThumb } from './projThumb';
 import { typed } from '../core/mime';
 import { holdWeb } from './projOps';
 import { mapOthers } from '../core/seqs';
+import { cloudRelink } from './onedrive';
+import { coKept } from './collab';
 
 export var WEB_KEY = 'matsuko.web.projects';
 export var LIB = null;
@@ -38,7 +40,8 @@ export function loadWeb() {
       var ids = {}; P.media.forEach(function (m) { ids[m.id] = 1; }); var has = function (c) { return !c.m || ids[c.m]; }; P.clips = P.clips.filter(has); mapOthers(P, function (L) { return L.filter(has); });
       if (!M(S.media)) S.media = P.media[0] ? P.media[0].id : null;
       if (!M(S.src)) S.src = (P.media.filter(function (m) { return m.k === '映像'; })[0] || {}).id || null;
-      S.sel = S.sel.filter(function (id) { return !!C(id); }); S.pps = null; clampProg(); S.savedAt = null; draw(); historyReset(); historyTick('open');
+      S.sel = S.sel.filter(function (id) { return !!C(id); }); S.pps = null; clampProg(); S.savedAt = null; S.dirty = false; draw(); historyReset(); historyTick('open');
+      cloudRelink();
     });
   });
 }
@@ -62,7 +65,7 @@ export function webTouch() {
   if (Date.now() - lastThumb > 15000 && !E.playing) { th = grabThumb(); if (th) lastThumb = Date.now(); }
   /* Portal が一覧を変えている（複製・削除）ことがあるので、読み直してから書く */
   var c = current(LIB); readLib(); if (!LIB.list.some(function (e) { return e.id === c.id; })) LIB.list.unshift(c); LIB.cur = c.id;
-  LIB = touch(LIB, P.name || '', Date.now(), th); writeLib();
+  LIB = touch(LIB, P.name || '', Date.now(), th); if (S.dirty && !coKept()) LIB = setUnsaved(LIB, true); writeLib();
   if (th) putThumb(th);
 }
 
@@ -108,17 +111,22 @@ export function webDelete(id) {
 }
 
 /** クラウドのファイルを開いた・保存したとき：今のプロジェクトにその元を記し、同じファイルの古い写しを削除する（開くたびに増えないように） */
-export function webMark(src) {
+export function webMark(src, sv) {
   if (!LIB) readLib();
-  var r = markSrc(LIB, src); LIB = r.lib; writeLib();
+  var r = markSrc(LIB, src, sv == null ? undefined : String(sv)); LIB = r.lib; S.dirty = false; writeLib();
   r.old.forEach(function (e) { webDrop(e.id); });
+  if (r.kept.length) toast('クラウドのファイルを開きました。クラウドに保存していなかった変更は、「' + r.kept[0].name + '」としてこのブラウザに残しました');
 }
+/** 今のプロジェクトの一覧の項目（クラウドの元 src・版の印 sv・未保存の印 sd） */
+export function webCur() { readLib(); return LIB.list.filter(function (x) { return x.id === LIB.cur; })[0] || null; }
+/** クラウドに保存していない変更の印を変える（同時編集で、ほかの人が保存したとき・前の版の写しで分からないとき） */
+export function webUnsaved(sd, sv) { readLib(); LIB = setUnsaved(LIB, sd, sv == null ? undefined : String(sv)); if (!sd) S.dirty = false; writeLib(); }
+/** クラウドの元から切り離す */
+export function webUnmark() { readLib(); LIB = unmarkSrc(LIB); writeLib(); }
 
 /** 今のプロジェクトの ID（チームで共有したプロジェクトを読み込み直すときに、前の写しを片付けるため：onedrive.ts） */
 /** そのクラウドのファイル（src）を前に開いた、このブラウザのプロジェクトの保存（IndexedDB の名前）。なければ '' */
 export function webDbOf(src) { readLib(); var e = LIB && src ? LIB.list.filter(function (x) { return x.src === src; })[0] : null; return e ? e.db : ''; }
-/** 今のプロジェクトを開いたクラウドのファイル（'od:ID' など。なければ ''） */
-export function webCurSrc() { if (!LIB) readLib(); var e = LIB && LIB.list.filter(function (x) { return x.id === LIB.cur; })[0]; return (e && e.src) || ''; }
 export function webCurId() { if (!LIB) readLib(); return LIB ? LIB.cur : ''; }
 /** 確かめずに一覧と素材を削除する（読み込み直した前の写し。今のプロジェクトは削除しない） */
 export function webDrop(id) {

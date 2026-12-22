@@ -49,3 +49,18 @@ describe('クラウドの写し', () => {
     expect(r.lib.list.find((e) => e.id === 'c')?.src).toBe('od:F');
   });
 });
+
+import { setUnsaved, unmarkSrc } from './webLib';
+describe('クラウドの写し', () => {
+  const base = () => markSrc(addEntry(parseLib(null), 'a', 'A', 1), 'tm:t1/f1', '5').lib;
+  it('版と未保存の印は、保存して読み直しても残る。元のないプロジェクトには付かない', () => {
+    const L = setUnsaved(base(), true); expect(current(parseLib(JSON.stringify(L)))).toMatchObject({ src: 'tm:t1/f1', sv: '5', sd: true });
+    expect(current(setUnsaved(L, false, '6'))).toMatchObject({ sv: '6', sd: false }); expect(current(setUnsaved(parseLib(null), true)).sd).toBeUndefined();
+    expect(current(unmarkSrc(L))).toEqual({ id: 'a', db: LEGACY_DB + '-a', name: 'A', at: 1 });
+  });
+  it('同じ元の前の写し：変更がなければ消す・保存していない変更があれば残す', () => {
+    const r = markSrc(addEntry(base(), 'b', 'A', 2), 'tm:t1/f1', '6'); expect(r.old.map((e) => e.id)).toEqual(['a']); expect(r.kept).toEqual([]);
+    const q = markSrc(addEntry(setUnsaved(base(), true), 'b', 'A', 2), 'tm:t1/f1', '6'); expect(q.old).toEqual([]); expect(q.kept[0].name).toBe('A（未保存の変更）');
+    expect(q.lib.list.filter((e) => e.src).map((e) => e.id)).toEqual(['b']); expect(q.lib.list.length).toBe(3);
+  });
+});

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { webUnsaved } from './webProjects';
 /* ================================================================
    同時編集（docs/next-features-plan.md の「共同作業」C2）
    - チームに共有したファイル・チームの保存先のファイルを開いているときに、同じファイルを開いている人とつながる
@@ -42,6 +43,8 @@ export function coLive() { return !!(K && K.room.phase === 'live' && K.c.p === P
 /** ファイルのロックを持つ人か（いちばん先に入った、編集できる人） */
 export function coLead() { return coLive() && K.room.lead(); }
 function canSend() { return !!(K && K.room.doc && K.room.write && (K.room.phase === 'live' || (K.room.phase === 'off' && K.room.undo)) && K.c.p === P); }
+/** 編集できるほかのメンバーが、今も同じ内容を持っているか（自分の変更は、そのメンバーの画面にもある） */
+export function coKept() { return coLive() && people().some(function (p) { return p.w; }); }
 function people() { return K ? [].slice.call(Array.from(K.room.peers.values())).sort(function (a, b) { return a.id - b.id; }) : []; }
 function color(id) { return COLORS[id % COLORS.length]; }
 /** シーケンスを知らない前の版の画面が、同時編集に入っているか（保存でほかのシーケンスが消えるので、増やさない） */
@@ -181,6 +184,8 @@ function tell() {
   K.room.setState(o);
 }
 function peersChanged() {
+  /* 自分だけになったら、まだクラウドに保存していない変更があることを、このブラウザの写しに記す */
+  if (!HOST && S.dirty && S.od && S.od.p === P && !coKept()) webUnsaved(true);
   var now = {}; people().forEach(function (p) { if (p.s) now[p.id] = nameOf(p); });
   var names = K.room.phase !== 'off';
   if (names) {
