@@ -32,7 +32,7 @@ export function slimForSnapshot(p: Project): Project {
     for (const k of SNAP_MEDIA_KEYS) if (m[k] !== undefined) o[k] = m[k];
     return o as unknown as Media;
   });
-  return JSON.parse(JSON.stringify({ v: 2, sample: p.sample, media, tracks: p.tracks, clips: p.clips, pin: p.pin, pout: p.pout })) as Project;
+  return JSON.parse(JSON.stringify({ v: 2, sample: p.sample, media, tracks: p.tracks, tgroups: p.tgroups || [], clips: p.clips, pin: p.pin, pout: p.pout })) as Project;
 }
 
 const mmss = (s: number): string => {
@@ -84,7 +84,7 @@ export function restoreFrom(cur: Project, snap: Project): Restored {
   });
   const clips = snap.clips.filter((c) => c.type !== 'media' || (c.m != null && now.has(c.m)));
   return {
-    project: { ...cur, media, tracks: JSON.parse(JSON.stringify(snap.tracks)), clips: JSON.parse(JSON.stringify(clips)), pin: snap.pin, pout: snap.pout },
+    project: { ...cur, media, tracks: JSON.parse(JSON.stringify(snap.tracks)), ...(snap.tgroups ? { tgroups: JSON.parse(JSON.stringify(snap.tgroups)) } : {}), clips: JSON.parse(JSON.stringify(clips)), pin: snap.pin, pout: snap.pout },
     dropped: snap.clips.length - clips.length,
   };
 }
