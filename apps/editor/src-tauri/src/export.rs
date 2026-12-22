@@ -22,6 +22,9 @@ use tauri_plugin_dialog::DialogExt;
 use crate::state::state;
 use crate::tools;
 
+/// 書き出せる形式の拡張子
+const EXTS: &[&str] = &["mp4", "mov", "avi", "webm", "m4a", "wav", "mp3", "iso"];
+
 /// 書き出しの状態：選ばれた保存先と、動いている書き出しの中止の合図
 #[derive(Default)]
 pub struct Exports {
@@ -55,10 +58,11 @@ pub async fn export_pick(app: AppHandle, name: String, ext: String) -> Option<St
     let a = app.clone();
     let start = state(&app).current().map(|p| p.dir);
     let picked = tauri::async_runtime::spawn_blocking(move || {
-        let label = match ext.as_str() {
-            "m4a" => "音声（M4A）",
-            "iso" => "DVD（ISO）",
-            _ => "動画（MP4）",
+        let up = ext.to_ascii_uppercase();
+        let label = &match ext.as_str() {
+            "m4a" | "wav" | "mp3" => format!("音声（{up}）"),
+            "iso" => "DVD（ISO）".into(),
+            _ => format!("動画（{up}）"),
         };
         let mut d = a
             .dialog()
@@ -82,7 +86,7 @@ pub async fn export_pick(app: AppHandle, name: String, ext: String) -> Option<St
     Some(p.to_string_lossy().into_owned())
 }
 
-/// 画面の「書き出す」の画面（保存・開くと同じ画面）で選んだ保存先を、書き出してよい場所にする（mp4 / m4a / iso だけ）
+/// 画面の「書き出す」の画面（保存・開くと同じ画面）で選んだ保存先を、書き出してよい場所にする（EXTS の形式だけ）
 #[tauri::command]
 pub fn export_allow(app: AppHandle, path: String) -> Result<String, String> {
     let p = PathBuf::from(&path);
@@ -91,8 +95,7 @@ pub fn export_allow(app: AppHandle, path: String) -> Result<String, String> {
         .and_then(|e| e.to_str())
         .map(|e| e.to_ascii_lowercase())
         .unwrap_or_default();
-    if !p.is_absolute() || !matches!(ext.as_str(), "mp4" | "m4a" | "iso") || p.file_name().is_none()
-    {
+    if !p.is_absolute() || !EXTS.contains(&ext.as_str()) || p.file_name().is_none() {
         return Err("この場所には書き出せません".into());
     }
     if !p.parent().is_some_and(|d| d.is_dir()) {
@@ -175,6 +178,9 @@ pub struct ExportReq {
     /// DVD（ISO）にするとき
     #[serde(default)]
     dvd: Option<DvdReq>,
+    /// 映像の形：h264（なければこれ）・prores・mjpeg・vp9
+    #[serde(default)]
+    codec: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -184,6 +190,9 @@ pub struct DvdReq {
     wide: bool,
     #[serde(default)]
     pal: bool,
+    /// チャプターの始まり（書き出す範囲の先頭からの秒）
+    #[serde(default)]
+    chapters: Vec<f64>,
 }
 
 pub fn emit(app: &AppHandle, id: &str, st: &str, p: f64, data: Value) {
@@ -193,8 +202,8 @@ pub fn emit(app: &AppHandle, id: &str, st: &str, p: f64, data: Value) {
     );
 }
 
-/// 同梱の FFmpeg にある H.264 のエンコーダー（ハードウェアのもの、自動で使うものの順）
-pub async fn available_encoders() -> Vec<String> {
+/// 同梱の FFmpeg にあるエンコーダーの名前
+async fn all_encoders() -> Vec<String> {
     let out = tools::command("ffmpeg")
         .args(["-hide_banner", "-encoders"])
         .output()
@@ -202,16 +211,38 @@ pub async fn available_encoders() -> Vec<String> {
     let text = out
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
-    let have: Vec<&str> = text
-        .lines()
+    text.lines()
         .filter_map(|l| l.split_whitespace().nth(1))
-        .collect();
+        .map(String::from)
+        .collect()
+}
+
+/// 同梱の FFmpeg にある H.264 のエンコーダー（ハードウェアのもの、自動で使うものの順）
+pub async fn available_encoders() -> Vec<String> {
+    let have = all_encoders().await;
     HW_H264
         .iter()
         .chain(H264_ENCODERS)
-        .filter(|e| have.contains(e))
+        .filter(|e| have.iter().any(|h| h == *e))
         .map(|e| e.to_string())
         .collect()
+}
+
+/// H.264・AAC のほかに使えるエンコーダー（Mac 版の FFmpeg には、VP9・Opus・MP3 が入っていない）
+#[tauri::command]
+pub async fn export_codecs() -> Vec<String> {
+    const WANT: &[&str] = &["prores_ks", "mjpeg", "libvpx-vp9", "libopus", "libmp3lame"];
+    let mut v = all_encoders().await;
+    v.retain(|e| WANT.contains(&e.as_str()));
+    v
+}
+
+/// 作業用のフォルダーがあるディスクの空き容量（バイト）
+#[tauri::command]
+pub fn export_space(app: AppHandle) -> Result<u64, String> {
+    let d = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    let at = d.ancestors().find(|p| p.is_dir()).unwrap_or(&d);
+    fs4::available_space(at).map_err(|e| e.to_string())
 }
 
 /// 書き出しで試す順。環境設定で選んだものがあれば先に試す（だめなら自動の順へ）
@@ -343,7 +374,12 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
             .unwrap_or_default(),
         audio_pcm: None,
     };
-    let encoders = h264_encoders().await;
+    let encoders = match req.codec.as_deref() {
+        Some("prores") => vec!["prores_ks".to_string()],
+        Some("mjpeg") => vec!["mjpeg".to_string()],
+        Some("vp9") => vec!["libvpx-vp9".to_string()],
+        _ => h264_encoders().await,
+    };
     let cancel = Arc::new(AtomicBool::new(false));
     app.state::<Exports>()
         .running
@@ -360,7 +396,7 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
             dvd::Standard::Ntsc
         },
         wide: d.wide,
-        chapters: vec![],
+        chapters: d.chapters,
         time: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |t| t.as_secs()),

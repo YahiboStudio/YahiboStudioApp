@@ -184,6 +184,28 @@ pub fn encoder_args(enc: &str, bitrate: u64, fps: Fps) -> Vec<String> {
     let br = bitrate.max(500_000).to_string();
     let gop = (fps.value() * 2.0).round().max(1.0).to_string();
     let mut a: Vec<String> = vec!["-c:v".into(), enc.into()];
+    // H.264 でないもの。ProRes・Motion JPEG は、ビットレートではなく画質で決まる
+    let other: Option<&[&str]> = match enc {
+        "prores_ks" => Some(&["-profile:v", "2", "-vendor", "apl0"]),
+        "mjpeg" => Some(&["-q:v", "3"]),
+        "libvpx-vp9" => Some(&[
+            "-b:v",
+            &br,
+            "-g",
+            &gop,
+            "-deadline",
+            "good",
+            "-cpu-used",
+            "5",
+            "-row-mt",
+            "1",
+        ]),
+        _ => None,
+    };
+    if let Some(o) = other {
+        a.extend(o.iter().map(s));
+        return a;
+    }
     match enc {
         "h264_videotoolbox" => {
             a.extend(["-b:v", &br, "-allow_sw", "1", "-profile:v", "high"].map(String::from))
@@ -196,6 +218,37 @@ pub fn encoder_args(enc: &str, bitrate: u64, fps: Fps) -> Vec<String> {
     }
     a.extend(["-g", &gop, "-pix_fmt", "yuv420p"].map(String::from));
     a
+}
+
+/// 区間の映像を最後にそろえる形。Motion JPEG は SD の色の決まり（BT.601）・フルレンジで読まれるので、合わせて直す
+fn out_format(enc: &str) -> &'static str {
+    match enc {
+        "prores_ks" => "format=yuv422p10le",
+        "mjpeg" => {
+            "scale=in_color_matrix=bt709:out_color_matrix=bt601:out_range=pc,format=yuvj420p"
+        }
+        _ => "format=yuv420p",
+    }
+}
+
+/// 音声の形：（作業用のファイルの拡張子、FFmpeg の引数）。出来上がりの拡張子と、映像のエンコーダーで決まる
+fn audio_args(ext: &str, encoder: &str, st: &Settings) -> (&'static str, Vec<String>) {
+    let rate = if st.audio_rate == 0 || ext == "webm" {
+        48_000
+    } else {
+        st.audio_rate
+    };
+    let br = st.audio_bitrate.max(64_000).to_string();
+    let (e, c): (_, &[&str]) = match ext {
+        "wav" | "avi" => ("wav", &["-c:a", "pcm_s16le", "-rf64", "auto"]),
+        "mov" if encoder == "prores_ks" => ("wav", &["-c:a", "pcm_s16le", "-rf64", "auto"]),
+        "webm" => ("webm", &["-c:a", "libopus", "-b:a", &br]),
+        "mp3" => ("mp3", &["-c:a", "libmp3lame", "-b:a", &br]),
+        _ => ("m4a", &["-c:a", "aac", "-b:a", &br]),
+    };
+    let mut a = vec![s("-ar"), rate.to_string()];
+    a.extend(c.iter().map(s));
+    (e, a)
 }
 
 /// 書き出しに使える H.264 のエンコーダー（好ましい順）
@@ -259,12 +312,17 @@ pub fn plan(
     }
 
     let mut steps = vec![];
+    let ext = out
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    let (aext, codec) = audio_args(&ext, encoder, st);
     let audio_out = if st.audio_only {
         out.to_path_buf()
     } else {
-        work.join("audio.m4a")
+        work.join(format!("audio.{aext}"))
     };
-    steps.push(audio_step(p, st, f0, f1, &audio_out));
+    steps.push(audio_step(p, st, f0, f1, &audio_out, &codec));
     if st.audio_only {
         return Ok(Plan {
             steps,
@@ -336,7 +394,11 @@ pub fn plan(
     let mut list_text = String::new();
     for (i, w) in cuts.windows(2).enumerate() {
         let (a, b) = (w[0], w[1]);
-        let output = work.join(format!("seg{:05}.mp4", i + 1));
+        let seg = match encoder {
+            "prores_ks" | "mjpeg" => "mov",
+            _ => "mp4",
+        };
+        let output = work.join(format!("seg{:05}.{seg}", i + 1));
         let args = segment_args(p, titles, st, a, b, &vtracks, &prs, &output, encoder);
         list_text.push_str(&format!(
             "file '{}'\n",
@@ -354,19 +416,10 @@ pub fn plan(
     mux.push(list.to_string_lossy().into_owned());
     mux.push("-i".into());
     mux.push(audio_out.to_string_lossy().into_owned());
-    mux.extend(
-        [
-            "-map",
-            "0:v:0",
-            "-map",
-            "1:a:0",
-            "-c",
-            "copy",
-            "-movflags",
-            "+faststart",
-        ]
-        .map(s),
-    );
+    mux.extend(["-map", "0:v:0", "-map", "1:a:0", "-c", "copy"].map(s));
+    if !matches!(ext.as_str(), "avi" | "webm") {
+        mux.extend(["-movflags", "+faststart"].map(s));
+    }
     mux.push(out.to_string_lossy().into_owned());
     steps.push(Step::Mux {
         args: mux,
@@ -744,7 +797,7 @@ fn segment_args(
         &mut n,
         &mut k,
     );
-    graph.push(format!("[{cur}]format=yuv420p[out]"));
+    graph.push(format!("[{cur}]{}[out]", out_format(encoder)));
     args.push("-filter_complex".into());
     args.push(graph.join(";"));
     args.extend(["-map", "[out]", "-an", "-frames:v"].map(s));
@@ -758,7 +811,14 @@ fn segment_args(
 }
 
 /// 音声をまとめて作る命令：鳴るトラックの、ファイルのある素材のクリップを、それぞれの位置に置いて混ぜる
-fn audio_step(p: &Project, st: &Settings, f0: u64, f1: u64, output: &Path) -> Step {
+fn audio_step(
+    p: &Project,
+    st: &Settings,
+    f0: u64,
+    f1: u64,
+    output: &Path,
+    codec: &[String],
+) -> Step {
     let fps = st.fps;
     let (t0, t1) = (fps.time(f0), fps.time(f1));
     let seconds = t1 - t0;
@@ -771,10 +831,8 @@ fn audio_step(p: &Project, st: &Settings, f0: u64, f1: u64, output: &Path) -> St
     if let Some(pcm) = &st.audio_pcm {
         args.extend(["-f", "f32le", "-ar", "48000", "-ac", "2", "-i"].map(s));
         args.push(pcm.to_string_lossy().into_owned());
-        args.extend(["-vn", "-ar"].map(s));
-        args.push(rate.to_string());
-        args.extend(["-c:a", "aac", "-b:a"].map(s));
-        args.push(st.audio_bitrate.max(64_000).to_string());
+        args.push("-vn".into());
+        args.extend_from_slice(codec);
         args.extend(["-progress", "pipe:1"].map(s));
         args.push(output.to_string_lossy().into_owned());
         return Step::Audio {
@@ -826,8 +884,8 @@ fn audio_step(p: &Project, st: &Settings, f0: u64, f1: u64, output: &Path) -> St
     };
     args.push("-filter_complex".into());
     args.push(graph);
-    args.extend(["-map", "[out]", "-vn", "-c:a", "aac", "-b:a"].map(s));
-    args.push(st.audio_bitrate.max(64_000).to_string());
+    args.extend(["-map", "[out]", "-vn"].map(s));
+    args.extend_from_slice(codec);
     args.extend(["-progress", "pipe:1"].map(s));
     args.push(output.to_string_lossy().into_owned());
     Step::Audio {
@@ -923,7 +981,11 @@ fn hex_rgb(s: &str) -> Option<[f64; 3]> {
         return None;
     }
     let n = u32::from_str_radix(h, 16).ok()?;
-    Some([((n >> 16) & 255) as f64, ((n >> 8) & 255) as f64, (n & 255) as f64])
+    Some([
+        ((n >> 16) & 255) as f64,
+        ((n >> 8) & 255) as f64,
+        (n & 255) as f64,
+    ])
 }
 fn custom_expr(k: &str, cc: Option<[f64; 3]>) -> Option<String> {
     let col = |c: [f64; 3]| yuv(cc.unwrap_or(c), 1.0);
@@ -933,9 +995,15 @@ fn custom_expr(k: &str, cc: Option<[f64; 3]>) -> Option<String> {
     let fr = |x: &str| format!("(({x})-floor({x}))");
     let st = |cond: String, c: String| format!("if({cond},{c},{ab})");
     let e = match k {
-        "matte" => st(format!("gt(abs({{v}}-0.5),0.5-0.5*{q})"), col([0.0, 0.0, 0.0])),
+        "matte" => st(
+            format!("gt(abs({{v}}-0.5),0.5-0.5*{q})"),
+            col([0.0, 0.0, 0.0]),
+        ),
         "iris" => st(format!("gt({d},1-{q})"), col([0.0, 0.0, 0.0])),
-        "curtain" => st(format!("gt(abs({{u}}-0.5),0.5-0.5*{q})"), yuv_k(cc.unwrap_or([52.0, 58.0, 70.0]), "0.8+0.4*abs({u}-0.5)")),
+        "curtain" => st(
+            format!("gt(abs({{u}}-0.5),0.5-0.5*{q})"),
+            yuv_k(cc.unwrap_or([52.0, 58.0, 70.0]), "0.8+0.4*abs({u}-0.5)"),
+        ),
         "blinds" => st(format!("lt({},{q})", fr("{v}*8")), col([0.0, 0.0, 0.0])),
         "colorcircle" => {
             let c = col([232.0, 226.0, 212.0]);
@@ -957,9 +1025,15 @@ fn custom_expr(k: &str, cc: Option<[f64; 3]>) -> Option<String> {
             format!("if(lt({dd},2.5*{{p}}-1.4),B,if(lt({dd},2.5*{{p}}-0.15),{c},A))")
         }
         "stripes" | "bars" => {
-            let (c, i, x) = if k == "bars" { (col([232.0, 226.0, 212.0]), "floor({u}*8)", "{v}") } else { (col([123.0, 177.0, 186.0]), "floor(({v}-{u}*0.6)*7)", "{u}") };
+            let (c, i, x) = if k == "bars" {
+                (col([232.0, 226.0, 212.0]), "floor({u}*8)", "{v}")
+            } else {
+                (col([123.0, 177.0, 186.0]), "floor(({v}-{u}*0.6)*7)", "{u}")
+            };
             let dl = fr(&format!("sin({i}*12.9898)*43758.5453"));
-            format!("if(lt({x},({{p}}-0.5-0.15*{dl})/0.35),B,if(lt({x},({{p}}-0.15*{dl})/0.35),{c},A))")
+            format!(
+                "if(lt({x},({{p}}-0.5-0.15*{dl})/0.35),B,if(lt({x},({{p}}-0.15*{dl})/0.35),{c},A))"
+            )
         }
         "lightleak" => {
             let s = "(clip(({p}-0.35)/0.3,0,1)*clip(({p}-0.35)/0.3,0,1)*(3-2*clip(({p}-0.35)/0.3,0,1)))";
@@ -969,7 +1043,12 @@ fn custom_expr(k: &str, cc: Option<[f64; 3]>) -> Option<String> {
         }
         _ => return None,
     };
-    Some(e.replace("{p}", "(1-P)").replace("{u}", "(X/W)").replace("{v}", "(Y/H)").replace("{r}", "(W/H)"))
+    Some(
+        e.replace("{p}", "(1-P)")
+            .replace("{u}", "(X/W)")
+            .replace("{v}", "(Y/H)")
+            .replace("{r}", "(W/H)"),
+    )
 }
 
 /// FFmpeg の blend の名前（通常・知らない値なら None）

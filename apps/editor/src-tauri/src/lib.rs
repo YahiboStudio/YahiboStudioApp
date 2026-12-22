@@ -302,6 +302,8 @@ pub fn run() {
             export::export_allow,
             export::export_start,
             export::export_cancel,
+            export::export_codecs,
+            export::export_space,
             burn::burn_drives,
             burn::burn_media,
             burn::burn_temp,

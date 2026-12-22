@@ -164,7 +164,7 @@ pub fn export(
     std::fs::create_dir_all(work)
         .map_err(|e| format!("作業用のフォルダーを作れませんでした：{e}"))?;
     if encoders.is_empty() && !st.audio_only {
-        return Err("H.264 で書き出せるエンコーダーがありません".into());
+        return Err("この形式で書き出せるエンコーダーがありません".into());
     }
     let mut ei = 0;
     let mut pl = plan(

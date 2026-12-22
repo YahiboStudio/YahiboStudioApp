@@ -33,7 +33,7 @@ pub async fn save_pick(app: AppHandle, name: String, ext: String) -> Option<Stri
 }
 
 /// 書き出しに使ってよい拡張子（画像・動画・音声）
-pub const EXPORT_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "psd", "mp4", "m4a", "webm", "txt"];
+pub const EXPORT_EXTS: &[&str] = &["png", "jpg", "jpeg", "webp", "psd", "mp4", "m4a", "webm", "mov", "avi", "wav", "mp3", "txt"];
 
 /// 書き出しの拡張子か（小文字にして比べる）
 pub fn export_ext_ok(p: &std::path::Path) -> bool {

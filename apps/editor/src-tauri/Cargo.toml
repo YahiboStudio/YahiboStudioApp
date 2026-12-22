@@ -42,6 +42,7 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 sha2 = "0.10"
 trash = "5"
+fs4 = "0.13"
 # 文字起こし（whisper.cpp）。macOS は Metal（GPU）を使う。Windows・Linux の GPU（Vulkan）は別のプログラム（matsuko-whisper）
 matsuko-whisper = { path = "../../../crates/matsuko-whisper" }
 

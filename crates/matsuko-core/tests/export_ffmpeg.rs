@@ -3547,3 +3547,55 @@ fn ripple_warps_and_moves() {
         .count();
     assert!(changed >= 2, "時刻で変わった場所：{changed} {v:?}");
 }
+
+/// MP4 のほかの形式：コーデック・画素の形・長さ・フレーム数を確かめる
+#[test]
+fn other_formats() {
+    let (Some(ffmpeg), Some(ffprobe)) = (tool("ffmpeg"), tool("ffprobe")) else {
+        return;
+    };
+    let f = fixture(&ffmpeg, "formats");
+    let none = AtomicBool::new(false);
+    let run = |name: &str, enc: &str, st: &Settings| {
+        let out = f.dir.join(name);
+        let encs = [enc.to_string()];
+        let work = f.dir.join(format!("w-{name}"));
+        export(
+            &ffmpeg,
+            &f.project,
+            &f.titles,
+            st,
+            &work,
+            &out,
+            &encs,
+            &none,
+            |_| {},
+        )
+        .unwrap_or_else(|e| panic!("{name}：{e}"));
+        probe(&ffprobe, &out)
+    };
+    let mut st = settings(1.0, 4.0);
+    let frames = st.fps.frame(4.0) - st.fps.frame(1.0);
+    for (name, enc, vc, pix, ac) in [
+        ("a.mov", "prores_ks", "prores", "yuv422p10le", "pcm_s16le"),
+        ("a.avi", "mjpeg", "mjpeg", "yuvj420p", "pcm_s16le"),
+        ("a.webm", "libvpx-vp9", "vp9", "yuv420p", "opus"),
+    ] {
+        let v = run(name, enc, &st);
+        let (i, a) = (stream(&v, "video").unwrap(), stream(&v, "audio").unwrap());
+        assert_eq!(i["codec_name"], vc);
+        assert_eq!(i["pix_fmt"], pix, "{name}");
+        assert_eq!(i["nb_read_frames"], frames.to_string(), "{name}");
+        assert_eq!(a["codec_name"], ac);
+        let d: f64 = v["format"]["duration"].as_str().unwrap().parse().unwrap();
+        assert!((d - 3.0).abs() < 0.1, "{name} {d}");
+    }
+    st.audio_only = true;
+    for (name, ac) in [("a.wav", "pcm_s16le"), ("a.mp3", "mp3"), ("a.m4a", "aac")] {
+        let v = run(name, "", &st);
+        assert_eq!(stream(&v, "audio").unwrap()["codec_name"], ac);
+        let d: f64 = v["format"]["duration"].as_str().unwrap().parse().unwrap();
+        assert!((d - 3.0).abs() < 0.1, "{name} {d}");
+    }
+    let _ = std::fs::remove_dir_all(&f.dir);
+}
