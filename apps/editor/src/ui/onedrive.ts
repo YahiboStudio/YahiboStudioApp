@@ -374,7 +374,7 @@ function who(o) { return (o.user || '') + (o.host ? '（' + o.host + '）' : '')
 /** OneDrive に保存（asNew：別の名前で保存） */
 export function odSave(asNew, force, nameIn) {
   if (P.media.some(function (m) { return m.loading; })) return toast('素材の読み込みが完了してから保存してください');
-  if (coLive() && coLack()) return toast('ほかの人が追加した素材を受け取っています。完了してから保存してください');
+  if (coLive() && coLack()) return toast('ほかのメンバーが追加した素材を受け取っています。完了してから保存してください');
   return needLogin(function () {
     if (cur() && cur().ro && !asNew && !force) { roDlg(); return; }
     if (asNew && !nameIn) { nameDlg(); return; }
@@ -620,7 +620,7 @@ export function coPerm(c, write) {
     var was = !c.ro;
     c.ro = { user: '', host: '', viewer: true };
     if (LOCK && LOCK.name === c.name) release();
-    toast(was ? '権限が「閲覧とコメント」のため、読み取り専用になりました' : '編集する権限がないため、読み取り専用で開きました'); afterCfg();
+    toast(was ? 'ロールが「閲覧とコメント」のため、読み取り専用になりました' : '編集する権限がないため、読み取り専用で開きました'); afterCfg();
   } else if (write && c.ro && c.ro.viewer) {
     c.ro = null; coLock(c, false);
     toast('このプロジェクトを編集できます'); if (c.sh) shStart(); afterCfg();
@@ -689,7 +689,7 @@ function shareStart() {
   var c = cur();
   if (!shareOk()) return toast(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください');
   if (!c) return toast(HOST ? 'Google ドライブに保存してから共有してください' : 'OneDrive か Google ドライブに保存してから共有してください');
-  if (c.sh && !c.sh.mine) return toast('ほかの人のファイルは共有できません');
+  if (c.sh && !c.sh.mine) return toast('ほかのメンバーのファイルは共有できません');
   PV = c.pv;
   dlg('チームに共有', '<p class="mu">読み込んでいます…</p>', btn('閉じる', 'dlgNo', '', 'sec'), 520);
   tapi('projects').then(function (j) {
@@ -745,7 +745,7 @@ export function cloudBadge() {
   var c = S.od; if (!c || c.p !== P) return '';
   var NMS = { od: 'OneDrive', gd: 'Google ドライブ', tm: 'チームの保存先' };
   var t = c.pv === 'tm' ? TM.titleOf(c.tm) : c.sh ? (c.sh.pjName ? c.sh.pjName : 'チーム') : NMS[c.pv] || '';
-  var ro = c.ro ? (c.ro.viewer ? '閲覧のみ' : c.ro.free ? '読み取り専用' : (c.ro.user || 'ほかの人') + ' が編集中') : c.sh ? '編集中' : '';
+  var ro = c.ro ? (c.ro.viewer ? '閲覧のみ' : c.ro.free ? '読み取り専用' : (c.ro.user || 'ほかのメンバー') + ' が編集中') : c.sh ? '編集中' : '';
   var tip = (c.sh ? 'チームで共有：' + (c.sh.pjName || '') + '（' + (NMS[c.pv] || '') + '）' : NMS[c.pv] + '：' + c.name) + (ro ? '・' + ro : '');
   return '<button class="odst' + (c.ro ? ' ro' : '') + '"' + (c.ro ? ' data-a="cloudRo"' : c.pv === 'tm' ? '' : ' data-a="teamShare"') + ' title="' + h(tip) + '" aria-label="' + h(tip) + '">' +
     '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' + (c.sh || c.pv === 'tm' ? '<circle cx="7" cy="8" r="2.5"/><circle cx="13.5" cy="8" r="2.5"/><path d="M2.5 16c.6-2.4 2.3-3.6 4.5-3.6s3.9 1.2 4.5 3.6M11 12.6c.8-.2 1.6-.2 2.5-.2 2.2 0 3.9 1.2 4.5 3.6"/>' : '<path d="M6 15.5h8.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 5.3 7.7 4 4 0 0 0 6 15.5z"/>') + '</svg>' +
@@ -779,7 +779,7 @@ export function openShare(pj, pv, fid) {
     var go = function () { shOpen(pj, x); };
     if (!B().ready() || (pv === 'od' && !x.mine && !odAll())) progressHide();
     if (!B().ready()) { again = go; dlg(J(NM()) + 'にログイン', '', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odRelogin', pv, 'pri'), 420); return; }
-    if (pv === 'od' && !x.mine && !odAll()) { again = go; dlg('OneDrive のアクセス権限を更新', '<p>ほかの人の OneDrive のファイルを開くために、もう一度ログインしてください。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odLoginAll', '', 'pri'), 440); return; }
+    if (pv === 'od' && !x.mine && !odAll()) { again = go; dlg('OneDrive のアクセス権限を更新', '<p>ほかのメンバーの OneDrive のファイルを開くために、もう一度ログインしてください。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('ログイン', 'odLoginAll', '', 'pri'), 440); return; }
     go();
   }).catch(function (e) { progressHide(); toast('開けませんでした：' + (e && e.message || e)); });
 }

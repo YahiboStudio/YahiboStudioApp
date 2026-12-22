@@ -2188,6 +2188,6 @@
   "プロジェクトが大きすぎるため、同時編集できません": "This project is too large for live editing",
   "同時編集を続けられませんでした": "Live editing was interrupted",
   "受け取れませんでした": "Not received",
-  "ほかの人が追加した素材を受け取っています。完了してから保存してください": "Receiving media added by someone else. Save after it finishes",
+  "ほかのメンバーが追加した素材を受け取っています。完了してから保存してください": "Receiving media added by someone else. Save after it finishes",
   "同じプロジェクトを開いているメンバー": "Members in this project"
 }

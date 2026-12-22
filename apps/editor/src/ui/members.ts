@@ -1,8 +1,8 @@
 // @ts-nocheck
 /* ================================================================
-   メンバーと権限（docs/next-features-plan.md の「共同作業」C5-1）
+   メンバーとロール（docs/next-features-plan.md の「共同作業」C5-1）
    - チームに共有したファイル・チームの保存先のファイルごとに、「編集」か「閲覧とコメント」を決める
-   - 決めるのは管理者。決めていない人は、チームの役割に従う（閲覧者だけの人は閲覧、それ以外は編集）
+   - 決めるのは管理者。決めていない人は、チームのロールに従う（閲覧者だけの人は閲覧、それ以外は編集）
    - 確かめるのはサーバー（/api/p/<id>/edperm・edticket・gdr・edshare）。ここは表示と変更だけ
    ================================================================ */
 import { P } from './project';
@@ -24,16 +24,16 @@ function rows() {
   return '<div class="hlist">' + M.L.map(function (m, i) {
     var n = m.name || '名前なし', ed;
     if (m.fixed || !M.admin) ed = '<span class="mu">' + can(m.write) + (m.fixed === 'admin' ? '（管理者）' : m.fixed === 'owner' ? '（持ち主）' : '') + '</span>';
-    else ed = '<select class="sel" data-mperm="' + h(m.pid) + '" aria-label="' + h(n) + 'さんの権限">' + [['', 'チームの役割に従う（' + can(m.base) + '）'], ['edit', '編集'], ['view', '閲覧とコメント']].map(function (o) { return '<option value="' + o[0] + '"' + (m.lv === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+    else ed = '<select class="sel" data-mperm="' + h(m.pid) + '" aria-label="' + h(n) + 'さんのロール">' + [['', 'チームのロールに従う（' + can(m.base) + '）'], ['edit', '編集'], ['view', '閲覧とコメント']].map(function (o) { return '<option value="' + o[0] + '"' + (m.lv === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
     return '<div class="hsnap mrow"><span class="hwho"><span class="cmav" style="background:' + COLORS[i % COLORS.length] + '" aria-hidden="true">' + h(Array.from(n)[0]) + '</span><span title="' + h(n) + '">' + h(n) + (m.pid === me ? '（自分）' : '') + '</span></span><span class="mu">' + h(m.roles.join('・')) + '</span>' + ed + '</div>';
   }).join('') + '</div>';
 }
 function show(body) {
-  dlg('メンバーと権限', body, btn('閉じる', 'dlgNo', '', 'pri'), 640);
+  dlg('メンバーとロール', body, btn('閉じる', 'dlgNo', '', 'pri'), 640);
 }
 function draw() {
   var c = M.c;
-  show('<p class="mu">「' + h(c.name.replace(/\.matsuko$/i, '')) + '」を編集できる人を' + (M.admin ? '設定します。変更はすぐに反映されます。' : '表示しています。変更できるのは管理者です。') + '</p>' + rows() +
+  show('<p class="mu">「' + h(c.name.replace(/\.matsuko$/i, '')) + '」を編集できるメンバーを' + (M.admin ? '設定します。変更はすぐに反映されます。' : '表示しています。変更できるのは管理者です。') + '</p>' + rows() +
     (c.pv === 'tm' ? '' : '<p class="mu" style="margin-top:10px">' + (c.pv === 'gd' ? 'Google ドライブ' : 'OneDrive ') + 'の共有設定は変わりません。</p>') + '<div style="height:14px"></div>');
 }
 export function openMembers() {
@@ -54,8 +54,8 @@ export function init() {
     teamApi('p/' + encodeURIComponent(w.pj) + '/edperm', Object.assign({ pid: pid, lv: t.value }, { prov: w.prov, fid: w.fid })).then(function (j) {
       m.L = j.members; m.admin = j.admin;
       var x = j.members.filter(function (y) { return y.pid === pid; })[0];
-      toast((who.name || '名前なし') + 'さんの権限を「' + can(x && x.write) + '」にしました');
+      toast((who.name || '名前なし') + 'さんのロールを「' + can(x && x.write) + '」にしました');
       if (M === m && document.querySelector('[data-mperm]')) draw();
-    }).catch(function (er) { toast('権限を変更できませんでした：' + (er && er.message || er)); if (M === m && document.querySelector('[data-mperm]')) draw(); });
+    }).catch(function (er) { toast('ロールを変更できませんでした：' + (er && er.message || er)); if (M === m && document.querySelector('[data-mperm]')) draw(); });
   });
 }

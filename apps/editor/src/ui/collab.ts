@@ -212,7 +212,7 @@ function lost() {
     if (!m.coBy) { delete LOST[m.id]; return; }
     if (LOST[m.id] || !people().length || K.media.hope(m.id)) return;
     LOST[m.id] = 1; delete PROG[m.id]; drawWhenIdle();
-    toast('「' + (m.n || m.f) + '」を受け取れませんでした。追加した人に、もう一度読み込んでもらってください');
+    toast('「' + (m.n || m.f) + '」を受け取れませんでした。追加したメンバーに、もう一度読み込んでもらってください');
   });
 }
 function lacks(m) { return !!m.file && !m.loading && (HOST ? !!(m.missing || !m.path) : !m.url); }

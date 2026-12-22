@@ -76,7 +76,7 @@ function intro(): string {
   return '<div class="wl-hero">' + logo('wl-lgo') + '<div><h2 id="wlT">Yahibo Studio へようこそ</h2><p>企画から編集まで、チームで映像を制作できます</p></div></div>' +
     ft('<span class="lg sw wl-ic" aria-hidden="true">S</span>', 'Scenario Writer', '企画書・構成・絵コンテ・台本を作成します') +
     ft('<span class="lg me wl-ic" aria-hidden="true">M</span>', 'Matsuko Editor', '動画を編集して書き出します。台本と紐づけられます') +
-    ft('<span class="lg wl-ic wl-tm">' + TEAM + '</span>', 'チームで同時に編集', '招待コードでメンバーを招待し、役割ごとに作業できます');
+    ft('<span class="lg wl-ic wl-tm">' + TEAM + '</span>', 'チームで同時に編集', '招待コードでメンバーを招待し、ロールごとに作業できます');
 }
 
 /* テーマ：設定のページと同じ見本から選ぶ（押すとすぐに Yahibo Studio 全体に適用） */

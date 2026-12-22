@@ -178,7 +178,7 @@ export function packProject(asNew,force,to){if(!HOST.project.current)return ensu
     return HOST.project.pack(forDisk(),dest,!!force).then(function(p){pkgEnd();if(!p)return null;if(P.saveFile!==p){P.saveFile=p;saveP();}S.dirty=false;S.pkgRo=null;syncUnsaved();toast('「'+p.split(/[\\/]/).pop()+'」に保存しました');checkPkg(false);head();return p;});})
     .catch(function(e){pkgEnd();e=String(e&&e.message||e);
       if(e==='CHANGED'){changedDlg();return null;}
-      if(e==='LOCKED'){toast('ほかの人が使っているため、このファイルには保存できません');return null;}
+      if(e==='LOCKED'){toast('ほかのメンバーが使っているため、このファイルには保存できません');return null;}
       toast('保存できませんでした：'+e);return null;});}
 /** .matsuko を開いたあとに呼ぶ（onedrive.ts：クラウドの素材を受け取る） */
 export var AFTER_UNPACK=[];

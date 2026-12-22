@@ -532,7 +532,7 @@ function table() {
   const L = filterSites(list(), st.kind, st.q), team = isProj(st.view), ed = canEdit();
   if (!list().length) return '<div class="empty"><b>素材サイトがありません</b>' + (ed ? '<div class="row">' + btn('rec', null, 'おすすめから追加') + btn('add', null, svg('plus') + 'サイトを追加', 'pri') + '</div>' : '') + '</div>';
   if (!L.length) return '<div class="empty">該当するサイトはありません</div>';
-  return '<table class="tbl"><thead><tr><th class="c-nm">名前</th>' + '<th class="c-k">種類</th>' + (logged() ? '<th class="c-t">規約の写し</th>' : '') + (team ? '<th class="c-by">追加した人</th>' : '') + '<th class="c-op"></th></tr></thead><tbody>' +
+  return '<table class="tbl"><thead><tr><th class="c-nm">名前</th>' + '<th class="c-k">種類</th>' + (logged() ? '<th class="c-t">規約の写し</th>' : '') + (team ? '<th class="c-by">追加したメンバー</th>' : '') + '<th class="c-op"></th></tr></thead><tbody>' +
     L.map((s) => '<tr class="' + (st.sel === s.id ? 'sel' : '') + '" data-a="sel" data-v="' + h(s.id) + '"><td class="c-nm">' + fv(s) + '<span class="nmw"><b>' + h(s.name) + '</b><span class="mu">' + h(hostOf(s.url)) + '</span></span></td>' +
       '<td class="c-k">' + s.kinds.map((k) => '<span class="tag">' + kindLabel(k) + '</span>').join('') + '</td>' +
       (logged() ? '<td class="c-t">' + termsCell(s) + '</td>' : '') +
@@ -567,7 +567,7 @@ function panel() {
     (s.kinds.length ? '<div class="fld"><label>種類</label><div>' + s.kinds.map((k) => '<span class="tag">' + kindLabel(k) + '</span>').join('') + '</div></div>' : '') +
     (s.credit ? '<div class="fld"><label>クレジットの書き方</label><div class="val">' + h(s.credit) + '</div></div>' : '') +
     (s.memo ? '<div class="fld"><label>メモ</label><div class="val pre">' + h(s.memo) + '</div></div>' : '') +
-    (s.byName ? '<div class="fld"><label>追加した人</label><div class="val">' + h(s.byName) + '</div></div>' : '') +
+    (s.byName ? '<div class="fld"><label>追加したメンバー</label><div class="val">' + h(s.byName) + '</div></div>' : '') +
     termsBox(s, ed) +
     (ed ? '<div class="row">' + btn('edit', s.id, '編集') + btn('del', s.id, '削除', 'dng') + '</div>' : '') +
     '</div></aside>';

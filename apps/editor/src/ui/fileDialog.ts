@@ -77,7 +77,7 @@ function exRe() { return new RegExp('\\.(' + exExts().join('|') + ')$', 'i'); }
 function fext() { return FD.mode === 'export' ? '.' + exExt() : EXT; }
 function sep(d) { return String(d).indexOf('\\') >= 0 ? '\\' : '/'; }
 function join(d, n) { var s = sep(d); return String(d).replace(/[\\/]+$/, '') + s + n; }
-function lk(o) { return o && o.who ? o.who : lockWho(o) || 'ほかの人'; }
+function lk(o) { return o && o.who ? o.who : lockWho(o) || 'ほかのメンバー'; }
 function view() { try { return localStorage.getItem(VKEY) === 'grid' ? 'grid' : 'list'; } catch (e) { return 'list'; } }
 
 /* ---------- 場所 ---------- */
