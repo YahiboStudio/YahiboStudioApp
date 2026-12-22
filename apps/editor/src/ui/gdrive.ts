@@ -179,6 +179,8 @@ var ME = driveCore({
   loc: function (r) { return r.headers.get('location'); },
   delNow: function (path) { var t = gaLoad(); if (!t || !t.at || t.exp <= now()) return; try { fetch(API + path, { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + t.at } }); } catch (e) { } }
 });
+/** 自分の鍵で Drive API に送る（teamHistory.ts） */
+export function gdReq(url, o) { return myG(url, o); }
 var g = myG, folder = ME.folder, byName = ME.byName, meta = ME.meta;
 function jsonOrThrow(r) { if (r.ok) return r.status === 204 ? null : r.json(); return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
 

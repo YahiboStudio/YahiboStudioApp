@@ -50,7 +50,7 @@ var CHUNK = 320 * 1024 * 16; /* 5 MiB（320 KiB の倍数） */
 var RUN = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** cfg：undefined まだ調べていない・null 使えない・{clientId} 使える */
-export var OD = { cfg: undefined, files: null, busy: false, link: null, glink: null, acct: '' };
+export var OD = { cfg: undefined, files: null, busy: false, link: null, glink: null, acct: '', before: null, saved: null };
 /** 今使うクラウド：od（OneDrive）・gd（Google ドライブ） */
 var PV = 'od';
 function B() { return PV === 'gd' ? GD : PV === 'tm' ? TM : ODB; }
@@ -185,6 +185,8 @@ function g(path, o) {
     return fetch(/^https:/.test(path) ? path : GRAPH + path, Object.assign({}, o, { headers: hd }));
   });
 }
+/** Graph に送る（teamHistory.ts） */
+export function odReq(path, o) { return g(path, o); }
 function itemPath(name) { return '/me/drive/root:/' + encodeURIComponent(DIR) + '/' + encodeURIComponent(name); }
 function jsonOrThrow(r) { if (r.ok) return r.status === 204 ? null : r.json(); return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
 
@@ -382,6 +384,8 @@ export function odSave(asNew, force, nameIn) {
     /* チームで共有されたほかの人のファイル：ID で保存する */
     var sh = !asNew && c && c.sh ? c.sh : null, byId = sh && !sh.mine;
     /* 自分のファイル（チームで共有していないもの）は、素材をクラウドに 1 つずつ置き、変わった素材だけを送る */
+    /* チームの変更履歴（teamHistory.ts）：保存を始めた時点の写し */
+    var hs = b.id === 'tm' && OD.before ? OD.before() : null;
     var diff = !sh && b.id !== 'tm' && (b.id === 'od' ? odOn() : gdOn()), usedCm = false;
     var job = shCheck(sh ? c : null, force).then(function () { return diff ? (GDP = onp, cmPrep(b.id, onp)) : null; }).then(function (cm) { usedCm = !!(cm && Object.keys(cm).length); return HOST && b.deskUpload ? deskPack(name, cm).then(function (path) {
       progressShow(J(b.name) + 'に保存しています', name); progressSet(0, 'アップロードしています…'); GDP = onp;
@@ -395,7 +399,7 @@ export function odSave(asNew, force, nameIn) {
       GDP = null; progressHide();
       if (HOST) { S.dirty = false; syncUnsaved(); }
       S.od = { pv: b.id, tm: b.id === 'tm' ? TM.pj : undefined, id: it.id, eTag: it.eTag, name: it.name, ro: null, p: P, sh: sh && sh.fid === it.id ? sh : null, diff: usedCm }; if (!HOST) webMark(srcOf(b, it.id)); putThumbNow();
-      coSaved(S.od);
+      coSaved(S.od); if (hs) OD.saved(S.od, hs);
       if (S.od.sh) shSaved(S.od); else { clearInterval(SHT); SHT = 0; }
       if (!byId && (!coLive() || coLead())) take(it.name);
       afterCfg();

@@ -114,6 +114,53 @@ export function tmDisconnect(pj) { return api('p/' + encodeURIComponent(pj) + '/
 export function tmInfo(pj) { return api('p/' + encodeURIComponent(pj) + '/tstore'); }
 export function tmInitGa(id, code) { if (id && !GA.id) gaInit(id, code); }
 
+/* ---------- 変更履歴（teamHistory.ts）：チームのフォルダーの「変更履歴」に、素材を除いた写しを置く ----------
+   appProperties の mhfid：どのプロジェクトファイルの写しか。description：だれが・いつ・名前など（JSON） */
+var HDIR = {};
+export function tmHist(pj) {
+  function ok(r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok) return j; var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
+  function call(url, o) { TM.use(pj); return relay(url, o); }
+  function qv(v) { return "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
+  function query(qs, more) { return call('/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&spaces=drive' + more).then(ok); }
+  function mine(fid) { return "appProperties has { key='mhfid' and value=" + qv(fid) + ' }'; }
+  function dir() {
+    if (HDIR[pj]) return Promise.resolve(HDIR[pj]);
+    TM.use(pj);
+    return CORE.folder(true).then(function (d) {
+      return query("name='変更履歴' and mimeType='application/vnd.google-apps.folder' and " + qv(d) + ' in parents', '&fields=' + encodeURIComponent('files(id)')).then(function (j) {
+        if (j.files && j.files[0]) return j.files[0];
+        return call('/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '変更履歴', mimeType: 'application/vnd.google-apps.folder', parents: [d] }) }).then(ok);
+      });
+    }).then(function (x) { return (HDIR[pj] = x.id); });
+  }
+  return {
+    /** 最後の写しの時刻 */
+    last: function (fid) { return query(mine(fid), '&orderBy=' + encodeURIComponent('createdTime desc') + '&pageSize=1&fields=' + encodeURIComponent('files(createdTime)')).then(function (j) { var x = (j.files || [])[0]; return x ? Date.parse(x.createdTime) || 0 : 0; }); },
+    list: function (fid, more) {
+      return query(mine(fid), '&orderBy=' + encodeURIComponent('createdTime desc') + '&pageSize=100&fields=' + encodeURIComponent('nextPageToken,files(id,description,createdTime)') + (more ? '&pageToken=' + encodeURIComponent(more) : '')).then(function (j) {
+        return { L: (j.files || []).map(function (x) { var d = {}; try { d = JSON.parse(x.description || '{}') || {}; } catch (e) { } return Object.assign({}, d, { id: x.id, at: d.at || Date.parse(x.createdTime) || 0 }); }), more: j.nextPageToken || '' };
+      });
+    },
+    /** 1 回の通信で、情報と中身を送る */
+    add: function (fid, info, blob) {
+      function go(again) {
+        return dir().then(function (d) {
+          var t = new Date(info.at), p2 = function (v) { return (v < 10 ? '0' : '') + v; }, b = 'mh' + rnd(24);
+          var name = t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()) + ' ' + p2(t.getHours()) + '-' + p2(t.getMinutes()) + '-' + p2(t.getSeconds()) + '.matsuko-history';
+          var meta = { name: name, parents: [d], mimeType: 'application/octet-stream', description: JSON.stringify(info), appProperties: { mhfid: fid } };
+          return call('/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'content-type': 'multipart/related; boundary=' + b }, body: new Blob(['--' + b + '\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\ncontent-type: application/octet-stream\r\n\r\n', blob, '\r\n--' + b + '--']) }).then(ok);
+        }).catch(function (e) { /* フォルダーを削除されていたら、作り直す */ if (e.status === 404 && !again && HDIR[pj]) { delete HDIR[pj]; return go(true); } throw e; });
+      }
+      return go(false);
+    },
+    get: function (id) { return call('/files/' + encodeURIComponent(id) + '?alt=media').then(function (r) { return r.ok ? r.blob() : ok(r); }); },
+    rename: function (r, name) {
+      var o = Object.assign({}, r); delete o.id; if (name) o.name = name; else delete o.name;
+      return call('/files/' + encodeURIComponent(r.id) + '?fields=id', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description: JSON.stringify(o) }) }).then(ok);
+    }
+  };
+}
+
 function rnd(n) { var c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += c[a[i] % c.length]; return s; }
 function b64u(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
