@@ -113,8 +113,8 @@ function allPts() {
 function pen(x, p, kx) { /* 画面の px で線の太さをそろえて描く。kx：1 単位の canvas の px */
   var W = x.canvas.width / 2, H = x.canvas.height / 2, d = kx / p.k, at = function (q) { return [W + q[0] * kx, H + q[1] * kx]; };
   var o = { d: d, at: at,
-    seg: function (a, b, col, w, dash) { var s = segment(p.cam, a, b); if (!s) return; var u = at([s[0], s[1]]), v = at([s[2], s[3]]); x.beginPath(); x.moveTo(u[0], u[1]); x.lineTo(v[0], v[1]); x.setLineDash(dash ? [4 * d, 4 * d] : []); x.lineWidth = (w || 1) * d; x.strokeStyle = col; x.stroke(); x.setLineDash([]); },
-    loop: function (L, col, w, dash) { L.forEach(function (q, i) { o.seg(q, L[(i + 1) % L.length], col, w, dash); }); },
+    seg: function (a, b, col, w) { var s = segment(p.cam, a, b); if (!s) return; var u = at([s[0], s[1]]), v = at([s[2], s[3]]); x.beginPath(); x.moveTo(u[0], u[1]); x.lineTo(v[0], v[1]); x.lineWidth = (w || 1) * d; x.strokeStyle = col; x.stroke(); },
+    loop: function (L, col, w) { L.forEach(function (q, i) { o.seg(q, L[(i + 1) % L.length], col, w); }); },
     dot: function (q, r, fill, sq, edge) { var u = project(p.cam, q); if (!u) return null; u = at(u); x.beginPath(); if (sq) x.rect(u[0] - r * d, u[1] - r * d, 2 * r * d, 2 * r * d); else x.arc(u[0], u[1], r * d, 0, Math.PI * 2); if (fill) { x.fillStyle = fill; x.fill(); } x.lineWidth = 1.25 * d; x.strokeStyle = edge || 'rgba(0,0,0,.6)'; x.stroke(); return u; } };
   return o;
 }
@@ -133,8 +133,8 @@ function drawPath(o, c) {
 function camShape(o, c, sel) {
   var ar = aspect(), k = worldCam(c, S.t.edit, ar, C), ax = camAxes(k), D = Math.max(200, dot(sub(k.at, k.pos), ax[2])), hh = Math.tan(k.fov * Math.PI / 360), col = sel ? '#ffd21f' : '#b9b9b9';
   var rect = function (z, hz) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (s) { return add(add(add(k.pos, ax[2], z), ax[0], s[0] * hz * ar), ax[1], s[1] * hz); }); };
-  var far = rect(D, hh * D), box = rect(-160, 60), bx2 = rect(0, 60); o.loop(far, col, 1, 1);
-  if (k.ortho) rect(0, hh * D).forEach(function (q, i) { o.seg(q, far[i], col, 1, 1); }); else far.forEach(function (q) { o.seg(k.pos, q, col, 1, 1); });
+  var far = rect(D, hh * D), box = rect(-160, 60), bx2 = rect(0, 60); o.loop(far, col, 1);
+  if (k.ortho) rect(0, hh * D).forEach(function (q, i) { o.seg(q, far[i], col, 1); }); else far.forEach(function (q) { o.seg(k.pos, q, col, 1); });
   o.loop(box, col, 1.25); o.loop(bx2, col, 1.25); box.forEach(function (q, i) { o.seg(q, bx2[i], col, 1.25); });
   if (!c.c1) { o.seg(k.pos, k.at, col, 1); o.dot(k.at, 5, sel ? '#ffd21f' : '#777'); }
   o.dot(k.pos, 5, col, 1);

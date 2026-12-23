@@ -113,7 +113,7 @@ body.fit{overflow:hidden}
 .b.pri:hover{background:var(--ach);border-color:var(--ach)}
 .b.sec{border-radius:16px;padding:0 18px;border-width:2px;background:none;color:var(--tx2);border-color:var(--bd);font-weight:500}
 .b.sec:hover{background:var(--bg3);color:var(--tx)}
-.b.dash{border-style:dashed;background:none;color:var(--mu)}
+.b.dash{border-style:solid;background:none;color:var(--mu)}
 .seg{display:flex}.seg>.b{border-radius:0}.seg>.b+.b{margin-left:-1px}
 .seg>.b:first-child{border-radius:6px 0 0 6px}.seg>.b:last-child{border-radius:0 6px 6px 0}
 .seg>.b.on{position:relative;z-index:1}
@@ -172,7 +172,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ac);width:14px;height:
 .pr{display:grid;grid-template-columns:20px 76px 1fr 34px 56px;gap:5px;align-items:center;height:30px}
 .pr .kf{width:18px;height:18px;padding:0;border:0;border-radius:3px;background:none;display:flex;align-items:center;justify-content:center}
 .pr .kf:hover{background:var(--bg4)}
-.pr .v,.nv{text-align:right;color:var(--lb);border-bottom:1px dotted currentColor;justify-self:end;cursor:ew-resize}
+.pr .v,.nv{text-align:right;color:var(--lb);border-bottom:1px solid color-mix(in srgb,currentColor 35%,transparent);justify-self:end;cursor:ew-resize}
 /* スライダー（Spectrum: 細いトラック＋丸いハンドル、左側は塗り） */
 .slr{position:relative;height:20px;--p:50%}
 .slr::before{content:'';position:absolute;left:0;right:0;top:9px;height:2px;border-radius:1px;background:var(--tr)}
@@ -264,7 +264,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ac);width:14px;height:
 .ov{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 .dlg{width:420px;max-width:calc(100vw - 32px);background:var(--bg2);border:1px solid var(--dv);border-radius:8px;box-shadow:var(--shadow);padding:20px 22px 16px}
 .dlg h2{margin:0 0 10px;font-size:16px}.dlg p{margin:0 0 18px;line-height:1.7;color:var(--tx2)}
-.dz{padding:40px 56px;border:2px dashed #fff;border-radius:12px;color:#fff;font-size:18px;font-weight:500;pointer-events:none}
+.dz{padding:40px 56px;border:2px solid #fff;border-radius:12px;color:#fff;font-size:18px;font-weight:500;pointer-events:none}
 #drop{pointer-events:none}
 .tl .rng{position:absolute;top:0;height:32px;background:color-mix(in srgb,var(--ac) 28%,transparent);border-left:2px solid var(--ac);border-right:2px solid var(--ac);pointer-events:none}
 .ci.title .trim{width:5px}
@@ -324,7 +324,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ac);width:14px;height:
 .tl2 .phl{top:0;bottom:0;z-index:6}
 .snapl{position:absolute;top:0;bottom:0;width:1px;background:#ffd23c;z-index:7;pointer-events:none}
 .marq{position:absolute;border:1px solid var(--ac);background:color-mix(in srgb,var(--ac) 15%,transparent);z-index:8;pointer-events:none}
-.ghost{position:absolute;border:2px dashed #ffd23c;background:rgba(255,210,60,.12);z-index:8;pointer-events:none}
+.ghost{position:absolute;border:2px solid #ffd23c;background:rgba(255,210,60,.12);z-index:8;pointer-events:none}
 input[type=range]{accent-color:var(--ac)}
 kbd{display:inline-block;padding:1px 6px;border:1px solid var(--bd);border-bottom-width:2px;border-radius:4px;background:var(--bg3);font:inherit;font-size:11px}
 
@@ -530,7 +530,7 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!impor
 
 /* エフェクトをドラッグしているとき */
 .fxgh{position:fixed;z-index:50;pointer-events:none;padding:4px 10px;border-radius:4px;background:var(--ac);color:#fff;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3)}
-.fxdrop{outline:2px dashed var(--ac);outline-offset:-2px}
+.fxdrop{outline:2px solid var(--ac);outline-offset:-2px}
 .fs>.h>.fxx{width:22px;height:22px;flex:none;color:var(--tx2)}
 .fs[data-fxdrag]>.h{cursor:grab}
 .fxline{position:fixed;height:2px;background:var(--ac);z-index:50;pointer-events:none}
@@ -726,7 +726,7 @@ html.touch .kd::before{content:'';position:absolute;inset:-6px}
 .mxl{align-self:flex-start;font-size:10px;color:var(--mu)}
 .mxslot{width:100%;height:20px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px;border-radius:3px;background:var(--bg3);font-size:10px;white-space:nowrap;overflow:hidden}
 .mxslot em{font-style:normal;color:var(--mu)}
-.mxslot.e{justify-content:center;background:transparent;border:1px dashed var(--bd);color:var(--mu);cursor:pointer}
+.mxslot.e{justify-content:center;background:transparent;border:1px solid var(--bd);color:var(--mu);cursor:pointer}
 .mxpan{display:flex;align-items:center;gap:6px}
 .mxknob{width:28px;height:28px;border-radius:50%;background:var(--bg3);border:2px solid var(--bd);position:relative;cursor:ns-resize;touch-action:none}
 .mxknob i{position:absolute;left:11px;top:1px;width:2px;height:10px;border-radius:1px;background:var(--ac);transform-origin:1px 11px}
@@ -761,7 +761,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .mxs .ms{display:flex;gap:3px}.mxs .ms button{width:20px;height:18px;padding:0;border:0;border-radius:3px;background:var(--bg4);color:var(--tx2);font-size:10px}
 .mxs .ms button[aria-pressed=true]{background:var(--ac);color:#fff}.mxs .ms button.solo[aria-pressed=true]{background:var(--wn);color:#222}
 .mxaddw{width:72px;flex:none;display:flex;align-items:center;justify-content:center}
-.mxadd{width:56px;height:60px;border:1px dashed var(--bd);border-radius:4px;background:transparent;color:var(--mu);line-height:1.4}
+.mxadd{width:56px;height:60px;border:1px solid var(--bd);border-radius:4px;background:transparent;color:var(--mu);line-height:1.4}
 .mxadd:hover{color:var(--tx);border-color:var(--bdh)}
 .mxlu{color:var(--tx2)}.mxlu b{color:var(--wt);font-weight:500;margin:0 4px;font-variant-numeric:tabular-nums}.mxlu b.t-ok{color:var(--ok)}.mxlu b.t-wn{color:var(--wn)}
 .mxh2{margin-top:8px;padding:6px 16px;font-weight:500;border-top:1px solid var(--dv)}
@@ -818,7 +818,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-mk{position:absolute;top:0;height:100%;z-index:4;cursor:ew-resize;border-left:2px solid #ff9f0a;padding-left:3px;display:flex;align-items:flex-start}
 .atl-mk span{font-size:10px;font-weight:600;line-height:13px;color:#111;background:#ff9f0a;padding:0 4px;border-radius:0 2px 2px 0;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 .atl-mk span:empty{display:none}
-.atl-mkl{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(255,159,10,.55);z-index:3;pointer-events:none}
+.atl-mkl{position:absolute;top:0;bottom:0;width:0;border-left:1px solid rgba(255,159,10,.55);z-index:3;pointer-events:none}
 .atl-sl .inp{flex:1;min-width:0;height:22px;font-size:11px}
 .atl-v{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
 .atl-row{display:flex;flex:none;border-bottom:1px solid var(--ln);box-sizing:border-box}
@@ -826,7 +826,7 @@ button.mxslot{border:0;color:var(--tx);font:inherit;font-size:10px;text-align:le
 .atl-hd.atl-cur{box-shadow:inset 3px 0 var(--ac)}
 .atl-ln{flex:1;min-width:0;position:relative;overflow:hidden;background:var(--bg0)}
 .atl-ln.off canvas{opacity:.45}
-.atl-ghost{position:absolute;top:2px;bottom:2px;border:2px dashed #7fb3ff;background:rgba(80,140,255,.18);border-radius:3px;pointer-events:none;z-index:5}
+.atl-ghost{position:absolute;top:2px;bottom:2px;border:2px solid #7fb3ff;background:rgba(80,140,255,.18);border-radius:3px;pointer-events:none;z-index:5}
 .atl-ln canvas{position:absolute;left:0;top:0;pointer-events:none}
 .atl-rul{height:26px}
 .atl-rul .atl-ln{background:var(--bg1);cursor:pointer}
@@ -1099,7 +1099,7 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .apchip{height:22px;padding:0 9px;border:0;border-radius:11px;background:var(--bg3);color:var(--tx2);font-size:11px;white-space:nowrap}
 .apchip span{margin-left:4px;opacity:.7}
 .apchip.on{background:var(--ac);color:#fff}
-.apchip.add{background:none;border:1px dashed var(--ln);color:var(--mu)}
+.apchip.add{background:none;border:1px solid var(--ln);color:var(--mu)}
 .apbody{padding:0 10px 10px}
 .apgh{width:100%;display:flex;align-items:center;gap:5px;padding:8px 0 6px;border:0;background:none;color:var(--tx2);font-weight:700;font-size:12px}
 .apgh .mu{font-weight:400}
@@ -1631,7 +1631,7 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 .ezp .eztab{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mu);cursor:pointer;font-weight:400;font-size:12px}.ezp .eztab.on{border-bottom-color:var(--ac);color:var(--tx);font-weight:600}.ezp .eztab:hover{color:var(--tx)}
 .ezp .ezbz{display:flex;gap:16px;padding:12px}
 .ezp .ezbg{flex:none;background:var(--bg2);border:1px solid var(--ln);touch-action:none}
-.ezp .ezbg .gr line{stroke:var(--ln)}.ezp .ezbg .fr{fill:none;stroke:var(--mu);stroke-dasharray:3 3}.ezp .ezbg text{fill:var(--mu);font-size:10px}
+.ezp .ezbg .gr line{stroke:var(--ln)}.ezp .ezbg .fr{fill:none;stroke:var(--mu)}.ezp .ezbg text{fill:var(--mu);font-size:10px}
 .ezp .ezbg .hl{stroke:var(--mu)}.ezp .ezbg .cv{fill:none;stroke:var(--ac);stroke-width:2}.ezp .ezbg .ep{fill:var(--tx)}
 .ezp .ezbg .hd{fill:var(--bg1);stroke:var(--tx);stroke-width:2;cursor:grab}.ezp .ezbg .hd:hover{stroke:var(--ac)}
 .ezp .ezbr{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}

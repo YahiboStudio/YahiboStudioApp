@@ -324,7 +324,7 @@ export function drawOverlay() {
   /* 調整レイヤーの範囲がパスのとき：その形を点線で */
   if (c.type === 'adj' && c.maskS === 'path' && c.maskP && c.maskP.length >= 3 && !(S.pDraw && S.pDraw.cid === c.id)) {
     var mg0 = adjGeo(c, t, W, H);
-    x.save(); x.translate(mg0.cx, mg0.cy); x.rotate(mg0.r); x.setLineDash([6, 4]); x.beginPath(); polyPath(x, c.maskP, mg0.hw, mg0.hh); x.stroke(); x.setLineDash([]); x.restore();
+    x.save(); x.translate(mg0.cx, mg0.cy); x.rotate(mg0.r); x.beginPath(); polyPath(x, c.maskP, mg0.hw, mg0.hh); x.stroke(); x.restore();
   }
   /* パスを描いているところ：置いた点と、マウスまでの線 */
   if (S.pDraw && S.pDraw.cid === c.id) {
@@ -340,7 +340,7 @@ export function drawOverlay() {
     x.save(); x.font = Math.max(11, Math.round(W / 70)) + 'px sans-serif'; x.textBaseline = 'bottom';
     dts.forEach(function (q) {
       var a = toCanvas(c, t, q.x, q.y, W, H), b = toCanvas(c, t, q.x + q.w, q.y + q.h, W, H), lab = q.name + ' ' + Math.round(q.score * 100) + '%';
-      x.strokeStyle = '#5ad1ff'; x.setLineDash([5, 3]); x.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); x.setLineDash([]);
+      x.strokeStyle = '#5ad1ff'; x.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
       var tw = x.measureText(lab).width + 8; x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(a[0], a[1] - Math.round(W / 60), tw, Math.round(W / 60)); x.fillStyle = '#5ad1ff'; x.fillText(lab, a[0] + 4, a[1] - 2);
     });
     x.restore(); x.strokeStyle = '#ffb454';
@@ -350,12 +350,12 @@ export function drawOverlay() {
     var fb = faceBoxes(c, srcTime(c, t)), sel = c.fcSel || [];
     if (fb) { x.save(); x.font = 'bold ' + Math.max(12, Math.round(W / 50)) + 'px sans-serif'; x.textBaseline = 'bottom';
       fb.forEach(function (q) { var a = toCanvas(c, t, q[1], q[2], W, H), b = toCanvas(c, t, q[1] + q[3], q[2] + q[4], W, H), on = sel.indexOf(q[0]) >= 0;
-        x.strokeStyle = on ? '#ffb454' : '#5ad1ff'; x.setLineDash(on ? [] : [5, 3]); x.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); x.setLineDash([]);
+        x.strokeStyle = on ? '#ffb454' : '#5ad1ff'; x.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
         var lab = String(q[0]), tw = x.measureText(lab).width + 8, th = Math.max(14, Math.round(W / 45)); x.fillStyle = on ? '#ffb454' : 'rgba(0,0,0,.6)'; x.fillRect(a[0], a[1] - th, tw, th); x.fillStyle = on ? '#000' : '#5ad1ff'; x.fillText(lab, a[0] + 4, a[1] - 2); });
       x.restore(); }
   }
   drawSel(x, c, W, H, t);
-  if (S.trDrag) { x.setLineDash([6, 4]); x.strokeRect(S.trDrag[0], S.trDrag[1], S.trDrag[2] - S.trDrag[0], S.trDrag[3] - S.trDrag[1]); x.setLineDash([]); }
+  if (S.trDrag) { x.strokeRect(S.trDrag[0], S.trDrag[1], S.trDrag[2] - S.trDrag[0], S.trDrag[3] - S.trDrag[1]); }
 }
 /* ---------- パスを描く：プレビューを押して点を置き、最初の点を押す（またはダブルクリック・Enter）と閉じる。Esc でやめる、Backspace で 1 つ戻す ---------- */
 /** 点の列（範囲の中心からの位置を、幅・高さの半分に対する割合で）を、半分の幅 hw・高さ hh の形として描く */

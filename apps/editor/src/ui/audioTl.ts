@@ -368,7 +368,7 @@ function autoLane(tr, W, H) {
     dots = l.map(function (k, i) { var x = xOf(k.t); if (x < -6 || x > W + 6) return ''; var on = S.apSel && S.apSel.tr === sid(tr) && S.apSel.p === p && S.apSel.i === i; return '<span class="apt' + (on ? ' on' : '') + '" data-apt="' + h(sid(tr)) + '|' + i + '" style="left:' + x.toFixed(1) + 'px;top:' + autoY(k.v, p, H).toFixed(1) + 'px" title="' + timeText(k.t) + '　' + vt(k.v) + '"></span>'; }).join('');
   } else { var y = autoY(plug ? plugAutoBase(p) : tr[p] || 0, p, H).toFixed(1); pts = '0,' + y + ' ' + W + ',' + y; }
   var on2 = tr.kind === 'a' ? audible(tr) : !tr.mute;
-  return '<div class="alane' + (on2 ? '' : ' off') + '" data-alane="' + h(sid(tr)) + '" style="top:0;height:' + H + 'px;width:' + W + 'px"><svg width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? '' : ' stroke-dasharray="5 4" opacity=".7"') + '/></svg>' + dots + '</div>';
+  return '<div class="alane' + (on2 ? '' : ' off') + '" data-alane="' + h(sid(tr)) + '" style="top:0;height:' + H + 'px;width:' + W + 'px"><svg width="' + W + '" height="' + H + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="#f0a43b" stroke-width="2"' + (l ? '' : ' opacity=".7"') + '/></svg>' + dots + '</div>';
 }
 /** マウスの位置 → タイムラインの秒（画面の縮小を考える） */
 export function tAt(e) {

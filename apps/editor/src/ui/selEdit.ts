@@ -71,7 +71,7 @@ export function drawSel(x, c, W, H, t) {
     /* パスの点（ドラッグで動かす） */
     if (g.path) g.path.forEach(function (q) { x.beginPath(); x.arc(q[0] * g.hw, q[1] * g.hh, hs * 0.6, 0, Math.PI * 2); x.fillStyle = BLUE; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = lw; x.stroke(); x.strokeStyle = BLUE; });
     /* 楕円・パスは、外側の四角を点線で（つまみの位置が分かるように） */
-    if (g.ell || g.path) { x.setLineDash([4, 4]); x.globalAlpha = 0.6; x.strokeRect(-g.hw, -g.hh, g.hw * 2, g.hh * 2); x.setLineDash([]); x.globalAlpha = 1; }
+    if (g.ell || g.path) { x.globalAlpha = 0.6; x.strokeRect(-g.hw, -g.hh, g.hw * 2, g.hh * 2); x.globalAlpha = 1; }
     HANDLES.forEach(function (hd) { x.fillStyle = '#fff'; x.fillRect(hd[1] * g.hw - hs / 2, hd[2] * g.hh - hs / 2, hs, hs); x.strokeRect(hd[1] * g.hw - hs / 2, hd[2] * g.hh - hs / 2, hs, hs); });
     var ry = -g.hh - hs * 4; x.beginPath(); x.moveTo(0, -g.hh); x.lineTo(0, ry); x.stroke(); x.beginPath(); x.arc(0, ry, hs * 0.65, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.stroke();
     /* 名前（枠の左上） */
