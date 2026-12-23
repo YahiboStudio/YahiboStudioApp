@@ -23,6 +23,7 @@ import { importFiles } from './importWeb';
 import { HOST } from './desktop';
 import { redrawProg } from './engine';
 import { lightName, setLightKind } from '../core/light3';
+import { pick3 } from './view3';
 import { addAux3, addTitle, addToTimeline, carve, gapAt, locked, placeMedia, reorderV1, selClips, selIds, zoomTo } from './editOps';
 import { aimOf, bind3, camAt, release3, worldCam } from '../core/scene3';
 import { camMove, charMove, curvePath, focusDist, straightPath } from '../core/cam3';
@@ -164,7 +165,7 @@ document.addEventListener('contextmenu',function(e){
     var tg=e.target.closest('[data-tgh]');if(tg){e.preventDefault();closeMenu();S.cxGroup=tg.dataset.tgh;openCx(e.clientX,e.clientY,[['グループ名を変更','tgRen'],['グループを解除','tgUnG']]);return;}
     var th=e.target.closest('[data-trh]');if(th){e.preventDefault();closeMenu();S.cxTrack=th.dataset.trh;var tgr=T(th.dataset.trh)&&T(th.dataset.trh).grp;openCx(e.clientX,e.clientY,[['映像トラックを追加','addV'],['音声トラックを追加','addA'],'-',['トラック名を変更','renTrk'],tgr?['グループを解除','tgUn']:['グループにまとめる','tgMake'],'-',[th.dataset.trh+' を削除','delTrk']]);return;}
   var bd=e.target.closest('[data-body]');if(!bd)return;e.preventDefault();closeMenu();var p=bodyPos(e),t=p.x/(S.pps||10),row=rowAt(p.y),ce=e.target.closest('[data-c]'),c=ce&&C(ce.dataset.c);
-  if(c&&!locked(c)){if(S.sel.indexOf(c.id)<0){S.sel=selIds(c.id,e.altKey);draw();}var many=S.sel.length>1;
+  if(c)pick3();if(c&&!locked(c)){if(S.sel.indexOf(c.id)<0){S.sel=selIds(c.id,e.altKey);draw();}var many=S.sel.length>1;
     openCx(e.clientX,e.clientY,[['再生ヘッドで分割','split','S'],'-',['切り取り','cut2','Ctrl+X'],['コピー','copy','Ctrl+C'],['複製','dup','Ctrl+D'],'-',['削除','delSel','Delete'],['削除して詰める','rdel','Shift+Delete'],'-'].concat(c.type==='title'&&c.st!=='credit'?[['テンプレートを作成','tplNew@'+c.id]].concat(splittable(c)?[['文字ごとに分割','tSplit@'+c.id]]:[]).concat(['-']):[]).concat(asrReady()&&asrable(c)?[['文字起こし…','asrOpen@'+c.id],'-']:[]).concat([[selClips().some(function(x){return x.link;})?'リンク解除':(many?'リンク':'リンク（2つ以上選んでください）'),'lnk','Ctrl+L','',!many&&!selClips().some(function(x){return x.link;})],'-']).concat(CLIP_COLORS.map(function(x,i){return ['<span class="clrb" style="background:'+x[1]+';width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-right:6px;border-radius:0"></span>'+x[0],'clipClr@'+i];})).concat([['元の色','clipClr@-1']]));return;}
   var g=row&&gapAt(row.id,t);S.cxGap=g?{tr:row.id,a:g[0],b:g[1]}:null;S.cxAt=t;S.cxRow=row&&(row.kind==='v'||row.kind==='a')?row.id:null;
   openCx(e.clientX,e.clientY,[['すき間を詰める','gapClose','','',!g||locked({tr:row.id})],['ここに貼り付け','pasteHere','','',!S.clipboard],'-',['映像トラックを追加','addV'],['音声トラックを追加','addA']]);});

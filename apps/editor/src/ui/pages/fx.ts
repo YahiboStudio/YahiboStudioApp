@@ -7,7 +7,7 @@
    - 右：エフェクトコントロール（モーション・色補正・ぼかし／モザイク・周辺を暗く・開始トランジション）
    キーフレームの計算は core/keyframes.ts、プレビューの色補正・エフェクトは colorGL.ts、書き出しは matsuko-core の export.rs
    ================================================================ */
-import { bar3, canvas3, monCls3 } from '../view3';
+import { autoSel3, bar3, canvas3, monCls3 } from '../view3';
 import { speedKfPrep } from '../speedOps';
 import { fitBz } from '../easePop';
 import { aiHas, aiRecord } from '../aiParts';
@@ -789,7 +789,7 @@ export function init() {
   R.fx = function () {
     var c = fxClip(), after = S.ba !== 'before';
     E.noFx = after || !c ? null : c.id;
-    if (c && S.sel.indexOf(c.id) < 0) S.sel = [c.id];
+    if (c && S.sel.indexOf(c.id) < 0) autoSel3(S.sel = [c.id]);
     return '<div class="pn l" style="width:' + pw('fxL') + 'px">' + splitter('fxL', 'l') + ph('エフェクト') +
       '<div style="padding:10px 12px"><input class="inp" type="search" placeholder="エフェクトを検索" aria-label="エフェクトを検索" data-in="fxq" value="' + h(S.fxq || '') + '" style="width:100%"></div><div class="scroll">' + libPanel(c) + '</div></div>' +
       '<div class="pc">' + ph('プレビュー', '<span class="x">' + h(clipName(c)) + '</span><span class="seg">' + btn('適用前', 'ba', 'before', 's' + (after ? '' : ' on')) + btn('適用後', 'ba', 'after', 's' + (after ? ' on' : '')) + '</span>') +

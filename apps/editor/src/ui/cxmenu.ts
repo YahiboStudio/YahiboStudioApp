@@ -122,6 +122,7 @@ function itemsFor(t) {
   if (el) return [['再生ヘッドの位置に追加', 'shapeAdd@' + el.dataset.v]];
   /* エフェクト */
   el = q('[data-a="fxApply"]');
+  if (el && el.dataset.v.indexOf('d3:') === 0) return [['再生ヘッドの位置に追加', 'fxApply@' + el.dataset.v]];
   if (el) return [['選んでいるクリップに適用', 'fxApply@' + el.dataset.v, '', '', !fxClip()]];
   el = q('[data-fxu]');
   if (el) { var fs = fxSecItems(el); if (fs) return fs; }

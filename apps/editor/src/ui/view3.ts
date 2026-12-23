@@ -98,7 +98,7 @@ var cross = function (a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a
 function sel3() { var c = C(S.sel[0]); return c && (is3d(c) || isAux(c)) && !(isLight(c) && !hasPos(c)) && live(c) && !locked(c) ? c : null; }
 /* 3D でないクリップ（映像・画像・テロップ）：動きの通り道と点だけを、いつものプレビューに出す（z = 0 の面） */
 function is2(c) { return !is3d(c) && !isAux(c); }
-function sel2() { if (S.page !== 'edit' && S.page !== 'fx') return null; var c = C(S.sel[0]); return c && is2(c) && (c.type === 'media' || c.type === 'title' && c.st !== 'credit') && live(c) && !locked(c) && pathOf(c).length > 1 ? c : null; }
+function sel2() { if (S.page !== 'edit' && S.page !== 'fx') return null; var c = C(S.sel[0]); return c && is2(c) && (c.type === 'media' || c.type === 'title' && c.st !== 'credit') && live(c) && !locked(c) && picked() && pathOf(c).length > 1 ? c : null; }
 function pane2(cv) { var p = camPane(cv); p.cam = shotCam(null, S.t.edit, aspect(), C); return p; }
 function wm(c, t, cam) { return worldMat(c, t == null ? S.t.edit : t, aspect(), C, cam ? camAxes(cam) : null); }
 /** 回転の中心（つまみを出す所）。カメラは、カメラの位置 */
@@ -145,6 +145,12 @@ function inner(c, t, d) { if (is2(c)) return [d[0] / (BASE_H * aspect()) * 100, 
 function setHandle(c, t, s, d) { var l = inner(c, t, d); pathKeys(c).forEach(function (k, i) { var a = kfAt3(c, k, t); if (!a) return; var n = c.kf[k].slice(), o = Object.assign({}, a.q); o[s] = +l[i].toFixed(4); n[a.i] = o; c.kf[k] = n; }); }
 /* 通り道の形（空間の座標）。再生中は毎フレーム計算し直さず、0.5 秒ごとに作り直す */
 var PC = null;
+/* 通り道を出すのは、自分で選んだクリップだけ。エフェクトページで何も選んでいないときに、画面が代わりに選んだものには出さない */
+var AUTO = null;
+export function autoSel3(a) { AUTO = a; }
+/** すでに選ばれているクリップを、あらためて押した */
+export function pick3() { if (AUTO && AUTO === S.sel) { AUTO = null; redrawProg(); } }
+function picked() { return !(S.page === 'fx' && AUTO && AUTO === S.sel); }
 function pathShape(c) {
   var now = Date.now(); if (E.playing && PC && PC.id === c.id && now - PC.at < 500) return PC;
   var L = pathOf(c), a = L[0], b = L[L.length - 1], n = Math.min(120, L.length * 24), l = []; if (L.length < 2) return null;
@@ -152,16 +158,16 @@ function pathShape(c) {
   return (PC = { id: c.id, at: now, l: l, pts: L.map(function (t) { return { t: t, p: pivot(c, t) }; }) });
 }
 function drawPath(o, c) {
-  var s = pathShape(c), near = E.playing ? 0.08 : 0.02; if (!s) return;
+  if (!picked()) return; var s = pathShape(c), near = E.playing ? 0.08 : 0.02; if (!s) return;
   s.l.forEach(function (q, i) { if (i) o.seg(s.l[i - 1], q, '#ffd21f', 1.25); });
   if (!E.playing) handles(c).forEach(function (q) { o.seg(q.O, q.p, '#fff', 1); o.dot(q.p, 3.5, HOT === 'h' + q.t + q.s ? '#ffd21f' : '#4c9dff'); });
   s.pts.forEach(function (q) { var h = HOT === 'kf' + q.t; o.dot(q.p, h ? 6 : 4.5, h || Math.abs(q.t - S.t.edit) < near ? '#ffd21f' : '#fff', 1); });
 }
 /* 押した所にいちばん近い点。重なっているときは、再生ヘッドに近い時刻のもの */
 function keyAt(p, c, near) {
-  var best = null, bd = 1e9; pathOf(c).forEach(function (t, i, L) { if (L.length < 2 || !near(pivot(c, t))) return; var d = Math.abs(t - S.t.edit); if (d < bd) { bd = d; best = { k: 'kf', c: c, t: t }; } }); return best;
+  var best = null, bd = 1e9; if (!picked()) return null; pathOf(c).forEach(function (t, i, L) { if (L.length < 2 || !near(pivot(c, t))) return; var d = Math.abs(t - S.t.edit); if (d < bd) { bd = d; best = { k: 'kf', c: c, t: t }; } }); return best;
 }
-function handleAt3(c, near) { var L = handles(c); for (var i = 0; i < L.length; i++) if (near(L[i].p)) return { k: 'h', c: c, t: L[i].t, s: L[i].s, O: L[i].O, p: L[i].p }; return null; }
+function handleAt3(c, near) { var L = picked() ? handles(c) : []; for (var i = 0; i < L.length; i++) if (near(L[i].p)) return { k: 'h', c: c, t: L[i].t, s: L[i].s, O: L[i].O, p: L[i].p }; return null; }
 function camShape(o, c, sel) {
   var ar = aspect(), k = worldCam(c, S.t.edit, ar, C), ax = camAxes(k), D = Math.max(200, dot(sub(k.at, k.pos), ax[2])), hh = Math.tan(k.fov * Math.PI / 360), col = sel ? '#ffd21f' : '#b9b9b9';
   var rect = function (z, hz) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (s) { return add(add(add(k.pos, ax[2], z), ax[0], s[0] * hz * ar), ax[1], s[1] * hz); }); };
@@ -272,7 +278,7 @@ function partAt(p, pt, slack) {
   var g = gizmo(p, c);
   if (g) {
     /* 再生ヘッドがキーフレームの上にあるときは、まん中のつまみで、その点だけを動かす */
-    var on = g.tool === 'move' && group(c).length < 2 && near(g.O) ? pathOf(c) : [], at0 = on.length > 1 ? on.filter(function (t) { return Math.abs(t - S.t.edit) < 1e-3; }) : [];
+    var on = g.tool === 'move' && group(c).length < 2 && near(g.O) && picked() ? pathOf(c) : [], at0 = on.length > 1 ? on.filter(function (t) { return Math.abs(t - S.t.edit) < 1e-3; }) : [];
     if (at0.length) return { k: 'kf', c: c, t: at0[0] };
     if (g.tool !== 'rot' && near(g.O)) return { k: 'gc', c: c, g: g };
     if (g.tool === 'rot') { var bi = -1, bd = tol; [0, 1, 2].forEach(function (i) { var L = ring(g, i).map(function (v) { return project(p.cam, v); }); L.forEach(function (a, j) { var b = L[(j + 1) % 48]; if (!a || !b) return; var e = toSeg(pt, a, b) + (a[2] > g.scr[2] ? tol * .4 : 0); if (e < bd) { bd = e; bi = i; } }); }); if (bi >= 0) return { k: 'g' + bi, i: bi, c: c, g: g }; }
@@ -396,7 +402,7 @@ export function down3(e) {
   if (e.button !== 0) return false;
   if (CAMT[tool]) { e.preventDefault(); dragNav(p, e, tool); return true; }
   var a = partAt(p, pt, fat); if (a) { e.preventDefault(); dragPart(p, e, a); return true; }
-  var i = iconAt(p, pt, fat + 2); if (i) { e.preventDefault(); if (S.sel.indexOf(i.id) < 0) { S.sel = [i.id]; draw(); } var L = starts(group(i)); dragPlane(paneAt(document.querySelector(p.work ? 'canvas[data-v3b]' : 'canvas[data-prog]')) || p, e, pivot(i), function (d) { shift(L, d); }); return true; }
+  var i = iconAt(p, pt, fat + 2); if (i) { e.preventDefault(); pick3(); if (S.sel.indexOf(i.id) < 0) { S.sel = [i.id]; draw(); } var L = starts(group(i)); dragPlane(paneAt(document.querySelector(p.work ? 'canvas[data-v3b]' : 'canvas[data-prog]')) || p, e, pivot(i), function (d) { shift(L, d); }); return true; }
   if (!p.work) return false;
   var c = nearest(p.cam, pt, clips3().filter(function (x) { return !locked(x); })); e.preventDefault();
   if (c) { body3(c, e); return true; }
@@ -404,7 +410,7 @@ export function down3(e) {
 }
 /** クリップの本体をつかんで動かす（選んでいなければ選ぶ） */
 export function body3(c, e) {
-  var wk = e.target.hasAttribute('data-v3b'); if (S.sel.indexOf(c.id) < 0 || e.altKey && S.sel.length > 1) { S.sel = selIds(c.id, e.altKey); draw(); } else if (S.sel[0] !== c.id) { S.sel = [c.id].concat(S.sel.filter(function (x) { return x !== c.id; })); draw(); }
+  pick3(); var wk = e.target.hasAttribute('data-v3b'); if (S.sel.indexOf(c.id) < 0 || e.altKey && S.sel.length > 1) { S.sel = selIds(c.id, e.altKey); draw(); } else if (S.sel[0] !== c.id) { S.sel = [c.id].concat(S.sel.filter(function (x) { return x !== c.id; })); draw(); }
   var cv = document.querySelector(wk ? 'canvas[data-v3b]' : 'canvas[data-prog]'), p = cv && paneAt(cv); if (!p) return;
   var L = starts(group(c)); dragPlane(p, e, pivot(c), function (d) { shift(L, d); });
 }

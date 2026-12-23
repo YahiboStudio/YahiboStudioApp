@@ -19,7 +19,7 @@ import { relabel, runAt, setRun } from './richText';
 import { rsScale } from './deco';
 import { beforeOpen, closePicker } from './colorPicker';
 import { is3d } from '../core/scene3';
-import { body3, down3, hit3, move3, quad3 } from './view3';
+import { body3, pick3, down3, hit3, move3, quad3 } from './view3';
 
 var SW = 640, SC = null;
 function scratch(w, h) { SC = SC || document.createElement('canvas'); if (SC.width !== w || SC.height !== h) { SC.width = w; SC.height = h; } var x = SC.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); return x; }
@@ -290,6 +290,7 @@ function onDown(e) {
   var now = Date.now(), dbl = LAST.id === c.id && now - LAST.t < 450; LAST = { id: c.id, t: now };
   if (dbl && c.type === 'title' && c.st !== 'shape') { LAST = { id: null, t: 0 }; openEditor(c, document.querySelector('canvas[data-prog]') || cv, e); return; }
   if (is3d(c)) { body3(c, e); return; }
+  pick3();
   /* グループ（リンク）は一緒に選ぶ。Alt を押しながらなら、そのものだけ */
   if (S.sel.indexOf(c.id) < 0 || (e.altKey && S.sel.length > 1)) { S.sel = selIds(c.id, e.altKey); draw(); }
   /* 選んでいるもののうち、いま見えていて動かせるものを、同じだけ動かす */
