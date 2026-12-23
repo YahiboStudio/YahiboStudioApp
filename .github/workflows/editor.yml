@@ -348,6 +348,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: scripts/mac-suite.sh ${{ matrix.target }}
 
+      # ドロップの受け口は OS ごとに違うので、それぞれの OS で試す
+      - name: ドロップの受け取りのテスト
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo test -p matsuko-drop --locked
+
       # Rust 側（Tauri）の単体テスト。画面のビルド（dist）が要るので、アプリのビルドの後に Linux だけで行う
       - name: デスクトップ側のテスト
         if: runner.os == 'Linux'

@@ -153,11 +153,17 @@ if(HOST){HOST.media.onJob(onJob);
   addEventListener('error',function(e){try{HOST.log.write('error','ui: '+(e.message||'')+' @ '+(e.filename||'')+':'+(e.lineno||''));}catch(x){}});
   addEventListener('unhandledrejection',function(e){try{var r=e.reason;HOST.log.write('error','ui promise: '+(r&&r.message?r.message:String(r)));}catch(x){}});
   if(HOST.systemFonts)HOST.systemFonts().then(function(v){setSystemFonts(v||[]);if(S.page==='edit')draw();}).catch(function(){});
+  /* 画面の中の絵やリンクを、ドラッグでほかへ持ち出さない（自分の画面に落とすと、素材として取り込んでしまう） */
+  document.addEventListener('dragstart',function(e){if(e.target.closest&&e.target.closest('img,a,canvas'))e.preventDefault();});
   /* ドロップの枠：落としたあとに遅れて届く over では出し直さない。over が来なくなったら消す（残ったままにしない） */
   var dropT=0,dropAt=0,dropHide=function(){clearTimeout(dropT);document.getElementById('drop').hidden=true;};
   HOST.onFileDrag(function(e){var ov=document.getElementById('drop');
     if(e.type==='over'){if(Date.now()-dropAt<800)return;ov.hidden=false;clearTimeout(dropT);dropT=setTimeout(dropHide,1500);}
     else if(e.type==='leave')dropHide();
+    /* ウェブページの画像：プロジェクトに保存してから、ファイルと同じように読み込む */
+    else if(e.type==='web'){dropAt=Date.now();dropHide();toast('画像を取り込んでいます…');
+      ensureProject().then(function(){return HOST.webDropTake();}).then(function(ps){importPaths(ps);if(ps.length&&S.page!=='media'&&S.page!=='edit'&&S.page!=='cut'&&S.page!=='audio')go('media');})
+        .catch(function(x){toast('画像を取り込めませんでした：'+(x&&x.message||x));});}
     else{dropAt=Date.now();dropHide();var ps=e.paths||[];
       /* 読み込みは、知らせを受け終わってから始める */
       setTimeout(function(){importPaths(ps);if(ps.length&&S.page!=='media'&&S.page!=='edit'&&S.page!=='cut'&&S.page!=='audio')go('media');},0);}});

@@ -355,7 +355,9 @@ export interface Host {
   mbCloudLib(root: string): Promise<string>;
   mbFind(q: unknown): Promise<void>;
   /** OS からのドラッグ：入った・動いた・離れた・落とした */
-  onFileDrag(fn: (e: { type: 'over' | 'leave' | 'drop'; paths?: string[]; x?: number; y?: number }) => void): Promise<void>;
+  onFileDrag(fn: (e: { type: 'over' | 'leave' | 'drop' | 'web'; paths?: string[]; x?: number; y?: number }) => void): Promise<void>;
+  /** ドロップされたウェブの画像をプロジェクトに書いて、そのパスを返す（onFileDrag の 'web' のあとに 1 回） */
+  webDropTake(): Promise<string[]>;
 }
 
 /** Linux では内蔵サーバーの URL の頭（WebKitGTK は asset: の動画を再生できないため）。ほかの OS では null */
@@ -573,7 +575,11 @@ const host: Host = {
     await invoke('save_write', new Uint8Array(await data.arrayBuffer()));
     return true;
   },
+  webDropTake: () => invoke<string[]>('web_drop_take'),
   async onFileDrag(fn) {
+    // ブラウザなどの画像（webdrop.rs）。web-drag は、Windows で上を動いている間の知らせ
+    await listen('web-dropped', () => fn({ type: 'web' }));
+    await listen<boolean>('web-drag', (e) => fn({ type: e.payload ? 'over' : 'leave' }));
     // 落としたファイルは Rust が受けて "files-dropped" で知らせる（使ってよいファイルとして覚えてから）
     await listen<{ paths: string[]; x: number; y: number }>('files-dropped', (e) => fn({ type: 'drop', ...e.payload }));
     await getCurrentWebview().onDragDropEvent((e) => {

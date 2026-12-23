@@ -2588,6 +2588,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "matsuko-drop"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+]
+
+[[package]]
 name = "matsuko-editor"
 version = "0.1.0"
 dependencies = [
@@ -2604,6 +2615,7 @@ dependencies = [
  "matsuko-audio",
  "matsuko-burn",
  "matsuko-core",
+ "matsuko-drop",
  "matsuko-plug",
  "matsuko-whisper",
  "objc2-app-kit",

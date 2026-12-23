@@ -2512,6 +2512,8 @@
   "裏側を隠す": "Hide back side",
   "親子付け": "Parenting",
   "親": "Parent",
+  "画像を取り込んでいます…": "Importing image…",
+  "画像を取り込めませんでした：": "Could not import the image: ",
   "カメラ": "Camera",
   "ヌル": "Null",
   "カメラの種類": "Camera type",

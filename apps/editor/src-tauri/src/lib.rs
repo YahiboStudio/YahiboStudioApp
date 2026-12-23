@@ -63,6 +63,7 @@ mod thumbs;
 mod tools;
 mod track;
 mod update;
+mod webdrop;
 
 use tauri::{DragDropEvent, Manager, RunEvent, WebviewEvent, WindowEvent};
 
@@ -84,6 +85,10 @@ fn on_drop(
         return;
     }
     // OS のドラッグの処理の中（Windows では終わるまで抜けない）で重いことをしないよう、別のスレッドで知らせる
+    // ファイルのパスがなければ、ブラウザなどの画像か調べる（webdrop.rs）
+    if webdrop::from_paths(app, paths) {
+        return;
+    }
     let (app, paths) = (app.clone(), paths.to_vec());
     std::thread::spawn(move || media::on_drop(&app, &paths, pos.x, pos.y));
 }
@@ -179,6 +184,14 @@ pub fn run() {
             );
             let _ = app;
             Ok(())
+        })
+        .on_page_load(|_w, _p| {
+            // Windows：ウェブページの画像も受け取れるよう、ドロップの受け口を付け直す
+            #[cfg(windows)]
+            if _w.label() == "main" && matches!(_p.event(), tauri::webview::PageLoadEvent::Finished)
+            {
+                webdrop::install(_w);
+            }
         })
         .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
         // OS からのドロップは Rust で受け、使ってよいファイルとして覚えてから画面に知らせる。
@@ -352,6 +365,7 @@ pub fn run() {
             audio::audio_peaks,
             audio::audio_analyze,
             psd::psd_put,
+            webdrop::web_drop_take,
             psd::co_media_part,
             rec::rec_devices,
             rec::rec_start,
