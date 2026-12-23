@@ -17,8 +17,8 @@
 
 /* ----- 画面の区切りと明るさ（Ableton Live を参考にした、濃い線と面の差）。--gap で全体の太さが変わる。トラックの区切りと同じ 1px ----- */
 :root[data-skin="default"]{--gap:1px;--tk-v:#8fd3ee;--tk-wave:#4f9fe0;--tk-bgm:#2fbf98;--tk-na:#9a7be0}
-:root[data-skin="default"][data-theme="dark"]{--bg0:#191919;--bg1:#2b2b2b;--bg2:#323232;--bg3:#3a3a3a;--bg4:#484848;--ln:#0f0f0f;--dv:#1d1d1d;--bd:#5f5f5f;--bdb:#4a4a4a;--bdbh:#6a6a6a;--tr:#666666;--tx:#eeeeee;--tx2:#d2d2d2;--mu:#b2b2b2;--chip:#414141;--page:#0f0f0f;--lane:#242424;--monbg:#161616}
-:root[data-skin="default"][data-theme="light"]{--bg0:#fbfbfb;--bg1:#ebebeb;--bg2:#e1e1e1;--bg3:#d6d6d6;--bg4:#c8c8c8;--ln:#8c8c8c;--dv:#bdbdbd;--bd:#9c9c9c;--bdh:#747474;--bdb:#adadad;--bdbh:#8a8a8a;--tr:#bababa;--tx:#1f1f1f;--tx2:#3b3b3b;--mu:#575757;--chip:#d3d3d3;--page:#8c8c8c;--lane:#d9d9d9;--monbg:#cdcdcd}
+:root[data-skin="default"][data-theme="dark"]{--bar:#232323;--bg0:#1a1a1a;--bg1:#2d2d2d;--bg2:#363636;--bg3:#3e3e3e;--bg4:#4c4c4c;--ln:#121212;--dv:#212121;--bd:#646464;--bdh:#868686;--bdb:#505050;--bdbh:#707070;--tr:#6a6a6a;--tx:#e8e8e8;--tx2:#cecece;--mu:#b0b0b0;--chip:#444444;--page:#121212;--lane:#222222;--monbg:#191919;--mtr:#161616;--er:#e2636a;--lb:color-mix(in srgb,var(--ac) 45%,var(--lbm))}
+:root[data-skin="default"][data-theme="light"]{--bar:#d2d2d2;--bg0:#f7f7f7;--bg1:#e5e5e5;--bg2:#d9d9d9;--bg3:#cecece;--bg4:#bfbfbf;--ln:#979797;--dv:#c4c4c4;--bd:#9a9a9a;--bdh:#747474;--bdb:#ababab;--bdbh:#888888;--tr:#b2b2b2;--tx:#222222;--tx2:#3c3c3c;--mu:#555555;--chip:#cdcdcd;--page:#979797;--lane:#cfcfcf;--monbg:#c0c0c0;--mtr:#b3b3b3}
 :root[data-skin="default"] #page{gap:var(--gap)}
 :root[data-skin="default"] #top{border-bottom-width:var(--gap)}
 :root[data-skin="default"] #pages{border-top-width:var(--gap);height:42px;padding:0}
@@ -69,3 +69,10 @@
 /* スマホ：区切りは細いまま */
 :root.phone[data-skin="default"]{--gap:1px}
 :root.phone[data-skin="default"] #page{gap:0}:root.phone[data-skin="default"] #page:is(.ph-edit,.ph-fx) .tp{height:48px!important}:root.phone[data-skin="default"] .tp{height:auto!important}:root.phone[data-skin="default"] #pages{height:auto}:root.phone[data-skin="default"] #pages button{border-right:0}
+/* 配色：上下の帯はパネルより一段暗くする。音声クリップの本体には種類の色を薄く重ねる（波形は後ろの canvas にあるので、必ず透ける色にする） */
+:root[data-skin="default"] #top,:root[data-skin="default"] #pages{background:var(--bar)}
+:root[data-skin="default"] .mxmt i{background:var(--mtr)}
+:root[data-skin="default"] .atl-c{border-color:color-mix(in srgb,var(--ck) 60%,var(--ln));background:color-mix(in srgb,var(--ck) 18%,transparent)}
+:root[data-skin="default"] .atl-c.on{border-color:var(--wt)}
+:root[data-skin="default"] .atl-c.wave{--ck:var(--tk-wave)}:root[data-skin="default"] .atl-c.bgm{--ck:var(--tk-bgm)}:root[data-skin="default"] .atl-c.na{--ck:var(--tk-na)}
+:root[data-skin="default"][data-theme="light"] .atl-time{background:var(--bg0);color:var(--tx)}
