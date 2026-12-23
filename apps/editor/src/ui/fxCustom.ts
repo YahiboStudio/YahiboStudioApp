@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* ================================================================
-   決まった作り方のエフェクト：放射光・輪郭抽出／ネオン・パーティクル・数字のカウント・線を描く。
+   決まった作り方のエフェクト：放射光・輪郭抽出／ネオン・パーティクル・カウンター・線を描く。
    画素の式と、ぼかし・加算などを組み合わせる。書き出しの FFmpeg のフィルター（fxExport.ts）と同じ作り方
    ================================================================ */
 import { toGeq } from '../core/pix';
@@ -93,7 +93,7 @@ export function customUnit(buf, x, id, p, k, t, r, title) {
   if (id === 'zpt') { drawParticles(x, r, p, k, t); return true; }
   return true;
 }
-/* ---------- 数字のカウント ----------
+/* ---------- カウンター ----------
    テロップの最初の数字を「ゴールの値」として、開始の値から進み（%）の分だけ動かす。桁区切り・小数の桁は、書いてある形に合わせる */
 export function countText(s, from, pct) {
   var z = String(s).replace(/[０-９．，]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); }), m = /[-−]?\d[\d,]*(?:\.\d+)?/.exec(z);

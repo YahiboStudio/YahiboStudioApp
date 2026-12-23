@@ -295,7 +295,7 @@ export function titleInfo(c){return {clip:c,label:c.label,st:c.st,sz:c.sz,fsz:c.
 export function drawTitleClip(cx,W,H,c,t){if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawTitleClip,cx,W,H,c,t==null?S.t.edit:t);c=fxEval(c,t==null?S.t.edit:t);var T0=t==null?S.t.edit:t,sc=Math.max(0,valueAt(c,'scale',T0))/100,op=Math.max(0,Math.min(1,valueAt(c,'op',T0)/100))*fadeOp(c,T0-c.start,cLen(c));
   cx.save();cx.globalAlpha*=op;cx.translate(W/2+valueAt(c,'x',T0)/100*W,H/2+valueAt(c,'y',T0)/100*H);cx.rotate(valueAt(c,'rot',T0)*Math.PI/180);if(sc<=0){cx.restore();return;}var rsq=rsScale(c);cx.scale(sc*rsq[0],sc*rsq[1]);cx.translate(-W/2,-H/2);
   var ti=titleInfo(c);ti.anim=animAt(c,T0);
-  /* 数字のカウント・線を描く（fxCustom.ts） */
+  /* カウンター・線を描く（fxCustom.ts） */
   if(E.noFx!==c.id){if(fxnOn(c,'zct'))ti.label=countText(ti.label,fval(c,'zctA'),fval(c,'zctP'));if(fxnOn(c,'zld')&&!GEOM.on)ti.trace=fvals(c,'zld');}
   /* エフェクト（縁取り・シャドー・グラデーション・色補正など）があれば、文字を画面の大きさの絵に描いてから、エフェクトの順に掛ける。
      書き出しのテロップの画像も、この描き方で作る */

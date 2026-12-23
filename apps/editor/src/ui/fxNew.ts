@@ -66,7 +66,7 @@ export var FXN = [
     ['n', 'zslA', '角度', DEG(0), is('zslT', 'line')],
     ['n', 'zslS', '切り替えの速さ', [0, 30, 1, '回/秒', 10, 0]],
     ['c', 'zslC', '色', '#000000']] },
-  { id: 'zct', name: '数字のカウント', cat: '動き・複製', kind: 'cus', for: 'tit', kf0: { zctP: [0, 100, 2] }, rows: [
+  { id: 'zct', name: 'カウンター', cat: '動き・複製', kind: 'cus', for: 'tit', kf0: { zctP: [0, 100, 2] }, rows: [
     ['n', 'zctA', '開始の値', [-1000000, 1000000, 1, '', 0, 0]],
     ['n', 'zctP', '進み', PCT(100)]] },
   { id: 'zau', name: '音に反応', cat: '動き・複製', kind: 'mot', rows: [
