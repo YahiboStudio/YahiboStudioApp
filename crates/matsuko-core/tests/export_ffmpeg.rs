@@ -3691,7 +3691,7 @@ fn new_effects_filters_mattes_and_copies() {
             st,
             &dir.join(format!("work-{name}")),
             &out,
-            &["libx264".to_string()],
+            &["libopenh264", "libx264"].map(String::from),
             &AtomicBool::new(false),
             |_| {},
         )
@@ -3860,4 +3860,18 @@ fn three_frames_in_and_out() {
     // 色の並びの変換で、1 段階ほどずれることがある
     assert!(q[1] >= 250 && q[3].abs_diff(128) <= 2, "{q:?}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// モーションブラーの混ぜ方：半透明の白は、混ぜても白のまま（FFmpeg の版による違いを見つける）
+#[test]
+fn blur_keeps_colour_of_translucent() {
+    let Some(ffmpeg) = tool("ffmpeg") else { return };
+    let o = Command::new(&ffmpeg)
+        .args(["-v", "error", "-f", "lavfi", "-i"])
+        .arg("color=c=white@0.5:s=16x16:r=30,format=rgba,premultiply=inplace=1,tmix=frames=4,unpremultiply=inplace=1")
+        .args(["-frames:v", "6", "-f", "rawvideo", "-pix_fmt", "rgba", "-"])
+        .output()
+        .unwrap();
+    let q = &o.stdout[o.stdout.len() - 4..];
+    assert!(q[0] >= 250 && q[3].abs_diff(128) <= 2, "{q:?}");
 }

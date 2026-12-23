@@ -142,6 +142,7 @@ pub struct Writer {
     err: Option<std::thread::JoinHandle<String>>,
     path: PathBuf,
     size: usize,
+    buf: Vec<u8>,
     done: bool,
 }
 
@@ -162,7 +163,7 @@ impl Writer {
             .arg("-r")
             .arg(fps.arg())
             .args(["-i", "-", "-vf"])
-            .arg("vflip,format=gbrap,unpremultiply=inplace=1,format=bgra")
+            .arg("vflip,format=bgra")
             // FFV1：劣化しない。スライスに分けて、並べて圧縮する
             .args([
                 "-c:v",
@@ -185,6 +186,7 @@ impl Writer {
             err,
             path: path.to_path_buf(),
             size: width as usize * height as usize * 4,
+            buf: vec![],
             done: false,
         })
     }
@@ -193,12 +195,23 @@ impl Writer {
         if frame.len() != self.size {
             return Err("3D のコマの大きさが合いません".into());
         }
+        // 色に掛かっている不透明度を戻す。FFmpeg の unpremultiply は、版によって何もしないので使わない
+        self.buf.clear();
+        self.buf.extend_from_slice(frame);
+        for p in self.buf.chunks_exact_mut(4) {
+            let a = p[3] as u32;
+            if a > 0 && a < 255 {
+                for c in &mut p[..3] {
+                    *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
+                }
+            }
+        }
         let r = self
             .ch
             .stdin
             .as_mut()
             .ok_or("3D のコマを書き込めません")?
-            .write_all(frame);
+            .write_all(&self.buf);
         r.map_err(|_| self.fail())
     }
 
