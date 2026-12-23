@@ -19,7 +19,9 @@ import { ask, resetProject, toast } from './menus';
 import { X } from './exporter';
 import { bytes, progressHide, progressOn, progressSet, progressShow } from './progressDlg';
 import { ACT } from './actions';
-import { odOn, gdOn, openById, openShare, openTeamFile, shareOk } from './onedrive';
+import { odOn, gdOn, openById, openShare, openTeamFile, shareOk, cloudRelink } from './onedrive';
+import { webUnsaved } from './webProjects';
+import { coKept } from './collab';
 import { psdPaths } from './psd';
 
 /* ================================================================
@@ -50,7 +52,7 @@ function plugStates(){
     if(f&&r.st&&r.st!==f.st)f.st=r.st;});}).catch(function(){});
 }
 export function saveNow(){if(!HOST||!HOST.project.current)return Promise.resolve(false);clearTimeout(saveTimer);
-  return plugStates().then(function(){return HOST.project.save(forDisk());}).then(function(){putThumb();S.savedAt=hm();syncUnsaved();return true;}).catch(function(e){toast('保存できませんでした：'+e);return false;});}
+  return plugStates().then(function(){return HOST.project.save(forDisk());}).then(function(){putThumb();S.savedAt=hm();if(S.dirty&&!coKept())webUnsaved(true);syncUnsaved();return true;}).catch(function(e){toast('保存できませんでした：'+e);return false;});}
 export function refreshRecent(){if(HOST)return HOST.project.recent().then(function(r){RECENT=r||[];syncNativeMenu();}).catch(function(){});}
 /* 素材のファイルを画面で読める URL にする：プロキシ → 元のファイル（そのまま再生できるとき） */
 export function mediaUrl(m){if(!HOST||!m.file)return null;if(m.proxyPath)return HOST.media.url(m.proxyPath);if(!m.missing&&m.path&&m.pl!==0)return HOST.media.url(m.path);return null;}
@@ -125,7 +127,7 @@ export function newProjectDlg(){var d=document.getElementById('dlg');
   i.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();ACT.npOk();}});}
 export function createProject(){var d=document.getElementById('dlg'),name=(d.querySelector('#npName').value||'').trim()||'無題のプロジェクト';
   saveNow().then(function(){var np=emptyProject();np.name=name;return HOST.project.create(name,null,np);}).then(function(o){d.hidden=true;loadOpened(o);go('media');toast('プロジェクト「'+o.name+'」を作成しました');}).catch(function(e){toast(String(e));});}
-export function openProject(fn){PKG=1;saveNow().then(fn).then(function(o){pkgEnd();if(o){loadOpened(o);toast('「'+o.name+'」を開きました');}}).catch(function(e){pkgEnd();toast(String(e));});}
+export function openProject(fn){PKG=1;saveNow().then(fn).then(function(o){pkgEnd();if(o){loadOpened(o);toast('「'+o.name+'」を開きました');cloudRelink();}}).catch(function(e){pkgEnd();toast(String(e));});}
 export function fileItems(){var o=[['新規プロジェクト…','new'],['開く…','open']];
   if(HOST){var r=RECENT.filter(function(x){return !HOST.project.current||x.dir!==HOST.project.current.dir;}).slice(0,5);if(r.length){o.push('-',{h:'最近使ったプロジェクト'});r.forEach(function(x,i){o.push([h(x.name),'orec:'+i]);});}}
   /* 保存：前に保存した場所に上書き。名前を付けて保存・開くは、保存の画面（fileDialog.ts）で場所を選ぶ */

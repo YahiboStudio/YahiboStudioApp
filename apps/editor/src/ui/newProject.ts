@@ -6,9 +6,10 @@
    ================================================================ */
 import { emptyProject } from './project';
 import { HOST, RECENT, loadOpened, openProject, saveNow } from './desktop';
-import { webCreate, webList, webOpen } from './webProjects';
+import { webCreate, webList, webOpen, deskMap, deskAdopt } from './webProjects';
+import { mergeSame } from '../core/deskSrc';
 import { fileDlg } from './fileDialog';
-import { cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, gdOn, odOn, openShare, shareOk, teamList as shareList, isLoginErr } from './onedrive';
+import { cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, gdOn, odOn, openShare, openTeamFile, shareOk, teamList as shareList, isLoginErr } from './onedrive';
 import { tmOn, tmList, tmCached } from './teamDrive';
 import { S } from './state';
 import { P } from './project';
@@ -72,8 +73,28 @@ function loadTeam() {
 }
 /* 最近使ったプロジェクト：デスクトップ版は最近開いたもの、ブラウザ版はこのブラウザに保存したもの（新しい順） */
 function recents() {
-  if (HOST) return (RECENT || []).map(function (r, i) { return { k: 'dir:' + r.dir, i: i, name: r.name, at: r.mt || 0, cur: !!(HOST.project.current && HOST.project.current.dir === r.dir) }; });
-  return webList().map(function (e) { return { k: e.id, id: e.id, name: e.name, at: e.at, thumb: e.thumb, cur: e.cur }; });
+  var dm = HOST ? deskMap() : null;
+  if (HOST) return (RECENT || []).map(function (r, i) { return { k: 'dir:' + r.dir, i: i, name: r.name, at: r.mt || 0, src: (dm[r.dir] || {}).src || '', cl: r.cl || '', cur: !!(HOST.project.current && HOST.project.current.dir === r.dir) }; });
+  return webList().map(function (e) { return { k: e.id, id: e.id, name: e.name, at: e.at, thumb: e.thumb, src: e.src, cur: e.cur }; });
+}
+/* クラウドの元（gd:ID・od:ID・tm:チーム/ID）と、その保存場所の名前 */
+function itemSrc(pl, x) { return pl === 'team' ? (x.prov === 'tm' ? 'tm:' + x.pj + '/' + x.fid : x.prov + ':' + x.fid) : /^tm:/.test(pl) ? pl + '/' + x.id : pl + ':' + x.id; }
+function srcWhere(s) {
+  if (s.slice(0, 3) !== 'tm:') return s.slice(0, 3) === 'gd:' ? 'Google ドライブ' : 'OneDrive';
+  var pj = s.slice(3).split('/')[0], t = tmCached().filter(function (x) { return x.id === pj; })[0];
+  return t ? 'チーム：' + t.name : 'チームの保存先';
+}
+/* デスクトップ版：元の記録がない、前からの写し（r.cl：写しのファイルの名前）は、クラウドの一覧に同じ名前のファイルが 1 つだけあれば、それを元にする */
+function adopt() {
+  if (!HOST) return;
+  var pvs = openPlaces().map(function (x) { return x.id; }).filter(function (x) { return x === 'od' || x === 'gd'; });
+  if (pvs.some(function (x) { return !NP.it[x] || NP.it[x] === 'load'; })) return;
+  pvs = pvs.filter(function (x) { return Array.isArray(NP.it[x]); });
+  recents().forEach(function (r) {
+    if (r.src || !r.cl || r.cur) return;
+    var hit = []; pvs.forEach(function (pv) { NP.it[pv].forEach(function (y) { if (y.raw.name === r.cl) hit.push(pv + ':' + y.raw.id); }); });
+    if (hit.length === 1) deskAdopt(r.k.slice(4), hit[0]);
+  });
 }
 function when(t) {
   if (!t) return '';
@@ -102,7 +123,7 @@ function ready(pv) { var b = cloudBack(pv); return b.ready() ? 'ok' : b.user() ?
 function loadPlace(pv) {
   if (pv === 'recent' || NP.it[pv]) return;
   var put = function (v) { if (!NP) return; NP.it[pv] = v; if (NP.cat === 'recent') render(); };
-  if (pv === 'team') { NP.it[pv] = 'load'; shareList().then(function (L) { put(L.map(function (x) { return { name: x.name, at: x.saved || x.at || 0, raw: x, cur: !!(S.od && S.od.p === P && S.od.id === x.fid), by: x.editor && !(S.od && S.od.id === x.fid) ? (x.editorName || 'ほかのメンバー') : '' }; })); }).catch(function (e) { put({ err: String(e && e.message || e) }); }); return; }
+  if (pv === 'team') { NP.it[pv] = 'load'; shareList().then(function (L) { put(L.map(function (x) { return { name: String(x.name || '').replace(/\.matsuko$/i, ''), at: x.saved || x.at || 0, raw: x, cur: !!(S.od && S.od.p === P && S.od.id === x.fid), by: x.editor && !(S.od && S.od.id === x.fid) ? (x.editorName || 'ほかのメンバー') : '' }; })); }).catch(function (e) { put({ err: String(e && e.message || e) }); }); return; }
   var st = ready(pv); if (st !== 'ok') { NP.it[pv] = { st: st }; return; }
   NP.it[pv] = 'load';
   cloudList(pv).then(function (L) { put(L.map(function (x) { return { name: String(x.name || '').replace(/\.matsuko$/i, ''), at: x.mt, raw: x, cur: !!(S.od && S.od.p === P && S.od.id === x.id), by: x.lockedBy || '' }; })); })
@@ -122,15 +143,18 @@ function card(act, v, on, pic, title, sub, desc) {
 function render() {
   var d = document.getElementById('dlg'), grid = '';
   if (NP.cat === 'recent') {
+    adopt();
     /* このパソコン（ブラウザ）・クラウド・チームのプロジェクトを、まぜて新しい順に出す。カードの画像の下に保存場所 */
-    var L = recents().map(function (r) { return { pl: 'recent', key: String(HOST ? r.i : r.id), name: r.name, at: r.at || 0, th: r.thumb || NP.th[r.k], cur: r.cur, by: '', where: HOST ? 'この PC' : 'このブラウザ' }; }), wait = false, need = [];
+    var L = recents().map(function (r) { return { pl: 'recent', local: true, src: r.src || '', key: String(HOST ? r.i : r.id), name: r.name, at: r.at || 0, th: r.thumb || NP.th[r.k], cur: r.cur, by: '', where: r.src ? srcWhere(r.src) : r.cl ? 'クラウド' : HOST ? 'この PC' : 'このブラウザ' }; }), wait = false, need = [];
     openPlaces().forEach(function (x) {
       if (x.id === 'recent') return;
       var it = NP.it[x.id];
       if (!it || it === 'load') wait = true;
       else if (it.st) need.push({ id: x.id, n: x.n, st: it.st });
-      else if (Array.isArray(it)) it.forEach(function (r, i) { L.push({ pl: x.id, key: x.id + '|' + i, name: r.name, at: r.at || 0, cur: r.cur, by: r.by, where: x.id === 'team' ? 'チームで共有' : /^tm:/.test(x.id) ? 'チーム：' + x.n : x.n }); });
+      else if (Array.isArray(it)) it.forEach(function (r, i) { L.push({ pl: x.id, src: itemSrc(x.id, r.raw), team: x.id === 'team', key: x.id + '|' + i, name: r.name, at: r.at || 0, cur: r.cur, by: r.by, where: x.id === 'team' ? 'チームで共有' : /^tm:/.test(x.id) ? 'チーム：' + x.n : x.n }); });
     });
+    /* クラウドのファイルを開いた写しは、クラウドのものとして 1 つにまとめる（押すと写しを開き、元のファイルにつなぐ） */
+    L = mergeSame(L);
     L.sort(function (a, b) { return (b.cur ? 1 : 0) - (a.cur ? 1 : 0) || (b.at || 0) - (a.at || 0); });
     grid = '<button class="npc"' + A('npOpenFile', '') + '><span class="npp">' + SV(PIC.folder, 56) + '</span><b>開く…</b><span class="npz">ファイル・クラウドから</span></button>' +
       L.map(function (r) {
@@ -192,7 +216,7 @@ export function npOpenItem(v) {
   var pv = v.slice(0, k), it = NP.it[pv], x = Array.isArray(it) ? it[+v.slice(k + 1)] : null;
   document.getElementById('dlg').hidden = true; NP = null;
   if (!x || x.cur) return;
-  if (pv === 'team') openShare(x.raw.pj, x.raw.prov, x.raw.fid); else cloudOpen(pv, x.raw);
+  if (pv === 'team' && x.raw.prov === 'tm') openTeamFile(x.raw.pj, x.raw.fid); else if (pv === 'team') openShare(x.raw.pj, x.raw.prov, x.raw.fid); else cloudOpen(pv, x.raw);
 }
 export function npCat(v) { NP.cat = v; NP.anim = true; render(); loadTeam(); }
 export function npPreset(id) { var p = null; Object.keys(PRESETS).forEach(function (k) { PRESETS[k].forEach(function (x) { if (x.id === id) p = x; }); }); if (!p) return; NP.preset = id; NP.w = p.w; NP.h = p.h; NP.fps = p.fps; render(); }

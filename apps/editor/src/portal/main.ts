@@ -1,3 +1,4 @@
+import { DESK_SRC_KEY, parseDesk } from '../core/deskSrc';
 import '../ui/imeGuard';
 // Yahibo Studio（docs/suite-plan.md）
 // S1：アプリを開くホームと版の表示。S3：最近のプロジェクト、更新の確認とインストール
@@ -373,13 +374,19 @@ function appSection(title: string, cat: string, list: App[], extra = ''): string
   return '<div class="sec"><h2>' + title + '</h2><span class="cat">' + cat + '</span></div><div class="apps">' + xs.map(appCard).join('') + extra + '</div>';
 }
 
+/* クラウドから開いたプロジェクトの、元の保存場所（Matsuko Editor が記す：core/deskSrc.ts） */
+function srcName(dir?: string): string {
+  let x: string | null = null; try { x = localStorage.getItem(DESK_SRC_KEY); } catch { x = null; }
+  const s = (dir && parseDesk(x)[dir]?.src.slice(0, 3)) || '';
+  return s === 'gd:' ? 'Google ドライブ' : s === 'od:' ? 'OneDrive' : s === 'tm:' ? 'チームの保存先' : '';
+}
 function files(max: number): string {
   const xs = st.recent.filter((r) => (!st.only || r.app === st.only) && hit(r.name));
   if (!xs.length) return '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
   return '<div class="files">' + xs.slice(0, max).map((r) => {
     const i = st.recent.indexOf(r), ed = r.app === 'editor';
     return (ed && r.dir ? (c: string) => withMore(c, 'r:' + i, r.name) : (c: string) => c)('<button class="file" data-r="' + i + '" title="' + h(ed ? r.dir || r.name : r.name) + '"><div class="th" style="background:' + h(ed && r.dir ? imgBg(st.th['dir:' + r.dir], thumb(r.name, r.app)) : thumb(r.name, r.app)) + '"><span class="lg ' + (ed ? 'me' : 'sw') + '">' + (ed ? 'M' : 'S') + '</span>' +
-      (r.pct != null ? '<span class="pg"><i style="width:' + r.pct + '%"></i></span>' : '') + '</div><div class="nm">' + h(r.name) + '</div><div class="mt">' + (ed ? 'Matsuko Editor' : 'Scenario Writer') + '・' + when(r.mt) + (r.pct != null ? '・' + r.pct + '%' : '') + '</div></button>');
+      (r.pct != null ? '<span class="pg"><i style="width:' + r.pct + '%"></i></span>' : '') + '</div><div class="nm">' + h(r.name) + '</div><div class="mt">' + (ed ? srcName(r.dir) || 'Matsuko Editor' : 'Scenario Writer') + '・' + when(r.mt) + (r.pct != null ? '・' + r.pct + '%' : '') + '</div></button>');
   }).join('') + '</div>';
 }
 

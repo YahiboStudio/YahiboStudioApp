@@ -226,7 +226,10 @@ pub fn project_recent(app: AppHandle) -> Vec<Value> {
                 .ok()
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|t| t.as_millis() as u64);
-            json!({"dir": d.to_string_lossy(), "name": project_name(&d, None), "mt": mt})
+            // cl：クラウドから開いた写しなら、そのファイルの名前
+            let cl = crate::package::linked_file(&d)
+                .and_then(|f| crate::gdapi::mirror_name(&app, &f));
+            json!({"dir": d.to_string_lossy(), "name": project_name(&d, None), "mt": mt, "cl": cl})
         })
         .collect()
 }

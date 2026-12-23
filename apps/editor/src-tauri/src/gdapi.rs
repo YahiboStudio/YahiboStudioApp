@@ -39,6 +39,34 @@ fn mirror_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(d)
 }
 
+/// 写しを置くフォルダー。チームの保存先（pv が tm:<チーム>）は、同じ名前のファイルが混ざらないように、チームごとに分ける
+fn mirror_for(app: &AppHandle, pv: &str) -> Result<PathBuf, String> {
+    let d = mirror_dir(app)?;
+    let Some(pj) = pv.strip_prefix("tm:") else {
+        return Ok(d);
+    };
+    if !pj_ok(pj) {
+        return Err("チームの ID が正しくありません".into());
+    }
+    let d = d.join(format!("tm-{pj}"));
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    Ok(d)
+}
+
+/// 作業用のフォルダーと結び付いたファイルが、クラウドの写しなら、その名前（Matsuko Editor の「プロジェクト」の一覧で、クラウドのものと見分ける）
+pub fn mirror_name(app: &AppHandle, file: &Path) -> Option<String> {
+    let d = app.path().app_cache_dir().ok()?.join("gdrive");
+    under(&d, file).then(|| file.file_name().map(|n| n.to_string_lossy().into_owned()))?
+}
+
+fn pj_ok(pj: &str) -> bool {
+    !pj.is_empty()
+        && pj.len() <= 40
+        && pj
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 /// ファイルの名前に使えない文字を「_」にする。.matsuko で終わる名前にする
 pub fn safe_name(name: &str) -> String {
     let base: String = name
@@ -65,11 +93,21 @@ pub fn safe_name(name: &str) -> String {
 }
 
 fn in_mirror(app: &AppHandle, p: &Path) -> Result<(), String> {
-    let d = mirror_dir(app)?;
-    match p.parent() {
-        Some(x) if x == d => Ok(()),
-        _ => Err("写しの場所のファイルではありません".into()),
+    if under(&mirror_dir(app)?, p) {
+        Ok(())
+    } else {
+        Err("写しの場所のファイルではありません".into())
     }
+}
+/// 写しの場所（d）のすぐ下か、チームごとのフォルダー（tm-<チーム>）のすぐ下のファイルか
+fn under(d: &Path, p: &Path) -> bool {
+    let Some(x) = p.parent() else { return false };
+    x == d
+        || (x.parent() == Some(d)
+            && x.file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.strip_prefix("tm-"))
+                .is_some_and(pj_ok))
 }
 
 /// 送ってよいファイル（写しの場所、またはプロジェクトで使っている素材）
@@ -110,10 +148,10 @@ pub fn export_cloud_path(app: AppHandle, name: String) -> Result<String, String>
     Ok(p.to_string_lossy().into_owned())
 }
 
-/// 画面から：そのファイルの写しの場所
+/// 画面から：そのファイルの写しの場所（pv：チームの保存先は tm:<チーム>）
 #[tauri::command]
-pub fn gd_path(app: AppHandle, name: String) -> Result<String, String> {
-    Ok(mirror_dir(&app)?
+pub fn gd_path(app: AppHandle, name: String, pv: Option<String>) -> Result<String, String> {
+    Ok(mirror_for(&app, pv.as_deref().unwrap_or(""))?
         .join(safe_name(&name))
         .to_string_lossy()
         .into_owned())
@@ -129,7 +167,9 @@ async fn fail(r: reqwest::Response) -> String {
         return "LOGIN".into();
     }
     let j: Value = r.json().await.unwrap_or(Value::Null);
+    // サイトの中継のエラーは { error: "…" }、Google のエラーは { error: { message } }
     j.pointer("/error/message")
+        .or_else(|| j.get("error"))
         .and_then(|m| m.as_str())
         .map(|m| m.to_string())
         .unwrap_or_else(|| format!("HTTP {}", st.as_u16()))
@@ -137,7 +177,9 @@ async fn fail(r: reqwest::Response) -> String {
 
 /// 画面から：写しのファイルを Google ドライブに送る（再開できるアップロード）。
 /// id があればそのファイルを新しい版にし、なければ parent の中に name で作る。返すのは {id, name, version}
+/// tm：チームの保存先のとき、チームの ID（サイトの中継に送る。pid はメンバーの ID、at は合い言葉）
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn gd_upload(
     app: AppHandle,
     at: String,
@@ -145,9 +187,16 @@ pub async fn gd_upload(
     id: Option<String>,
     parent: Option<String>,
     name: String,
+    tm: Option<String>,
+    pid: Option<String>,
 ) -> Result<Value, String> {
     let p = PathBuf::from(&path);
     upload_ok(&app, &p)?;
+    let team = match tm {
+        None => None,
+        Some(pj) if pj_ok(&pj) => Some((pj, pid.ok_or("Yahibo Studio にログインしてください")?)),
+        Some(_) => return Err("チームの ID が正しくありません".into()),
+    };
     let total = std::fs::metadata(&p).map_err(|e| e.to_string())?.len();
     let c = client()?;
     let (url, method, meta) = match id.as_deref() {
@@ -168,9 +217,18 @@ pub async fn gd_upload(
             )
         }
     };
-    let r = c
-        .request(method, &url)
-        .bearer_auth(&at)
+    let r = c.request(
+        method,
+        match &team {
+            Some((pj, _)) => relay_url(pj, url.trim_start_matches(GOOGLE)),
+            None => url.clone(),
+        },
+    );
+    let r = match &team {
+        Some((_, pid)) => r.header("x-pid", pid).header("x-tok", &at),
+        None => r.bearer_auth(&at),
+    };
+    let r = r
         .header("content-type", "application/json; charset=UTF-8")
         .header("X-Upload-Content-Type", "application/octet-stream")
         .header("X-Upload-Content-Length", total.to_string())
@@ -183,13 +241,19 @@ pub async fn gd_upload(
     }
     let loc = r
         .headers()
-        .get("location")
+        .get(if team.is_some() {
+            "x-gdr-location"
+        } else {
+            "location"
+        })
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string())
         .ok_or("アップロードを始められませんでした")?;
-    if !loc.starts_with("https://www.googleapis.com/") {
-        return Err("アップロードの場所が正しくありません".into());
-    }
+    let loc = match &team {
+        Some((pj, _)) if loc.starts_with("/upload/drive/v3/files") => relay_url(pj, &loc),
+        None if loc.starts_with("https://www.googleapis.com/") => loc,
+        _ => return Err("アップロードの場所が正しくありません".into()),
+    };
     let mut f = std::fs::File::open(&p).map_err(|e| e.to_string())?;
     let mut off = 0u64;
     loop {
@@ -203,9 +267,14 @@ pub async fn gd_upload(
         } else {
             format!("bytes {off}-{}/{total}", end - 1)
         };
-        let r = c
-            .put(&loc)
-            .header("Content-Range", range)
+        let mut q = c.put(&loc).header("Content-Range", range);
+        if let Some((_, pid)) = &team {
+            q = q
+                .header("x-pid", pid)
+                .header("x-tok", &at)
+                .header("content-type", "application/octet-stream");
+        }
+        let r = q
             .body(buf)
             .send()
             .await
@@ -238,7 +307,22 @@ pub async fn gd_download(
     id: String,
     name: String,
 ) -> Result<String, String> {
-    cloud_download(app, "gd".into(), at, id, None, name).await
+    cloud_download(app, "gd".into(), at, id, None, name, None).await
+}
+
+const GOOGLE: &str = "https://www.googleapis.com";
+/// サイトの中継のアドレス（path は /upload/drive/v3/files…）
+fn relay_url(pj: &str, path: &str) -> String {
+    let u: String = path
+        .bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    format!("{}api/p/{pj}/gdr?u={u}", crate::apps::SITE)
 }
 
 /// 受け取るアドレス（gd：Google ドライブ、od：OneDrive）
@@ -247,12 +331,7 @@ fn src_url(pv: &str, id: &str, drive: Option<&str>) -> Result<String, String> {
         return Err("ファイルの ID が正しくありません".into());
     }
     if let Some(pj) = pv.strip_prefix("tm:") {
-        let ok = !pj.is_empty()
-            && pj.len() <= 40
-            && pj
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
-        if !ok || !id_ok(id) {
+        if !pj_ok(pj) || !id_ok(id) {
             return Err("ファイルの ID が正しくありません".into());
         }
         // u＝/drive/v3/files/<ID>?alt=media
@@ -291,17 +370,18 @@ pub async fn cloud_download(
     id: String,
     drive: Option<String>,
     name: String,
+    pid: Option<String>,
 ) -> Result<String, String> {
     let url = src_url(&pv, &id, drive.as_deref())?;
-    let dest = mirror_dir(&app)?.join(safe_name(&name));
+    // 合い言葉は、チームの保存先のときだけサイトへ送る
+    let pid = pid.filter(|_| pv.starts_with("tm:"));
+    if pv.starts_with("tm:") && pid.is_none() {
+        return Err("Yahibo Studio にログインしてください".into());
+    }
+    let dest = mirror_for(&app, &pv)?.join(safe_name(&name));
     let part = dest.with_extension("matsuko.part");
     let c = client()?;
-    let src = Src {
-        c,
-        url,
-        at,
-        pid: None,
-    };
+    let src = Src { c, url, at, pid };
     let mut prog = Prog {
         app: Some(&app),
         done: 0,
@@ -793,6 +873,18 @@ pub async fn od_upload(app: AppHandle, url: String, path: String) -> Result<Valu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn team_mirror_and_relay() {
+        let d = Path::new("/c/gdrive");
+        assert!(under(d, Path::new("/c/gdrive/a.matsuko")));
+        assert!(under(d, Path::new("/c/gdrive/tm-team1/a.matsuko")));
+        assert!(!under(d, Path::new("/c/gdrive/other/a.matsuko")));
+        assert!(!under(d, Path::new("/c/gdrive/tm-../a.matsuko")));
+        assert!(!under(d, Path::new("/c/a.matsuko")));
+        assert!(relay_url("t1", "/upload/drive/v3/files/x?a=b&c=d")
+            .ends_with("api/p/t1/gdr?u=%2Fupload%2Fdrive%2Fv3%2Ffiles%2Fx%3Fa%3Db%26c%3Dd"));
+    }
 
     #[test]
     fn media_name_keeps_ext() {

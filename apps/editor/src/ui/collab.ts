@@ -185,7 +185,7 @@ function tell() {
 }
 function peersChanged() {
   /* 自分だけになったら、まだクラウドに保存していない変更があることを、このブラウザの写しに記す */
-  if (!HOST && S.dirty && S.od && S.od.p === P && !coKept()) webUnsaved(true);
+  if (S.dirty && S.od && S.od.p === P && !coKept()) webUnsaved(true);
   var now = {}; people().forEach(function (p) { if (p.s) now[p.id] = nameOf(p); });
   var names = K.room.phase !== 'off';
   if (names) {

@@ -9,6 +9,7 @@ import { E, clampProg, setProg } from './engine';
 import { changed } from './store';
 import { draw } from './render';
 import { webBoot } from './webProjects';
+import { cloudRelink } from './onedrive';
 import { openNewProject } from './newProject';
 import { toast } from './menus';
 
@@ -19,7 +20,7 @@ export function init(){
 window.__matsuko={E:E,S:S,P:function(){return P;},setP:setP,changed:changed,setProg:setProg};
 if(HOST){refreshRecent();
   /* .matsuko をダブルクリックして起動したときは、それを開く。そうでなければ前回のプロジェクト */
-  openPending().then(function(done){if(done)return;return HOST.project.openLast().then(function(o){if(o)loadOpened(o);return refreshRecent().then(function(){openNewProject('recent');});});}).catch(function(e){toast('前回のプロジェクトを開けませんでした：'+e);});
+  openPending().then(function(done){if(done)return;return HOST.project.openLast().then(function(o){if(o){loadOpened(o);cloudRelink();}return refreshRecent().then(function(){openNewProject('recent');});});}).catch(function(e){toast('前回のプロジェクトを開けませんでした：'+e);});
   HOST.project.onOpenPackage(function(){openPending();});watchPackageProgress();watchClose();}
 else{var _q=location.search;Promise.resolve(webBoot()).then(function(){if(!_q)openNewProject('recent');});}
 }

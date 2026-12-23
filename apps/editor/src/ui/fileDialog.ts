@@ -22,7 +22,7 @@ import { head } from './render';
 import { canSave } from './storeLicense';
 import { DOC_ICON } from './docIcon';
 import { cloudReattach, odOn, gdOn, cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, cloudDetach, lockWho, teamList, teamShareStart, shareOk, openShare, isLoginErr, CLOUD_DIR } from './onedrive';
-import { webList, webOpen, webDelete } from './webProjects';
+import { webCur, webList, webOpen, webDelete } from './webProjects';
 import { saveProjectFile, openProjectFile } from './projectFile';
 import { tmOn, tmList, tmCached, TM } from './teamDrive';
 
@@ -375,7 +375,7 @@ function ok(confirmed) {
 export function saveHere() {
   if (!canSave()) return;
   if (S.od && S.od.p === P && ACT.cloudSave) return ACT.cloudSave();
-  if (!HOST && !S.od) return cloudReattach().then(function (ok) { if (ok && ACT.cloudSave) ACT.cloudSave(); else saveLocal(); });
+  if (!S.od) return cloudReattach().then(function (ok) { if (ok && ACT.cloudSave) ACT.cloudSave(); else if (HOST && webCur()) toast('クラウドに接続できないため、保存できませんでした。変更はこの PC に残っています'); else saveLocal(); });
   saveLocal();
 }
 function saveLocal() {

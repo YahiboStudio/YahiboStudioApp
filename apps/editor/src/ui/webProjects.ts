@@ -21,6 +21,8 @@ import { typed } from '../core/mime';
 import { holdWeb } from './projOps';
 import { mapOthers } from '../core/seqs';
 import { cloudRelink } from './onedrive';
+import { HOST, saveNow, refreshRecent } from './desktop';
+import { DESK_SRC_KEY, parseDesk, deskPut, deskSd, deskDel, deskDirOf } from '../core/deskSrc';
 import { coKept } from './collab';
 
 export var WEB_KEY = 'matsuko.web.projects';
@@ -110,19 +112,36 @@ export function webDelete(id) {
   });
 }
 
+/* デスクトップ版：開いているフォルダーと、クラウドの元の対応（core/deskSrc.ts） */
+function dir() { return HOST.project.current ? HOST.project.current.dir : ''; }
+export function deskMap() { var s = null; try { s = localStorage.getItem(DESK_SRC_KEY); } catch (e) { } return parseDesk(s); }
+function deskSave(m) { try { localStorage.setItem(DESK_SRC_KEY, JSON.stringify(m)); } catch (e) { } }
+/** 記録のない前からの写しに、一覧の名前で見つけた元を記す。未保存の変更があるか分からないので、開くときに残す */
+export function deskAdopt(d, src) { var m = deskMap(); if (m[d] || deskDirOf(m, src)) return; m[d] = { src: src, sd: true }; deskSave(m); }
+/** クラウドから開き直す前：前の写しにクラウドへ保存していない変更があれば、PC に複製を残す。結果：残したフォルダー（なければ ''） */
+export function deskKeep(src) {
+  var m = deskMap(), d = deskDirOf(m, src); if (!d || !m[d].sd) return Promise.resolve('');
+  return (d === dir() ? saveNow() : Promise.resolve()).then(function () { return window.__TAURI_INTERNALS__.invoke('project_copy', { dir: d }); }).then(function (to) { refreshRecent(); return to; }, function (e) {
+    /* 一覧にない・フォルダーがもうない：残すものがない */
+    if (/最近開いたプロジェクトにありません/.test(String(e && e.message || e))) return '';
+    throw new Error('未保存の変更を複製できませんでした：' + (e && e.message || e));
+  });
+}
+
 /** クラウドのファイルを開いた・保存したとき：今のプロジェクトにその元を記し、同じファイルの古い写しを削除する（開くたびに増えないように） */
 export function webMark(src, sv) {
+  if (HOST) { var d = dir(); if (d) { S.dirty = false; deskSave(deskPut(deskMap(), d, src, sv == null ? undefined : String(sv))); } return; }
   if (!LIB) readLib();
   var r = markSrc(LIB, src, sv == null ? undefined : String(sv)); LIB = r.lib; S.dirty = false; writeLib();
   r.old.forEach(function (e) { webDrop(e.id); });
   if (r.kept.length) toast('クラウドのファイルを開きました。クラウドに保存していなかった変更は、「' + r.kept[0].name + '」としてこのブラウザに残しました');
 }
 /** 今のプロジェクトの一覧の項目（クラウドの元 src・版の印 sv・未保存の印 sd） */
-export function webCur() { readLib(); return LIB.list.filter(function (x) { return x.id === LIB.cur; })[0] || null; }
+export function webCur() { if (HOST) return deskMap()[dir()] || null; readLib(); return LIB.list.filter(function (x) { return x.id === LIB.cur; })[0] || null; }
 /** クラウドに保存していない変更の印を変える（同時編集で、ほかの人が保存したとき・前の版の写しで分からないとき） */
-export function webUnsaved(sd, sv) { readLib(); LIB = setUnsaved(LIB, sd, sv == null ? undefined : String(sv)); if (!sd) S.dirty = false; writeLib(); }
+export function webUnsaved(sd, sv) { if (HOST) { deskSave(deskSd(deskMap(), dir(), sd, sv == null ? undefined : String(sv))); if (!sd) S.dirty = false; return; } readLib(); LIB = setUnsaved(LIB, sd, sv == null ? undefined : String(sv)); if (!sd) S.dirty = false; writeLib(); }
 /** クラウドの元から切り離す */
-export function webUnmark() { readLib(); LIB = unmarkSrc(LIB); writeLib(); }
+export function webUnmark() { if (HOST) { deskSave(deskDel(deskMap(), dir())); return; } readLib(); LIB = unmarkSrc(LIB); writeLib(); }
 
 /** 今のプロジェクトの ID（チームで共有したプロジェクトを読み込み直すときに、前の写しを片付けるため：onedrive.ts） */
 /** そのクラウドのファイル（src）を前に開いた、このブラウザのプロジェクトの保存（IndexedDB の名前）。なければ '' */
@@ -146,7 +165,7 @@ function when(t) {
 export function webList() {
   if (!LIB) readLib();
   if (P.name !== undefined) LIB = touch(LIB, P.name || '', current(LIB).at || Date.now());
-  return sorted(LIB).filter(function (e) { return e.at || e.id === LIB.cur; }).map(function (e) { return { id: e.id, name: e.name || '無題のプロジェクト', at: e.at || 0, thumb: e.thumb || '', cur: e.id === LIB.cur }; });
+  return sorted(LIB).filter(function (e) { return e.at || e.id === LIB.cur; }).map(function (e) { return { id: e.id, name: e.name || '無題のプロジェクト', at: e.at || 0, thumb: e.thumb || '', cur: e.id === LIB.cur, src: e.src || '' }; });
 }
 
 /* プロジェクトを開く：保存の画面の「このブラウザ」 */

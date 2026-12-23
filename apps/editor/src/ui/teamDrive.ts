@@ -164,6 +164,9 @@ export function tmHist(pj) {
 function rnd(n) { var c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += c[a[i] % c.length]; return s; }
 function b64u(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
+function inv(c, a) { return (window as any).__TAURI_INTERNALS__.invoke(c, a).catch(function (e) { throw new Error(String(e && e.message || e)); }); }
+function deskSend(a) { var t = who(); return inv('gd_upload', Object.assign({ at: t && t.tok, pid: t && t.pid, tm: CUR.pj }, a)).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; }); }
+
 /** onedrive.ts の ODB・GD と同じ形 */
 export var TM = {
   id: 'tm', name: 'チームの保存先', hint: null,
@@ -180,5 +183,22 @@ export var TM = {
   login: function () { return tmConnect(CUR.pj).then(function () { return TM.user(); }); },
   clear: function () { },
   list: function (re) { return CORE.list(re); }, readLock: CORE.readLock, putLock: CORE.putLock, delLock: CORE.delLock, delLockNow: CORE.delLockNow,
+  /* デスクトップ版：ファイルは Rust（gdapi.rs）が、サイトの中継で送り・受ける。PC の作業用のフォルダーに取り出して開く */
+  deskDownload: DESK ? function (id, name) { var t = who(), pj = CUR.pj; return inv('cloud_download', { pv: 'tm:' + pj, at: t && t.tok, pid: t && t.pid, id: id, drive: null, name: name }); } : undefined,
+  deskUpload: DESK ? function (name, path, ver, force) {
+    return CORE.folder(true).then(function (d) {
+      return CORE.byName(name).then(function (f) {
+        if (f && !ver && !force) throw new Error('EXISTS');
+        if (f && ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
+        return deskSend({ path: path, id: f ? f.id : null, parent: d, name: name });
+      });
+    });
+  } : undefined,
+  deskUploadById: DESK ? function (id, path, ver, force) {
+    return CORE.meta(id).then(function (f) {
+      if (ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
+      return deskSend({ path: path, id: f.id, parent: null, name: f.name });
+    });
+  } : undefined,
   upload: CORE.upload, download: CORE.download, meta: CORE.meta, remote: CORE.remote, uploadById: CORE.uploadById
 };
