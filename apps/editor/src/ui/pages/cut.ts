@@ -27,7 +27,7 @@ R.cut=function(){
     left=tabs([['all','すべて '+cnt('all')],['未確認','未確認 '+cnt('未確認')],['採用','採用 '+cnt('採用')],['不採用','不採用 '+cnt('不採用')]],S.cflt,'cflt','評価で絞り込み')+'<div class="scroll">'+
     vids.filter(function(m){return S.cflt==='all'||(m.rate||'未確認')===S.cflt;}).map(function(m){var rt=m.rate||'未確認',c={'採用':'c-ok','保留':'c-wn','不採用':'c-er'}[rt]||'c-mu';return '<div class="li'+(S.src===m.id?' selr':'')+'" role="button" tabindex="0"'+A('csrc',m.id)+' style="display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;height:60px;padding:0 16px;border-bottom:1px solid var(--dv)">'+mthumb(m,64,36)+
       '<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+h(m.n)+'</span><span class="row" style="gap:8px"><span class="mu">'+(m.k==='画像'?'画像':mmss(m.d))+'</span>'+chip(rt,c)+'</span></div></div>';}).join('')+
-    (vids.length?'':'<div class="mu" style="padding:20px 14px">映像の素材がありません</div>')+'</div>';}
+    (vids.length?'':'<div class="mu" style="padding:20px 14px">映像の素材がありません</div>')+'<div style="padding:10px 12px">'+btn('＋ 読み込み','imp','','s')+'</div></div>';}
   var m=M(S.src)||vids[0],main='';
   if(!m)main=ph('ソース')+'<div class="mon" style="height:calc(240px + var(--xh,0px)*.5);color:#9a9a9a">素材を選んでください</div>';
   else{var C2=D.clip,isMain=m.id==='v03'&&m.sample,img=m.k==='画像',tot=img?5:(m.d||60);TOTAL.cut=tot;S.t.cut=Math.min(S.t.cut,tot);

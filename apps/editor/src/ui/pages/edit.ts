@@ -268,10 +268,12 @@ export function shapeForm(c){var k=sv(c,'spK'),chk='<input type="checkbox" data-
     numRow('サイズ',c,'spSz')+(isLine(k)?numRow('線の長さ',c,'spW')+numRow('線の太さ',c,'spH'):numRow('幅',c,'spW')+numRow('高さ',c,'spH')+(k!=='circle'?numRow('角丸',c,'spR'):''))+(k==='star'?numRow('先の数',c,'spN')+numRow('内側の大きさ',c,'spIn'):k==='poly'?numRow('頂点の数',c,'spN'):'')+
     '<div class="fg"><span>塗りつぶし</span>'+chk+'</div>'+colorRow('塗りの色',c,'spFill')+numRow('ストローク',c,'spSW')+strokeRows(c);}
 /* 図形のストロークの塗り：単色・グラデーション・画像（素材の画像） */
+/* 画像を選ぶ欄の下：ファイルから新しく読み込んで、そのまま選ぶ */
+export function pickBtn(c,key){return '<div class="fg"><span></span>'+btn('画像ファイルを読み込み','fxPick',key+'|'+c.id,'s')+'</div>';}
 function strokeRows(c){var t=sv(c,'spStT'),imgs=P.media.filter(function(m){return m.k==='画像'&&m.url;}),opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+h(l)+'</option>';};
   return '<div class="fg"><span>ストロークの塗り</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spStT" aria-label="ストロークの塗り">'+opt('color','単色',t)+opt('grad','グラデーション',t)+opt('image','画像',t)+'</select></div>'+
     (t==='grad'?colorRow('始まりの色',c,'spStroke')+colorRow('終わりの色',c,'spStroke2')+numRow('角度',c,'spStAng'):
-     t==='image'?'<div class="fg"><span>画像</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spStImg" aria-label="ストロークの画像">'+opt('','（選ぶ）',sv(c,'spStImg'))+imgs.map(function(m){return opt(m.id,m.n,sv(c,'spStImg'));}).join('')+'</select></div>'+(imgs.length?'':'<div class="mu" style="padding:2px 0 6px">画像の素材がありません</div>'):
+     t==='image'?'<div class="fg"><span>画像</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spStImg" aria-label="ストロークの画像">'+opt('','（選ぶ）',sv(c,'spStImg'))+imgs.map(function(m){return opt(m.id,m.n,sv(c,'spStImg'));}).join('')+'</select></div>'+pickBtn(c,'spStImg'):
      colorRow('ストロークの色',c,'spStroke'));}
 /* 調整レイヤーの範囲：幅・高さ（画面に対する %）と中心の位置（キーフレームで動かせる） */
 export function maskForm(c){return '<div class="fg"><span>形</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="maskS" aria-label="範囲の形">'+[['rect','四角'],['ellipse','楕円'],['path','パス']].map(function(x){return '<option value="'+x[0]+'"'+((c.maskS||'rect')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
@@ -320,7 +322,7 @@ export function solidForm(c){var on=isSolid(c),r='<div class="fg"><span>立体�
     sub('質感')+'<div class="fg"><span>面</span><select class="inp" data-in="exPart" aria-label="質感を変える面">'+EX_PARTS.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===p?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+exSel(c,'種類',k+'m',EX_MODES[p]);
   if(m==='col')r+=colorRow('色',c,k+'c');
   if(m==='gr')r+=colorRow(p==='S'?'手前の色':'上の色',c,k+'c')+colorRow(p==='S'?'奥の色':'下の色',c,k+'d');
-  if(m==='img')r+=exSel(c,'画像',k+'i',[['','（選ぶ）']].concat(imgs.map(function(x){return [x.id,x.n];})));
+  if(m==='img')r+=exSel(c,'画像',k+'i',[['','（選ぶ）']].concat(imgs.map(function(x){return [x.id,x.n];})))+pickBtn(c,k+'i');
   if(m!=='same')r+=(m!=='tex'?numRow('粗さ',c,k+'r')+numRow('金属感',c,k+'t')+numRow('発光',c,k+'e'):'')+numRow('不透明度',c,k+'o');
   return r+sub('輪郭')+exChk(c,'縁取りを含む','exOl')+numRow('しきい値',c,'exT')+exChk(c,'影と光を残す','exG');}
 /* 3D の配置（core/scene3.ts）：3D にする・奥行きと向き・回転の中心・親子付け */

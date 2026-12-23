@@ -131,7 +131,8 @@ function gridOf(o, v, dark) {
   for (var i = -N; i <= N; i += st) { o.seg(pt(i, -N), pt(i, N), i ? c : AXC[pl[1]], i ? 1 : 1.25); o.seg(pt(-N, i), pt(N, i), i ? c : AXC[pl[0]], i ? 1 : 1.25); }
 }
 export function pathKeys(c) { return hasPos(c) ? CPOS : POS; }
-export function pathOf(c) { var K = pathKeys(c), L = []; K.forEach(function (k) { if ((kfList(c, k) || []).length > 1) kfTimes(c, k).forEach(function (t) { if (!L.some(function (u) { return Math.abs(u - t) < 1e-3; })) L.push(t); }); }); return L.sort(function (a, b) { return a - b; }); }
+export function pathOf(c) { return timesOf(c, pathKeys(c)); }
+function timesOf(c, K) { var L = []; K.forEach(function (k) { if ((kfList(c, k) || []).length > 1) kfTimes(c, k).forEach(function (t) { if (!L.some(function (u) { return Math.abs(u - t) < 1e-3; })) L.push(t); }); }); return L.sort(function (a, b) { return a - b; }); }
 /* 曲線の手（core/cam3.ts の o・i）。{ t 時刻, s 'o'・'i', O キーフレームの点, p 手の先 } */
 function kfAt3(c, k, t) { var i = kfIndex(c, k, srcTime(c, t)); return i < 0 ? null : { i: i, q: c.kf[k][i] }; }
 function linear3(c, t, l) { var v = hasPos(c) ? l : [l[0] / 100 * BASE_H * aspect(), l[1] / 100 * BASE_H, l[2]], m = is2(c) ? null : parentMat(c, t, aspect(), C); return m ? sub(apply(m, v), apply(m, [0, 0, 0])) : v; }
@@ -150,7 +151,19 @@ var AUTO = null;
 export function autoSel3(a) { AUTO = a; }
 /** すでに選ばれているクリップを、あらためて押した */
 export function pick3() { if (AUTO && AUTO === S.sel) { AUTO = null; redrawProg(); } }
-function picked() { return !(S.page === 'fx' && AUTO && AUTO === S.sel); }
+/* 3D のクリップ・カメラなどは、つまみが出ているので、いつでも通り道も出す */
+function picked() { return !(S.page === 'fx' && AUTO && AUTO === S.sel) || !!sel3(); }
+/* 目標点の通り道（カメラ・ライト）：動く線と、キーフレームの時刻の小さな点。目標点はつまみで動かす */
+var PT = null;
+function drawAim(o, c) {
+  if (!hasPos(c) || !hasAt(c)) return; var now = Date.now();
+  if (!(E.playing && PT && PT.id === c.id && now - PT.at < 500)) {
+    var L = timesOf(c, TPOS), f = function (t) { return worldCam(c, t, aspect(), C).at; }, n = Math.min(120, L.length * 24), l = [];
+    if (L.length > 1) for (var i = 0; i <= n; i++) l.push(f(L[0] + (L[L.length - 1] - L[0]) * i / n));
+    PT = { id: c.id, at: now, l: l, p: L.length > 1 ? L.map(f) : [] };
+  }
+  PT.l.forEach(function (q, i) { if (i) o.seg(PT.l[i - 1], q, '#ffd21f', 1.25); }); PT.p.forEach(function (q) { o.dot(q, 3, '#ffd21f'); });
+}
 function pathShape(c) {
   var now = Date.now(); if (E.playing && PC && PC.id === c.id && now - PC.at < 500) return PC;
   var L = pathOf(c), a = L[0], b = L[L.length - 1], n = Math.min(120, L.length * 24), l = []; if (L.length < 2) return null;
@@ -158,7 +171,7 @@ function pathShape(c) {
   return (PC = { id: c.id, at: now, l: l, pts: L.map(function (t) { return { t: t, p: pivot(c, t) }; }) });
 }
 function drawPath(o, c) {
-  if (!picked()) return; var s = pathShape(c), near = E.playing ? 0.08 : 0.02; if (!s) return;
+  if (!picked()) return; drawAim(o, c); var s = pathShape(c), near = E.playing ? 0.08 : 0.02; if (!s) return;
   s.l.forEach(function (q, i) { if (i) o.seg(s.l[i - 1], q, '#ffd21f', 1.25); });
   if (!E.playing) handles(c).forEach(function (q) { o.seg(q.O, q.p, '#fff', 1); o.dot(q.p, 3.5, HOT === 'h' + q.t + q.s ? '#ffd21f' : '#4c9dff'); });
   s.pts.forEach(function (q) { var h = HOT === 'kf' + q.t; o.dot(q.p, h ? 6 : 4.5, h || Math.abs(q.t - S.t.edit) < near ? '#ffd21f' : '#fff', 1); });
@@ -238,7 +251,7 @@ function marks(o, sc, work) {
   P.clips.forEach(function (c) { if (!live(c)) return; if (isCam(c) && work) camShape(o, c, c === sc); else if (isLight(c)) { if (hasPos(c)) lightShape(o, c, c === sc); } else if (isNull3(c) && c !== sc) { var q = corners(c); if (q) o.loop(q, '#e0a84a', 1.25); } });
 }
 export function draw3ui() {
-  if (!E.playing) PC = null;
+  if (!E.playing) PC = PT = null;
   var c2 = sel2(); if (!on3() && !c2) return;
   if (on3()) [].forEach.call(document.querySelectorAll('canvas[data-v3b]'), drawWork);
   if (S.selDraw || document.body.classList.contains('cpkpicking')) return;
@@ -441,6 +454,8 @@ export function wheel3(e) {
 export function init() {
   AFTER.push(draw3ui);
   addEventListener('pointermove', function (e) { if (HOT && !e.buttons && !(e.target.closest && e.target.closest('canvas[data-prog],canvas[data-v3b]'))) hot(null); });
+  /* エフェクトページで代わりに選ばれたクリップも、値やキーフレームを操作したら、自分で選んだものとする */
+  addEventListener('pointerdown', function (e) { if (S.page === 'fx' && e.target.closest && e.target.closest('.pn.r,.kfwrap,.kfrail,[data-fxtl]')) pick3(); }, true);
   /* 画面の大きさが変わったら、作業用の視点を描き直す */
   addEventListener('resize', function () { if (workView()) redrawProg(); });
 }
