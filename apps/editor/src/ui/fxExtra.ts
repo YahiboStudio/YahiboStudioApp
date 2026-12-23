@@ -46,7 +46,7 @@ function videoFor(m) {
 }
 
 /** 1 つ掛ける。扱ったら true */
-export function extraUnit(buf, x, c, u, k, r, clip) {
+export function extraUnit(buf, x, c, u, k, r, clip, t) {
   var w = buf.width, h = buf.height;
   if (u === 'mono' || u === 'flash') {
     var im = x.getImageData(0, 0, w, h), d = im.data;
@@ -73,7 +73,7 @@ export function extraUnit(buf, x, c, u, k, r, clip) {
   }
   if (u === 'ripple') {
     var A = dv(c, 'rpA') * k; if (!(A > 0)) return true;
-    var L = Math.max(1, dv(c, 'rpL') * k), sp = +dv(c, 'rpS') || 0, tt = S.t.edit - ((clip || c).start || 0), ph = sp * tt;
+    var L = Math.max(1, dv(c, 'rpL') * k), sp = +dv(c, 'rpS') || 0, tt = t != null ? t : S.t.edit - ((clip || c).start || 0), ph = sp * tt;
     var cxr = w / 2 + dv(c, 'rpX') / 100 * w, cyr = h / 2 + dv(c, 'rpY') / 100 * h;
     var imr = x.getImageData(0, 0, w, h), sr = new Uint8ClampedArray(imr.data), orr = imr.data;
     for (var ry = 0; ry < h; ry++) for (var rx = 0; rx < w; rx++) {

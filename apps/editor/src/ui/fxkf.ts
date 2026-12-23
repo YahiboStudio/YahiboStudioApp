@@ -7,6 +7,7 @@
    ================================================================ */
 import { KF_PROPS, valueAt } from '../core/keyframes';
 import { C } from './project';
+import { FXN_KF } from './fxNew';
 
 /** キーフレームを付けられる値と、その名前 */
 export var FX_KF = {
@@ -24,6 +25,7 @@ export var FX_KF = {
   bvW: '凸エッジの幅', bvL: '凸エッジの光の強さ',
   spW: '図形の幅', spH: '図形の高さ', spR: '図形の角丸', spSW: '図形のストローク', spIn: '星の内側の大きさ', spStAng: 'ストロークの角度',
 };
+Object.assign(FX_KF, FXN_KF);
 /** 動き以外でキーフレームが付いている値 */
 export function fxKfKeys(c) { if (!c || !c.kf) return []; return Object.keys(c.kf).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && c.kf[k] && c.kf[k].length; }); }
 /** 時刻 T の値を入れたクリップの写し（エフェクト・文字サイズなど）。キーフレームがなければそのまま */

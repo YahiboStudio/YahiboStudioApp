@@ -269,6 +269,7 @@ fn settings(from: f64, to: f64) -> Settings {
         audio_rate: 48_000,
         luts: Default::default(),
         decos: Default::default(),
+        mattes: Default::default(),
         mask_dir: Default::default(),
         audio_pcm: None,
     }
@@ -665,6 +666,7 @@ fn eight_minutes_faster_than_realtime() {
         audio_rate: 48_000,
         luts: Default::default(),
         decos: Default::default(),
+        mattes: Default::default(),
         mask_dir: Default::default(),
         audio_pcm: None,
     };
@@ -3598,4 +3600,150 @@ fn other_formats() {
         assert!((d - 3.0).abs() < 0.1, "{name} {d}");
     }
     let _ = std::fs::remove_dir_all(&f.dir);
+}
+
+/// 追加したエフェクト：画面が作ったフィルター・くり返す絵・トラックマットと、リピーターで増やしたテロップ（同じ画像を使う）
+#[test]
+fn new_effects_filters_mattes_and_copies() {
+    use matsuko_core::export::{Deco, Seq};
+    let Some(ffmpeg) = tool("ffmpeg") else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("matsuko-export-{}-fxnew", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = |f: &str| dir.join(f).to_string_lossy().into_owned();
+    let make = |src: &str, out: &str, n: &str| {
+        ff(
+            &ffmpeg,
+            &["-f", "lavfi", "-i", src, "-frames:v", n, &p(out)],
+        );
+    };
+    make("color=c=red:s=640x360", "red.png", "1");
+    // 左上の 160×90 だけが白い、透明なテロップ
+    make(
+        "color=c=white@1:s=160x90,format=rgba,pad=640:360:0:0:color=black@0",
+        "title.png",
+        "1",
+    );
+    // くり返す絵：1 枚目は透明、2 枚目から右下が青い
+    make(
+        "color=c=black@0:s=320x180:r=30,format=rgba,geq=r=0:g=0:b=255:a='if(gte(N,1)*gt(X,240)*gt(Y,130),255,0)'",
+        "seq_%05d.png",
+        "4",
+    );
+    let clip = |id: &str, tr: &str, kind| Clip {
+        id: id.into(),
+        tr: tr.into(),
+        kind,
+        m: Some("s".into()),
+        src_out: 1.0,
+        ..Default::default()
+    };
+    let tracks = ["V2", "V1"].map(|id| Track {
+        id: id.into(),
+        kind: TrackKind::Video,
+        h: 40.0,
+        ..Default::default()
+    });
+    let mut copy = clip("t~r1", "V2", ClipType::Title);
+    // 複製は、位置をキーフレームで持つ（画面の bakeMotion と同じ形）
+    copy.kf = serde_json::from_value(serde_json::json!({ "x": [{ "t": 0, "v": 50 }] })).unwrap();
+    let project = Project {
+        v: 2,
+        media: vec![Media {
+            id: "s".into(),
+            n: "s".into(),
+            k: "画像".into(),
+            file: 1,
+            path: Some(p("red.png")),
+            ..Default::default()
+        }],
+        tracks: tracks.to_vec(),
+        clips: vec![
+            clip("c", "V1", ClipType::Media),
+            copy,
+            clip("t", "V2", ClipType::Title),
+        ],
+        ..Default::default()
+    };
+    let titles = vec![TitleImage {
+        clip: "t".into(),
+        path: dir.join("title.png"),
+        scroll: false,
+        anim_in: None,
+        anim_out: None,
+    }];
+    let shot = |name: &str, st: &Settings| -> Vec<[u8; 3]> {
+        let out = dir.join(format!("{name}.mp4"));
+        export(
+            &ffmpeg,
+            &project,
+            &titles,
+            st,
+            &dir.join(format!("work-{name}")),
+            &out,
+            &["libx264".to_string()],
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        // 左上（テロップ）・その複製・真ん中の下・右下
+        [(80, 45), (400, 45), (200, 250), (610, 340)]
+            .iter()
+            .map(|(x, y)| {
+                let o = Command::new(&ffmpeg)
+                    .args(["-v", "error", "-ss", "0.5", "-i"])
+                    .arg(&out)
+                    .args(["-frames:v", "1", "-vf"])
+                    .arg(format!("crop=2:2:{x}:{y},format=rgb24"))
+                    .args(["-f", "rawvideo", "-"])
+                    .output()
+                    .unwrap();
+                [o.stdout[0], o.stdout[1], o.stdout[2]]
+            })
+            .collect()
+    };
+    let near = |a: [u8; 3], b: [u8; 3]| a.iter().zip(b).all(|(x, y)| x.abs_diff(y) < 30);
+    let (white, red, black) = ([255, 255, 255], [255, 0, 0], [0, 0, 0]);
+    // 複製したテロップも映る。フィルターは赤 → 緑、右下にくり返す絵
+    let mut st = settings(0.0, 1.0);
+    st.decos.insert(
+        "c".into(),
+        Deco {
+            order: vec!["zwv".into(), "zpt".into()],
+            pads: [("zwv".to_string(), 8)].into(),
+            filters: [(
+                "zwv".to_string(),
+                ",format=gbrap,split[{t}a][{t}b];[{t}a][{t}b]blend=all_mode=normal,geq=r=0:g='255*gte(T+{t0},0)':b='0*{pad}':a='alpha(X,Y)'"
+                    .to_string(),
+            )]
+            .into(),
+            seqs: [(
+                "zpt".to_string(),
+                Seq {
+                    pattern: dir.join("seq_%05d.png"),
+                    count: 4,
+                },
+            )]
+            .into(),
+            ..Default::default()
+        },
+    );
+    let q = shot("filter", &st);
+    assert!(near(q[0], white) && near(q[1], white), "{q:?}");
+    assert!(near(q[2], [0, 255, 0]), "{q:?}");
+    assert!(near(q[3], [0, 0, 255]), "{q:?}");
+    // トラックマット：赤は上のテロップの形だけに残り、テロップそのものは映らない。反転はその外側
+    for (how, want) in [
+        ("a", [red, red, black, black]),
+        ("ai", [black, black, red, red]),
+        ("l", [red, red, black, black]),
+    ] {
+        let mut st = settings(0.0, 1.0);
+        st.mattes.insert("c".into(), how.into());
+        let q = shot(how, &st);
+        assert!(q.iter().zip(want).all(|(a, b)| near(*a, b)), "{how}: {q:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

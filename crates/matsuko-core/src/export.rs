@@ -97,6 +97,8 @@ pub struct Settings {
     pub luts: HashMap<String, String>,
     /// スタイル（M6）：クリップの id → 画面が作った重ねる絵・見える範囲（白が見える）の PNG。100% の大きさ（多少違っても合わせる）
     pub decos: HashMap<String, Deco>,
+    /// トラックマット：クリップの id → 切り抜く方法（a：1 つ上のトラックの不透明度、l：明るさ。後ろに i が付けば反転）
+    pub mattes: HashMap<String, String>,
     /// 人物のマスク（段階 3）を置いたフォルダー（プロジェクトの cache/mask）。クリップの sg.f はこの中の名前
     pub mask_dir: PathBuf,
     /// 音声エンジン（matsuko-audio）が混ぜた音（f32le・ステレオ・48kHz。範囲は audio_range）。
@@ -124,6 +126,10 @@ pub struct Deco {
     pub extra: HashMap<String, Clip>,
     /// 縁取りの太さ（px）：絵の外側に広げる分（鍵はエフェクトの鍵）。重ねる絵は、そのぶん上下左右に大きい
     pub pads: HashMap<String, i64>,
+    /// 画面が式から作ったフィルター（先頭に「,」。{t}：名前の頭、{t0}：クリップの頭からの秒、{pad}：まわりの余白 px）
+    pub filters: HashMap<String, String>,
+    /// くり返して重ねる連番の画像（パーティクル。クリップの頭が 1 枚目）
+    pub seqs: HashMap<String, Seq>,
 }
 
 /// 画面が作ったテロップの画像
@@ -455,7 +461,95 @@ fn stack(
     let fps = st.fps;
     let (w, h) = (st.width, st.height);
     let (mut n, mut k) = (*n0, *k0);
-    for tid in tids {
+    // この時刻に見えているクリップのうち、トラックマットの付いたもの
+    let shown_at = |c: &Clip| {
+        match view {
+            Some((s0, e0, b)) => trans_view(c, s0, e0, b),
+            None => Some(c.clone()),
+        }
+        .is_some_and(|c| c.start <= mid && mid < c.end())
+    };
+    let matte_of = |tid: &str| {
+        p.clips
+            .iter()
+            .filter(|c| c.tr == tid && shown_at(c))
+            .find_map(|c| {
+                st.mattes
+                    .get(c.id.split('~').next().unwrap_or(&c.id))
+                    .map(|m| (c, m))
+            })
+    };
+    for (ti, tid) in tids.iter().enumerate() {
+        // 1 つ下のトラックの形に使うトラックは、そのまま映さない
+        if ti > 0 && !st.mattes.is_empty() && matte_of(tids[ti - 1]).is_some() {
+            continue;
+        }
+        // トラックマット：このトラックと 1 つ上のトラックを、それぞれ透明な画面に描き、上の形か明るさで切り抜いて重ねる
+        if let (Some((mc, how)), Some(up)) = (matte_of(tid), tids.get(ti + 1)) {
+            let bm = mc.bm.clone();
+            let mut st2 = st.clone();
+            st2.mattes.clear();
+            let mut p2 = p.clone();
+            p2.clips.retain(|c| c.kind != ClipType::Adj);
+            for c in &mut p2.clips {
+                c.bm = None;
+            }
+            let mut lay = vec![];
+            for t in [tid, up] {
+                args.extend(["-f", "lavfi", "-i"].map(s));
+                args.push(format!(
+                    "color=c=black@0:s={w}x{h}:r={}:d={},format=rgba",
+                    fps.arg(),
+                    f3(len + 1.0)
+                ));
+                k += 1;
+                let base = format!("mt{k}");
+                graph.push(format!("[{n}:v]setsar=1,format=rgba[{base}]"));
+                n += 1;
+                lay.push(stack(
+                    &p2,
+                    titles,
+                    &st2,
+                    a,
+                    ta,
+                    len,
+                    mid,
+                    &[*t],
+                    prs,
+                    view,
+                    base,
+                    args,
+                    graph,
+                    &mut n,
+                    &mut k,
+                ));
+            }
+            k += 1;
+            let next = format!("b{k}");
+            // 明るさ：透明なところは暗いとみなす
+            let mask = if how.starts_with('l') {
+                "format=gbrap,premultiply=inplace=1,colorchannelmixer=rr=0.299:rg=0.587:rb=0.114:gr=0.299:gg=0.587:gb=0.114:br=0.299:bg=0.587:bb=0.114,extractplanes=g,format=gray"
+            } else {
+                "format=rgba,alphaextract,format=gray"
+            };
+            let inv = if how.ends_with('i') { ",negate" } else { "" };
+            graph.push(format!(
+                "[{}]format=rgba,split[m{k}a][m{k}b];[m{k}b]alphaextract,format=gray[m{k}c];[{}]{mask}{inv}[m{k}d];[m{k}c][m{k}d]blend=all_mode=multiply[m{k}e];[m{k}a][m{k}e]alphamerge[m{k}f]",
+                lay[0], lay[1]
+            ));
+            place(
+                graph,
+                &cur,
+                &format!("m{k}f"),
+                "0",
+                "0",
+                bm.as_deref(),
+                k,
+                &next,
+            );
+            cur = next;
+            continue;
+        }
         // このトラックのトランジション（区間の真ん中がその間にあるもの）
         let pr = if view.is_some() {
             None
@@ -571,7 +665,7 @@ fn stack(
                     }
                 }
                 ClipType::Title => {
-                    let Some(img) = titles.iter().find(|t| t.clip == c.id) else {
+                    let Some(img) = titles.iter().find(|t| t.clip == title_id(&c.id)) else {
                         k -= 1;
                         continue;
                     };
@@ -1634,6 +1728,43 @@ fn units_chain(
                 f.push_str(&sh);
                 pad += m;
             }
+            _ if deco.is_some_and(|d| d.filters.contains_key(key)) => {
+                // 画面が式から作ったフィルター（プレビューと同じ式。core/pix.ts）
+                let d = deco.expect("deco");
+                let bp = d.pads.get(key).copied().unwrap_or(0).max(0);
+                if bp > 0 && sel.is_none() {
+                    f.push_str(&format!(
+                        ",format=rgba,pad=iw+{b2}:ih+{b2}:{bp}:{bp}:color=black@0",
+                        b2 = 2 * bp
+                    ));
+                    pad += bp;
+                }
+                f.push_str(
+                    &d.filters[key]
+                        .replace("{t0}", &format!("{t0:.4}"))
+                        .replace("{pad}", &pad.to_string())
+                        .replace("{t}", &t),
+                );
+                alpha = true;
+            }
+            _ if deco.is_some_and(|d| d.seqs.contains_key(key)) => {
+                // パーティクル：くり返す連番の画像を、クリップの頭から数えたフレームから重ねる
+                let q = &deco.expect("deco").seqs[key];
+                args.extend(["-loop", "1", "-framerate"].map(s));
+                args.push(st.fps.arg());
+                args.push("-i".into());
+                args.push(q.pattern.to_string_lossy().into_owned());
+                used += 1;
+                let i = n + used;
+                // 速さを変えて分けたクリップも、もとのクリップの頭から続ける（start は画面が渡す）
+                let at = ((t0 + d_off(deco, key)) * st.fps.value()).round().max(0.0) as u64
+                    % q.count.max(1);
+                f.push_str(&format!(
+                    ",format=rgba[{t}a];[{i}:v]trim=start_frame={at},setpts=PTS-STARTPTS,format=rgba[{t}o];[{t}o][{t}a]scale2ref=w=iw-{p2}:h=ih-{p2}:flags=bilinear[{t}p0][{t}b];[{t}p0]pad=iw+{p2}:ih+{p2}:{pad}:{pad}:color=black@0,setsar=1[{t}p];[{t}b][{t}p]overlay=format=auto:eof_action=repeat:shortest=1",
+                    p2 = 2 * pad
+                ));
+                alpha = true;
+            }
             _ => {
                 let Some(p) = deco.and_then(|d| d.files.get(key)) else {
                     continue;
@@ -1708,6 +1839,20 @@ fn units_chain(
         }
     }
     (f, used)
+}
+
+/// テロップの画像を探す id。リピーター・残像の複製（末尾が ~r1 など）は、もとのテロップの画像を使う
+fn title_id(id: &str) -> &str {
+    match id.rsplit_once("~r") {
+        Some((a, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => a,
+        _ => id,
+    }
+}
+
+/// 連番の画像を重ねるとき、もとのクリップの頭からのずれ（秒。pads にミリ秒で入れて渡す）
+fn d_off(deco: Option<&Deco>, key: &str) -> f64 {
+    deco.and_then(|d| d.pads.get(&format!("{key}@ms")))
+        .map_or(0.0, |v| *v as f64 / 1000.0)
 }
 
 /// 選択範囲の形：画面が作った PNG（入力の番号）か、鎖の中で作ったもの（[{g}m0]。あとに掛ける広げる・ぼかし・反転）
@@ -2553,6 +2698,7 @@ mod tests {
             audio_rate: 48_000,
             luts: HashMap::new(),
             decos: HashMap::new(),
+            mattes: HashMap::new(),
             mask_dir: Default::default(),
             audio_pcm: None,
         }

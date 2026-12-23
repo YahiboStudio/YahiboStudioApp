@@ -5,12 +5,13 @@ import { faceStart, segStart } from './segment';
 import { aiHas } from './aiParts';
 import { ADJ_DEFAULT, COLOR_KEYS, COLOR_PRESETS, parseCube } from '../core/color';
 import { CUBES, cubeId } from './colorGL';
-import { C, P } from './project';
+import { C, P, vTracks } from './project';
 import { changed, mark } from './store';
 import { HOST } from './desktop';
 import { toast } from './menus';
-import { applyMotionPreset } from '../core/keyframes';
+import { applyMotionPreset, srcTime } from '../core/keyframes';
 import { canFx } from './pages/fx';
+import { FXN_BY, fxnAdd, fxnOn } from './fxNew';
 import { MULTI, addInstance, moveLast, unitOn } from './deco';
 import { S } from './state';
 import { FAN, fanReset, multiTitles } from './fanout';
@@ -59,6 +60,8 @@ export function fxApplySel(c, id) {
   try { L.forEach(function (t) { fxApply(t, id); }); } finally { FAN.noMark = false; FAN.hold = false; }
   fanReset(); changed();
 }
+/* トラックマット：上にトラックがなければ、使い方を知らせる */
+function matteTip(c) { var L = vTracks(), i = L.map(function (t) { return t.id; }).indexOf(c.tr); if (i <= 0) toast('切り抜く形にする文字や図形を、1 つ上のトラックに配置してください'); }
 /** エフェクトページの一覧から付ける：cc:色補正のプリセット、blur・mosaic・vig、mo:動きのプリセット */
 export function fxApply(c, id) {
   if (!c) return toast('クリップを選択してください');
@@ -72,16 +75,18 @@ export function fxApply(c, id) {
   }
   if (id === 'mb') { mark(); if (!(+c.mb > 0)) { c.mb = 180; moveLast(c, 'mblur'); } S.open.mblur = 1; changed(); return; }
   var unit = id.indexOf('cc:') === 0 ? 'color' : id === 'sel' ? 'sel' : id === 'blur' ? 'fxblur' : id === 'mosaic' ? 'fxmosaic' : id === 'vig' || id === 'rblur' || id === 'lblur' || id === 'rsz' || id === 'flip' || id === 'loop' || id === 'chroma' || id === 'glow' || id === 'flash' || id === 'dclip' || id === 'sharp' || id === 'ripple' || id === 'rgbs' || id === 'mono' || id === 'icomp' || id === 'seg' || id === 'face' || id === 'fade' ? id : { 'st:shadow': 'stShadow', 'st:border': 'stBorder', 'st:crop': 'stCrop', 'st:mask': 'stMask', 'st:maskRect': 'stMask', 'st:maskEllipse': 'stMask', 'st:grad': 'stGrad', 'st:bevel': 'stBevel' }[id];
+  var nw = FXN_BY[id]; if (nw) unit = id;
   /* もう付いているエフェクトなら、もう 1 つ重ねる（2 つ目からは c.fxx に持つ） */
   var INIT = { sel: { slS: 'rect' }, rblur: { rbA: 30 }, lblur: { lbR: 12 }, blur: { fxBlur: 8 }, mosaic: { fxMosaic: 24 }, vig: { fxVig: 40 }, 'st:border': { bdW: 8 }, 'st:shadow': { shOp: 60 }, 'st:crop': { cpL: 10, cpR: 10 }, 'st:mask': { mkS: 'rect' }, 'st:maskRect': { mkS: 'rect' }, 'st:maskEllipse': { mkS: 'ellipse' }, 'st:grad': { grOp: 100, grA: '#ffffff', grB: '#000000' }, 'st:bevel': { bvW: 12 } };
   if (unit && MULTI[unit] && (c.type === 'media' || c.type === 'title') && unitOn(c, unit, false)) {
-    mark(); var key = addInstance(c, unit, INIT[id]); moveLast(c, key); S.open['fx_' + key] = 1; changed(); return;
+    mark(); var ni = null; if (nw) { ni = {}; fxnAdd(ni, id, 0, 0); } var key = addInstance(c, unit, ni || INIT[id]); moveLast(c, key); S.open['fx_' + key] = 1; changed(); return;
   }
   /* 新しく付けたエフェクトは、掛ける順の最後へ */
   if (unit && (c.type === 'media' || c.type === 'title')) moveLast(c, unit);
   if (id.indexOf('cc:') === 0) return colorPreset(c.id, id.slice(3));
   mark();
-  if (id === 'sel') { if (!c.slS) c.slS = 'rect'; S.open.sel = 1; }
+  if (nw) { if (id === 'zmt') matteTip(c); var T1 = Math.max(c.in, Math.min(srcTime(c, S.t.edit), c.out)); if (!fxnOn(c, id)) fxnAdd(c, id, nw.kf0 && T1 > c.out - 0.3 ? c.in : T1, c.out); S.open[id] = 1; }
+  else if (id === 'sel') { if (!c.slS) c.slS = 'rect'; S.open.sel = 1; }
   else if (id === 'blur') c.fxBlur = c.fxBlur || 8;
   else if (id === 'mosaic') c.fxMosaic = c.fxMosaic || 24;
   else if (id === 'vig') c.fxVig = c.fxVig || 40;

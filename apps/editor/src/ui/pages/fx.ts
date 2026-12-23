@@ -34,6 +34,7 @@ import { fxApplySel } from '../colorUI';
 import { multiTitles } from '../fanout';
 import { isShape } from '../shapes';
 import { activeOrder, baseOf, moveBefore, styleOn, dv } from '../deco';
+import { FXN, FXN_BY, fxnKeys, fval } from '../fxNew';
 import { TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { HOST } from '../desktop';
 import { TRK, TR_FX, detModel, detModels, STAMP_PARTS, isVideoClip, trShape } from '../tracking';
@@ -47,8 +48,26 @@ var KF_BASE = Object.assign({ x: '位置 X', y: '位置 Y', scale: '拡大率', 
 /* 行の名前：重ねたエフェクトの値（「重ねた鍵/値の鍵」）にも名前を付ける */
 export var KF_LABEL = new Proxy(KF_BASE, { get: function (o, p) { return typeof p === 'string' ? kfName(p, o) : o[p]; } });
 
+/* 追加したエフェクト（fxNew.ts）の設定の欄 */
+function newBody(c, id) {
+  var get = function (k) { return fval(c, k); };
+  return FXN_BY[id].rows.map(function (r) {
+    if (r[0] !== 'k' && r[4] && !r[4](get)) return '';
+    if (r[0] === 'n') return numRow(r[2], c, r[1]);
+    if (r[0] === 'c') return colorRow(r[2], c, r[1]);
+    if (r[0] === 'k') return r[5] && !r[5](get) ? '' : '<div class="fg"><span>' + r[2] + '</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="' + r[1] + '"' + (+get(r[1]) ? ' checked' : '') + ' aria-label="' + r[4] + '">' + r[4] + '</label></div>';
+    return '<div class="fg"><span>' + r[2] + '</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="' + r[1] + '" aria-label="' + r[2] + '">' + r[3].map(function (o) { return '<option value="' + o[0] + '"' + (get(r[1]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+  }).join('') + (FXN_BY[id].note ? '<div class="mu" style="padding:2px 0 6px">' + FXN_BY[id].note + '</div>' : '');
+}
+/* 一覧の分類ごとに足す */
+function withNew(L) {
+  var L2 = L.map(function (g) { return [g[0], g[1].concat(FXN.filter(function (d) { return d.cat === g[0]; }).map(function (d) { return [d.id, d.name, '#567']; }))]; });
+  L2.splice(L2.map(function (g) { return g[0]; }).indexOf('変形'), 0, ['動き・複製', FXN.filter(function (d) { return d.cat === '動き・複製'; }).map(function (d) { return [d.id, d.name, '#567']; })]);
+  return L2;
+}
 /* エフェクトの一覧：[分類, [[id, 名前, 見本の色]...]] */
-export function fxLib() {
+export function fxLib() { return withNew(fxLib0()); }
+function fxLib0() {
   return [
     ['色補正', COLOR_PRESETS.map(function (p) { return ['cc:' + p.id, p.name, { warm: 'linear-gradient(135deg,#f6c27a,#e07b39)', cool: 'linear-gradient(135deg,#9fd3f5,#3b7bd1)', vivid: 'linear-gradient(135deg,#ff5f6d,#ffc371)', soft: 'linear-gradient(135deg,#c9bfb2,#8e8a84)', bright: 'linear-gradient(135deg,#fff3c4,#f5c542)', night: 'linear-gradient(135deg,#3a4a7a,#141a33)', mono: 'linear-gradient(135deg,#eee,#333)' }[p.id]]; })],
     ['ブラー', [['rblur', '放射ブラー', 'repeating-conic-gradient(#9ab 0 6deg,#cde 6deg 12deg)'], ['lblur', 'レンズブラー', 'radial-gradient(circle at 30% 40%,#fff8 0 12%,transparent 13%),radial-gradient(circle at 65% 60%,#fff6 0 16%,transparent 17%),#7a8a9a'], ['mb', 'モーションブラー', 'linear-gradient(90deg,transparent,var(--ac) 45%,var(--ac) 55%,transparent),var(--bg4)']]],
@@ -90,6 +109,7 @@ export function canFx(c, id) {
   /* テロップには、凸エッジ以外のスタイルと、色補正・ぼかし・周辺を暗くを付けられる（縁取りは文字のふち、グラデーションは文字の色） */
   if (id.indexOf('st:') === 0) return pic || tit;
   if (id.indexOf('ti:') === 0 || id.indexOf('to:') === 0) return tit;
+  if (FXN_BY[id]) return FXN_BY[id].for === 'pic' ? pic : FXN_BY[id].for === 'tit' ? tit : pic || tit;
   if (id === 'chroma' || id === 'icomp') return pic;
   if (id === 'seg') { var sm = c.type === 'media' && M(c.m); return segReady() && !!sm && (sm.k === '映像' || sm.k === '画像') && aiSrcOk(sm); }
   if (id === 'face') { var fm = c.type === 'media' && M(c.m); return faceReady() && !!fm && (fm.k === '映像' || fm.k === '画像') && aiSrcOk(fm); }
@@ -324,7 +344,9 @@ function lowerArea(c) {
 var UNIT_TITLE = { sel: '選択範囲', glow: '発光', flash: '閃光', dclip: '斜めクリッピング', sharp: 'シャープ', ripple: '波紋', rgbs: '色ずれ', mono: '単色化', icomp: '画像・動画合成', seg: '人物の切り抜き', face: '顔を隠す', fade: 'フェード', chroma: 'クロマキー', rsz: 'リサイズ', flip: '左右反転', loop: '画像ループ', color: '色補正', fxblur: 'ぼかし', fxmosaic: 'モザイク', rblur: '放射ブラー', lblur: 'レンズブラー', mblur: 'モーションブラー', vig: '周辺を暗く', stBorder: '縁取り', stGrad: 'グラデーション', stBevel: '凸エッジ', stCrop: 'クリッピング', stMask: 'マスク', stShadow: 'シャドー' };
 var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP', 'slA', 'slC', 'slT'], glow: ['glS', 'glR'], ripple: ['rpA', 'rpL', 'rpS', 'rpX', 'rpY'], rgbs: ['caA', 'caD'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
   stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'], stShadow: ['shOp', 'shX', 'shY', 'shB', 'shC'] };
+FXN.forEach(function (d) { UNIT_TITLE[d.id] = d.name; UNIT_KEYS[d.id] = fxnKeys(d.id); });
 function unitBody(c, u) {
+  if (FXN_BY[u]) return newBody(c, u);
   switch (u) {
     case 'color': return colorForm(c);
     case 'sel': return selForm(c);

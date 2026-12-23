@@ -25,7 +25,9 @@ import { cubesReady, exportLuts } from './colorGL';
 import { hasKf } from '../core/keyframes';
 import { hasSpeed, speedSegments } from '../core/speed';
 import { fxEval, fxKfKeys } from './fxkf';
-import { decoImages, needsOrder } from './deco';
+import { activeOrder, decoImages, fxMoves, needsOrder } from './deco';
+import { bakeMotion } from './fxMotion';
+import { addNewFx, matteReq, smoothKey } from './fxExport';
 import { colorOf } from '../core/color';
 import { srcDims } from './tracking';
 import { mixLufs } from './autoMix';
@@ -121,7 +123,7 @@ export function deskEnqueue(j,run){if(j.burn)return burnEnqueue(j,run);if(!canSa
 /* テロップを、プレビューと同じ描き方で PNG にする。クレジット（流れる文字）は文字の部分だけ */
 /* フレームレートの数（29.97 は 30000/1001。書き出しの Fps と同じ） */
 export function fpsNum(v){var f=parseFloat(v)||30;return Math.abs(f-29.97)<0.01?30000/1001:Math.abs(f-59.94)<0.01?60000/1001:Math.abs(f-23.976)<0.01?24000/1001:f;}
-export function titleImages(from,to,W,H,fps){var out=[];setNoPh(true);setNoFade(true);try{P.clips.forEach(function(c){if(c.type!=='title'||(c.st!=='shape'&&!String(c.label||'').trim())||cEnd(c)<=from||c.start>=to)return;
+export function titleImages(from,to,W,H,fps,clips){var out=[];setNoPh(true);setNoFade(true);try{(clips||bakeMotion(P.clips.filter(function(c){return c.type==='title';}),fpsNum(fps),W/H)).forEach(function(c){if(c.type!=='title'||/~r\d+$/.test(c.id)||(c.st!=='shape'&&!String(c.label||'').trim())||cEnd(c)<=from||c.start>=to)return;
     var ti=titleInfo(c),cv=document.createElement('canvas'),scroll=c.st==='credit';cv.width=W;
     if(scroll){var sz={'小':.042,'中':.055,'大':.075}[c.sz||'中']||.055,lh=(c.fsz?Math.max(4,Math.round(H*c.fsz/1080)):Math.round(H*sz))*((c.lh||135)/100),bh=lh*String(c.label||'').split('\n').length;
       cv.height=Math.max(2,Math.ceil(bh));drawTitle(cv.getContext('2d'),W,H,ti,ti.t+ti.d*H/(H+bh));}
@@ -131,7 +133,7 @@ export function titleImages(from,to,W,H,fps){var out=[];setNoPh(true);setNoFade(
       var xk=fxKfKeys(c),kf2=null;if(xk.length){kf2={};xk.forEach(function(k){kf2[k]=c.kf[k];});}
       var cc=hasKf(c)?Object.assign({},c,{x:0,y:0,scale:100,rot:0,op:100,kf:kf2}):c,an=hasTitleAnim(c),d=an?animDur(c):[0,0,0];
       /* エフェクト・文字サイズが時間で変わるテロップは、クリップの全部のフレームを画像にする */
-      if(xk.length){var fA=fpsNum(fps),a0=Math.round(c.start*fA),a1=Math.round(cEnd(c)*fA),all=[];
+      if(xk.length||fxMoves(c,activeOrder(c,false))){var fA=fpsNum(fps),a0=Math.round(c.start*fA),a1=Math.round(cEnd(c)*fA),all=[];
         for(var q=a0;q<a1;q++){var vq=document.createElement('canvas');vq.width=W;vq.height=H;drawTitleClip(vq.getContext('2d'),W,H,cc,q/fA);all.push(vq.toDataURL('image/png'));}
         drawTitleClip(cv.getContext('2d'),W,H,cc,c.start);
         out.push({clip:c.id,png:cv.toDataURL('image/png'),scroll:false,animIn:all,animOut:[]});return;}
@@ -147,7 +149,7 @@ export function titleImages(from,to,W,H,fps){var out=[];setNoPh(true);setNoFade(
    分ける数は最大 150（それより細かく変わるときは、何フレームかごとに値を変える） */
 export function splitFxClips(clips,fps){var f=fpsNum(fps),out=[];
   /* 追跡のキーフレーム（trX など）は絵を変えないので、区切らない */
-  clips.forEach(function(c){var keys=c.type==='media'?fxKfKeys(c).filter(function(k){return !/^tr[XYSR]$/.test(k)&&k!=='spd';}):[];if(!keys.length){out.push(c);return;}
+  clips.forEach(function(c){var keys=c.type==='media'?fxKfKeys(c).filter(function(k){return !/^tr[XYSR]$/.test(k)&&k!=='spd'&&!smoothKey(k);}):[];if(!keys.length){out.push(c);return;}
     var a0=Math.round(c.start*f),a1=Math.max(a0+1,Math.round(cEnd(c)*f)),n=a1-a0,step=Math.max(1,Math.ceil(n/150)),segs=[];
     for(var q=a0;q<a1;q+=step){var T=(q+step/2)/f,e=fxEval(c,Math.min(T,cEnd(c)-1e-6)),v=keys.map(function(k){var i=k.indexOf('/'),x=i<0?e[k]:(e.fxx&&e.fxx[k.slice(0,i)]||{})[k.slice(i+1)];return +(+x).toFixed(2);}),sig=v.join(',');
       var last=segs[segs.length-1];if(last&&last.sig===sig)last.b=Math.min(a1,q+step);else segs.push({a:q,b:Math.min(a1,q+step),sig:sig,v:v});}
@@ -166,16 +168,18 @@ export function splitSpeedClips(clips,fps){var out=[];
       delete o.spd;delete o.sa;if(o.kf){delete o.kf.spd;if(!Object.keys(o.kf).length)delete o.kf;}
       if(i)delete o.fin,delete o.xin,delete o.xa;if(i<g.length-1)delete o.fout;out.push(o);});});
   return out;}
-export function deskStart(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
-  var proj=forDisk();delete proj.seqs;delete proj.seq;var SP=splitSpeedClips(P.clips,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
+/** デスクトップ版の書き出しに渡す内容（クリップ・テロップの画像・エフェクトのフィルターなど）を作る */
+export function deskReq(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
+  var proj=forDisk();delete proj.seqs;delete proj.seq;var BK=set.audio?P.clips:bakeMotion(P.clips,fpsNum(set.fps),W/H),SP=splitSpeedClips(BK,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
   var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:ps().ar,lufs:set.lufs!=null?set.lufs:null,dvd:set.dvd||null,codec:set.dvd||set.audio?null:set.mime};
-  j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true,prep:true};draw();
   /* テロップのフォントを読み込んでから画像にする（読み込む前だと、ほかのフォントで描かれてしまう） */
   /* 色補正の LUT（プレビューと同じもの。読み込んだ LUT は読み終えてから） */
   var inRange=CL.filter(function(c){return cEnd(c)>(set.from||0)&&c.start<to;});
-  Promise.all(P.clips.filter(function(c){return c.type==='title';}).map(function(c){return loadFont(c.font,c.weight);}).concat([set.audio?null:cubesReady(inRange)])).then(function(){req.titles=set.audio?[]:titleImages(set.from||0,to,W,H,set.fps);req.luts=set.audio?[]:exportLuts(inRange);
+  return Promise.all(P.clips.filter(function(c){return c.type==='title';}).map(function(c){return loadFont(c.font,c.weight);}).concat([set.audio?null:cubesReady(inRange)])).then(function(){req.titles=set.audio?[]:titleImages(set.from||0,to,W,H,set.fps,BK);req.mattes=set.audio?{}:matteReq();req.luts=set.audio?[]:exportLuts(inRange);
     /* スタイルの重ねる絵・見える範囲（書き出しの画面に合わせた 100% の大きさ。プレビューと同じ描き方） */
-    req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&needsOrder(c);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));o.clip=c.id;return o;});return deskPrep(proj,fpsNum(set.fps)).then(function(){if(X&&X.j===j)X.prep=false;return HOST.export.start(req);});}).catch(function(e){j.st='err';j.msg=String(e);X=null;draw();xNext();});}
+    var SQ=[];req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&needsOrder(c);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));addNewFx(o,c,d[0]*s0,d[1]*s0,H/1080,fpsNum(set.fps),SQ);o.clip=c.id;return o;});req.seqs=SQ.map(function(q){return q.frames;});return req;});}
+export function deskStart(j){j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true,prep:true};draw();
+  deskReq(j).then(function(req){return deskPrep(req.project,fpsNum(j.set.fps)).then(function(){if(X&&X.j===j)X.prep=false;return HOST.export.start(req);});}).catch(function(e){j.st='err';j.msg=String(e);X=null;draw();xNext();});}
 /* できた ISO をディスクに書く（burn.ts から） */
 export function deskBurn(j,drive,erase){j.st='run';j.p=0;j.step=erase?'erase':'write';j.t0=Date.now();X={j:j,run:true,desk:true};draw();
   HOST.burn.start(j.id,j.out,drive,erase).catch(function(e){deskEvent({id:j.id,state:'error',p:0,data:{message:String(e),step:'burned'}});});}

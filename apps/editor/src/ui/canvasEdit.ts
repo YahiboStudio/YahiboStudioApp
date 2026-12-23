@@ -9,13 +9,14 @@
    ================================================================ */
 import { S } from './state';
 import { C, P, T, cEnd, vTracks } from './project';
-import { AFTER, E, GEOM, contentBox, drawClip, drawTitleClip, redrawProg } from './engine';
+import { AFTER, E, GEOM, contentBox, cornerBase, drawClip, drawTitleClip, redrawProg } from './engine';
 import { locked, selIds } from './editOps';
 import { setProp, propVal } from './pages/edit';
 import { changed, mark, saveP } from './store';
 import { draw } from './render';
 import { titleFont } from './titleStyles';
 import { relabel, runAt, setRun } from './richText';
+import { rsScale } from './deco';
 import { beforeOpen, closePicker } from './colorPicker';
 
 var SW = 640, SC = null;
@@ -95,6 +96,28 @@ function geomOf(c, ar, cw, ch) {
   var rh = rot(mx, my - Math.max((y1 - y0) / 3, 48 / Math.max(1, ch)));
   return { id: c.id, ar: ar, piv: [px, py], ctr: rot(mx, my), pts: pts, rh: rh, a: a };
 }
+/* 四隅の変形（zcp）のつまみ：左上・右上・左下・右下の角の位置（絵の範囲の割合）と、動かした量を値に直す向き */
+var CORNER = [[0, 0], [1, 0], [0, 1], [1, 1]];
+function cornersOf(c, ar) {
+  if (!+c.zcpOn) return null;
+  var W = 1080 * ar, H = 1080, b = cornerBase(c, W, H), k = propVal(c, 'scale') / 100, rs = rsScale(c), kx = k * rs[0], ky = k * rs[1], a = propVal(c, 'rot') * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
+  if (Math.abs(kx * b[2]) < 1 || Math.abs(ky * b[3]) < 1) return null;
+  var px = W * (0.5 + propVal(c, 'x') / 100), py = H * (0.5 + propVal(c, 'y') / 100);
+  return { pts: CORNER.map(function (q, i) {
+    var x = (b[0] + b[2] * (q[0] + propVal(c, 'zcp' + (i + 1) + 'x') / 100)) * kx, y = (b[1] + b[3] * (q[1] + propVal(c, 'zcp' + (i + 1) + 'y') / 100)) * ky;
+    return [(px + x * co - y * si) / W, (py + x * si + y * co) / H]; }),
+    inv: function (dx, dy) { return [(dx * co + dy * si) / (kx * b[2]) * 100, (dy * co - dx * si) / (ky * b[3]) * 100]; } };
+}
+function dragCorner(c, i, f, e) {
+  var kx = 'zcp' + (i + 1) + 'x', ky = 'zcp' + (i + 1) + 'y', x0 = propVal(c, kx), y0 = propVal(c, ky), g = GEO.cor, sx = e.clientX, sy = e.clientY, k = 1080 / f.bh, moved = false;
+  var mv = function (ev) {
+    if (!moved) { moved = true; mark(); document.body.style.cursor = 'crosshair'; }
+    var dx = (ev.clientX - sx) * k, dy = (ev.clientY - sy) * k; if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    var d = g.inv(dx, dy); setProp(c.id, kx, x0 + d[0]); setProp(c.id, ky, y0 + d[1]);
+  };
+  var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); document.body.style.cursor = ''; if (moved) changed(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
 function toPx(q, o) { return [q[0] * o.width, q[1] * o.height]; }
 function drawSel() {
   GEO = null;
@@ -105,7 +128,7 @@ function drawSel() {
   [].forEach.call(document.querySelectorAll('canvas[data-progtop]'), function (o) {
     var base = o.previousElementSibling; if (!base || !base.hasAttribute('data-prog')) return;
     /* 画面の拡大（CSS の zoom）を含めた、実際の大きさ（px） */
-    var cb = contentBox(base), zk = base.getBoundingClientRect().width / Math.max(1, base.offsetWidth), g = geomOf(c, base.width / base.height, cb[2] * zk, cb[3] * zk); if (!g) return; GEO = g;
+    var cb = contentBox(base), zk = base.getBoundingClientRect().width / Math.max(1, base.offsetWidth), g = geomOf(c, base.width / base.height, cb[2] * zk, cb[3] * zk); if (!g) return; GEO = g; g.cor = cornersOf(c, base.width / base.height);
     var x = o.getContext('2d'), d = window.devicePixelRatio || 1, P = g.pts.map(function (q) { return toPx(q, o); }), C0 = toPx(g.ctr, o), R = toPx(g.rh, o);
     x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
     /* Alt を押している間、図形の枠は黄色（つまみで幅・高さを変える状態） */
@@ -115,6 +138,8 @@ function drawSel() {
     line(function () { x.moveTo(C0[0], C0[1]); x.lineTo(R[0], R[1]); });
     var dot = function (q, r) { x.beginPath(); x.arc(q[0], q[1], r * d, 0, Math.PI * 2); x.fillStyle = col; x.fill(); x.lineWidth = 1.5 * d; x.strokeStyle = '#2f6f73'; x.stroke(); };
     P.forEach(function (q) { dot(q, 5); }); dot(R, 5); dot(C0, 7);
+    /* 四隅の変形のつまみ（黄色い四角） */
+    if (g.cor) g.cor.pts.forEach(function (q) { q = toPx(q, o); var r = 6 * d; x.fillStyle = '#ffd21f'; x.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); x.lineWidth = 1.5 * d; x.strokeStyle = '#222'; x.strokeRect(q[0] - r, q[1] - r, 2 * r, 2 * r); });
     x.restore();
   });
 }
@@ -122,6 +147,7 @@ function drawSel() {
 function handleAt(f) {
   var g = GEO; if (!g) return null;
   var near = function (q, r) { return Math.hypot((f.fx - q[0]) * f.bw, (f.fy - q[1]) * f.bh) <= r; };
+  if (g.cor) for (var j = 0; j < 4; j++) if (near(g.cor.pts[j], 10)) return 'c' + j;
   if (near(g.rh, 9)) return 'r';
   for (var i = 0; i < 8; i++) if (near(g.pts[i], 9)) return 's' + i;
   if (near(g.ctr, 10)) return 'm';
@@ -241,6 +267,7 @@ function onDown(e) {
   var f = fracOf(cv, e);
   /* つまみ：拡大・縮小と回転 */
   var hd = handleAt(f), sc0 = selClip();
+  if (hd && sc0 && hd[0] === 'c') { e.preventDefault(); return dragCorner(sc0, +hd[1], f, e); }
   if (hd && sc0 && hd !== 'm') { e.preventDefault(); return dragHandle(sc0, hd, f, e); }
   if (f.fx < 0 || f.fy < 0 || f.fx > 1 || f.fy > 1) return;
   /* 上に重なっているものを先に選ぶ（選んでいるものの真ん中の丸が下にあっても） */
@@ -279,7 +306,7 @@ function onMove(e) {
   var cv = e.target.closest && e.target.closest('canvas[data-prog]'); if (!cv) return;
   if (HOV) return; HOV = requestAnimationFrame(function () {
     HOV = 0; var f = fracOf(cv, e), hd = !S.trSel && handleAt(f);
-    if (hd) { cv.style.cursor = hd === 'r' ? 'grab' : hd === 'm' ? 'move' : CURS[+hd.slice(1)]; return; }
+    if (hd) { cv.style.cursor = hd === 'r' ? 'grab' : hd === 'm' ? 'move' : hd[0] === 'c' ? 'crosshair' : CURS[+hd.slice(1)]; return; }
     var c = f.fx >= 0 && f.fy >= 0 && f.fx <= 1 && f.fy <= 1 ? hitAt(f.fx, f.fy, cv.width / cv.height, f.bw, f.bh) : null;
     cv.style.cursor = c && editable(c) && !S.trSel ? 'move' : '';
   });

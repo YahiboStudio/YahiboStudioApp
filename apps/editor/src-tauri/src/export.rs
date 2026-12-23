@@ -146,6 +146,10 @@ pub struct DecoReq {
     extra: std::collections::HashMap<String, Value>,
     #[serde(default)]
     pads: std::collections::HashMap<String, i64>,
+    #[serde(default)]
+    filters: std::collections::HashMap<String, String>,
+    #[serde(default)]
+    seqs: std::collections::HashMap<String, usize>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -160,6 +164,12 @@ pub struct ExportReq {
     luts: Vec<LutReq>,
     #[serde(default)]
     decos: Vec<DecoReq>,
+    /// くり返して重ねる連番の画像（パーティクル。decos の seqs が番号で指す）
+    #[serde(default)]
+    seqs: Vec<Vec<String>>,
+    /// トラックマット（クリップの id → 切り抜く方法）
+    #[serde(default)]
+    mattes: std::collections::HashMap<String, String>,
     width: u32,
     height: u32,
     fps: String,
@@ -330,6 +340,11 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
             luts.insert(c.clone(), name.clone());
         }
     }
+    for (i, list) in req.seqs.iter().enumerate() {
+        for (j, d) in list.iter().enumerate() {
+            png(d, &work.join(format!("seq{i:03}_{j:05}.png")))?;
+        }
+    }
     let mut decos = std::collections::HashMap::new();
     for (i, d) in req.decos.iter().enumerate() {
         let mut files = std::collections::HashMap::new();
@@ -353,6 +368,19 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
                 files,
                 extra,
                 pads: d.pads.clone(),
+                filters: d.filters.clone(),
+                seqs: d
+                    .seqs
+                    .iter()
+                    .filter(|(_, i)| **i < req.seqs.len())
+                    .map(|(k, i)| {
+                        let q = Seq {
+                            pattern: work.join(format!("seq{i:03}_%05d.png")),
+                            count: req.seqs[*i].len() as u64,
+                        };
+                        (k.clone(), q)
+                    })
+                    .collect(),
             },
         );
     }
@@ -368,6 +396,7 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
         audio_rate: req.audio_rate.unwrap_or(48_000),
         luts,
         decos,
+        mattes: req.mattes.clone(),
         mask_dir: state(&app)
             .current()
             .map(|p| p.cache("mask"))
