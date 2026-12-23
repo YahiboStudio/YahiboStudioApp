@@ -6,6 +6,8 @@
 import { M, P, T, cEnd } from '../project';
 import { camAt, groups3, is3d, isCam } from '../../core/scene3';
 import { camClip, flat3, place3 } from './scene';
+import { isSolid } from '../../core/solid';
+import { solidItems } from './solid';
 import { threeReady } from './load';
 import { free3, pixels3, render3 } from './render';
 
@@ -33,6 +35,7 @@ export async function bake3(req, fps, io, draw, each) {
     for (var i = 0; i < s.list.length; i++) {
       var c = s.list[i], m = c.type === 'media' ? M(c.m) : null;
       if (m && m.k === '映像') { await io.layer(++rn, c.id, s.a, s.b); lay.push({ c: c, n: rn }); }
+      else if (isSolid(c)) lay.push({ c: c, s: 1 });
       else { var v = document.createElement('canvas'); v.width = W; v.height = H; lay.push({ c: c, v: v }); }
     }
     await io.out(si);
@@ -40,11 +43,12 @@ export async function bake3(req, fps, io, draw, each) {
     var ask = function () { return Promise.all(lay.map(function (q) { return q.n ? io.read(q.n) : null; })); }, next = ask(), wr = null;
     for (var fr = s.a; fr < s.b; fr++) {
       var t = fr / fps + 1e-6, got = await next; next = fr + 1 < s.b ? ask() : null; if (next) next.catch(function () {});
-      var items = lay.map(function (q, j) {
+      var items = []; lay.forEach(function (q, j) {
+        if (q.s) { items = items.concat(solidItems(L, q.c, t, W, H, draw)); return; }
         var src = q.v;
         if (q.n) { if (!got[j] || !got[j].length) throw new Error('3D に置く映像を読めませんでした'); src = { data: got[j], width: W, height: H }; }
         else { var x = q.v.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); draw(x, W, H, flat3(q.c), t); }
-        return place3(q.c, t, W, H, src, 'x' + j);
+        items.push(place3(q.c, t, W, H, src, 'x' + j));
       });
       if (!render3(L, items, camAt(camClip(t), t, W / H), W, H)) throw new Error('この環境では 3D を描けません（WebGL が使えません）');
       var px = pixels3(W, H); await wr; wr = io.write(si, px); wr.catch(function () {}); done++; if (each && each(done / total) === false) throw new Error('中止しました');

@@ -8,7 +8,7 @@ import { C, M, P, migrate, setP } from './project';
 import { S } from './state';
 import { IDB } from './store';
 import { HOST, loadOpened, openPending, refreshRecent, watchClose, watchPackageProgress } from './desktop';
-import { E, clampProg, drawFrame, setProg } from './engine';
+import { E, clampProg, drawFrame, setProg, drawTitleClip } from './engine';
 import { deskReq } from './exporter';
 import { fxApply } from './colorUI';
 import { setFxGpuOff } from './fxGL';
@@ -23,7 +23,7 @@ import { toast } from './menus';
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
 /* テスト用：再生エンジンと、プロジェクトを差し替える関数（tests/playback.mjs が使う） */
-window.__matsuko={E:E,S:S,P:function(){return P;},setP:setP,changed:changed,setProg:setProg,drawFrame:drawFrame,deskReq:deskReq,fxApply:fxApply,setFxGpuOff:setFxGpuOff,bake3:bake3,threeReady:threeReady,render3:render3};
+window.__matsuko={E:E,S:S,P:function(){return P;},setP:setP,changed:changed,setProg:setProg,drawFrame:drawFrame,deskReq:deskReq,fxApply:fxApply,setFxGpuOff:setFxGpuOff,bake3:bake3,threeReady:threeReady,render3:render3,drawTitleClip:drawTitleClip};
 if(HOST){refreshRecent();
   /* .matsuko をダブルクリックして起動したときは、それを開く。そうでなければ前回のプロジェクト */
   openPending().then(function(done){if(done)return;return HOST.project.openLast().then(function(o){if(o){loadOpened(o);cloudRelink();}return refreshRecent().then(function(){openNewProject('recent');});});}).catch(function(e){toast('前回のプロジェクトを開けませんでした：'+e);});

@@ -29,7 +29,7 @@ import { activeOrder, decoImages, fxMoves, needsOrder } from './deco';
 import { bakeMotion } from './fxMotion';
 import { addNewFx, matteReq, smoothKey } from './fxExport';
 import { colorOf } from '../core/color';
-import { D3_KEYS } from '../core/scene3';
+import { D3_KEYS, is3d } from '../core/scene3';
 import { bake3, uses3 } from './three/export3';
 import { drawClip } from './engine';
 import { srcDims } from './tracking';
@@ -126,7 +126,7 @@ export function deskEnqueue(j,run){if(j.burn)return burnEnqueue(j,run);if(!canSa
 /* テロップを、プレビューと同じ描き方で PNG にする。クレジット（流れる文字）は文字の部分だけ */
 /* フレームレートの数（29.97 は 30000/1001。書き出しの Fps と同じ） */
 export function fpsNum(v){var f=parseFloat(v)||30;return Math.abs(f-29.97)<0.01?30000/1001:Math.abs(f-59.94)<0.01?60000/1001:Math.abs(f-23.976)<0.01?24000/1001:f;}
-export function titleImages(from,to,W,H,fps,clips){var out=[];setNoPh(true);setNoFade(true);try{(clips||bakeMotion(P.clips.filter(function(c){return c.type==='title';}),fpsNum(fps),W/H)).forEach(function(c){if(c.type!=='title'||/~r\d+$/.test(c.id)||(c.st!=='shape'&&!String(c.label||'').trim())||cEnd(c)<=from||c.start>=to)return;
+export function titleImages(from,to,W,H,fps,clips){var out=[];setNoPh(true);setNoFade(true);try{(clips||bakeMotion(P.clips.filter(function(c){return c.type==='title';}),fpsNum(fps),W/H)).forEach(function(c){if(c.type!=='title'||is3d(c)||/~r\d+$/.test(c.id)||(c.st!=='shape'&&!String(c.label||'').trim())||cEnd(c)<=from||c.start>=to)return;
     var ti=titleInfo(c),cv=document.createElement('canvas'),scroll=c.st==='credit';cv.width=W;
     if(scroll){var sz={'小':.042,'中':.055,'大':.075}[c.sz||'中']||.055,lh=(c.fsz?Math.max(4,Math.round(H*c.fsz/1080)):Math.round(H*sz))*((c.lh||135)/100),bh=lh*String(c.label||'').split('\n').length;
       cv.height=Math.max(2,Math.ceil(bh));drawTitle(cv.getContext('2d'),W,H,ti,ti.t+ti.d*H/(H+bh));}

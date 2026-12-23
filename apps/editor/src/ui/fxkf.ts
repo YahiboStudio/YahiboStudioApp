@@ -26,6 +26,8 @@ export var FX_KF = {
   spW: '図形の幅', spH: '図形の高さ', spR: '図形の角丸', spSW: '図形のストローク', spIn: '星の内側の大きさ', spStAng: 'ストロークの角度',
 };
 Object.assign(FX_KF, FXN_KF);
+/* 3D の位置・回転と、立体化（core/solid.ts） */
+Object.assign(FX_KF, { z: '3D の奥行き', rx: '3D の回転 X', ry: '3D の回転 Y', exD: '立体化の厚さ', exS: '立体化の縦横の拡大', exW: '立体化の角の幅', exH: '立体化の角の深さ' });
 /** 動き以外でキーフレームが付いている値 */
 export function fxKfKeys(c) { if (!c || !c.kf) return []; return Object.keys(c.kf).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && c.kf[k] && c.kf[k].length; }); }
 /** 時刻 T の値を入れたクリップの写し（エフェクト・文字サイズなど）。キーフレームがなければそのまま */

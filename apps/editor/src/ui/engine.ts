@@ -24,6 +24,7 @@ import { hasSpeed, mediaAt, rateAt } from '../core/speed';
 import { transView } from '../core/transObj';
 import { is3d, isCam } from '../core/scene3';
 import { draw3 } from './three/scene';
+import { D3_KEYS } from '../core/scene3';
 import { blendOp } from '../core/blend';
 import { fadeOp } from './fxExtra';
 import { fxEval } from './fxkf';
@@ -418,6 +419,9 @@ export function drawTitle(cx,W,H,ti,t){
 var UC=new Map(),UCPX=0,UBUF_M=0,UCVER=0;
 var MOTION_KEYS={x:1,y:1,scale:1,rot:1,op:1,kf:1,start:1,in:1,out:1,tr:1,link:1,mb:1};
 function fxKey(c){return UCVER+'|'+JSON.stringify(c,function(k,v){return MOTION_KEYS[k]&&this===c?undefined:v;});}
+/** 立体化の形を作り直すかどうかの鍵：絵の中身が変わらない間は同じ。登場・退場やカウンターなど、時刻で絵が変わるときは時刻も入れる */
+export function drawKey(c0,t){var c=fxEval(c0,t),ord=activeOrder(c,!!colorOf(c)),dyn=!!animAt(c,t)||c.st==='credit'||hasMotionFx(c)||fxMoves(c,ord)||fxnOn(c,'zct')||fxnOn(c,'zld'),o={};
+  Object.keys(c).forEach(function(k){if(k.slice(0,2)!=='ex'&&k!=='d3'&&D3_KEYS.indexOf(k)<0)o[k]=c[k];});return {key:fxKey(o)+'|'+(NOPH?1:0)+(dyn?'|'+(t-c.start).toFixed(3):''),dyn:dyn};}
 function ucGet(k){var e=UC.get(k);if(e){UC.delete(k);UC.set(k,e);}return e||null;}
 function ucPut(k,src,m){var cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0);cv.m=m;
   var old=UC.get(k);if(old)UCPX-=old.width*old.height;UC.set(k,cv);UCPX+=cv.width*cv.height;
@@ -457,7 +461,7 @@ export var AFTER=[];
    その上に重ねた画面の細かさ（表示の大きさ × devicePixelRatio）の canvas に描く。書き出しは、これまでどおり書き出しの大きさで描く */
 export function topTitles(t){var L=vTracks(),out=[],MT=mattesAt(t);
   for(var i=0;i<L.length;i++){var tr=L[i];if(tr.hide||MT.use[tr.id])continue;if(MT.on[tr.id])break;var cs=P.clips.filter(function(c){return c.tr===tr.id&&t>=c.start-1e-9&&t<cEnd(c);});if(!cs.length)continue;
-    if(cs.every(function(c){return c.type==='title'&&!blendOp(c.bm);}))out=cs.concat(out);else break;}
+    if(cs.every(function(c){return c.type==='title'&&!blendOp(c.bm)&&!is3d(c);}))out=cs.concat(out);else break;}
   return out;}
 /* プレビューの canvas の絵が実際に映っている範囲（object-fit: contain。枠が狭いと上下か左右に余白ができる）：[左, 上, 幅, 高さ]（レイアウトの px） */
 export function contentBox(c){var bw=c.offsetWidth,bh=c.offsetHeight,a=c.width/c.height,w=Math.min(bw,bh*a),h=w/a;return [c.offsetLeft+(bw-w)/2,c.offsetTop+(bh-h)/2,w,h];}

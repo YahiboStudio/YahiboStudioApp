@@ -1900,3 +1900,6 @@ html.phone .swr{flex-wrap:wrap}html.phone .swr>[aria-label="シーン名"]{flex:
 html.phone .swts,html.phone .swts tbody{display:block;min-width:0}html.phone .swts thead,html.phone .swts colgroup{display:none}html.phone .swts tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border-bottom:1px solid var(--dv)}html.phone .swts td{display:block;padding:0;border:0;min-width:0}html.phone .swts td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--tx2);margin-bottom:2px}html.phone .swts .swbd,html.phone .swts .swno1,html.phone .swts td:last-child{grid-column:1/-1}html.phone .swmm>b{flex-basis:110px}
 html.phone .tmm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html.phone .tmb{grid-column:1/-1;flex-wrap:wrap}html.phone .tmh{flex-wrap:wrap}html.phone .tmr{padding-left:0;grid-template-columns:1fr 1fr}
 .swpc .inp:disabled{background:transparent;color:var(--tx2);opacity:1}
+
+/* インスペクタの中の小見出し（立体化など） */
+.fsub{padding:10px 0 2px;color:var(--tx2);font-size:11px;border-top:1px solid var(--dv);margin-top:8px}

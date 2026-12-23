@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { applyExPreset, exOff, exOn } from '../core/solid';
 import { setShapeKind } from './shapes';
 import { setDefFont } from './fontPrefs';
 import { setTipsOn } from './tips';
@@ -192,6 +193,9 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
   /* キーフレームの繰り返し（秒）：最初のキーフレームから、この周期で同じ動きを繰り返す。空・0 で繰り返さない */
   else if(k==='kfRep'){var rc=fxClip();if(rc){mark();var rv=parseFloat(e.target.value);if(rv>0)rc.kfRep=Math.round(rv*1000)/1000;else delete rc.kfRep;changed();}}
   else if(k==='recDev'){RC.dev=e.target.value;}
+  else if(k==='exOn'){var ex=C(e.target.dataset.cid);if(ex){mark();if(e.target.checked)exOn(ex);else exOff(ex);changed();}}
+  else if(k==='exPre'){var ep=C(e.target.dataset.cid);if(ep&&e.target.value){mark();applyExPreset(ep,e.target.value);changed();}}
+  else if(k==='exPart'){S.exPart=e.target.value;draw();}
   else if(k==='ccPreset'){if(e.target.value)colorPreset(e.target.dataset.cid,e.target.value);}
   else if(k==='trPose'){S.trPose=e.target.checked;}
   else if(k==='stampM'){S.stampM=e.target.value;}

@@ -9,6 +9,7 @@
    値はクリップに平らに持つ（数値の欄・キーフレームと同じ形）
    ================================================================ */
 
+import { EX_DEF } from '../core/solid';
 import { shapePath } from './shapes';
 import { chromaKey, chromaOpt } from '../core/chroma';
 import { extraUnit } from './fxExtra';
@@ -58,6 +59,7 @@ export var DECO_DEF = {
 };
 Object.assign(DECO_DEF, FXN_DEF);
 export function dv(c, k) { var v = c && c[k]; return v == null || v === '' ? DECO_DEF[k] : v; }
+Object.assign(DECO_DEF, EX_DEF);
 export function hasOver(c) { return dv(c, 'bdW') > 0 || dv(c, 'grOp') > 0 || dv(c, 'bvW') > 0; }
 export function hasMask(c) { return !!dv(c, 'mkS') || dv(c, 'cpL') > 0 || dv(c, 'cpR') > 0 || dv(c, 'cpT') > 0 || dv(c, 'cpB') > 0; }
 export function hasShadow(c) { return dv(c, 'shOp') > 0; }

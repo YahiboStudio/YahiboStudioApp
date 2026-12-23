@@ -7,6 +7,8 @@ import { P, cEnd, vTracks } from '../project';
 import { camAt, isCam, layerMat, num3, BASE_H } from '../../core/scene3';
 import { three } from './load';
 import { render3 } from './render';
+import { solidItems } from './solid';
+import { isSolid } from '../../core/solid';
 
 var MOVE = ['x', 'y', 'scale', 'rot', 'op'];
 /** 位置・大きさ・回転・不透明度を除いたクリップ（それらは 3D の側で掛ける） */
@@ -28,7 +30,7 @@ function sheet(i, W, H) { var v = CVS[i] || (CVS[i] = document.createElement('ca
 /** まとまり list（下から上へ）を cx に描く。描けないとき（読み込み中・WebGL が使えない）は false */
 export function draw3(cx, W, H, t, list, drawFlat, redraw) {
   var L = three(redraw); if (!L) return false;
-  var items = list.map(function (c, i) { var v = sheet(i, W, H); drawFlat(v.getContext('2d'), W, H, flat3(c), t); return place3(c, t, W, H, v, 'p' + i); });
+  var items = []; list.forEach(function (c, i) { if (isSolid(c)) { items = items.concat(solidItems(L, c, t, W, H, drawFlat)); return; } var v = sheet(i, W, H); drawFlat(v.getContext('2d'), W, H, flat3(c), t); items.push(place3(c, t, W, H, v, 'p' + i)); });
   var out = render3(L, items, camAt(camClip(t), t, W / H), W, H); if (!out) return false;
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.drawImage(out, 0, 0, W, H); cx.restore(); return true;
 }
