@@ -6,7 +6,7 @@
    - ズーム・横の移動・トラックの高さは、ページ全体を描き直さず paintAtl() で描き直す
    マウスとキーは audioTlInput.ts */
 import { PHONE } from './phone';
-import { M, P, T, cEnd, cLen, fades, gainFrac, progDur } from './project';
+import { M, P, T, cEnd, cLen, fades, gainFrac, progDur, trackTint } from './project';
 import { S } from './state';
 import { A, btn, filmStyle, h, ibtn, ic, playBtn, waveCols, chCols, revCols } from './util';
 import { E, audible } from './engine';
@@ -100,7 +100,7 @@ function slider(k, id, pos, label, val, vk) {
 }
 function header(tr) {
   var H = trH(tr), v = stripVal(tr, 'vol', S.t.edit), p = stripVal(tr, 'pan', S.t.edit), sel = S.mxSel === tr.id;
-  return '<div class="atl-hd' + (tr.lock ? ' lk' : '') + (audible(tr) ? '' : ' off') + (sel ? ' atl-cur' : '') + '" data-atlhd="' + h(tr.id) + '">' +
+  return '<div class="atl-hd' + (tr.lock ? ' lk' : '') + (audible(tr) ? '' : ' off') + (sel ? ' atl-cur' : '') + '" data-tk="' + trackTint(tr) + '" data-atlhd="' + h(tr.id) + '">' +
     '<div class="atl-hn"><button class="atl-nm"' + A('mxSel', tr.id) + ' title="' + h(tr.id + (tr.name ? ' ' + tr.name : '')) + '"><b>' + h(tr.id) + '</b><span>' + h(tr.name || '') + '</span></button>' +
     '<span class="atl-hbt">' + tbtn('tarm', tr.id, armTrack() === tr.id, '録音するトラック', 'R', 'r') + tbtn('tmute', tr.id, tr.mute, 'ミュート', 'M', 'm') + tbtn('tsolo', tr.id, tr.solo, 'ソロ', 'S', 's') + tbtn('tlock', tr.id, tr.lock, tr.lock ? 'ロックを解除' : 'ロック', LOCK, 'l') + '</span></div>' +
     (H >= 64 ? slider('atlVol', tr.id, Math.round(faderPos(v) * 1000), '音量', dbText(v) + ' dB', 'vol') : '') +

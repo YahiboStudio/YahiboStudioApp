@@ -15,7 +15,7 @@ import { SCALE } from '../fit';
 import * as KS from '../../core/silence';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { D } from '../data';
-import { C, M, P, T, cEnd, cLen, fades, gainFrac, hasFx, progDur } from '../project';
+import { C, M, P, T, cEnd, cLen, fades, gainFrac, hasFx, progDur, trackTint } from '../project';
 import { S } from '../state';
 import { A, TRI, btn, diamond, filmStyle, fsec, h, ibtn, ic, kv, mmss, ph, playBtn, sel, tabs, tc, waveOf } from '../util';
 import { mark, saveP } from '../store';
@@ -119,7 +119,7 @@ export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelect
       ln+='<div class="lane tgl'+(g.fold?' fold':'')+'" style="top:'+y+'px;height:'+GH+'px;width:'+W+'px">'+sum+'</div>';y+=GH+4;}
     prevG=g?g.id:null;if(g&&g.fold)return;
     ROWS.push({id:tr.id,kind:tr.kind,y:y,h:tr.h});var off=tr.kind==='v'?tr.hide:!audible(tr);
-    hd+='<div class="trsz" data-trsz="'+tr.id+'" style="top:'+(y+tr.h-3)+'px" title="ドラッグで高さを変える"></div><div class="hrow'+(tr.lock?' lk':'')+(off?' off':'')+(S.tgtTrack===tr.id?' tgt':'')+'" data-trh="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px"><b>'+tr.id+'</b><span class="mu nm">'+h(tr.name||'')+'</span>'+
+    hd+='<div class="trsz" data-trsz="'+tr.id+'" style="top:'+(y+tr.h-3)+'px" title="ドラッグで高さを変える"></div><div class="hrow'+(tr.lock?' lk':'')+(off?' off':'')+(S.tgtTrack===tr.id?' tgt':'')+'" data-tk="'+trackTint(tr)+'" data-trh="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px"><b>'+tr.id+'</b><span class="mu nm">'+h(tr.name||'')+'</span>'+
       (tr.kind==='a'&&S.page==='audio'?tbtn('tarm',tr.id,armTrack()===tr.id,'録音するトラック','R','r'):'')+(tr.kind==='v'?tbtn('thide',tr.id,tr.hide,tr.hide?'表示する':'隠す',EYE,'eye'):tbtn('tmute',tr.id,tr.mute,'ミュート','M','m')+tbtn('tsolo',tr.id,tr.solo,'ソロ','S','s'))+tbtn('tlock',tr.id,tr.lock,tr.lock?'ロックを解除':'ロック',LOCK,'l')+'</div>';
     ln+='<div class="lane'+(tr.lock?' lk':'')+(off?' off':'')+'" data-lane="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px;width:'+W+'px"></div>';y+=tr.h+4;});
   var H=y;cl=tlClips(pps,bw);

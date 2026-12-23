@@ -55,3 +55,6 @@ export function fadeAt(c,lt){var f=fades(c),L=cLen(c),g=1;if(f[0]>0&&lt<f[0])g=M
 export var GAIN_MAX=15,GAIN_MIN=-60;
 export function gainFrac(db){return (GAIN_MAX-Math.max(GAIN_MIN,Math.min(GAIN_MAX,db||0)))/(GAIN_MAX-GAIN_MIN);}
 export function gainFromFrac(f){return GAIN_MAX-Math.max(0,Math.min(1,f))*(GAIN_MAX-GAIN_MIN);}
+
+/** トラックの見出しに付ける色の種類（最初のクリップで決める。音声は wave・bgm・na） */
+export function trackTint(tr){if(tr.kind==='v')return 'v';var c=P.clips.filter(function(x){return x.tr===tr.id;})[0],m=c&&c.m&&M(c.m);return m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave';}
