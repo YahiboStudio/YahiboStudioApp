@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { bar3, canvas3, monCls3 } from '../view3';
 import { EX_BASES, EX_BEVELS, EX_MODES, EX_PARTS, EX_PRESETS, ev, isSolid } from '../../core/solid';
 import { coLayer } from '../collab';
 import { cmFlags, cmPanel, cmTab } from '../comments';
@@ -29,7 +30,7 @@ import { BLEND_MODES } from '../../core/blend';
 import { transGallery } from '../transPreview';
 import { binOptions, inBin } from '../bins';
 import { excerpt, linksOfClip, nums, rowById, stateOf } from '../scriptLink';
-import { fitZoom, primary, zoomVal } from '../editOps';
+import { fitZoom, primary, zoomVal, track3 } from '../editOps';
 import { num } from '../exporter';
 import { COLOR_PRESETS, colorOf } from '../../core/color';
 import { cubeState } from '../colorGL';
@@ -41,7 +42,7 @@ import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
 import { SHAPES, isShape, isLine, shapeGallery, sv } from '../shapes';
 import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
-import { aux3Keys, canParent, isAux, isCam, isNull3, loops, num3 } from '../../core/scene3';
+import { aux3Keys, canParent, is3d, isAux, isCam, isNull3, loops, num3 } from '../../core/scene3';
 import { R } from './media';
 import { asrPanel, asrTracks } from '../asr';
 import { hasSpeed, mediaAt } from '../../core/speed';
@@ -54,7 +55,9 @@ import { seqBtn } from '../seqs';
 
 /* ---- 編集：タイムライン ---- */
 export var ROWS;
-export var EYE, LOCK;
+export var EYE, LOCK, CUBE;
+/* トラックの 3D のボタン：すべて 3D なら押した形、一部だけなら薄い色 */
+function cubeBtn(tr){var n=track3(tr),lb=n===2?'2D に戻す':'3D にする';return tbtn('tr3d',tr.id,n===2,lb,CUBE,'d3'+(n===1?' part':''));}
 export function tbtn(act,id,on,label,inner,cls){return '<button class="tb2'+(cls?' '+cls:'')+'" aria-pressed="'+!!on+'" aria-label="'+id+' '+label+'" title="'+label+'"'+A(act,id)+'>'+inner+'</button>';}
 export function tickStep(pps){var st=[1/30,2/30,5/30,10/30,.5,1,2,5,10,15,30,60,120,300,600];for(var i=0;i<st.length;i++)if(st[i]*pps>=96)return st[i];return 600;}
 /* クリップの色（8 色）。c.clr に番号。なければ種類ごとの色 */
@@ -64,7 +67,7 @@ export function colorChips(c){return '<div class="row" style="gap:5px;flex-wrap:
   CLIP_COLORS.map(function(x,i){return '<button class="clrb" style="background:'+x[1]+(c.clr===i?';box-shadow:0 0 0 2px var(--ac)':'')+'" aria-label="'+x[0]+'" title="'+x[0]+'"'+A('clipClr',i)+'></button>';}).join('')+'</div>';}
 export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=0,tr=T(c.tr),x=c.start*pps,w=Math.max(2,cLen(c)*pps),
     st='left:'+x.toFixed(1)+'px;width:'+w.toFixed(1)+'px;top:'+r.y+'px;height:'+r.h+'px;',cls=(on?' on':'')+(tr.lock?' lkd':''),
-    fx=(c.type==='title'||r.kind==='v'&&c.type==='media'&&(hasFx(c)||m&&m.sample))?'<span class="fxb" style="width:16px;height:12px;line-height:12px">fx</span>':'',
+    fx=(is3d(c)?'<span class="fxb d3b">3D</span>':'')+((c.type==='title'||r.kind==='v'&&c.type==='media'&&(hasFx(c)||m&&m.sample))?'<span class="fxb" style="width:16px;height:12px;line-height:12px">fx</span>':''),
     nm=h(isShape(c)?(SHAPES.filter(function(x){return x[0]===(c.spK||'rect');})[0]||[0,'図形'])[1]:c.type==='title'?(String(c.label||'').split('\n')[0]||'テキストを入力'):c.type==='adj'?c.label:m?m.n:'（素材なし）'),
     cc=clipColor(c),cst=cc?'background:'+cc+';border-color:'+cc+';':'',
     tip=' title="'+nm+'　'+tc(c.start)+'〜'+tc(cEnd(c))+(c.link?'（リンク）':'')+'"',tm=linkBadge(c)+'<span class="trim l"></span><span class="trim r"></span>';
@@ -123,7 +126,7 @@ export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelect
     prevG=g?g.id:null;if(g&&g.fold)return;
     ROWS.push({id:tr.id,kind:tr.kind,y:y,h:tr.h});var off=tr.kind==='v'?tr.hide:!audible(tr);
     hd+='<div class="trsz" data-trsz="'+tr.id+'" style="top:'+(y+tr.h-3)+'px" title="ドラッグで高さを変える"></div><div class="hrow'+(tr.lock?' lk':'')+(off?' off':'')+(S.tgtTrack===tr.id?' tgt':'')+'" data-tk="'+trackTint(tr)+'" data-trh="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px"><b>'+tr.id+'</b><span class="mu nm">'+h(tr.name||'')+'</span>'+
-      (tr.kind==='a'&&S.page==='audio'?tbtn('tarm',tr.id,armTrack()===tr.id,'録音するトラック','R','r'):'')+(tr.kind==='v'?tbtn('thide',tr.id,tr.hide,tr.hide?'表示する':'隠す',EYE,'eye'):tbtn('tmute',tr.id,tr.mute,'ミュート','M','m')+tbtn('tsolo',tr.id,tr.solo,'ソロ','S','s'))+tbtn('tlock',tr.id,tr.lock,tr.lock?'ロックを解除':'ロック',LOCK,'l')+'</div>';
+      (tr.kind==='a'&&S.page==='audio'?tbtn('tarm',tr.id,armTrack()===tr.id,'録音するトラック','R','r'):'')+(tr.kind==='v'?cubeBtn(tr)+tbtn('thide',tr.id,tr.hide,tr.hide?'表示する':'隠す',EYE,'eye'):tbtn('tmute',tr.id,tr.mute,'ミュート','M','m')+tbtn('tsolo',tr.id,tr.solo,'ソロ','S','s'))+tbtn('tlock',tr.id,tr.lock,tr.lock?'ロックを解除':'ロック',LOCK,'l')+'</div>';
     ln+='<div class="lane'+(tr.lock?' lk':'')+(off?' off':'')+'" data-lane="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px;width:'+W+'px"></div>';y+=tr.h+4;});
   var H=y;cl=tlClips(pps,bw);
   var step=tickStep(pps),lab='';for(var t=0;t*pps<W;t+=step)lab+='<div class="rl" style="left:'+(t*pps).toFixed(1)+'px">'+tc(t)+'</div>';
@@ -173,8 +176,11 @@ export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
 export function blendRow(c){return '<div class="fg"><span>合成モード</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="bm" aria-label="合成モード">'+BLEND_MODES.map(function(x){return '<option value="'+x[0]+'"'+((c.bm||'normal')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}
 export function motionForm(c){return motionRows(c)+
   '<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','mreset',c.id,'s')+'</div>';}
+/* 3D のときは、位置に奥行きを、回転に X・Y を並べる */
+function z3(c){return is3d(c)?numRow('位置 Z',c,'z'):'';}
+function rot3(c){return is3d(c)?numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot'):numRow('回転',c,'rot');}
 /* 位置・拡大率・回転・不透明度など（図形は、図形の項目の上にこれだけを入れる） */
-export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('拡大率',c,'scale')+numRow('回転',c,'rot')+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c);}
+export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c);}
 /* 値を変えて、同じ値を表示している部品（スライダー・数値）をそろえる */
 export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||isNaN(v))return;if(key==='fin'||key==='fout')v=Math.min(v,Math.max(0,cLen(c)-(key==='fin'?fades(c)[1]:fades(c)[0])));v=Math.round(Math.max(p.min,Math.min(p.max,v))/p.step)*p.step;v=+v.toFixed(3);if(key.slice(0,2)==='cc')fillAdj(c);if(key==='xd'){if(c.xin)c.xin.d=v;drawTL();redrawProg();saveP();return;}
   if(key==='bw1'||key==='bw2'){if(!c.look)return;setRing(c,key==='bw1'?0:1,v);
@@ -245,7 +251,7 @@ function fontRow(c){var cur=c.font||'gothic',sys=systemFonts(),st=systemFontsSta
 export function styleGallery(cat){var t=selTitle(),cur=t&&t.lookId;
   return '<div class="tsg" role="list">'+TITLE_PRESETS.filter(function(p){return (p.cat||'')===(cat||'');}).map(function(p){return '<button class="tsl'+(cur===p.id?' on':'')+'" role="listitem" title="'+h(p.name)+'" aria-label="'+h(p.name)+'"'+(cur===p.id?' aria-pressed="true"':'')+A('tLook',p.id)+'><span class="tsb"><img src="'+presetThumb(p,t&&t.font,t&&t.weight)+'" alt=""></span><span class="tsn">'+h(p.name)+'</span></button>';}).join('')+'</div>';}
 /* テロップの位置・文字サイズ・拡大率など（動画のクリップと同じ形） */
-export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+numRow('回転',c,'rot')+numRow('不透明度',c,'op')+blendRow(c);}
+export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+blendRow(c);}
 /* 色補正（M6）：プリセット・明るさなど・LUT。映像・画像のクリップと調整レイヤー */
 export function colorForm(c){var ls=cubeState(c),L=c.ccLut;
   return '<div class="fg"><span>プリセット</span><select class="inp" data-in="ccPreset" data-cid="'+c.id+'" aria-label="色補正のプリセット"><option value="">選ぶ…</option>'+COLOR_PRESETS.map(function(p){return '<option value="'+p.id+'">'+h(p.name)+'</option>';}).join('')+'</select></div>'+
@@ -321,19 +327,17 @@ function parRow(c){var L=P.clips.filter(function(x){return x.id!==c.id&&canParen
   L.sort(function(a,b){return !!b.nul-!!a.nul||a.start-b.start;});
   return '<div class="fg"><span>親</span><select class="inp" data-in="par3" data-cid="'+c.id+'" aria-label="親"><option value="">なし</option>'+L.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.par?' selected':'')+'>'+h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')+'</option>';}).join('')+'</select></div>';}
 export function place3Form(c){var r='<div class="fg"><span>3D にする</span><input type="checkbox" data-in="d3On" data-cid="'+c.id+'"'+(c.d3?' checked':'')+' aria-label="3D にする"></div>';if(!c.d3)return r;
-  return r+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('奥行きの位置',c,'z')+numRow('横の拡大',c,'sxp')+numRow('縦の拡大',c,'syp')+
-    sub3('回転の中心')+numRow('中心 X',c,'apx')+numRow('中心 Y',c,'apy')+numRow('中心の奥行き',c,'apz')+
-    sub3('見え方')+chk3(c,'カメラの方を向く','bbd',1)+(isSolid(c)?'':chk3(c,'裏側を隠す','d3s','f'))+
-    sub3('親子付け')+parRow(c);}
+  return r+parRow(c)+chk3(c,'カメラを向く','bbd',1)+(isSolid(c)?'':chk3(c,'裏側を隠す','d3s','f'))+numRow('横の拡大',c,'sxp')+numRow('縦の拡大',c,'syp')+
+    sub3('回転の中心')+numRow('中心 X',c,'apx')+numRow('中心 Y',c,'apy')+numRow('中心 Z',c,'apz');}
 function chk3(c,label,key,val){return '<div class="fg"><span>'+label+'</span><input type="checkbox" data-in="chk3" data-cid="'+c.id+'" data-k="'+key+'" data-on="'+val+'"'+(c[key]?' checked':'')+' aria-label="'+label+'"></div>';}
 var LENS=[15,20,24,35,50,85,135,200];
 function camForm(c){var f=num3(c,'fl',S.t.edit),fw=Math.round(2*Math.atan(18/f)*1800/Math.PI)/10;
   return '<div class="fg"><span>種類</span><select class="inp" data-in="cam1" data-cid="'+c.id+'" aria-label="カメラの種類"><option value="">目標点を見る</option><option value="1"'+(c.c1?' selected':'')+'>向きを直接決める</option></select></div>'+
-    sub3('カメラの位置')+numRow('位置 X',c,'cx')+numRow('位置 Y',c,'cy')+numRow('奥行きの位置',c,'cz')+
-    (c.c1?sub3('向き')+numRow('上下の向き',c,'ca')+numRow('左右の向き',c,'cb'):sub3('目標点')+numRow('目標点 X',c,'tx')+numRow('目標点 Y',c,'ty')+numRow('目標点の奥行き',c,'tz'))+numRow('傾き',c,'cr')+
+    sub3('カメラの位置')+numRow('位置 X',c,'cx')+numRow('位置 Y',c,'cy')+numRow('位置 Z',c,'cz')+
+    (c.c1?sub3('向き')+numRow('上下の向き',c,'ca')+numRow('左右の向き',c,'cb'):sub3('目標点')+numRow('目標点 X',c,'tx')+numRow('目標点 Y',c,'ty')+numRow('目標点 Z',c,'tz'))+numRow('傾き',c,'cr')+
     sub3('レンズ')+'<div class="fg"><span>レンズの見本</span><select class="inp" data-in="lens3" data-cid="'+c.id+'" aria-label="レンズの見本"><option value="">選ぶ…</option>'+LENS.map(function(x){return '<option value="'+x+'"'+(x===f?' selected':'')+'>'+x+' mm</option>';}).join('')+'</select></div>'+numRow('焦点距離',c,'fl')+kv('画角（横）',fw+'°')+chk3(c,'平行投影','co',1)+
-    sub3('モーションブラー')+numRow('シャッター角',c,'mb')+sub3('親子付け')+parRow(c);}
-function nullForm(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('奥行きの位置',c,'z')+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転',c,'rot')+numRow('拡大率',c,'scale')+sub3('親子付け')+parRow(c);}
+    numRow('シャッター角',c,'mb')+sub3('親子付け')+parRow(c);}
+function nullForm(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('位置 Z',c,'z')+numRow('拡大率',c,'scale')+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot')+parRow(c);}
 export function selTitle(){var c=primary();return c&&c.type==='title'?c:null;}
 /** 開始・長さを数で決めるもの（テロップ・トランジションのオブジェクト） */
 export function selTimed(){var c=primary();return c&&(c.type==='title'||c.type==='trans')?c:null;}
@@ -404,6 +408,7 @@ loadAview();
 var rsz=0;addEventListener('resize',function(){clearTimeout(rsz);rsz=setTimeout(function(){var pn=document.querySelector('.pn.r:not(.insc)');if(['edit','fx','cut','audio','media'].indexOf(S.page)>=0&&pn&&Math.abs(pn.getBoundingClientRect().width/SCALE-insWidth())>1)draw();},150);});
 ROWS=[];
 EYE='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8z"/></svg>';
+CUBE='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
 LOCK='<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0110 0v3h1v11H6V10zm2 0h6V7a3 3 0 00-6 0z"/></svg>';
 PROPS={bgO:{min:0,max:100,step:1,unit:'%',def:60,dec:0},bgP:{min:0,max:200,step:1,unit:'px',def:24,dec:0},bgR:{min:0,max:200,step:1,unit:'px',def:8,dec:0},fsz:{min:12,max:300,step:1,unit:'px',def:59,dec:0},lh:{min:80,max:300,step:5,unit:'%',def:135,dec:0},ls:{min:-20,max:100,step:1,unit:'px',def:0,dec:0},x:{min:-100,max:100,step:1,unit:'%',def:0,dec:1},y:{min:-100,max:100,step:1,unit:'%',def:0,dec:1},scale:{min:10,max:400,step:1,unit:'%',def:100,dec:1},
   rot:{min:-180,max:180,step:1,unit:'°',def:0,dec:1},op:{min:0,max:100,step:1,unit:'%',def:100,dec:1},vol:{min:-60,max:15,step:0.1,unit:'dB',def:0,dec:1},spd:{min:10,max:1000,step:1,unit:'%',def:100,dec:0},
@@ -440,7 +445,7 @@ R.edit=function(){
   var ins=inspector();
   return '<div class="pn l" style="width:'+leftWidth()+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'?S.etab:'assets')+left+'</div>'+
   '<div class="pc" style="background:var(--bg0)">'+
-    '<div '+(S.pvMax?'class="pvmax" ':'')+pvh('editP',280)+';flex:none;display:flex;flex-direction:column;background:var(--bg1)">'+ph('プレビュー','<span class="x">全長 '+mmss(progDur())+'</span>')+'<div class="mon" style="flex:1;min-height:0"><canvas data-prog '+canvasAttrs()+' '+pvh('editP',203)+';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>'+vsplitter('editP')+'</div>'+
+    '<div '+(S.pvMax?'class="pvmax" ':'')+pvh('editP',280)+';flex:none;display:flex;flex-direction:column;background:var(--bg1)">'+ph('プレビュー','<span class="x">全長 '+mmss(progDur())+'</span>')+bar3()+'<div class="mon'+monCls3()+'" style="flex:1;min-height:0"><canvas data-prog '+canvasAttrs()+' '+pvh('editP',203)+';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>'+canvas3()+vsplitter('editP')+'</div>'+
       '<div class="tp" style="height:34px;border-bottom:0;padding:0 12px"><span class="row tpl"><span class="tc" data-time="edit">'+tc(S.t.edit)+'</span><button class="ib tlib'+(S.snap?' on':'')+'" aria-pressed="'+S.snap+'"'+A('snapT')+' title="スナップ（N キー）" aria-label="スナップ">'+ic('magnet',16)+'</button><button class="ib tlib" aria-label="トラックを追加" title="トラックを追加"'+A('addTrk')+'>'+ic('addTrk',16)+'</button>'+seqBtn()+'</span><span class="mid">'+ibtn('inPt','イン点を設定（I キー）','pin')+ibtn('outPt','アウト点を設定（O キー）','pout')+'<span class="vsep"></span>'+ibtn('prevCut','前の編集点へ（↑）','prev')+ibtn('back','1フレーム戻る（←）','fb')+playBtn(E.playing)+ibtn('fwd','1フレーム進む（→）','ff')+ibtn('nextCut','次の編集点へ（↓）','next')+'<span class="vsep"></span>'+ibtn('split','再生ヘッドで分割（S キー）','split')+'</span><span class="end row" style="justify-content:flex-end;gap:6px"><button class="b s" style="height:24px;padding:0 8px;border:0;background:none;color:var(--mu)" title="プレビューの画質"'+A('psOpen')+'>'+pqLabel()+'</button>'+ibtn(S.pvMax?'shrink':'full',S.pvMax?'プレビューを元に戻す（'+(keyOf('pvMax')||'Esc')+' キー）':'プレビューを最大化（'+keyOf('pvMax')+' キー）','pvMax',S.pvMax?'on':'')+'</span></div></div>'+
     tlPanel()+'</div>'+
   /* インスペクタ：幅は固定（前にドラッグで広げられた最大の幅の 85%）。見出しの右のボタンで閉じて、細い帯にできる */

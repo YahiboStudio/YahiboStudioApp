@@ -34,13 +34,14 @@ import { importFiles, openPicker } from './importWeb';
 import { HOST, JOBS, importPaths, createProject, ensureProject, newProjectDlg, openProject, packProject, projName, relink, saveNow, unpackProject, closeSave, closeNoSave, PKG_ACT } from './desktop';
 import { E, heads, progPlay, progStop, setProg } from './engine';
 import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
-import { addAux3, addTitle, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
+import { addAux3, addTitle, toggleTrack3, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
 import { burnDrop, burnJob, burnRe } from './burn';
 import { X, deskEnqueue, exportFrame, pickTile, presetX, saveJobTo, xCancel, xPause, xStart } from './exporter';
 import { PROPS, detectSilence, drawTL, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
 import { newJob } from './pages/export';
 import { fxTlMode, fxZoom } from './pages/fx';
 import { styleSelection, unstyleSelection } from './canvasEdit';
+import { ACT3 } from './view3';
 import { instValue } from './fxkf';
 import { applyTemplate, createTemplate, deleteTemplate, nameDlg, renameTemplate } from './myTemplates';
 import { draw, go } from './render';
@@ -137,6 +138,8 @@ ACT={
   gapClose:function(){var g=S.cxGap;if(!g)return;mark();closeRange(g.tr,g.a,g.b);changed();toast('すき間を詰めました');},
   /* 右クリックした所（トラックと時刻）に貼り付ける */
   pasteHere:function(){var g=S.cxAt;if(g==null)return;if(S.cxRow)S.tgtTrack=S.cxRow;pasteAt(g,null,S.cxRow);},
+  v3tool:ACT3.v3tool,v3two:ACT3.v3two,v3grid:ACT3.v3grid,v3wire:ACT3.v3wire,v3fit:ACT3.v3fit,
+  tr3d:function(v){toggleTrack3(v);},
   thide:function(v){var t=T(v);if(!t)return;mark();t.hide=!t.hide;changed();},tlock:function(v){var t=T(v);if(!t)return;mark();t.lock=!t.lock;if(t.lock)S.sel=S.sel.filter(function(id){var c=C(id);return c&&c.tr!==v;});changed();},
   tmute:function(v){var t=T(v);if(!t)return;mark();t.mute=!t.mute;changed();},tsolo:function(v){var t=T(v);if(!t)return;mark();t.solo=!t.solo;changed();},
   cstep:function(v){var a=String(v).split('|'),c=hostById(a[0]),k=a[1];if(!c||!PROPS[k])return;mark();setProp(a[0],k,propVal(c,k)+(+a[2])*PROPS[k].step);drawTL();},

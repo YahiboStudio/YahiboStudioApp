@@ -3,7 +3,7 @@
 import { coHeld } from './collab';
 import { defFont } from './fontPrefs';
 import { fontById } from './titleStyles';
-import { C, P, T, aTracks, activeAt, cEnd, cLen, hasAudio, onTrack, progDur, uid, v1End, vTracks } from './project';
+import { C, M, P, T, aTracks, activeAt, cEnd, cLen, hasAudio, onTrack, progDur, uid, v1End, vTracks } from './project';
 import { S } from './state';
 import { tc } from './util';
 import { HIST, changed, mark } from './store';
@@ -13,7 +13,7 @@ import { go } from './render';
 import { toast } from './menus';
 import * as K from '../core/timeline';
 import { lockHere } from './seqLock';
-import { camDist, newCam, newNull, release3 } from '../core/scene3';
+import { camDist, is3d, newCam, newNull, release3 } from '../core/scene3';
 import { seqWH } from './projectSettings';
 
 /* ================================================================
@@ -71,6 +71,17 @@ export function reorderV1(id,toId,after){var c=C(id),tg=C(toId);if(!c||!tg||c===
 export function addTitle(st,t,tid){mark();var c=K.addTitle(ctx(),st,t,tid),tr=T(c.tr),df=defFont();if(df&&st!=='shape'){c.font=df;if(fontById(df).weight)delete c.weight;}
   S.sel=[c.id];S.open.clip=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();toast(st==='shape'?'図形を '+tr.id+' に追加しました':TST[st]+'を '+tr.id+' に追加しました。右側のインスペクタでテキストを入力してください');
   var ta=document.getElementById('ttext');if(ta){ta.focus();ta.select();}}
+/** 3D にできるクリップか */
+export function can3(c){if(!c)return false;if(c.type==='title')return c.st!=='credit';var m=c.type==='media'&&M(c.m);return !!m&&(m.k==='映像'||m.k==='画像');}
+/** トラックの 3D の状態：0 なし・1 一部・2 すべて（クリップのないトラックは、入れたものを 3D にするかどうか） */
+export function track3(tr){var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n=L.filter(is3d).length;return !L.length?(tr.d3?2:0):n===L.length?2:n?1:0;}
+/** トラックのクリップをまとめて 3D にする・戻す。3D のトラックには、あとから置いたクリップも 3D で入る（settle3） */
+export function toggleTrack3(id){var tr=T(id);if(!tr)return;if(tr.lock||lockHere())return toast('ロックされたトラックです');var on=track3(tr)!==2,n=0;mark();
+  if(on)tr.d3=1;else delete tr.d3;
+  P.clips.forEach(function(c){if(c.tr!==id||!can3(c)||coHeld(c)||!!is3d(c)===on)return;n++;if(on)c.d3=1;else delete c.d3;});
+  changed();toast(tr.id+(on?' を 3D にしました':' を 2D に戻しました')+(n?'（クリップ '+n+' 個）':''));}
+/** 3D のトラックに新しく入ったクリップを 3D にする（クリップごとに切ったものは d3 が 0 なので、そのまま） */
+export function settle3(){P.tracks.forEach(function(tr){if(tr.d3)P.clips.forEach(function(c){if(c.tr===tr.id&&c.d3==null&&can3(c))c.d3=1;});});}
 /** カメラ・ヌルを足す（tid のトラックが空いていなければ、上の空いているトラックへ） */
 export function addAux3(k,t,tid){mark();t=Math.max(0,t||0);var d=5,wh=seqWH(),L=P.tracks.filter(function(x){return x.kind==='v';}),pr=primary(),base=pr&&T(pr.tr).kind==='v'?pr.tr:L[L.length-1]&&L[L.length-1].id;
   var tr=tid&&T(tid)&&!T(tid).lock&&!P.clips.some(function(c){return c.tr===tid&&c.start<t+d&&cEnd(c)>t;})?T(tid):freeTrack(k==='cam3'?null:base,[[t,t+d]],k==='cam3'?L.slice(1).map(function(x){return x.id;}):[]);

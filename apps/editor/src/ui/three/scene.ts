@@ -37,22 +37,22 @@ var ACC = null, POOLC = [];
 /**
  * まとまり list（下から上へ）を描いて canvas を返す（次に描くまで使える）。描けないときは null。プレビューと書き出しで共通
  *   src(c, i)：そのクリップの絵（位置・大きさなどを掛ける前）。drawFlat：立体の文字の絵を描くとき
- *   o：{ pre 絵の置き場所の名前, view カメラの選び方（トランジションの A・B）, std カメラを使わない }
+ *   o：{ pre 絵の置き場所の名前, view カメラの選び方（トランジションの A・B）, std カメラを使わない, cam 作業用の視点, size その画面の大きさ }
  */
 export function scene3(L, list, t, W, H, src, drawFlat, o) {
-  var cc = o.std ? null : camClip(t, o.view), n = subs(cc), fr = frameSec(), tex = [], out = null;
-  if (o.std) list = list.map(plain2); list.forEach(function (c) { n = Math.max(n, subs(c)); });
+  var cc = o.std ? null : camClip(t, o.view), n = o.cam ? 1 : subs(cc), fr = frameSec(), tex = [], out = null;
+  if (o.std) list = list.map(plain2); if (!o.cam) list.forEach(function (c) { n = Math.max(n, subs(c)); });
   var at = function (c, j) { return n < 2 ? t : t + ((j + 0.5) / n - 0.5) * subs(c) * fr / MB_SUB; };
   if (n > 1) { ACC = ACC || document.createElement('canvas'); if (ACC.width !== W || ACC.height !== H) { ACC.width = W; ACC.height = H; } var ax = ACC.getContext('2d'); ax.globalAlpha = 1; ax.globalCompositeOperation = 'source-over'; ax.clearRect(0, 0, W, H); ax.globalCompositeOperation = 'lighter'; ax.globalAlpha = 1 / n; }
   for (var j = 0; j < n; j++) {
     var cam = worldCam(cc, cc ? at(cc, j) : t, W / H, C), items = [];
     list.forEach(function (c, i) {
-      var tt = subs(c) > 1 ? at(c, j) : t, q = hasMotionFx(c) ? motionLayers(c, tt, W / H).map(function (m) { return layerClip(c, m); }).reverse() : [c];
+      var tt = n > 1 && subs(c) > 1 ? at(c, j) : t, q = hasMotionFx(c) ? motionLayers(c, tt, W / H).map(function (m) { return layerClip(c, m); }).reverse() : [c];
       if (isSolid(c)) { q.forEach(function (p, k) { items = items.concat(solidItems(L, c, t, W, H, drawFlat, { c: p, t: tt, cam: cam, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
       var first = null; if (!j) tex[i] = src(c, i); if (!tex[i]) return;
-      q.forEach(function (p, k) { var it = place3(p, tt, W, H, tex[i], o.pre + i + (k ? '.' + k : ''), cam); if (it.op <= 0 || c.d3s === 'f' && !facing(it.mat, cam)) return; if (first) it.from = first; else { first = it.key; it.keep = j > 0 && tex[i]._k === it.key; tex[i]._k = it.key; } items.push(it); });
+      q.forEach(function (p, k) { var it = place3(p, tt, W, H, tex[i], o.pre + i + (k ? '.' + k : ''), cam); if (it.op <= 0 || c.d3s === 'f' && !facing(it.mat, o.cam || cam)) return; if (first) it.from = first; else { first = it.key; it.keep = j > 0 && tex[i]._k === it.key; tex[i]._k = it.key; } items.push(it); });
     });
-    out = render3(L, items, cam, W, H); if (!out) return null;
+    out = render3(L, items, o.cam || cam, o.size ? o.size[0] : W, o.size ? o.size[1] : H); if (!out) return null;
     if (n > 1) ax.drawImage(out, 0, 0);
   }
   return n > 1 ? ACC : out;

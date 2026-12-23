@@ -97,6 +97,8 @@ export interface Track {
   ah?: number;
   /** オーディオページの音声タイムラインの表示：w 波形・s スペクトル・ws 両方（なしで w） */
   view?: string;
+  /** 3D のトラック：入れたクリップを 3D にする（1） */
+  d3?: number;
   /** トラックのグループ（Project.tgroups の id）。同じグループのトラックは続けて並ぶ */
   grp?: string;
 }

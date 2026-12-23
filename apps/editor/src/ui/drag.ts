@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { setView, v3s } from './view3';
 import { applyExPreset, exOff, exOn } from '../core/solid';
 import { setShapeKind } from './shapes';
 import { setDefFont } from './fontPrefs';
@@ -196,7 +197,9 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
   /* キーフレームの繰り返し（秒）：最初のキーフレームから、この周期で同じ動きを繰り返す。空・0 で繰り返さない */
   else if(k==='kfRep'){var rc=fxClip();if(rc){mark();var rv=parseFloat(e.target.value);if(rv>0)rc.kfRep=Math.round(rv*1000)/1000;else delete rc.kfRep;changed();}}
   else if(k==='recDev'){RC.dev=e.target.value;}
-  else if(k==='d3On'){var dc=C(e.target.dataset.cid);if(dc){mark();if(e.target.checked)dc.d3=1;else{exOff(dc);delete dc.d3;}changed();}}
+  else if(k==='v3ax'){v3s().ax=e.target.value;redrawProg();}
+  else if(k==='v3view')setView(e.target.value);
+  else if(k==='d3On'){var dc=C(e.target.dataset.cid);if(dc){mark();if(e.target.checked)dc.d3=1;else{var dt=T(dc.tr);if(dt&&dt.d3)dc.d3=0;else delete dc.d3;}changed();}}
   else if(k==='chk3'){var hc=C(e.target.dataset.cid),hk=e.target.dataset.k;if(hc){mark();if(e.target.checked)hc[hk]=e.target.dataset.on==='1'?1:e.target.dataset.on;else delete hc[hk];changed();}}
   else if(k==='par3'){var pc=C(e.target.dataset.cid);if(pc){var wa=seqWH(),as=wa[0]/wa[1];mark();if(e.target.value){if(!bind3(pc,e.target.value,S.t.edit,as,C)){HIST.pop();toast('このクリップは親にできません');}}else release3(pc,S.t.edit,as,C);changed();}}
   else if(k==='lens3'){var lc=C(e.target.dataset.cid);if(lc&&e.target.value){mark();setProp(lc.id,'fl',+e.target.value);changed();}}

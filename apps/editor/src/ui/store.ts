@@ -2,7 +2,7 @@
 import { swUndo } from './swInfo';
 import { PHONE } from './phone';
 import { mirrorSel } from './speedOps';
-import { settleSel } from './editOps';
+import { settleSel, settle3 } from './editOps';
 import { historyTick } from './history';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { C, M, P } from './project';
@@ -50,7 +50,7 @@ export function restore(s){var o=JSON.parse(s),was=seqId(P),sq0=P.seqs;['seqs','
 export function undo(){if(swUndo(false)||coUndo(false))return;if(!HIST.length)return toast('元に戻せる操作はありません');REDO.push(snap());restore(HIST.pop());changed();toast('元に戻しました');}
 export function redo(){if(swUndo(true)||coUndo(true))return;if(!REDO.length)return toast('やり直せる操作はありません');HIST.push(snap());restore(REDO.pop());changed();toast('やり直しました');}
 /* 編集のたびに、再生速度をリンクしたクリップにそろえる（speedOps.ts） */
-export function changed(){mirrorSel();settleSel();S.dirty=true;clampProg();saveP();draw();syncUnsaved();}
+export function changed(){settle3();mirrorSel();settleSel();S.dirty=true;clampProg();saveP();draw();syncUnsaved();}
 /* ほかのモジュールから置き換えるための関数 */
 export function setHIST(v){HIST=v;}
 export function setREDO(v){REDO=v;}

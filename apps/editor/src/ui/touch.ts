@@ -11,6 +11,7 @@
 import { TOUCH } from './wheel';
 import { panPv, pinchTarget, pinchZoom } from './trackpad';
 import { overSel, rotGesture, scaleGesture } from './canvasEdit';
+import { glide3 } from './view3';
 import { unlockAudio } from './engine';
 
 var LONG_MS = 550, SLOP = 10;
@@ -104,7 +105,8 @@ function onTMove(e) {
   else if (PZ.mode === 'zoom') {
     if (Math.abs(f - 1) > 1e-4) pinchZoom(PZ.g, f, q.x, q.y);
     var dx = q.x - PZ.q.x, dy = q.y - PZ.q.y;
-    if (PZ.g.k === 'mon') panPv(PZ.g.el, -dx, -dy);
+    if (PZ.g.k === 'v3') glide3(PZ.g, 1, dx, dy);
+    else if (PZ.g.k === 'mon') panPv(PZ.g.el, -dx, -dy);
     else if (PZ.g.k === 'tl') { var bd = document.querySelector('[data-body]'); if (bd) { var k = bd.getBoundingClientRect().width / Math.max(1, bd.offsetWidth); bd.scrollLeft -= dx / k; bd.scrollTop -= dy / k; } }
   }
   PZ.q = q;

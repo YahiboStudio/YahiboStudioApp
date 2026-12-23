@@ -13,6 +13,7 @@ import { zoomTo } from './editOps';
 import { fxZoom } from './pages/fx';
 import { AFTER, redrawProg } from './engine';
 import { rotGesture, overSel, scaleGesture, wheelScale } from './canvasEdit';
+import { glide3, pinch3, wheel3 } from './view3';
 import { TOUCH, wheelPx, wheelZoom } from './wheel';
 
 /* ---------- プレビューの拡大 ----------
@@ -67,6 +68,7 @@ export function panPv(mon, dx, dy) {
 function onWheel(e) {
   var mon = e.target.closest && e.target.closest('.mon');
   if (mon && mon.querySelector('canvas[data-prog]')) {
+    if (wheel3(e)) { e.preventDefault(); return; }
     /* 選んでいるクリップの枠の上：スクロール・ピンチで、クリップの大きさを変える */
     if (!e.shiftKey && overSel(mon, e.clientX, e.clientY)) {
       e.preventDefault();
@@ -86,6 +88,7 @@ function onWheel(e) {
 var G = null;
 /** ピンチの対象（押した所）：プレビュー・編集ページのタイムライン・エフェクトページのタイムライン。どれでもなければ null */
 export function pinchTarget(t) {
+  var v3 = pinch3(t); if (v3) return v3;
   var mon = t.closest && t.closest('.mon');
   if (mon && mon.querySelector('canvas[data-prog]')) return { k: 'mon', el: mon };
   if (t.closest && t.closest('[data-body],[data-rul]')) return { k: 'tl' };
@@ -95,7 +98,8 @@ export function pinchTarget(t) {
 /** ピンチで f 倍（x・y は指・ポインターの位置） */
 export function pinchZoom(g, f, x, y) {
   if (!g) return;
-  if (g.k === 'mon') zoomPv(g.el, f, x, y);
+  if (g.k === 'v3') glide3(g, f, 0, 0);
+  else if (g.k === 'mon') zoomPv(g.el, f, x, y);
   else if (g.k === 'tl') { var bd = document.querySelector('[data-body]'); if (!bd) return; var r = bd.getBoundingClientRect(), k = r.width / Math.max(1, bd.offsetWidth), at = ((x - r.left) / k + bd.scrollLeft) / (S.pps || 10); zoomTo((S.pps || 10) * f, at); }
   else if (g.k === 'fx') { var ar = document.querySelector('[data-fxar]'); if (!ar) return; var r2 = ar.getBoundingClientRect(); fxZoom(f, Math.max(0, Math.min(1, (x - r2.left) / r2.width))); }
 }

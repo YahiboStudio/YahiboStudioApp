@@ -289,6 +289,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ac);width:14px;height:
 .tb2{width:20px;height:18px;flex:none;padding:0;border:1px solid transparent;border-radius:3px;background:none;color:var(--mu);font-size:10px;font-weight:500;display:flex;align-items:center;justify-content:center}
 .tb2:hover{border-color:var(--bd);color:var(--tx)}
 .tb2.eye[aria-pressed=true]{opacity:.4}
+.tb2.d3[aria-pressed=true]{background:var(--ac);color:var(--act,#fff)}.tb2.d3.part{color:var(--ac)}
+.tl .fxb.d3b{width:18px;height:12px;line-height:12px;font-style:normal;background:#2b2b2b;margin-right:2px}
 .tb2.m[aria-pressed=true]{background:var(--ac);color:#fff}
 .tb2.s[aria-pressed=true]{background:var(--wn);color:#2a1a00}
 .tb2.l[aria-pressed=true]{background:var(--bd);color:var(--wt)}
@@ -1903,3 +1905,18 @@ html.phone .tmm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html.phone .tm
 
 /* インスペクタの中の小見出し（立体化など） */
 .fsub{padding:10px 0 2px;color:var(--tx2);font-size:11px;border-top:1px solid var(--dv);margin-top:8px}
+
+/* 3D の操作（view3.ts） */
+.v3bar{height:30px;flex:none;display:flex;align-items:center;gap:2px;padding:0 8px;background:var(--bg1);border-bottom:1px solid var(--dv);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap}
+.v3bar::-webkit-scrollbar{display:none}
+.v3i{width:26px;height:24px;flex:none;padding:0;border:1px solid transparent;background:none;color:var(--tx2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.v3i:hover{border-color:var(--bd);color:var(--tx)}.v3i[aria-pressed=true]{background:var(--ac);color:var(--act,#fff)}
+.v3bar .inp{height:22px;flex:none;width:auto;padding:0 4px;font-size:11px;margin:0 2px}.v3bar .b.s{height:22px;flex:none}.v3bar .vsep{flex:none;margin:0 4px}
+.v3bar~.mon>canvas[data-prog]{max-height:100%}
+.mon>.v3b{position:absolute;left:0;top:0;width:100%;height:100%;z-index:3;touch-action:none}
+.mon.v3two>.v3b{width:50%;border-right:1px solid var(--ln)}
+.mon.v3two{padding-left:50%}.mon.v3two>canvas[data-prog]{max-width:100%}
+html.phone .v3bar{height:40px}html.phone .v3i{width:36px;height:34px}html.phone .v3bar .inp{height:32px;font-size:13px}
+.v3bar .spk{height:22px;flex:none;min-width:84px}html.phone .v3bar .spk{height:32px;min-width:128px;font-size:13px}
+html.phone .tl2 .hrow:has(>.tb2.d3){gap:0!important}html.phone .tl2 .hrow>.tb2.d3,html.phone .tl2 .hrow>.tb2.d3~.tb2{width:18px}
+html.phone .tl2 .hrow:has(>.tb2.d3)>.nm{visibility:hidden}

@@ -220,6 +220,9 @@ pub struct Track {
     /// オーディオページの音声タイムラインの表示：w 波形・s スペクトル・ws 両方
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view: Option<String>,
+    /// 3D のトラック：入れたクリップを 3D にする（1）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub d3: Option<f64>,
 }
 
 /// 素材

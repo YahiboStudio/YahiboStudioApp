@@ -17,6 +17,7 @@ import { curProp, fxClip } from './pages/fx';
 import { linksOfRow } from './scriptLink';
 import { markTarget } from './pointer';
 import { atlReveal } from './audioTl';
+import { key3 } from './view3';
 
 /* ---------- キーボードショートカット（ファイル → 環境設定 で変えられる） ----------
    [動作の id, 分類, 名前, 初期のキー]。キーは「Ctrl+Shift+Z」のように書く（Ctrl は Mac の ⌘ も含む） */
@@ -74,6 +75,7 @@ export function runKey(a,e){var pg=S.page;
     return;}
   /* 出力ページ */
   if(pg==='export'){var xm={xRun:'xrun',xQueue:'qadd',xCancel:'xcancel'};if(xm[a]){e.preventDefault();ACT[xm[a]]();}return;}
+  if(/^v3[A-Z]/.test(a)){if(pg==='edit'||pg==='fx'){e.preventDefault();key3(a);}return;}
   /* エフェクトページ・編集ページ：トラック */
   if((pg==='edit'||pg==='fx')&&TRK[a]){e.preventDefault();TRK[a]();return;}
   /* タイムラインのキーは、編集・エフェクト・オーディオで共通（オーディオだけの動作は audioTlOps.ts が先に受ける） */
@@ -127,6 +129,7 @@ KB=[['play','再生','再生／停止',['Space']],
   ['aAuto','オーディオ','オートメーションの表示を切り替え（なし・音量・パン）',['Shift+E']],['aWdb','オーディオ','波形の表示（直線／dB）を切り替え',['Shift+D']],['aMkNext','オーディオ','次のマーカーへ',['.']],
   ['aMix','オーディオ','ミキサーを開く／たたむ',['X']],
   ['kfAdd','エフェクト','キーフレームを追加／削除',['K']],['kfPrev','エフェクト','前のキーフレームへ',['[']],['kfNext','エフェクト','次のキーフレームへ',[']']],['baTog','エフェクト','適用前・適用後の切り替え',['Alt+B']],
+  ['v3Move','3D','位置を動かす',['W']],['v3Rot','3D','回転する',['E']],['v3Scl','3D','拡大・縮小する',['R']],['v3Cam','3D','カメラの操作を切り替え（回り込み・上下左右・前後）',['Q']],['v3View','3D','カメラと作業用の視点を切り替え',['Shift+V']],['v3Two','3D','2 画面で表示',['Shift+W']],['v3Grid','3D','グリッドを表示',['G']],['v3Fit','3D','全体が入る視点にする',['Shift+F']],
   ['trPrev','トラック','前のトラックを選ぶ',['Ctrl+ArrowUp']],['trNext','トラック','次のトラックを選ぶ',['Ctrl+ArrowDown']],['trMute','トラック','選んだトラックのミュート（映像は非表示）',['Alt+M']],['trSolo','トラック','選んだトラックのソロ',['Alt+S']],['trLock','トラック','選んだトラックのロック',['Alt+L']],
   ['mView','メディア','表示の切り替え（サムネイル・リスト）',['Alt+V']],['mMb','メディア','Media Browser で管理',['Alt+B']],['mFind','メディア','似た素材を探す',['Alt+F']],
   ['sLink','台本','選んだクリップをこの行に紐づける',['Enter']],['sGoto','台本','この行に紐づいたクリップへ移動',['Shift+Enter']],

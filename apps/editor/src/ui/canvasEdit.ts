@@ -18,6 +18,8 @@ import { titleFont } from './titleStyles';
 import { relabel, runAt, setRun } from './richText';
 import { rsScale } from './deco';
 import { beforeOpen, closePicker } from './colorPicker';
+import { is3d } from '../core/scene3';
+import { body3, down3, hit3, move3, quad3 } from './view3';
 
 var SW = 640, SC = null;
 function scratch(w, h) { SC = SC || document.createElement('canvas'); if (SC.width !== w || SC.height !== h) { SC.width = w; SC.height = h; } var x = SC.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); return x; }
@@ -51,6 +53,8 @@ function alphaOf(c, ar, t) {
 function hitAt(fx, fy, ar, cw, ch) {
   var t = S.t.edit, L = layers(t);
   for (var i = 0; i < L.length; i++) {
+    /* 3D のクリップは、続けて並んだまとまりの中で、いちばん手前に見えるもの */
+    if (is3d(L[i])) { var G3 = []; while (i < L.length && is3d(L[i])) G3.unshift(L[i++]); i--; var c3 = hit3(G3, fx, fy, ar); if (c3) return c3; continue; }
     if (L[i].type === 'title') { var g = geomOf(L[i], ar, cw || 640, ch || 360); if (g && inPoly(fx, fy, [0, 2, 4, 6].map(function (k) { return g.pts[k]; }), ar)) return L[i]; continue; }
     var r = alphaOf(L[i], ar, t), px = Math.floor(fx * r.w), py = Math.floor(fy * r.h);
     if (px < 0 || py < 0 || px >= r.w || py >= r.h) continue;
@@ -68,7 +72,7 @@ function inPoly(fx, fy, P, ar) {
   return inside;
 }
 /** クリップの見えている範囲（0〜1 の割合：[左, 上, 幅, 高さ]）。見えなければ null（覚えておく） */
-function boundsOf(c, ar) {
+export function boundsOf(c, ar) {
   var r = alphaOf(c, ar, S.t.edit); if (r.b !== null) return r.b || null;
   var x0 = r.w, y0 = r.h, x1 = -1, y1 = -1;
   for (var j = 0; j < r.h; j++) { var row = j * r.w; for (var i = 0; i < r.w; i++) if (r.a[row + i] > 12) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
@@ -125,6 +129,8 @@ function drawSel() {
   /* スポイトでプレビューの色を取っている間は、選択の枠を描かない（枠の色を取らないように） */
   if (document.body.classList.contains('cpkpicking')) return;
   var c = selClip(); if (!c) return;
+  /* 3D のクリップの枠とつまみは view3.ts が描く。ここではピンチの当たり判定に使う形だけ */
+  if (is3d(c)) { var bc = document.querySelector('canvas[data-prog]'), ar3 = bc && bc.width / bc.height, q3 = bc && quad3(c, ar3); if (q3) GEO = { id: c.id, ar: ar3, pts: q3, d3: 1 }; return; }
   [].forEach.call(document.querySelectorAll('canvas[data-progtop]'), function (o) {
     var base = o.previousElementSibling; if (!base || !base.hasAttribute('data-prog')) return;
     /* 画面の拡大（CSS の zoom）を含めた、実際の大きさ（px） */
@@ -145,7 +151,7 @@ function drawSel() {
 }
 /** 押した所にあるつまみ：'s0'〜's7'（拡大・縮小）、'r'（回転）、'm'（真ん中の丸：移動）。なければ null */
 function handleAt(f) {
-  var g = GEO; if (!g) return null;
+  var g = GEO; if (!g || g.d3) return null;
   var near = function (q, r) { return Math.hypot((f.fx - q[0]) * f.bw, (f.fy - q[1]) * f.bh) <= r; };
   if (g.cor) for (var j = 0; j < 4; j++) if (near(g.cor.pts[j], 10)) return 'c' + j;
   if (near(g.rh, 9)) return 'r';
@@ -261,7 +267,13 @@ function dragHandle(c, hd, f, e) {
   var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); document.body.style.cursor = ''; if (moved) changed(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
+var P3 = { x: 0, y: 0, t: 0 };
+function hitAt3(cv, e) { var f = fracOf(cv, e); return hitAt(f.fx, f.fy, cv.width / cv.height, f.bw, f.bh); }
 function onDown(e) {
+  /* 3D のテロップを続けて 2 回押したら、つまみの上でも文字を直す */
+  var p3 = P3, s3 = selClip(), cv3 = e.target.closest && e.target.closest('canvas[data-prog]'); P3 = { x: e.clientX, y: e.clientY, t: Date.now() };
+  if (onPage() && !ED && !S.trSel && e.button === 0 && cv3 && s3 && is3d(s3) && s3.type === 'title' && s3.st !== 'shape' && P3.t - p3.t < 450 && Math.hypot(P3.x - p3.x, P3.y - p3.y) < 6 && hitAt3(cv3, e) === s3) { e.preventDefault(); P3.t = 0; openEditor(s3, cv3, e); return; }
+  if (onPage() && !ED && down3(e)) return;
   if (!onPage() || e.button !== 0 || S.trSel || ED) return;
   var cv = e.target.closest && e.target.closest('canvas[data-prog]'); if (!cv) return;
   var f = fracOf(cv, e);
@@ -277,6 +289,7 @@ function onDown(e) {
   /* 同じテロップを続けて 2 回押したら、文字を直す（1 回目で画面を描き直すので dblclick は使わない） */
   var now = Date.now(), dbl = LAST.id === c.id && now - LAST.t < 450; LAST = { id: c.id, t: now };
   if (dbl && c.type === 'title' && c.st !== 'shape') { LAST = { id: null, t: 0 }; openEditor(c, document.querySelector('canvas[data-prog]') || cv, e); return; }
+  if (is3d(c)) { body3(c, e); return; }
   /* グループ（リンク）は一緒に選ぶ。Alt を押しながらなら、そのものだけ */
   if (S.sel.indexOf(c.id) < 0 || (e.altKey && S.sel.length > 1)) { S.sel = selIds(c.id, e.altKey); draw(); }
   /* 選んでいるもののうち、いま見えていて動かせるものを、同じだけ動かす */
@@ -303,9 +316,10 @@ function onDown(e) {
 var HOV = 0;
 function onMove(e) {
   if (!onPage() || e.buttons || ED) return;
-  var cv = e.target.closest && e.target.closest('canvas[data-prog]'); if (!cv) return;
+  var cv = e.target.closest && e.target.closest('canvas[data-prog],canvas[data-v3b]'); if (!cv) return;
   if (HOV) return; HOV = requestAnimationFrame(function () {
-    HOV = 0; var f = fracOf(cv, e), hd = !S.trSel && handleAt(f);
+    HOV = 0; if (!cv.isConnected) return; var c3 = move3(e); if (c3) { cv.style.cursor = c3; return; } if (cv.hasAttribute('data-v3b')) { cv.style.cursor = ''; return; }
+    var f = fracOf(cv, e), hd = !S.trSel && handleAt(f);
     if (hd) { cv.style.cursor = hd === 'r' ? 'grab' : hd === 'm' ? 'move' : hd[0] === 'c' ? 'crosshair' : CURS[+hd.slice(1)]; return; }
     var c = f.fx >= 0 && f.fy >= 0 && f.fx <= 1 && f.fy <= 1 ? hitAt(f.fx, f.fy, cv.width / cv.height, f.bw, f.bh) : null;
     cv.style.cursor = c && editable(c) && !S.trSel ? 'move' : '';

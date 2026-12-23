@@ -215,7 +215,7 @@ export function release3(c: any, T: number, aspect: number, get: Get): void {
   c.pari = base;
 }
 /* 置き方から、位置・回転・拡大率を求める（turn の逆） */
-function unmat(m: M34, c: Clip3, T: number, aspect: number) {
+export function unmat(m: M34, c: Clip3, T: number, aspect: number) {
   const len = (i: number) => Math.hypot(m[i], m[i + 4], m[i + 8]), sz = len(2) || 1e-9, sx = len(0) || 1e-9, sy = len(1) || 1e-9;
   const deg = (v: number) => +((v * 180) / Math.PI).toFixed(3), b = Math.asin(Math.max(-1, Math.min(1, m[2] / sz)));
   const a: V3 = [num3(c, 'apx', T), num3(c, 'apy', T), num3(c, 'apz', T)];
