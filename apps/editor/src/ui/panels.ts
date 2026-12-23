@@ -1,5 +1,6 @@
 // @ts-nocheck
-// 左右のパネルの幅を、内側の端をつかんでドラッグで変える（編集ページ・エフェクトページ）。
+// 左右のパネルの幅を、内側の端をつかんでドラッグで変える（編集・カット・オーディオ・エフェクトページ）。
+// 編集・カット・オーディオの左のパネルは同じ幅（editL）を使う。
 // 幅は localStorage（matsuko.panels）に覚え、端をダブルクリックすると元の幅に戻す。
 import { draw } from './render';
 import { SCALE } from './fit';
@@ -11,8 +12,6 @@ var DRAG = null, LAST = null;
 
 /* パネルの幅：変えていなければ元の幅 */
 export function pw(k) { return PW[k] || PW_DEF[k]; }
-/** パネルの幅（今の画面の広さに収まるように。小さくした画面で、広げたパネルが真ん中を押しつぶさないように） */
-export function pwc(k) { return clamp(k, pw(k)); }
 
 /* つかむところ。side は l（左のパネル。右の端をつかむ）か r（右のパネル。左の端をつかむ） */
 export function splitter(k, side) {
@@ -54,7 +53,7 @@ function clamp(k, w) {
 function save() { try { localStorage.setItem('matsuko.panels', JSON.stringify(PW)); } catch (e) {} }
 
 export function init() {
-  PW_DEF = { editL: 300, editR: 320, fxL: 260, fxR: 320, editP: 0, fxP: 0, fxS: 0, audL: 280, audR: 300, audC: 0 };
+  PW_DEF = { editL: 300, editR: 320, fxL: 260, fxR: 320, editP: 0, fxP: 0, fxS: 0, audC: 0 };
   PW = {};
   try {
     var o = JSON.parse(localStorage.getItem('matsuko.panels') || '{}');

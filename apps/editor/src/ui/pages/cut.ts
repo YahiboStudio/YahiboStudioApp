@@ -7,7 +7,8 @@ import { A, btn, chip, filmStyle, h, ibtn, mmss, ph, playBtn, tabs, tc, transpor
 import { SRC } from '../source';
 import { primary } from '../editOps';
 import { R, mthumb } from './media';
-import { silPanel } from './edit';
+import { insWidth, leftWidth, silPanel } from './edit';
+import { splitter } from '../panels';
 import { cutRow, excerpt, linksOfRow, nums, rowsOfScene, sceneCard, sceneMedia, scenesSorted } from '../scriptLink';
 
 /* ---- カット ---- */
@@ -56,9 +57,9 @@ R.cut=function(){
     (isM?'<div class="blk"><div class="cap">不要部分</div>'+C3.marks.map(function(k,i){return '<div style="display:grid;grid-template-columns:1fr 60px 64px;gap:8px;align-items:center;height:40px;border-bottom:1px solid var(--dv)"><span>'+k.a+'　<span class="mu">'+k.k+'</span></span>'+(k.done?'<span class="t-ok">削除済み</span>':'<span class="t-wn">未処理</span>')+btn(k.done?'復元':'削除','mark',i)+'</div>';}).join('')+'</div>'+
       (P.script?sceneRowsBlk():'<div class="blk"><div class="cap">台本行</div><div style="line-height:1.7"><span class="t-lb">'+C3.line[0]+'</span><br>'+C3.line[1]+'</div></div>'):silPanel(m)+(P.script?sceneRowsBlk():'<div class="blk"><div class="cap">台本行</div><div class="t-lb">'+h(m.line)+'</div></div>'))+
     '<div style="padding:12px 16px 14px"><div class="cap">メモ</div><textarea class="inp" aria-label="メモ" data-in="memo" style="width:100%;height:64px;padding:8px 10px;resize:vertical">'+h(m.memo!=null?m.memo:(isM?C3.memo:''))+'</textarea></div>';}
-  return '<div class="pn l" style="width:290px">'+tabs([['media','素材の選別'],['board','絵コンテ']],S.ctab,'ctab','左パネル')+'<div style="display:flex;flex-direction:column;flex:1;min-height:0">'+left+'</div></div>'+
+  return '<div class="pn l" style="width:'+leftWidth()+'px">'+splitter('editL','l')+tabs([['media','素材の選別'],['board','絵コンテ']],S.ctab,'ctab','左パネル')+'<div style="display:flex;flex-direction:column;flex:1;min-height:0">'+left+'</div></div>'+
   '<div class="pc">'+main+'</div>'+
-  '<div class="pn r" style="width:320px">'+ph('選択クリップの情報')+'<div class="scroll">'+right+'</div></div>';
+  '<div class="pn r" style="width:'+insWidth()+'px">'+ph('選択クリップの情報')+'<div class="scroll">'+right+'</div></div>';
 };
 }
 

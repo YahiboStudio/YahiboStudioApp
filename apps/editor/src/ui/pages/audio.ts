@@ -17,7 +17,8 @@ import { inspector, lufsBox, startMeters } from '../mixer';
 import { audioTl } from '../audioTl';
 import { autoPanel } from '../autoMix';
 import { canvasAttrs } from '../projectSettings';
-import { pw, pwc, splitter } from '../panels';
+import { pw, splitter } from '../panels';
+import { insWidth, leftWidth } from './edit';
 
 /* 左：台本の行（取り込んだ台本）。行ごとのテイクの数と、採用したテイクがあれば「済」 */
 function scriptList() {
@@ -57,7 +58,7 @@ function leftPanel() {
   var sync = S.rmode !== 'free';
   var mini = '<div class="amini mon"' + (sync ? '' : ' style="height:80px"') + '>' + (sync ? '<canvas data-prog ' + canvasAttrs() + ' style="width:100%;height:auto;aspect-ratio:var(--ar,16/9);max-height:260px;object-fit:contain;display:block"></canvas><span class="tcx" data-time="edit">' + tc(S.t.edit) + '</span>' : '<span class="mu">映像なし</span>') + '</div>';
   var tabs = '<div class="tabs" role="tablist" aria-label="左のパネル" style="flex:1">' + [['sc', '台本'], ['au', '音声']].map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === lt) + '"' + A('audLt', t[0]) + '>' + t[1] + '</button>'; }).join('') + '</div>';
-  return '<div class="pn l" style="width:' + pwc('audL') + 'px;display:flex;flex-direction:column">' + splitter('audL', 'l') +
+  return '<div class="pn l" style="width:' + leftWidth() + 'px;display:flex;flex-direction:column">' + splitter('editL', 'l') +
     '<div class="row" style="align-items:stretch;border-bottom:1px solid var(--dv)">' + tabs + '<button class="pcol" style="margin:0 6px;align-self:center"' + A('audLc', '1') + ' aria-label="' + nm + 'をたたむ" title="' + nm + 'をたたむ">' + ic('chevL', 16) + '</button></div>' + mini +
     '<div class="scroll" style="flex:1">' + (lt === 'au' ? audioList() : scriptList()) + '</div>' +
     (lt === 'sc' && P.script ? '<div style="padding:10px 12px;border-top:1px solid var(--dv)">' + btn('行を選ばずに録音', 'recRow', '', 's' + (S.recRow ? '' : ' on')) + '</div>' : '') + '</div>';
@@ -96,7 +97,7 @@ function takePanel() {
 }
 function rightPanel() {
   var rt = S.audRt === 'tk' || S.audRt === 'au' ? S.audRt : 'tr';
-  return '<div class="pn r" style="width:' + pwc('audR') + 'px;display:flex;flex-direction:column">' + splitter('audR', 'r') +
+  return '<div class="pn r" style="width:' + insWidth() + 'px;display:flex;flex-direction:column">' +
     '<div class="tabs" role="tablist" aria-label="右のパネル">' + [['tr', 'トラック'], ['tk', 'テイク'], ['au', '自動']].map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === rt) + '"' + A('audRt', t[0]) + '>' + t[1] + '</button>'; }).join('') + '</div>' +
     (rt === 'tk' ? takePanel() : rt === 'au' ? autoPanel() : inspector()) + '</div>';
 }

@@ -361,7 +361,7 @@ export function xRange(){var d=progDur();if(S.x&&S.x.range==='イン点〜アウ
 export function init(){
 loadAview();
 /* ウインドウの大きさが変わったら、インスペクタの幅を合わせる */
-var rsz=0;addEventListener('resize',function(){clearTimeout(rsz);rsz=setTimeout(function(){var pn=document.querySelector('.pn.r:not(.insc)');if((S.page==='edit'||S.page==='fx')&&pn&&Math.abs(pn.getBoundingClientRect().width/SCALE-insWidth())>1)draw();},150);});
+var rsz=0;addEventListener('resize',function(){clearTimeout(rsz);rsz=setTimeout(function(){var pn=document.querySelector('.pn.r:not(.insc)');if(['edit','fx','cut','audio','media'].indexOf(S.page)>=0&&pn&&Math.abs(pn.getBoundingClientRect().width/SCALE-insWidth())>1)draw();},150);});
 ROWS=[];
 EYE='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8z"/></svg>';
 LOCK='<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0110 0v3h1v11H6V10zm2 0h6V7a3 3 0 00-6 0z"/></svg>';
@@ -393,7 +393,7 @@ R.edit=function(){
     /* テロップのテンプレート：分類ごとに開閉できる。マイテンプレートは右クリックの「テンプレートを作成」で増える（myTemplates.ts） */
     left='<div class="scroll">'+cat('std','標準テキストスタイル',styleGallery())+cat('news','ニュース風',styleGallery('ニュース風'))+cat('mine','マイテンプレート',myGallery())+'</div>';}
   var ins=inspector();
-  return '<div class="pn l" style="width:'+(PW.editL||insWidth())+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'?S.etab:'assets')+left+'</div>'+
+  return '<div class="pn l" style="width:'+leftWidth()+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'?S.etab:'assets')+left+'</div>'+
   '<div class="pc" style="background:var(--bg0)">'+
     '<div '+(S.pvMax?'class="pvmax" ':'')+pvh('editP',280)+';flex:none;display:flex;flex-direction:column;background:var(--bg1)">'+ph('プレビュー','<span class="x">全長 '+mmss(progDur())+'</span>')+'<div class="mon" style="flex:1;min-height:0"><canvas data-prog '+canvasAttrs()+' '+pvh('editP',203)+';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>'+vsplitter('editP')+'</div>'+
       '<div class="tp" style="height:34px;border-bottom:0;padding:0 12px"><span class="row tpl"><span class="tc" data-time="edit">'+tc(S.t.edit)+'</span><button class="ib tlib'+(S.snap?' on':'')+'" aria-pressed="'+S.snap+'"'+A('snapT')+' title="スナップ（N キー）" aria-label="スナップ">'+ic('magnet',16)+'</button><button class="ib tlib" aria-label="トラックを追加" title="トラックを追加"'+A('addTrk')+'>'+ic('addTrk',16)+'</button>'+seqBtn()+'</span><span class="mid">'+ibtn('inPt','イン点を設定（I キー）','pin')+ibtn('outPt','アウト点を設定（O キー）','pout')+'<span class="vsep"></span>'+ibtn('prevCut','前の編集点へ（↑）','prev')+ibtn('back','1フレーム戻る（←）','fb')+playBtn(E.playing)+ibtn('fwd','1フレーム進む（→）','ff')+ibtn('nextCut','次の編集点へ（↓）','next')+'<span class="vsep"></span>'+ibtn('split','再生ヘッドで分割（S キー）','split')+'</span><span class="end row" style="justify-content:flex-end;gap:6px"><button class="b s" style="height:24px;padding:0 8px;border:0;background:none;color:var(--mu)" title="プレビューの画質"'+A('psOpen')+'>'+pqLabel()+'</button>'+ibtn(S.pvMax?'shrink':'full',S.pvMax?'プレビューを元に戻す（'+(keyOf('pvMax')||'Esc')+' キー）':'プレビューを最大化（'+keyOf('pvMax')+' キー）','pvMax',S.pvMax?'on':'')+'</span></div></div>'+
@@ -437,6 +437,8 @@ function insKey(){return S.page==='fx'?'matsuko.fxcontrols':'matsuko.inspector';
 export function insClosed(){if(PHONE)return false;try{return localStorage.getItem(insKey())==='closed';}catch(e){return !!(S.insClosedP||{})[S.page];}}
 export function toggleInspector(){var c=!insClosed();S.insClosedP=S.insClosedP||{};S.insClosedP[S.page]=c;try{localStorage.setItem(insKey(),c?'closed':'open');}catch(e){}draw();}
 /* インスペクタの幅：前に端をドラッグして広げられた最大の幅（画面の幅の 36%、280〜560px）の 85% */
+/** 左のパネルの幅（編集・カット・オーディオで共通。端をドラッグすると、どのページでも同じ幅になる） */
+export function leftWidth(){return PW.editL||insWidth();}
 export function insWidth(){var app=document.getElementById('app'),aw=app?app.clientWidth:1180;return Math.round(Math.max(280,Math.min(560,aw*0.36))*0.85);}
 
 /* インスペクタ：このクリップに紐づいた台本行（台本連携）。行を選んで紐づける・台本ページで見る・解除する */

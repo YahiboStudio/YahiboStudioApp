@@ -1,6 +1,7 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { coText } from '../collab';
+import { insWidth } from './edit';
 import { D } from '../data';
 import { M, P, cEnd, isUsed } from '../project';
 import { S } from '../state';
@@ -91,6 +92,6 @@ R.media=function(){
     '<select class="inp" aria-label="並び順" data-in="msort">'+[['name','名前順'],['len','長い順'],['code','記号順']].map(function(o){return '<option value="'+o[0]+'"'+(S.msort===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
     '<span class="grow"></span><span class="seg">'+btn('リスト','mview','list',S.mview==='list'?'on':'')+btn('サムネイル','mview','thumb',S.mview==='thumb'?'on':'')+'</span>'+btn('素材サイト','mbSites')+(HOST?btn('ダウンロードした素材','mbDl'):'')+btn('＋ 読み込み','imp')+'</div>'+
     body+'<div class="row" style="height:44px;flex:none;gap:12px;padding:0 16px;border-top:1px solid var(--dv);background:var(--bg2)">'+foot+'</div></div>'+
-  '<div class="pn r" style="width:320px">'+(right||ph('素材の詳細'))+'</div>';
+  '<div class="pn r" style="width:'+insWidth()+'px">'+(right||ph('素材の詳細'))+'</div>';
 };
 }
