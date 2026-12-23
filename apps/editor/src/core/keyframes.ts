@@ -210,6 +210,30 @@ function put(c: KfClip, p: KfProp, list: Kf[]) {
   list.sort((a, b) => a.t - b.t);
   c.kf[p] = list;
 }
+/** 曲線の途中にキーフレーム k を足すとき：通り道の形が変わらないように、手を分ける（l の前後の要素は作り直す） */
+function splitCurve(l: Kf[], k: Kf): void {
+  const j = l.findIndex((q) => q.t > k.t);
+  if (j < 1) return;
+  const a = l[j - 1],
+    b = l[j];
+  if (a.o == null && b.i == null) return;
+  const d = b.v - a.v,
+    w = Math.max(0, Math.min(1, ease(a.e, (k.t - a.t) / (b.t - a.t)))),
+    mix = (x: number, y: number) => x + (y - x) * w,
+    p = a.v + (a.o ?? d / 3),
+    q = b.v + (b.i ?? -d / 3),
+    m = mix(p, q),
+    a1 = mix(a.v, p),
+    b1 = mix(q, b.v),
+    k0 = mix(a1, m),
+    k1 = mix(m, b1),
+    at = mix(k0, k1),
+    f = (v: number) => +v.toFixed(4);
+  l[j - 1] = { ...a, o: f(a1 - a.v) };
+  l[j] = { ...b, i: f(b1 - b.v) };
+  k.i = f(k0 - at);
+  k.o = f(k1 - at);
+}
 /** キーフレームを置く（同じ時刻にあれば値を変える）。e を渡さなければ、前の変わり方を引き継ぐ */
 export function setKf(c: KfClip, p: KfProp, T: number, v: number, e?: Ease): void {
   const s = +srcTime(c, T).toFixed(4),
@@ -221,6 +245,7 @@ export function setKf(c: KfClip, p: KfProp, T: number, v: number, e?: Ease): voi
     const k: Kf = { t: s, v };
     const ee = e || prev?.e;
     if (ee && ee !== 'linear') k.e = ee;
+    splitCurve(l, k);
     l.push(k);
   }
   put(c, p, l);
