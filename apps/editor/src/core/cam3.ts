@@ -75,7 +75,7 @@ export function diskAt(i: number, n: number): [number, number] {
   return [q * Math.cos(a), q * Math.sin(a)];
 }
 
-/* ---------- 動きの見本 ---------- */
+/* ---------- 動きのプリセット ---------- */
 export const CAM_MOVES: [string, string][] = [['in', '寄る'], ['out', '引く'], ['orbR', '右へ回り込む'], ['orbL', '左へ回り込む'], ['panR', '右へなめる'], ['panL', '左へなめる'], ['panU', '上へなめる'], ['panD', '下へなめる'], ['dz', 'ドリーズーム']];
 const MOVE_KEYS = ['cx', 'cy', 'cz', 'tx', 'ty', 'tz', 'ca', 'cb', 'fl'];
 /** クリップの長さいっぱいの、カメラの動きを付ける。前のカメラの動きは置き換える（始まりの見え方は変えない） */
@@ -148,8 +148,10 @@ export function charAt(c: any, i: number, n: number, T: number): { p: V3; r: V3;
 export function charMat(v: { p: V3; r: V3 }, o: [number, number], aspect: number): M34 {
   return layerMat({ start: 0, in: 0, out: 1, x: (v.p[0] / (BASE_H * aspect)) * 100, y: (v.p[1] / BASE_H) * 100, z: v.p[2], rx: v.r[0], ry: v.r[1], rot: v.r[2], apx: o[0], apy: o[1] } as any, 0, aspect);
 }
-export const CHAR_MOVES: [string, string][] = [['rise', '起き上がる'], ['turn', '回りながら現れる'], ['far', '奥から現れる'], ['near', '手前から現れる'], ['spin', '1 回転する']];
-/** 文字ごとの動きの見本。クリップの頭から、1 文字 0.7 秒で動く */
+export const CHAR_MOVES: [string, string][] = [['rise', '起き上がる'], ['turn', '回りながら現れる'], ['far', '奥から現れる'], ['near', '手前から現れる'], ['spin', '1 回転する'],
+  ['drop', '上から落ちて弾む'], ['jump', '下から飛び出す'], ['slide', '横から滑り込む'], ['flip', 'めくれて現れる'], ['roll', '転がりながら現れる'],
+  ['vortex', '渦を巻いて集まる'], ['flick', '点滅しながら現れる'], ['wave', '波打つ'], ['beat', 'ビートで弾む'], ['inout', '現れて奥へ消える']];
+/** 文字ごとの動きのプリセット。クリップの頭から、1 文字 0.7 秒で動く（波打つ・ビートは、終わりまで続く） */
 export function charMove(c: any, id: string): boolean {
   if (!CHAR_MOVES.some((m) => m[0] === id)) return false;
   const a = c.in, d = Math.min(0.7, Math.max(0.1, c.out - c.in)), at = (x: number) => +(a + x).toFixed(4);
@@ -161,6 +163,34 @@ export function charMove(c: any, id: string): boolean {
   if (id === 'far') { go('chZ', 3000); fade(); }
   if (id === 'near') { go('chZ', -1500); fade(); }
   if (id === 'spin') go('chB', 0, 360, 'ease');
+  if (id === 'drop') { go('chY', -700, 0, 'n39'); kf.chO = [{ t: at(0), v: 0 }, { t: at(d * 0.1), v: 100 }]; }
+  if (id === 'jump') { go('chY', 500, 0, 'n35'); go('chA', 60, 0, 'n35'); fade(); }
+  if (id === 'slide') { go('chX', 1400, 0, 'n23'); go('chB', 60, 0, 'n23'); fade(); }
+  if (id === 'flip') { go('chB', 90, 0, 'n35'); go('chZ', -200); kf.chO = [{ t: at(0), v: 0 }, { t: at(d * 0.1), v: 100 }]; }
+  if (id === 'roll') { go('chX', -450); go('chC', -360); fade(); }
+  if (id === 'vortex') {
+    /* 1 周半しながら、半径を縮めて集まる */
+    const N = 12, L = [...Array(N + 1).keys()], r = (i: number) => 800 * (1 - i / N) ** 2, w = (i: number) => (1 - i / N) * Math.PI * 3;
+    kf.chX = L.map((i) => ({ t: at((d * i) / N), v: Math.round(r(i) * Math.cos(w(i))) }));
+    kf.chY = L.map((i) => ({ t: at((d * i) / N), v: Math.round(r(i) * Math.sin(w(i))) }));
+    go('chZ', 1500); go('chC', 540); fade();
+  }
+  if (id === 'flick') kf.chO = [0, 100, 0, 80, 10, 100].map((v, i) => ({ t: at((d * i) / 5), v, e: 'hold' as const }));
+  /* 続く動き：クリップの終わりまで、同じ動きのキーフレームを並べる（長いクリップは 100 回まで） */
+  const len = Math.max(0.1, c.out - c.in), times = (p: number) => [...Array(Math.min(100, Math.ceil(len / p))).keys()].map((i) => i * p);
+  if (id === 'wave') {
+    kf.chY = [{ t: at(0), v: 0, e: 'n20' }, ...times(1.2).flatMap((b): Kf[] => [{ t: at(b + 0.3), v: -45, e: 'n20' }, { t: at(b + 0.9), v: 45, e: 'n20' }])];
+    kf.chC = [{ t: at(0), v: 0, e: 'n20' }, ...times(1.2).flatMap((b): Kf[] => [{ t: at(b + 0.6), v: 8, e: 'n20' }, { t: at(b + 1.2), v: -8, e: 'n20' }])];
+  }
+  /* 0.5 秒ごと（120 BPM） */
+  if (id === 'beat') kf.chZ = times(0.5).flatMap((b): Kf[] => [{ t: at(b), v: 0 }, { t: at(b + 0.06), v: -260, e: 'n11' }, { t: at(b + 0.4), v: 0 }]);
+  /* 最後の文字も、クリップの終わりまでに消える */
+  if (id === 'inout') {
+    const n = String(c.label || '').replace(/\s/g, '').length, D = Math.max(0, +(c.chD ?? CAM_FX_DEF.chD)), e = Math.max(d, len - d - D * Math.max(0, n - 1));
+    kf.chZ = [{ t: at(0), v: -1500, e: 'out' }, { t: at(d), v: 0 }, { t: at(e), v: 0, e: 'in' }, { t: at(e + d), v: 3000 }];
+    kf.chO = [{ t: at(0), v: 0 }, { t: at(d * 0.4), v: 100 }, { t: at(e + d * 0.5), v: 100 }, { t: at(e + d), v: 0 }];
+    if (e === d) { kf.chZ.splice(2, 1); kf.chZ[1].e = 'in'; }
+  }
   c.kf = { ...(c.kf || {}), ...kf };
   return true;
 }

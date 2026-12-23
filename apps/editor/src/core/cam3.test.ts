@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAM_MOVES, blurAt, camFxKeys, camMove, charAt, charMat, charMove, charRank, curvePath, curved, diskAt, focusDist, isChar3, lensOf, shotCam, straightPath } from './cam3';
+import { CAM_MOVES, blurAt, camFxKeys, camMove, charAt, charMat, charMove, CHAR_MOVES, charRank, curvePath, curved, diskAt, focusDist, isChar3, lensOf, shotCam, straightPath } from './cam3';
 import { apply, camAt, camAxes, moves3, newCam, num3, project, worldCam } from './scene3';
 import { interp } from './keyframes';
 
@@ -61,6 +61,18 @@ describe('文字ごとの 3D', () => {
   });
   it('時間差の分だけ遅れて、同じ動きをする', () => {
     const c = t({ chD: 0.5 }); charMove(c, 'rise'); expect(charAt(c, 0, 3, 1).op).toBe(0); const a = charAt(c, 0, 3, 1.2), b = charAt(c, 2, 3, 2.2); expect(a.op).toBeCloseTo(b.op, 9); a.r.forEach((v, i) => expect(v).toBeCloseTo(b.r[i], 9)); expect(charAt(c, 2, 3, 1.9).op).toBe(0); expect(charAt(c, 2, 3, 5)).toEqual({ p: [0, 0, 0], r: [0, 0, 0], op: 1 });
+  });
+  it('プリセット：15 種類。値は数で、時刻は順に並び、始まりの動きは元の並びに落ち着く', () => {
+    expect(CHAR_MOVES.length).toBe(15);
+    CHAR_MOVES.forEach(([id]) => {
+      const c = t({ label: 'あいう えお', in: 1, out: 6 }); expect(charMove(c, id)).toBe(true);
+      Object.values(c.kf as Record<string, any[]>).forEach((l) => l.forEach((q, i) => { expect(Number.isFinite(q.v)).toBe(true); if (i) expect(q.t).toBeGreaterThan(l[i - 1].t); }));
+      if (['wave', 'beat'].includes(id)) return; const e = charAt(c, 4, 5, 3); e.p.concat(e.r).forEach((v) => expect(Math.abs(v % 360)).toBe(0)); expect(e.op).toBe(1);
+    });
+  });
+  it('現れて奥へ消える：最後の文字も、クリップの終わりまでに消える。短いクリップでも壊れない', () => {
+    const c = t({ label: 'あいうえお' }); charMove(c, 'inout'); expect(charAt(c, 4, 5, 6).op).toBeCloseTo(0, 6); expect(charAt(c, 0, 5, 4).op).toBe(1);
+    const s = t({ label: 'あいうえお', out: 0.5 }); charMove(s, 'inout'); s.kf.chZ.concat().forEach((q: any, i: number, l: any[]) => { if (i) expect(q.t).toBeGreaterThan(l[i - 1].t); });
   });
   it('文字の中心を軸に回る', () => {
     const m = charMat({ p: [0, 0, 0], r: [40, 70, 20] }, [300, -100], A); apply(m, [300, -100, 0]).forEach((v, i) => expect(v).toBeCloseTo([300, -100, 0][i], 6));

@@ -344,14 +344,14 @@ function dofForm(c){var r=chk3(c,'ピントをぼかす','df',1);if(!c.df)return
   return r+sel4(c,'合わせる所','dfT',[['','距離で決める'],['at','目標点']].concat(L.map(function(x){return [x.id,h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')];})))+(c.dfT?'':numRow('ピントの距離',c,'dfD'))+numRow('絞り',c,'dfA')+numRow('ぼけの量',c,'dfB');}
 function shakeForm(c){return chk3(c,'揺らす','sk',1)+(c.sk?numRow('位置の揺れ',c,'skP')+numRow('向きの揺れ',c,'skR')+numRow('速さ',c,'skF'):'');}
 function charForm(c){var r=chk3(c,'1 文字ずつ動かす','ch3',1);if(!c.ch3)return r;
-  return r+pickRow(c,'動きの見本','charMv',CHAR_MOVES)+numRow('位置 X',c,'chX')+numRow('位置 Y',c,'chY')+numRow('位置 Z',c,'chZ')+numRow('回転 X',c,'chA')+numRow('回転 Y',c,'chB')+numRow('回転 Z',c,'chC')+numRow('不透明度',c,'chO')+sub3('時間差')+numRow('1 文字の遅れ',c,'chD')+sel4(c,'順番','chN',CHAR_ORD);}
+  return r+pickRow(c,'プリセット','charMv',CHAR_MOVES)+numRow('位置 X',c,'chX')+numRow('位置 Y',c,'chY')+numRow('位置 Z',c,'chZ')+numRow('回転 X',c,'chA')+numRow('回転 Y',c,'chB')+numRow('回転 Z',c,'chC')+numRow('不透明度',c,'chO')+sub3('時間差')+numRow('1 文字の遅れ',c,'chD')+sel4(c,'順番','chN',CHAR_ORD);}
 var LENS=[15,20,24,35,50,85,135,200];
 function camForm(c){var f=num3(c,'fl',S.t.edit),fw=Math.round(2*Math.atan(18/f)*1800/Math.PI)/10;
   return '<div class="fg"><span>種類</span><select class="inp" data-in="cam1" data-cid="'+c.id+'" aria-label="カメラの種類"><option value="">目標点を見る</option><option value="1"'+(c.c1?' selected':'')+'>向きを直接決める</option></select></div>'+
     sub3('カメラの位置')+numRow('位置 X',c,'cx')+numRow('位置 Y',c,'cy')+numRow('位置 Z',c,'cz')+
     (c.c1?sub3('向き')+numRow('上下の向き',c,'ca')+numRow('左右の向き',c,'cb'):sub3('目標点')+numRow('目標点 X',c,'tx')+numRow('目標点 Y',c,'ty')+numRow('目標点 Z',c,'tz'))+numRow('傾き',c,'cr')+
     sub3('レンズ')+'<div class="fg"><span>レンズの見本</span><select class="inp" data-in="lens3" data-cid="'+c.id+'" aria-label="レンズの見本"><option value="">選ぶ…</option>'+LENS.map(function(x){return '<option value="'+x+'"'+(x===f?' selected':'')+'>'+x+' mm</option>';}).join('')+'</select></div>'+numRow('焦点距離',c,'fl')+kv('画角（横）',fw+'°')+chk3(c,'平行投影','co',1)+
-    numRow('シャッター角',c,'mb')+sub3('動き')+pickRow(c,'動きの見本','camMv',CAM_MOVES)+pathRow(c)+sub3('親子付け')+parRow(c);}
+    numRow('シャッター角',c,'mb')+sub3('動き')+pickRow(c,'プリセット','camMv',CAM_MOVES)+pathRow(c)+sub3('親子付け')+parRow(c);}
 /* ライト（core/light3.ts） */
 function sel4(c,label,key,list){return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(x){return '<option value="'+x[0]+'"'+((c[key]||'')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}
 function chk4(c,label,key){return '<div class="fg"><span>'+label+'</span><input type="checkbox" data-in="fxChk" data-cid="'+c.id+'" data-k="'+key+'"'+(c[key]!==0&&(c[key]||/^lg(On|Cs|Rs)$/.test(key))?' checked':'')+' aria-label="'+label+'" style="justify-self:start"></div>';}
