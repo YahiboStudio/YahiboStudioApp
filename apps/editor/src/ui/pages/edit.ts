@@ -343,7 +343,7 @@ function dofForm(c){var r=chk3(c,'ピントをぼかす','df',1);if(!c.df)return
   var L=P.clips.filter(function(x){return (is3d(x)||isNull3(x))&&x.start<cEnd(c)&&cEnd(x)>c.start;}).sort(function(a,b){return a.start-b.start;}),nm=function(x){var m=x.m&&M(x.m);return (x.type==='title'?String(x.label||'テロップ').split('\n')[0]:x.label||(m?m.n:''))||'クリップ';};
   return r+sel4(c,'合わせる所','dfT',[['','距離で決める'],['at','目標点']].concat(L.map(function(x){return [x.id,h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')];})))+(c.dfT?'':numRow('ピントの距離',c,'dfD'))+numRow('絞り',c,'dfA')+numRow('ぼけの量',c,'dfB');}
 function shakeForm(c){return chk3(c,'揺らす','sk',1)+(c.sk?numRow('位置の揺れ',c,'skP')+numRow('向きの揺れ',c,'skR')+numRow('速さ',c,'skF'):'');}
-function charForm(c){var r=chk3(c,'1 文字ずつ置く','ch3',1);if(!c.ch3)return r;
+function charForm(c){var r=chk3(c,'1 文字ずつ動かす','ch3',1);if(!c.ch3)return r;
   return r+pickRow(c,'動きの見本','charMv',CHAR_MOVES)+numRow('位置 X',c,'chX')+numRow('位置 Y',c,'chY')+numRow('位置 Z',c,'chZ')+numRow('回転 X',c,'chA')+numRow('回転 Y',c,'chB')+numRow('回転 Z',c,'chC')+numRow('不透明度',c,'chO')+sub3('時間差')+numRow('1 文字の遅れ',c,'chD')+sel4(c,'順番','chN',CHAR_ORD);}
 var LENS=[15,20,24,35,50,85,135,200];
 function camForm(c){var f=num3(c,'fl',S.t.edit),fw=Math.round(2*Math.atan(18/f)*1800/Math.PI)/10;
@@ -400,7 +400,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(c.type==='trans')return {name:'トランジション',html:fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.tk?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+trColorRow(c,c.tk)+
     '<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(2)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.1" data-in="tdur" value="'+cLen(c).toFixed(2)+'" aria-label="長さ（秒）"></div>'+
     '<div class="row" style="gap:8px;padding-top:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')};
-  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('place3','3D',null,place3Form(c),1)+(c.d3?fsec('char3','文字ごとの 3D',null,charForm(c),1):'')+fsec('solid','立体化',null,solidForm(c),1)+tanimSec(c):'')};
+  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('place3','3D',null,place3Form(c),1)+(c.d3?fsec('char3','文字の 3D アニメーション',null,charForm(c),1):'')+fsec('solid','立体化',null,solidForm(c),1)+tanimSec(c):'')};
   var m=c.m?M(c.m):null,a=pair?L.filter(function(x){return T(x.tr).kind==='a';})[0]:T(c.tr).kind==='a'?c:null,v=T(c.tr).kind==='v'?c:null;
   var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'?kv('イン',tc(mediaAt(c,c.in)),'cinf-in')+kv('アウト',tc(mediaAt(c,c.out)),'cinf-out'):'')+kv('長さ',mmss(cLen(c)),'cinf-len')+
     '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('再生ヘッドで分割','split','','s')+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+(c.link||pair?btn('リンク解除','lnk','','s'):'')+'</div>';
