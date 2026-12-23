@@ -9,7 +9,7 @@ import { HOST, RECENT, loadOpened, openProject, saveNow } from './desktop';
 import { webCreate, webList, webOpen, deskMap, deskAdopt } from './webProjects';
 import { mergeSame } from '../core/deskSrc';
 import { fileDlg } from './fileDialog';
-import { cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, gdOn, odOn, openShare, openTeamFile, shareOk, teamList as shareList, isLoginErr } from './onedrive';
+import { cloudRelink, cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, gdOn, odOn, openShare, openTeamFile, shareOk, teamList as shareList, isLoginErr } from './onedrive';
 import { tmOn, tmList, tmCached } from './teamDrive';
 import { S } from './state';
 import { P } from './project';
@@ -23,6 +23,7 @@ import { teamList, teamOk, teamUse } from './teamScript';
 /* 絵（線で描く。大きさ 48） */
 var SV = function (p, w) { return '<svg viewBox="0 0 48 48" width="' + (w || 48) + '" height="' + (w || 48) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; };
 var PIC = {
+  plus: '<rect x="6" y="9" width="36" height="30" rx="2"/><path d="M24 17v14M17 24h14"/>',
   tv: '<rect x="5" y="10" width="38" height="24" rx="2"/><path d="M18 40h12M24 34v6"/><path d="M21 18l8 4-8 4z" fill="currentColor"/>',
   k4: '<rect x="4" y="9" width="40" height="26" rx="2"/><path d="M18 41h12M24 35v6"/><text x="24" y="26.5" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" stroke="none">4K</text>',
   hd: '<rect x="8" y="12" width="32" height="20" rx="2"/><path d="M19 38h10M24 32v6"/><text x="24" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" stroke="none">HD</text>',
@@ -91,9 +92,11 @@ function adopt() {
   if (pvs.some(function (x) { return !NP.it[x] || NP.it[x] === 'load'; })) return;
   pvs = pvs.filter(function (x) { return Array.isArray(NP.it[x]); });
   recents().forEach(function (r) {
-    if (r.src || !r.cl || r.cur) return;
+    if (r.src || !r.cl) return;
     var hit = []; pvs.forEach(function (pv) { NP.it[pv].forEach(function (y) { if (y.raw.name === r.cl) hit.push(pv + ':' + y.raw.id); }); });
-    if (hit.length === 1) deskAdopt(r.k.slice(4), hit[0]);
+    if (hit.length !== 1 || !deskAdopt(r.k.slice(4), hit[0])) return;
+    /* 開いているものは、この画面を閉じたあとに元のファイルにつなぐ */
+    if (r.cur && !(S.od && S.od.p === P)) cloudRelink();
   });
 }
 function when(t) {
@@ -156,7 +159,8 @@ function render() {
     /* クラウドのファイルを開いた写しは、クラウドのものとして 1 つにまとめる（押すと写しを開き、元のファイルにつなぐ） */
     L = mergeSame(L);
     L.sort(function (a, b) { return (b.cur ? 1 : 0) - (a.cur ? 1 : 0) || (b.at || 0) - (a.at || 0); });
-    grid = '<button class="npc"' + A('npOpenFile', '') + '><span class="npp">' + SV(PIC.folder, 56) + '</span><b>開く…</b><span class="npz">ファイル・クラウドから</span></button>' +
+    grid = '<button class="npc"' + A('npCat', 'video') + '><span class="npp">' + SV(PIC.plus, 56) + '</span><b>新規作成</b><span class="npz">空のプロジェクトから</span></button>' +
+      '<button class="npc"' + A('npOpenFile', '') + '><span class="npp">' + SV(PIC.folder, 56) + '</span><b>開く…</b><span class="npz">ファイル・クラウドから</span></button>' +
       L.map(function (r) {
         return '<button class="npc npr2' + (r.cur ? ' on' : '') + '"' + A('npOpenItem', r.key) + ' title="' + h(r.name) + '"><span class="npth">' + (r.th ? '<img src="' + h(r.th) + '" alt="">' : SV(r.pl === 'team' ? PIC.team : PIC.proj, 40)) + '</span><b>' + h(r.name || '無題のプロジェクト') + '</b><span class="npz">' + [r.cur ? '開いています' : r.by ? h(r.by) + ' が編集中' : h(when(r.at)), h(r.where)].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(' / ') + '</span></button>';
       }).join('') +

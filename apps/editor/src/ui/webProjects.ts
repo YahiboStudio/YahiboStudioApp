@@ -117,7 +117,7 @@ function dir() { return HOST.project.current ? HOST.project.current.dir : ''; }
 export function deskMap() { var s = null; try { s = localStorage.getItem(DESK_SRC_KEY); } catch (e) { } return parseDesk(s); }
 function deskSave(m) { try { localStorage.setItem(DESK_SRC_KEY, JSON.stringify(m)); } catch (e) { } }
 /** 記録のない前からの写しに、一覧の名前で見つけた元を記す。未保存の変更があるか分からないので、開くときに残す */
-export function deskAdopt(d, src) { var m = deskMap(); if (m[d] || deskDirOf(m, src)) return; m[d] = { src: src, sd: true }; deskSave(m); }
+export function deskAdopt(d, src) { var m = deskMap(); if (m[d] || deskDirOf(m, src)) return false; m[d] = { src: src, sd: true }; deskSave(m); return true; }
 /** クラウドから開き直す前：前の写しにクラウドへ保存していない変更があれば、PC に複製を残す。結果：残したフォルダー（なければ ''） */
 export function deskKeep(src) {
   var m = deskMap(), d = deskDirOf(m, src); if (!d || !m[d].sd) return Promise.resolve('');
