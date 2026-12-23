@@ -25,6 +25,7 @@ import { draw } from '../render';
 import { canvasAttrs } from '../projectSettings';
 import { COLOR_PRESETS, hasColor } from '../../core/color';
 import { fxIcon } from '../fxIcons';
+import { threeIcon, threeItems } from '../shapes';
 import { FX_KF, fxKfKeys, kfName } from '../fxkf';
 import { camFxKeys } from '../../core/cam3';
 import { aux3Keys, isAux } from '../../core/scene3';
@@ -71,7 +72,7 @@ function withNew(L) {
   return L2;
 }
 /* エフェクトの一覧：[分類, [[id, 名前, 見本の色]...]] */
-export function fxLib() { return withNew(fxLib0()); }
+export function fxLib() { return [['3D', threeItems()]].concat(withNew(fxLib0())); }
 function fxLib0() {
   return [
     ['色補正', COLOR_PRESETS.map(function (p) { return ['cc:' + p.id, p.name, { warm: 'linear-gradient(135deg,#f6c27a,#e07b39)', cool: 'linear-gradient(135deg,#9fd3f5,#3b7bd1)', vivid: 'linear-gradient(135deg,#ff5f6d,#ffc371)', soft: 'linear-gradient(135deg,#c9bfb2,#8e8a84)', bright: 'linear-gradient(135deg,#fff3c4,#f5c542)', night: 'linear-gradient(135deg,#3a4a7a,#141a33)', mono: 'linear-gradient(135deg,#eee,#333)' }[p.id]]; })],
@@ -107,6 +108,7 @@ export function fxClip() {
 function clipName(c) { if (!c) return ''; var mt = multiTitles(); if (mt && mt.indexOf(c) >= 0) return 'テロップ（' + mt.length + ' 個）'; if (c.type === 'title') return c.label ? String(c.label).split('\n')[0] : 'テロップ'; if (c.type === 'adj') return isAux(c) ? c.label || (c.cam ? 'カメラ' : 'ヌル') : '調整レイヤー'; if (c.type === 'trans') return 'トランジション'; var m = M(c.m); return m ? m.n : ''; }
 /** 付けられるエフェクトか：色補正・ぼかしなどは映像・画像と調整レイヤー、動きは映像・画像・テロップ（クレジット以外） */
 export function canFx(c, id) {
+  if (id.indexOf('d3:') === 0) return true; /* カメラ・ヌル・ライト：クリップに付けるのではなく、タイムラインに足す */
   if (!c || c.type === 'trans' || isAux(c)) return false;
   var m = c.m && M(c.m), pic = c.type === 'media' && m && (m.k === '映像' || m.k === '画像');
   if (id.indexOf('mo:') === 0 || id === 'mb') return pic || c.type === 'title' && c.st !== 'credit';
@@ -138,8 +140,8 @@ function libPanel(c) {
     var closed = !!S.fxClosed[g[0]] && !q;
     return '<button' + A('fxg', g[0]) + ' aria-expanded="' + !closed + '" style="width:100%;height:30px;display:flex;align-items:center;gap:10px;padding:0 16px;border:0;border-top:1px solid var(--dv);border-bottom:1px solid var(--dv);background:var(--bg2);color:var(--tx2)">' + (closed ? TRI.rr : TRI.d) + '<span>' + h(g[0]) + '</span></button>' +
       (closed ? '' : items.map(function (e) {
-        var ok = canFx(c, e[0]);
-        return '<div class="li' + (S.fx === e[0] ? ' selr' : '') + '" role="button" tabindex="0"' + A('fxApply', e[0]) + ' title="' + h(ok ? e[1] + ' を適用' : 'このクリップには適用できません') + '" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 16px' + (ok ? '' : ';opacity:.45') + '">' + (fxIcon(e[0]) ? '<span style="width:24px;height:24px;flex:none;display:grid;place-items:center">' + fxIcon(e[0]) + '</span>' : '<span style="width:24px;height:24px;border-radius:3px;background:' + e[2] + ';border:1px solid var(--bd2);flex:none"></span>') + '<span>' + h(e[1]) + '</span></div>';
+        var ok = canFx(c, e[0]), add3 = e[0].indexOf('d3:') === 0, ico = add3 ? threeIcon(e[0]) : fxIcon(e[0]);
+        return '<div class="li' + (S.fx === e[0] ? ' selr' : '') + '" role="button" tabindex="0"' + A('fxApply', e[0]) + ' title="' + h(add3 ? e[1] + 'を追加' : ok ? e[1] + ' を適用' : 'このクリップには適用できません') + '" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 16px' + (ok ? '' : ';opacity:.45') + '">' + (ico ? '<span style="width:24px;height:24px;flex:none;display:grid;place-items:center">' + ico + '</span>' : '<span style="width:24px;height:24px;border-radius:3px;background:' + e[2] + ';border:1px solid var(--bd2);flex:none"></span>') + '<span>' + h(e[1]) + '</span></div>';
       }).join(''));
   }).join('');
 }

@@ -7,6 +7,7 @@ import { aiHas } from './aiParts';
 import { ADJ_DEFAULT, COLOR_KEYS, COLOR_PRESETS, parseCube } from '../core/color';
 import { CUBES, cubeId } from './colorGL';
 import { C, P, vTracks } from './project';
+import { addAux3 } from './editOps';
 import { changed, mark } from './store';
 import { HOST } from './desktop';
 import { toast } from './menus';
@@ -54,6 +55,7 @@ export function lutOff(cid) { var c = C(cid); if (!c) return; mark(); delete c.c
 
 /** 選んでいるクリップに付ける。テロップを複数選んでいれば、それぞれに付ける（元に戻すのは 1 回で） */
 export function fxApplySel(c, id) {
+  if (id.indexOf('d3:') === 0) return addAux3(id.slice(3), S.t.edit); /* 3D のカメラ・ヌル・ライト */
   var L = multiTitles();
   if (!L || !c || L.indexOf(c) < 0) return fxApply(c, id);
   if (!canFx(c, id)) return toast('このクリップには適用できません');

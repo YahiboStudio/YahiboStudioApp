@@ -2650,6 +2650,7 @@
   "文字の回転 Y": "Character rotation Y",
   "文字の回転 Z": "Character rotation Z",
   "文字の不透明度": "Character opacity",
+  "プレビューに表示される通り道の四角い点をドラッグすると、キーフレームの位置を変えられます。": "Drag the square points on the motion path in the preview to move keyframes.",
   "動きの通り道を曲線にすると、点から伸びる手をドラッグして形を変えられます。Alt を押しながらドラッグすると、片側の手だけが動きます。": "When a motion path is curved, drag the handles that extend from its points to reshape it. Hold Alt while dragging to move only one handle.",
   "」の動きを付けました": " motion applied"
 }
