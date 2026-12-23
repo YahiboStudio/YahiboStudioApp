@@ -23,7 +23,7 @@ import { teamList, teamOk, teamUse } from './teamScript';
 /* 絵（線で描く。大きさ 48） */
 var SV = function (p, w) { return '<svg viewBox="0 0 48 48" width="' + (w || 48) + '" height="' + (w || 48) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; };
 var PIC = {
-  plus: '<rect x="6" y="9" width="36" height="30" rx="2"/><path d="M24 17v14M17 24h14"/>',
+  plus: '<rect x="8" y="8" width="32" height="32" rx="2"/><path d="M24 17v14M17 24h14"/>',
   tv: '<rect x="5" y="10" width="38" height="24" rx="2"/><path d="M18 40h12M24 34v6"/><path d="M21 18l8 4-8 4z" fill="currentColor"/>',
   k4: '<rect x="4" y="9" width="40" height="26" rx="2"/><path d="M18 41h12M24 35v6"/><text x="24" y="26.5" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" stroke="none">4K</text>',
   hd: '<rect x="8" y="12" width="32" height="20" rx="2"/><path d="M19 38h10M24 32v6"/><text x="24" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" stroke="none">HD</text>',
