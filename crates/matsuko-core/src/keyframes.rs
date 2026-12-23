@@ -13,6 +13,22 @@ pub struct Kf {
     /// linear（なし）・ease・in・out・hold
     #[serde(skip_serializing_if = "Option::is_none")]
     pub e: Option<String>,
+    /// 動きの通り道を曲線にする手：次へ出る側。値との差（なければ直線）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub o: Option<f64>,
+    /// 前から入る側の手
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub i: Option<f64>,
+}
+
+/// 区間の値：手があればベジェ（画面の interp と同じ）。c は 1 次・2 次・3 次の係数
+fn curve(a: &Kf, b: &Kf) -> Option<[f64; 3]> {
+    if a.o.is_none() && b.i.is_none() {
+        return None;
+    }
+    let d = b.v - a.v;
+    let (p, q) = (a.o.unwrap_or(d / 3.0), d + b.i.unwrap_or(-d / 3.0));
+    Some([3.0 * p, 3.0 * q - 6.0 * p, d - 3.0 * q + 3.0 * p])
 }
 
 fn bounce_out(u: f64) -> f64 {
@@ -141,7 +157,11 @@ pub fn interp(list: &[Kf], s: f64) -> f64 {
     let (a, b) = (&list[i], &list[i + 1]);
     let span = b.t - a.t;
     let u = if span > 0.0 { (s - a.t) / span } else { 1.0 };
-    a.v + (b.v - a.v) * ease(a.e.as_deref(), u)
+    let w = ease(a.e.as_deref(), u);
+    match curve(a, b) {
+        Some([x, y, z]) => a.v + ((z * w + y) * w + x) * w,
+        None => a.v + (b.v - a.v) * w,
+    }
 }
 
 /// 繰り返し（rep 秒の周期）：最初のキーフレームより後は、周期で割った余りの時刻（画面の repTime と同じ）
@@ -174,6 +194,23 @@ pub fn expr(list: Option<&[Kf]>, fixed: f64, off: f64, rep: Option<f64>) -> Stri
         let (a, b) = (&w[0], &w[1]);
         let span = b.t - a.t;
         if span <= 0.0 {
+            continue;
+        }
+        // 手があるとき：48 個の直線でつなぐ
+        if curve(a, b).is_some() {
+            const N: usize = 48;
+            for i in 0..N {
+                let (t0, t1) = (
+                    a.t + span * i as f64 / N as f64,
+                    a.t + span * (i + 1) as f64 / N as f64,
+                );
+                let (v0, v1) = (interp(w, t0), interp(w, t1 - span * 1e-9));
+                e.push_str(&format!(
+                    "+gte({s},{t0:.6})*lt({s},{t1:.6})*({v0:.4}+({:.4})*(({s}-{t0:.6})/{:.6}))",
+                    v1 - v0,
+                    t1 - t0
+                ));
+            }
             continue;
         }
         // ベジェ：曲線の上の 33 点（曲線の変数で等分。急なところほど点が詰まる）を直線でつなぐ（式を短くするため）
@@ -291,7 +328,21 @@ mod tests {
             t,
             v,
             e: e.map(String::from),
+            ..Default::default()
         }
+    }
+
+    /// 通り道の曲線（画面側の keyframes.test.ts と同じ値）
+    #[test]
+    fn curved_value() {
+        let mut l = vec![k(0.0, 0.0, None), k(1.0, 100.0, None)];
+        l[0].o = Some(0.0);
+        l[1].i = Some(50.0);
+        assert!((interp(&l, 0.5) - 68.75).abs() < 1e-9);
+        l[1].i = None;
+        assert!((interp(&l, 0.5) - 37.5).abs() < 1e-9);
+        let e = expr(Some(&l), 0.0, 0.0, None);
+        assert!(e.contains("37.5000"), "{e}");
     }
 
     /// 式を、同じ計算で確かめる（t と off を入れて、簡単な評価器で計算）

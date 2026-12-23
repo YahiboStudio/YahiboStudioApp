@@ -1150,11 +1150,13 @@ mod tests {
                         t: 1.0,
                         v: 0.0,
                         e: None,
+                        ..Default::default()
                     },
                     Kf {
                         t: 3.0,
                         v: -12.0,
                         e: None,
+                        ..Default::default()
                     },
                 ],
                 pan: vec![],
@@ -1185,11 +1187,13 @@ mod tests {
                         t: 1.0,
                         v: 0.0,
                         e: None,
+                        ..Default::default()
                     },
                     Kf {
                         t: 3.0,
                         v: -12.0,
                         e: None,
+                        ..Default::default()
                     },
                 ],
                 pan: vec![],
@@ -1217,11 +1221,13 @@ mod tests {
                     t: 1.0,
                     v: 0.0,
                     e: None,
+                    ..Default::default()
                 },
                 Kf {
                     t: 3.0,
                     v: -12.0,
                     e: None,
+                    ..Default::default()
                 },
             ],
             pan: vec![],
@@ -1281,11 +1287,13 @@ mod tests {
                     t: 0.0,
                     v: -100.0,
                     e: None,
+                    ..Default::default()
                 },
                 Kf {
                     t: 2.0,
                     v: 100.0,
                     e: None,
+                    ..Default::default()
                 },
             ],
         });
@@ -1408,11 +1416,13 @@ mod tests {
                 t: 0.0,
                 v: 0.0,
                 e: None,
+                ..Default::default()
             },
             Kf {
                 t: 4.0,
                 v: -20.0,
                 e: None,
+                ..Default::default()
             },
         ];
         c.sil = vec![[3.0, 3.5]];

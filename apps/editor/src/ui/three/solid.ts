@@ -13,10 +13,13 @@ import { buildSolid, field, slopeMap } from '../../core/extrude';
 import { ev, exMat } from '../../core/solid';
 import { BASE_H } from '../../core/scene3';
 import { flat3, place3 } from './scene';
+import { mul } from '../../core/scene3';
 import { castMat, softShadows } from './lit';
 
+/* 文字ごとの 3D では、文字の数だけ形を持つ */
+var MANY = 0; export function manySolids(n) { MANY = Math.max(n, MANY * 0.99); }
 var RAS = new Map(), GEO = new Map(), NODE = new Map(), IMG = new Map(), BOX = null;
-function keep(map, k, v, n, drop) { map.delete(k); map.set(k, v); while (map.size > n) { var k0 = map.keys().next().value; if (k0 === k) break; drop(map.get(k0)); map.delete(k0); } return v; }
+function keep(map, k, v, n, drop) { n += Math.ceil(MANY); map.delete(k); map.set(k, v); while (map.size > n) { var k0 = map.keys().next().value; if (k0 === k) break; drop(map.get(k0)); map.delete(k0); } return v; }
 /* 縁取りを立体にしないとき：文字の本体だけにする（色は残す） */
 function plain(k) { k = Object.assign({}, k || { fill: '#ffffff' }); ['strokes', 'shadow', 'glow', 'news'].forEach(function (x) { delete k[x]; }); return k; }
 function strip(c) { var o = flat3(c); Object.keys(o).forEach(function (k) { if (k.slice(0, 2) === 'ex') delete o[k]; }); delete o.d3; delete o.fin; delete o.fout; if (!+ev(c, 'exOl')) { if (c.st === 'shape') o.spSW = 0; else { o.look = plain(o.look); if (o.runs) o.runs = o.runs.map(function (q) { return q.st && q.st.look ? Object.assign({}, q, { st: Object.assign({}, q.st, { look: plain(q.st.look) }) }) : q; }); } o.bdW = 0; } return o; }
@@ -26,7 +29,7 @@ function raster(L, c, t, asp, drawFlat) {
   var dk = drawKey(strip(c), t), th = ev(c, 'exT') / 100, k = dk.key + '|' + asp.toFixed(4) + '|' + th, r = RAS.get(k); if (r) return keep(RAS, k, r, 10, dropRas);
   var W = Math.round(BASE_H * asp / 2), H = BASE_H / 2, o = strip(c); BOX = BOX || document.createElement('canvas'); BOX.width = W; BOX.height = H; var bx = BOX.getContext('2d', { willReadFrequently: true }); drawFlat(bx, W, H, o, t);
   var b = alphaBox(bx, W, H); if (!b) return null;
-  var f = Math.min(3, Math.sqrt((dk.dyn && E.playing ? 3e5 : 1.1e6) / Math.max(1, b[2] * b[3] * 4))), P = 5, x0 = Math.floor((b[0] - 1) * 2 * f) - P, y0 = Math.floor((b[1] - 1) * 2 * f) - P, w = Math.ceil((b[2] + 2) * 2 * f) + P * 2, h = Math.ceil((b[3] + 2) * 2 * f) + P * 2;
+  var f = Math.min(c._ch != null ? 2 : 3, Math.sqrt((dk.dyn && E.playing ? 3e5 : 1.1e6) / Math.max(1, b[2] * b[3] * 4))), P = 5, x0 = Math.floor((b[0] - 1) * 2 * f) - P, y0 = Math.floor((b[1] - 1) * 2 * f) - P, w = Math.ceil((b[2] + 2) * 2 * f) + P * 2, h = Math.ceil((b[3] + 2) * 2 * f) + P * 2;
   var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var x = cv.getContext('2d', { willReadFrequently: true }), FW = Math.round(BASE_H * asp * f), FH = Math.round(BASE_H * f); f = FH / BASE_H;
   x.setTransform(1, 0, 0, 1, -x0, -y0); drawFlat(x, FW, FH, o, t); x.setTransform(1, 0, 0, 1, 0, 0);
   var px = x.getImageData(0, 0, w, h).data, fd = field(px, w, h, th), soft = false; for (var i = 0; i < fd.d.length; i += 3) if (fd.d[i] < -3 && px[i * 4 + 3] > 8) { soft = true; break; }
@@ -97,8 +100,8 @@ function dropNode(q) { ['mesh', 'pre'].forEach(function (g) { Object.keys(q[g]).
 /** 立体化したクリップを、render3 に渡す物にする（中身がなければ空） */
 export function solidItems(L, c0, t, W, H, drawFlat, o) {
   var c = fxEval(c0, t), r = raster(L, c, t, W / H, drawFlat); if (!r) return [];
-  var it = place3(o.c, o.t, W, H, null, o.key, o.cam), op = it.op * fadeOp(c0, t - c0.start, c0.out - c0.in), D = Math.max(0, +ev(c, 'exD')), b = ev(c, 'exB'), z = b === 'f' ? 0 : b === 'b' ? -D : -D / 2, xy = Math.max(0.001, +ev(c, 'exS') / 100);
-  if (op <= 0) return [];
+  var it = place3(o.c, o.t, W, H, null, o.key, o.cam), op = it.op * (o.op == null ? 1 : o.op) * fadeOp(c0, t - c0.start, c0.out - c0.in), D = Math.max(0, +ev(c, 'exD')), b = ev(c, 'exB'), z = b === 'f' ? 0 : b === 'b' ? -D : -D / 2, xy = Math.max(0.001, +ev(c, 'exS') / 100);
+  if (op <= 0) return []; if (o.post) it.mat = mul(it.mat, o.post);
   var g = solidOf(L, r, c), q = node(L, o.key); q.in.scale.set(xy, xy, 1); q.in.position.z = z;
   Object.keys(PART).forEach(function (n) { var on = !!g[n]; if (on) q.mesh[n].geometry = q.pre[n].geometry = g[n]; q.mesh[n].visible = on; });
   dress(L, q, c, r, op, o.lit); Object.keys(PART).forEach(function (n) { if (!g[n]) q.pre[n].visible = false; });

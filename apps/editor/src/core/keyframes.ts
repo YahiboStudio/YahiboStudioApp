@@ -16,6 +16,9 @@ export interface Kf {
   t: number;
   v: number;
   e?: Ease;
+  /** 動きの通り道を曲線にする手：次へ出る側（o）・前から入る側（i）。値との差。なければ直線 */
+  o?: number;
+  i?: number;
 }
 export type KfMap = Partial<Record<KfProp, Kf[]>>;
 
@@ -161,7 +164,14 @@ export function interp(list: Kf[], s: number): number {
     b = list[i + 1],
     span = b.t - a.t;
   const u = span > 0 ? (s - a.t) / span : 1;
-  return a.v + (b.v - a.v) * ease(a.e, u);
+  const w = ease(a.e, u);
+  if (a.o == null && b.i == null) return a.v + (b.v - a.v) * w;
+  // 手があるとき：値のベジェ。手のない側は、まっすぐ相手へ向ける
+  const d = b.v - a.v,
+    p = a.v + (a.o ?? d / 3),
+    q = b.v + (b.i ?? -d / 3),
+    r = 1 - w;
+  return r * r * r * a.v + 3 * r * r * w * p + 3 * r * w * w * q + w * w * w * b.v;
 }
 
 export function kfList(c: KfClip, p: KfProp): Kf[] | null {

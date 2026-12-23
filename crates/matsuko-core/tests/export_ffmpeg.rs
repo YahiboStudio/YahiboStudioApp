@@ -852,6 +852,7 @@ fn keyframes_and_effects() {
                 t: *t,
                 v: *v,
                 e: None,
+                ..Default::default()
             })
             .collect::<Vec<_>>()
     };
@@ -1059,11 +1060,13 @@ fn masked_adjustment_follows_keyframes() {
                 t: 0.0,
                 v: -30.0,
                 e: None,
+                ..Default::default()
             },
             Kf {
                 t: 2.0,
                 v: 30.0,
                 e: None,
+                ..Default::default()
             },
         ],
     );
@@ -1579,11 +1582,13 @@ fn motion_blur_smears_moving_edges() {
                     t: 0.0,
                     v: -40.0,
                     e: None,
+                    ..Default::default()
                 },
                 Kf {
                     t: 1.0,
                     v: 40.0,
                     e: None,
+                    ..Default::default()
                 },
             ],
         )]
@@ -2942,6 +2947,7 @@ fn long_filter_goes_through_a_file() {
             t: i as f64 * 0.0016,
             v: if i % 2 == 0 { -10.0 } else { 10.0 },
             e: None,
+            ..Default::default()
         })
         .collect();
     let project = Project {
@@ -3282,11 +3288,13 @@ fn selection_moves_with_keyframes() {
                 t: 0.0,
                 v: -25.0,
                 e: None,
+                ..Default::default()
             },
             Kf {
                 t: 2.0,
                 v: 25.0,
                 e: None,
+                ..Default::default()
             },
         ],
     );

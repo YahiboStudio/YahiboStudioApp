@@ -20,8 +20,9 @@ import { PROPS, propPct, propTxt, propVal } from './pages/edit';
 import { boundsOf } from './canvasEdit';
 import { keyOf } from './keys';
 import { wheelPx } from './wheel';
-import { kfList, kfTimes, setKf, setValue } from '../core/keyframes';
+import { kfIndex, kfList, kfTimes, setKf, setValue, srcTime } from '../core/keyframes';
 import { BASE_H, aimOf, apply, camAt, camAxes, inv, is3d, isAux, isCam, isNull3, num3, parentMat, project, worldCam, worldMat } from '../core/scene3';
+import { curved, focusDist, shotCam } from '../core/cam3';
 import { VIEWS, anglesOf, axesOf, fitTo, hitPlane, moveBy, norm, onAxis, onPlane, orbit, rayAt, segment, turned, unitAt, viewCam, viewDef } from '../core/view3d';
 import { hasAt, hasPos, isLight, lightAt } from '../core/light3';
 import { camClip, flat3, scene3 } from './three/scene';
@@ -86,7 +87,7 @@ function live(c) { var k = T(c.tr), x = S.t.edit; return k && !k.hide && x >= c.
 function clips3() { var o = []; vTracks().slice().reverse().forEach(function (k) { P.clips.forEach(function (c) { if (c.tr === k.id && is3d(c) && live(c)) o.push(c); }); }); return o; }
 function viewAspect() { var v = document.querySelector('canvas[data-v3b]'); return v && v.offsetHeight ? v.offsetWidth / v.offsetHeight : aspect(); }
 function mk(cv, cam, work, b) { return { cv: cv, cam: cam, work: work, x: b[0], y: b[1], w: b[2], h: b[3], k: b[3] / BASE_H }; }
-function camPane(cv) { var b = contentBox(cv), r = cv.getBoundingClientRect(), k = r.width / Math.max(1, cv.offsetWidth); return mk(cv, worldCam(camClip(S.t.edit), S.t.edit, aspect(), C), false, [r.left + (b[0] - cv.offsetLeft) * k, r.top + (b[1] - cv.offsetTop) * k, b[2] * k, b[3] * k]); }
+function camPane(cv) { var b = contentBox(cv), r = cv.getBoundingClientRect(), k = r.width / Math.max(1, cv.offsetWidth); return mk(cv, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C), false, [r.left + (b[0] - cv.offsetLeft) * k, r.top + (b[1] - cv.offsetTop) * k, b[2] * k, b[3] * k]); }
 function workPane(cv) { var v = workView(), r = cv.getBoundingClientRect(); return mk(cv, viewCam(v, vst(v)), v, [r.left, r.top, r.width, r.height]); }
 function paneAt(el) { var cv = el && el.closest && el.closest('canvas[data-prog],canvas[data-v3b]'); if (!cv || !on3()) return null; return cv.hasAttribute('data-v3b') ? workPane(cv) : camPane(cv); }
 function ptOf(p, e) { return [(e.clientX - p.x - p.w / 2) / p.k, (e.clientY - p.y - p.h / 2) / p.k]; }
@@ -125,10 +126,21 @@ function gridOf(o, v, dark) {
   var pt = function (a, b) { var q = [0, 0, 0]; q[pl[0]] = a; q[pl[1]] = b; q[pl[2]] = pl[3]; return q; }, c = dark ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.3)';
   for (var i = -N; i <= N; i += st) { o.seg(pt(i, -N), pt(i, N), i ? c : AXC[pl[1]], i ? 1 : 1.25); o.seg(pt(-N, i), pt(N, i), i ? c : AXC[pl[0]], i ? 1 : 1.25); }
 }
-function pathOf(c) { var K = hasPos(c) ? CPOS : POS, L = []; K.forEach(function (k) { if ((kfList(c, k) || []).length > 1) kfTimes(c, k).forEach(function (t) { if (!L.some(function (u) { return Math.abs(u - t) < 1e-3; })) L.push(t); }); }); return L.sort(function (a, b) { return a - b; }); }
+export function pathKeys(c) { return hasPos(c) ? CPOS : POS; }
+export function pathOf(c) { var K = pathKeys(c), L = []; K.forEach(function (k) { if ((kfList(c, k) || []).length > 1) kfTimes(c, k).forEach(function (t) { if (!L.some(function (u) { return Math.abs(u - t) < 1e-3; })) L.push(t); }); }); return L.sort(function (a, b) { return a - b; }); }
+/* 曲線の手（core/cam3.ts の o・i）。{ t 時刻, s 'o'・'i', O キーフレームの点, p 手の先 } */
+function kfAt3(c, k, t) { var i = kfIndex(c, k, srcTime(c, t)); return i < 0 ? null : { i: i, q: c.kf[k][i] }; }
+function linear3(c, t, l) { var v = hasPos(c) ? l : [l[0] / 100 * BASE_H * aspect(), l[1] / 100 * BASE_H, l[2]], m = parentMat(c, t, aspect(), C); return m ? sub(apply(m, v), apply(m, [0, 0, 0])) : v; }
+function handles(c) {
+  var K = pathKeys(c), L = curved(c, K) ? pathOf(c) : [], out = [];
+  L.forEach(function (t, j) { ['i', 'o'].forEach(function (s) { if (s === 'i' ? !j : j === L.length - 1) return; var v = K.map(function (k) { var a = kfAt3(c, k, t); return a && a.q[s] || 0; }), O = pivot(c, t); out.push({ t: t, s: s, O: O, p: add(O, linear3(c, t, v), 1) }); }); }); return out;
+}
+/* 手を、空間での向き d に向ける */
+function setHandle(c, t, s, d) { var l; if (hasPos(c)) { var m = parentMat(c, t, aspect(), C), q = m && inv(m); l = q ? sub(apply(q, d), apply(q, [0, 0, 0])) : d; } else l = moveBy(c, t, aspect(), C, d); pathKeys(c).forEach(function (k, i) { var a = kfAt3(c, k, t); if (!a) return; var n = c.kf[k].slice(), o = Object.assign({}, a.q); o[s] = +l[i].toFixed(4); n[a.i] = o; c.kf[k] = n; }); }
 function drawPath(o, c) {
   var L = pathOf(c); if (L.length < 2) return; var n = Math.min(120, L.length * 24), a = L[0], b = L[L.length - 1], q = pivot(c, a);
   for (var i = 1; i <= n; i++) { var r = pivot(c, a + (b - a) * i / n); o.seg(q, r, '#ffd21f', 1.25); q = r; }
+  handles(c).forEach(function (q) { o.seg(q.O, q.p, '#fff', 1); o.dot(q.p, 3.5, HOT === 'h' + q.t + q.s ? '#ffd21f' : '#4c9dff'); });
   L.forEach(function (t) { o.dot(pivot(c, t), 4, Math.abs(t - S.t.edit) < 0.02 ? '#ffd21f' : '#fff', 1); });
 }
 function camShape(o, c, sel) {
@@ -137,6 +149,8 @@ function camShape(o, c, sel) {
   var far = rect(D, hh * D), box = rect(-160, 60), bx2 = rect(0, 60); o.loop(far, col, 1);
   if (k.ortho) rect(0, hh * D).forEach(function (q, i) { o.seg(q, far[i], col, 1); }); else far.forEach(function (q) { o.seg(k.pos, q, col, 1); });
   o.loop(box, col, 1.25); o.loop(bx2, col, 1.25); box.forEach(function (q, i) { o.seg(q, bx2[i], col, 1.25); });
+  /* ピントの面（被写界深度） */
+  if (sel && c.df && !k.ortho) { var fd = focusDist(c, k, S.t.edit, ar, C), fp = rect(fd, hh * fd); o.loop(fp, '#4fc3f7', 1.5); o.seg(fp[0], fp[2], 'rgba(79,195,247,.45)', 1); o.seg(fp[1], fp[3], 'rgba(79,195,247,.45)', 1); }
   if (!c.c1) { o.seg(k.pos, k.at, col, 1); o.dot(k.at, 5, sel ? '#ffd21f' : '#777'); }
   o.dot(k.pos, 5, col, 1);
 }
@@ -172,14 +186,14 @@ function drawGizmo(x, o, p, c) {
   o.dot(g.O, 6, HOT === 'gc' ? '#ffd21f' : '#fff', 1);
 }
 function drawSel3(x, o, p, c) {
-  if (!hasPos(c)) { var L = corners(c, worldCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 4, '#fff', 0, '#2f6f73'); }); } }
+  if (!hasPos(c)) { var L = corners(c, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 4, '#fff', 0, '#2f6f73'); }); } }
   drawPath(o, c); drawGizmo(x, o, p, c);
 }
 function label(x, d, s) { x.font = 500 + ' ' + 11 * d + 'px sans-serif'; var w = x.measureText(s).width; x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(8 * d, 8 * d, w + 12 * d, 20 * d); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(s, 14 * d, 18.5 * d); }
 function drawWork(cv) {
   var d = window.devicePixelRatio || 1, r = cv.getBoundingClientRect(), W = Math.round(r.width * d), H = Math.round(r.height * d); if (W < 4 || H < 4) return;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  var x = cv.getContext('2d'), p = workPane(cv), o = pen(x, p, H / BASE_H), s = v3s(), L = clips3(), sc = sel3(), real = worldCam(camClip(S.t.edit), S.t.edit, aspect(), C);
+  var x = cv.getContext('2d'), p = workPane(cv), o = pen(x, p, H / BASE_H), s = v3s(), L = clips3(), sc = sel3(), real = shotCam(camClip(S.t.edit), S.t.edit, aspect(), C);
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.fillStyle = '#2a2a2a'; x.fillRect(0, 0, W, H);
   if (s.grid) gridOf(o, p.work, true);
   var fw = BASE_H * aspect() / 2, fh = BASE_H / 2; o.loop([[-fw, -fh, 0], [fw, -fh, 0], [fw, fh, 0], [-fw, fh, 0]], 'rgba(255,255,255,.35)', 1);
@@ -211,7 +225,7 @@ export function draw3ui() {
 }
 /** 3D のクリップの枠（画面の割合。四隅の並びは canvasEdit の枠と同じ 0・2・4・6） */
 export function quad3(c, ar, cam) {
-  var L = corners(c, cam || worldCam(camClip(S.t.edit), S.t.edit, ar, C)); if (!L) return null; cam = worldCam(camClip(S.t.edit), S.t.edit, ar, C);
+  var L = corners(c, cam || shotCam(camClip(S.t.edit), S.t.edit, ar, C)); if (!L) return null; cam = shotCam(camClip(S.t.edit), S.t.edit, ar, C);
   var q = L.map(function (v) { var u = project(cam, v); return u && [0.5 + u[0] / (BASE_H * ar), 0.5 + u[1] / BASE_H]; }); if (!q.every(Boolean)) return null;
   return [q[0], q[0], q[1], q[1], q[2], q[2], q[3], q[3]];
 }
@@ -219,12 +233,12 @@ export function quad3(c, ar, cam) {
 /* ---------- 当たり判定 ---------- */
 /** 3D のクリップの絵に当たるか（当たれば、カメラからの遠さ） */
 function hitClip(cam, pt, c) {
-  var ar = aspect(), W = BASE_H * ar, h3 = hitPlane(rayAt(cam, pt[0], pt[1]), wm(c, null, worldCam(camClip(S.t.edit), S.t.edit, ar, C))); if (!h3) return null;
+  var ar = aspect(), W = BASE_H * ar, h3 = hitPlane(rayAt(cam, pt[0], pt[1]), wm(c, null, shotCam(camClip(S.t.edit), S.t.edit, ar, C))); if (!h3) return null;
   var b = boundsOf(flat3(c), ar), fx = h3.p[0] / W + .5, fy = h3.p[1] / BASE_H + .5;
   return b && fx >= b[0] && fy >= b[1] && fx <= b[0] + b[2] && fy <= b[1] + b[3] ? h3.far : null;
 }
 /** list の中で、いちばん手前に当たるもの。fx・fy：カメラの画面の割合 */
-export function hit3(list, fx, fy, ar) { return nearest(worldCam(camClip(S.t.edit), S.t.edit, ar, C), [(fx - .5) * BASE_H * ar, (fy - .5) * BASE_H], list); }
+export function hit3(list, fx, fy, ar) { return nearest(shotCam(camClip(S.t.edit), S.t.edit, ar, C), [(fx - .5) * BASE_H * ar, (fy - .5) * BASE_H], list); }
 function nearest(cam, pt, list) { var best = null, d = 1e12; list.forEach(function (c) { var f = hitClip(cam, pt, c); if (f != null && f <= d + 1e-6) { d = f; best = c; } }); return best; }
 function toSeg(q, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(q[0] - a[0] - dx * u, q[1] - a[1] - dy * u); }
 /** つまみ・経路の点・目標点など。{ k 種類, … } か null */
@@ -238,8 +252,9 @@ function partAt(p, pt, slack) {
     if (g.tool === 'rot') { var bi = -1, bd = tol; [0, 1, 2].forEach(function (i) { var L = ring(g, i).map(function (v) { return project(p.cam, v); }); L.forEach(function (a, j) { var b = L[(j + 1) % 48]; if (!a || !b) return; var e = toSeg(pt, a, b) + (a[2] > g.scr[2] ? tol * .4 : 0); if (e < bd) { bd = e; bi = i; } }); }); if (bi >= 0) return { k: 'g' + bi, i: bi, c: c, g: g }; }
     else for (var i = 0; i < 3; i++) { if (!g.see[i] || g.tool === 'scale' && i === 2) continue; var e2 = project(p.cam, g.tips[i]); if (e2 && toSeg(pt, g.scr, e2) < tol) return { k: 'g' + i, i: i, c: c, g: g }; }
   }
+  var H3 = handles(c); for (var hi = 0; hi < H3.length; hi++) if (near(H3[hi].p)) return { k: 'h', c: c, t: H3[hi].t, s: H3[hi].s, O: H3[hi].O, p: H3[hi].p };
   var L2 = pathOf(c); if (L2.length > 1) for (var j2 = 0; j2 < L2.length; j2++) if (near(pivot(c, L2[j2]))) return { k: 'kf', c: c, t: L2[j2] };
-  if (!cam && !isNull3(c)) { var q4 = corners(c, worldCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (q4 && q4.some(function (v) { return near(v); })) return { k: 'cn', c: c }; }
+  if (!cam && !isNull3(c)) { var q4 = corners(c, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (q4 && q4.some(function (v) { return near(v); })) return { k: 'cn', c: c }; }
   return null;
 }
 function iconAt(p, pt, slack) {
@@ -279,11 +294,16 @@ function drag(p, e, cur, mv, o) {
 /** 画面に平行な面の上で動かす */
 function dragPlane(p, e, O, fn, cur, o) {
   var n = camAxes(p.cam)[2], h0 = onPlane(rayAt(p.cam, ptOf(p, e)[0], ptOf(p, e)[1]), O, n, p.cam.ortho); if (!h0) return;
-  drag(p, e, cur || 'move', function (q, ev, px) { var a = q; if (ev.shiftKey) a = Math.abs(px[0]) > Math.abs(px[1]) ? [q[0], q[1] - px[1] / p.k] : [q[0] - px[0] / p.k, q[1]]; var h1 = onPlane(rayAt(p.cam, a[0], a[1]), O, n, p.cam.ortho); if (h1) fn(sub(h1, h0)); }, o);
+  drag(p, e, cur || 'move', function (q, ev, px) { var a = q; if (ev.shiftKey) a = Math.abs(px[0]) > Math.abs(px[1]) ? [q[0], q[1] - px[1] / p.k] : [q[0] - px[0] / p.k, q[1]]; var h1 = onPlane(rayAt(p.cam, a[0], a[1]), O, n, p.cam.ortho); if (h1) fn(sub(h1, h0), ev); }, o);
 }
 function dragPart(p, e, a) {
   var c = a.c, g = a.g, pt = ptOf(p, e), T0 = S.t.edit, ray = function (q) { return rayAt(p.cam, q[0], q[1]); };
   if (a.k === 'at') { var L0 = starts([c]); return dragPlane(p, e, worldCam(c, T0, aspect(), C).at, function (d) { shift(L0, d, 'at'); }); }
+  if (a.k === 'h') {
+    /* 反対側の手は、長さを保ったまま、まっすぐになるように向ける。Alt を押している間は、つかんだ手だけ */
+    var os = a.s === 'o' ? 'i' : 'o', opp = handles(c).filter(function (q) { return q.t === a.t && q.s === os; })[0], v0h = sub(a.p, a.O), lo = opp ? Math.hypot.apply(null, sub(opp.p, opp.O)) : 0;
+    return dragPlane(p, e, a.p, function (d, ev) { var v = add(v0h, d, 1); setHandle(c, a.t, a.s, v); if (opp && !(ev && ev.altKey)) setHandle(c, a.t, os, norm(v).map(function (x) { return -x * lo; })); });
+  }
   if (a.k === 'kf') {
     var K = (hasPos(c) ? CPOS : POS).filter(function (k) { return kfList(c, k); }), v0 = K.map(function (k) { return num3(c, k, a.t); }), all = hasPos(c) ? CPOS : POS;
     return dragPlane(p, e, pivot(c, a.t), function (d) { var l; if (hasPos(c)) { var m = parentMat(c, a.t, aspect(), C), q = m && inv(m); l = q ? sub(apply(q, d), apply(q, [0, 0, 0])) : d; } else l = moveBy(c, a.t, aspect(), C, d); K.forEach(function (k, i) { setKf(c, k, a.t, +(v0[i] + l[all.indexOf(k)]).toFixed(2)); }); });
@@ -354,7 +374,7 @@ export function body3(c, e) {
 export function move3(e) {
   var p = paneAt(e.target), a = null, cur = null; if (!p || S.trSel || S.selDraw) return null;
   if (CAMT[v3s().tool]) cur = 'grab'; else { a = partAt(p, ptOf(p, e)); if (a) cur = a.k === 'cn' ? 'nwse-resize' : a.k[0] === 'g' && a.g.tool === 'rot' ? 'grab' : 'move'; else if (iconAt(p, ptOf(p, e))) cur = 'move'; else if (p.work) cur = nearest(p.cam, ptOf(p, e), clips3()) ? 'move' : 'grab'; }
-  var k = a ? a.k : null; if (k !== HOT) { HOT = k; if (!E.playing) redrawProg(); } return cur;
+  var k = a ? a.k + (a.k === 'h' ? a.t + a.s : '') : null; if (k !== HOT) { HOT = k; if (!E.playing) redrawProg(); } return cur;
 }
 /** 2 本の指・ピンチの対象（trackpad.ts）：作業用の視点の上か、カメラの道具を選んでいるとき */
 export function pinch3(el) { var p = paneAt(el); return p && (p.work || CAMT[v3s().tool] && camClip(S.t.edit)) ? { k: 'v3', el: p.cv } : null; }

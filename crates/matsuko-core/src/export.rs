@@ -3292,11 +3292,13 @@ mod tests {
                     t: 0.0,
                     v: 0.0,
                     e: None,
+                    ..Default::default()
                 },
                 Kf {
                     t: 1.0,
                     v: 100.0,
                     e: None,
+                    ..Default::default()
                 },
             ],
         );

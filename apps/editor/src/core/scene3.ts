@@ -259,7 +259,7 @@ export function facing(m: M34, cam: Cam): boolean {
 export function moves3(c: any, get: Get, n = 0): boolean {
   if (!c || n > 32) return false;
   const kf = c.kf || {}, keys = isCam(c) ? CAM_KEYS : ['x', 'y', 'scale', 'rot', ...D3_KEYS];
-  return keys.some((k) => kf[k] && kf[k].length > 1) || moves3(parentOf(c, get), get, n + 1);
+  return keys.some((k) => kf[k] && kf[k].length > 1) || (isCam(c) && !!c.sk) || moves3(parentOf(c, get), get, n + 1);
 }
 
 export function apply(m: M34, p: V3): V3 {

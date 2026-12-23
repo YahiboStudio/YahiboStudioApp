@@ -50,11 +50,11 @@ var DEC = 'mix(pow((C+.055)/1.055,vec3(2.4)),C/12.92,vec3(lessThanEqual(C,vec3(.
 
 /** 光を受ける平らな絵。色には不透明度が掛かっている。正面から 100% の白を当てると、もとの色になる */
 export function litPlane(L, cut) {
-  var u = { map2: { value: null }, op2: { value: 1 }, cut2: { value: cut } };
+  var u = { map2: { value: null }, op2: { value: 1 }, cut2: { value: cut }, psh: { value: 0 } };
   var m = new L.MeshPhongMaterial({ side: L.DoubleSide, transparent: !cut, depthWrite: !!cut, polygonOffset: true, shininess: 60 }); m.uniforms = u;
   m.onBeforeCompile = function (s) {
     Object.assign(s.uniforms, u);
-    s.vertexShader = 'varying vec2 vTx;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTx=uv;');
+    s.vertexShader = 'uniform float psh;varying vec2 vTx;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTx=uv;').replace('#include <project_vertex>', '#include <project_vertex>\nif(psh>0.){vec4 qz=projectionMatrix*(mvPosition-vec4(0.,0.,psh,0.));gl_Position.z=qz.z/qz.w*gl_Position.w;}');
     s.fragmentShader = softShadows('uniform sampler2D map2;uniform float op2,cut2;varying vec2 vTx;float pA;\n' + s.fragmentShader)
       .replace('#include <map_fragment>', 'vec4 q=texture2D(map2,vTx);pA=q.a*op2;if(pA<cut2||pA<.002)discard;vec3 C=min(q.rgb/max(q.a,.004),1.);diffuseColor.rgb=' + DEC + ';')
       .replace('#include <dithering_fragment>', 'gl_FragColor=vec4(gl_FragColor.rgb*pA,pA);');

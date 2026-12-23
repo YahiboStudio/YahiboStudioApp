@@ -4,12 +4,14 @@
    クリップの絵は、これまでと同じ描き方（色補正・エフェクト・テロップ）で、画面の大きさの透明な絵にしてから 3D に置く
    ================================================================ */
 import { C, P, cEnd, vTracks } from '../project';
-import { camAxes, facing, isCam, moves3, num3, worldCam, worldMat, BASE_H, D3_KEYS } from '../../core/scene3';
+import { apply, camAxes, facing, isCam, moves3, num3, worldMat, BASE_H, D3_KEYS } from '../../core/scene3';
 import { hasMotionFx, layerClip, motionLayers } from '../fxMotion';
-import { MB_SUB } from '../engine';
+import { E, DRAFT, MB_SUB } from '../engine';
+import { blurAt, charMoves, diskAt, isChar3, lensOf, shotCam } from '../../core/cam3';
+import { charItems } from './chars';
 import { frameSec } from '../projectSettings';
 import { three } from './load';
-import { render3 } from './render';
+import { passMs, render3 } from './render';
 import { solidItems } from './solid';
 import { isSolid } from '../../core/solid';
 import { isLight, lightAt, litOf } from '../../core/light3';
@@ -31,13 +33,22 @@ export function camClip(t, view) {
 export function lights3(t, asp, view) {
   var o = []; vTracks().forEach(function (tr) { if (!tr.hide) P.clips.forEach(function (c) { if (c.tr !== tr.id || !isLight(c)) return; if (view) c = view(c); if (c && t >= c.start - 1e-9 && t < cEnd(c)) o.push(lightAt(c, t, asp, C)); }); }); return o;
 }
+/* 被写界深度の、レンズの上の点。いちばん大きくぼけるものに合わせて数を決める（j：モーションブラーの何枚目か。全部で n 枚） */
+function lensPts(cc, cam, items, t, W, H, j, n, pre) {
+  var l = cc && lensOf(cc, cam, t, W / H, C); if (!l) return null; var f = camAxes(cam)[2], big = 0;
+  items.forEach(function (it) { var b = it.box, w = b ? b[0] : it.w, h = b ? b[1] : it.h; (b ? [b[2], b[3]] : [0]).forEach(function (z) { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (s) { var p = apply(it.mat, [s[0] * w / 2, s[1] * h / 2, z]), d = (p[0] - cam.pos[0]) * f[0] + (p[1] - cam.pos[1]) * f[1] + (p[2] - cam.pos[2]) * f[2]; big = Math.max(big, blurAt(cam, l, Math.max(d, 60))); }); }); });
+  big *= H / BASE_H; if (big < 0.35) return null;
+  /* プレビューは、遅い環境でも待たせないように、1 コマの時間に収まる数まで（書き出しは、いつも同じ数） */
+  var fine = pre[0] === 'x' || E.hq, live = E.playing || DRAFT.on, max = fine ? 160 : Math.max(8, Math.min(live ? 24 : 96, Math.floor((live ? 24 : 260) / passMs()))), all = Math.max(fine ? n * 4 : n, Math.min(max, Math.max(12, Math.ceil(big * big * 0.5)))), k = Math.ceil(all / n), o = [];
+  for (var i = 0; i < k; i++) o.push(diskAt(i * n + j, k * n)); return { r: l.r, d: l.d, pts: o, time: !fine };
+}
 /** 1 つのものの置き方。cam があれば「カメラの方を向く」も入れる */
 export function place3(c, t, W, H, tex, key, cam) { return { key: key || c.id, tex: tex, w: BASE_H * W / H, h: BASE_H, mat: worldMat(c, t, W / H, C, cam ? camAxes(cam) : null), op: Math.max(0, Math.min(1, num3(c, 'op', t) / 100)) }; }
 /* 3D でないクリップを、同じ空間の描き方で 2D のまま置くとき（トランジションの相手） */
-function plain2(c) { var o = Object.assign({}, c); D3_KEYS.concat(['bbd', 'd3s', 'par', 'pari']).forEach(function (k) { delete o[k]; }); return o; }
+function plain2(c) { var o = Object.assign({}, c); D3_KEYS.concat(['bbd', 'd3s', 'par', 'pari', 'ch3']).forEach(function (k) { delete o[k]; }); return o; }
 
 /* モーションブラーの枚数（mbCount と同じ決め方に、奥行き・回転・親・カメラの動きを足したもの） */
-function subs(c) { return c && +c.mb > 0 && (hasMotionFx(c) || moves3(c, C)) ? Math.max(1, Math.min(MB_SUB, Math.round(MB_SUB * Math.min(360, +c.mb) / 360))) : 1; }
+function subs(c) { return c && +c.mb > 0 && (hasMotionFx(c) || moves3(c, C) || charMoves(c)) ? Math.max(1, Math.min(MB_SUB, Math.round(MB_SUB * Math.min(360, +c.mb) / 360))) : 1; }
 var ACC = null, POOLC = [];
 /**
  * まとまり list（下から上へ）を描いて canvas を返す（次に描くまで使える）。描けないときは null。プレビューと書き出しで共通
@@ -50,14 +61,15 @@ export function scene3(L, list, t, W, H, src, drawFlat, o) {
   var at = function (c, j) { return n < 2 ? t : t + ((j + 0.5) / n - 0.5) * subs(c) * fr / MB_SUB; };
   if (n > 1) { ACC = ACC || document.createElement('canvas'); if (ACC.width !== W || ACC.height !== H) { ACC.width = W; ACC.height = H; } var ax = ACC.getContext('2d'); ax.globalAlpha = 1; ax.globalCompositeOperation = 'source-over'; ax.clearRect(0, 0, W, H); ax.globalCompositeOperation = 'lighter'; ax.globalAlpha = 1 / n; }
   for (var j = 0; j < n; j++) {
-    var cam = worldCam(cc, cc ? at(cc, j) : t, W / H, C), items = [];
+    var cam = shotCam(cc, cc ? at(cc, j) : t, W / H, C), items = [];
     list.forEach(function (c, i) {
       var tt = n > 1 && subs(c) > 1 ? at(c, j) : t, q = hasMotionFx(c) ? motionLayers(c, tt, W / H).map(function (m) { return layerClip(c, m); }).reverse() : [c];
+      if (isChar3(c)) { q.forEach(function (p, k) { items = items.concat(charItems(L, c, p, i, t, tt, W, H, drawFlat, { cam: cam, see: o.cam || cam, lit: LT.length ? litOf(c, t) : null, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
       if (isSolid(c)) { q.forEach(function (p, k) { items = items.concat(solidItems(L, c, t, W, H, drawFlat, { c: p, t: tt, cam: cam, lit: LT.length ? litOf(c, t) : null, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
       var first = null; if (!j) tex[i] = src(c, i); if (!tex[i]) return;
       q.forEach(function (p, k) { var it = place3(p, tt, W, H, tex[i], o.pre + i + (k ? '.' + k : ''), cam); if (it.op <= 0 || c.d3s === 'f' && !facing(it.mat, o.cam || cam)) return; if (first) it.from = first; else { first = it.key; it.keep = j > 0 && tex[i]._k === it.key; tex[i]._k = it.key; } if (LT.length) Object.assign(it, litOf(c, t)); items.push(it); });
     });
-    out = render3(L, items, o.cam || cam, o.size ? o.size[0] : W, o.size ? o.size[1] : H, LT); if (!out) return null;
+    out = render3(L, items, o.cam || cam, o.size ? o.size[0] : W, o.size ? o.size[1] : H, LT, o.cam ? null : lensPts(cc, cam, items, cc ? at(cc, j) : t, W, H, j, n, o.pre)); if (!out) return null;
     if (n > 1) ax.drawImage(out, 0, 0);
   }
   return n > 1 ? ACC : out;

@@ -6,6 +6,7 @@ export {
   ShapeUtils, DataUtils, RGFormat, HalfFloatType, PMREMGenerator, EquirectangularReflectionMapping, RepeatWrapping, FloatType, Color, MeshBasicMaterial,
   Texture, CanvasTexture, DataTexture, HemisphereLight, DirectionalLight, AmbientLight, SpotLight, PointLight, MeshPhongMaterial, PCFShadowMap,
   DoubleSide, CustomBlending, AddEquation, OneFactor, OneMinusSrcAlphaFactor,
+  FramebufferTexture, WebGLRenderTarget, Camera, NearestFilter, NoBlending,
   LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType, Box3, Vector3,
 } from 'three';
 export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
