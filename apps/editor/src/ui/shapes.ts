@@ -135,8 +135,10 @@ function thumb(k) {
 }
 var CATS = [['基本図形', ['rect', 'rrect', 'circle', 'tri', 'diamond', 'star']], ['多角形', ['pent', 'hex', 'oct', 'poly']],
   ['矢印', ['arR', 'arLR', 'arU', 'arChev', 'arPent']], ['線', ['ln', 'lnA', 'lnAA', 'lnD', 'lnDD', 'lnDA']]];
-/* 3D のもの：カメラと、ほかのクリップの親にするヌル（core/scene3.ts） */
-var AUX3 = [['cam3', 'カメラ', '<rect x="14" y="34" width="44" height="32" rx="2"/><path d="M58 46l24-12v32L58 54z"/>'], ['null3', 'ヌル', '<rect x="22" y="22" width="52" height="52"/><path d="M48 36v24M36 48h24"/>']];
+/* 3D のもの：カメラ、ほかのクリップの親にするヌル（core/scene3.ts）、ライト（core/light3.ts） */
+var AUX3 = [['cam3', 'カメラ', '<rect x="14" y="34" width="44" height="32" rx="2"/><path d="M58 46l24-12v32L58 54z"/>'], ['null3', 'ヌル', '<rect x="22" y="22" width="52" height="52"/><path d="M48 36v24M36 48h24"/>'],
+  ['lgt:dir', '平行光', '<circle cx="30" cy="30" r="12"/><path d="M46 36l34 14M42 44l30 30M34 48l12 34"/>'], ['lgt:spot', 'スポットライト', '<path d="M40 16h16l6 18H34z"/><path d="M34 34L16 78M62 34l18 44"/><ellipse cx="48" cy="78" rx="32" ry="7"/>'],
+  ['lgt:point', '点光源', '<circle cx="48" cy="48" r="13"/><path d="M48 14v12M48 70v12M14 48h12M70 48h12M24 24l8 8M64 64l8 8M72 24l-8 8M32 64l-8 8"/>'], ['lgt:amb', '環境光', '<circle cx="48" cy="48" r="28"/><path d="M48 20v56" /><path d="M58 24v48M68 30v36"/>']];
 export function shapeGallery() {
   return CATS.map(function (g) { return '<h4 class="tsh">' + h(g[0]) + '</h4>' + oneGallery(g[1].map(function (k) { return SHAPES.filter(function (x) { return x[0] === k; })[0]; })); }).join('') + '<h4 class="tsh">3D</h4><div class="tsg" role="list">' + AUX3.map(function (x) {
     return '<button class="tsl" role="listitem" title="' + h(x[1]) + 'を追加" aria-label="' + h(x[1]) + 'を追加"' + A('shapeAdd', x[0]) + '><span class="tsb"><svg viewBox="0 0 96 96" width="48" height="48" fill="none" stroke="#9aa4b2" stroke-width="4" aria-hidden="true">' + x[2] + '</svg></span><span class="tsn">' + h(x[1]) + '</span></button>';

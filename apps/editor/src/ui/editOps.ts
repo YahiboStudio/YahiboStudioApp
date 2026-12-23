@@ -14,6 +14,7 @@ import { toast } from './menus';
 import * as K from '../core/timeline';
 import { lockHere } from './seqLock';
 import { camDist, is3d, newCam, newNull, release3 } from '../core/scene3';
+import { lightName, newLight } from '../core/light3';
 import { seqWH } from './projectSettings';
 
 /* ================================================================
@@ -82,12 +83,12 @@ export function toggleTrack3(id){var tr=T(id);if(!tr)return;if(tr.lock||lockHere
   changed();toast(tr.id+(on?' を 3D にしました':' を 2D に戻しました')+(n?'（クリップ '+n+' 個）':''));}
 /** 3D のトラックに新しく入ったクリップを 3D にする（クリップごとに切ったものは d3 が 0 なので、そのまま） */
 export function settle3(){P.tracks.forEach(function(tr){if(tr.d3)P.clips.forEach(function(c){if(c.tr===tr.id&&c.d3==null&&can3(c))c.d3=1;});});}
-/** カメラ・ヌルを足す（tid のトラックが空いていなければ、上の空いているトラックへ） */
+/** カメラ・ヌル・ライト（k は 'lgt:種類'）を足す（tid のトラックが空いていなければ、上の空いているトラックへ） */
 export function addAux3(k,t,tid){mark();t=Math.max(0,t||0);var d=5,wh=seqWH(),L=P.tracks.filter(function(x){return x.kind==='v';}),pr=primary(),base=pr&&T(pr.tr).kind==='v'?pr.tr:L[L.length-1]&&L[L.length-1].id;
   var tr=tid&&T(tid)&&!T(tid).lock&&!P.clips.some(function(c){return c.tr===tid&&c.start<t+d&&cEnd(c)>t;})?T(tid):freeTrack(k==='cam3'?null:base,[[t,t+d]],k==='cam3'?L.slice(1).map(function(x){return x.id;}):[]);
-  var o={id:uid('c'),tr:tr.id,start:t,out:d},c=k==='cam3'?Object.assign(newCam(o),{label:'カメラ',cz:-Math.round(camDist(wh[0]/wh[1]))}):newNull(o);
-  P.clips.push(c);S.sel=[c.id];S.open.clip=1;S.open[k]=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();
-  toast((k==='cam3'?'カメラ':'ヌル')+'を '+tr.id+' に追加しました。「3D にする」にチェックを入れたクリップに効きます');}
+  var o={id:uid('c'),tr:tr.id,start:t,out:d},c=k==='cam3'?Object.assign(newCam(o),{label:'カメラ',cz:-Math.round(camDist(wh[0]/wh[1]))}):k.slice(0,4)==='lgt:'?newLight(k.slice(4),o):newNull(o),nm=k==='cam3'?'カメラ':c.lgt?lightName(c):'ヌル';if(c.lgt)c.label=nm;
+  P.clips.push(c);S.sel=[c.id];S.open.clip=1;S.open[c.lgt?'lgt3':k]=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();
+  toast(nm+'を '+tr.id+' に追加しました。「3D にする」にチェックを入れたクリップに効きます');}
 /* トラックの追加・削除 */
 export function addTrack(kind){return K.addTrack(P,kind);}
 /** base のトラックより上で、ranges が空いている映像トラック（なければ足す） */

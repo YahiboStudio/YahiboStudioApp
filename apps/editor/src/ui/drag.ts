@@ -22,6 +22,7 @@ import { HIST, changed, mark, saveP } from './store';
 import { importFiles } from './importWeb';
 import { HOST } from './desktop';
 import { redrawProg } from './engine';
+import { lightName, setLightKind } from '../core/light3';
 import { addAux3, addTitle, addToTimeline, carve, gapAt, locked, placeMedia, reorderV1, selClips, selIds, zoomTo } from './editOps';
 import { aimOf, bind3, camAt, release3 } from '../core/scene3';
 import { seqWH } from './projectSettings';
@@ -69,7 +70,7 @@ export function ghostTitle(e){var g=document.querySelector('[data-ghost]'),i=dro
   var t=i.t,sb=snapBy([t,t+4],snapPts({}));if(sb)t=Math.max(0,t+sb.d);S.dropT=t;S.dropRow=i.row.id;g.hidden=false;g.style.cssText='left:'+(t*(S.pps||10))+'px;top:'+i.row.y+'px;width:'+Math.max(4,4*(S.pps||10))+'px;height:'+i.row.h+'px';}
 export function dropMyTpl(e,id){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var i=dropInfo(e);if(!i.row||i.row.kind!=='v'||S.dropT==null)return;placeTemplate(id,S.dropT,i.row.id);}
 export function dropShape(e,k){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var i=dropInfo(e);if(!i.row||i.row.kind!=='v'||S.dropT==null)return;
-  if(k==='cam3'||k==='null3')return addAux3(k,S.dropT,i.row.id);
+  if(k==='cam3'||k==='null3'||/^lgt:/.test(k))return addAux3(k,S.dropT,i.row.id);
   addTitle('shape',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.st==='shape'){setShapeKind(c,k);delete c.label;changed();}}
 export function dropTitle(e,id){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var pr=presetById(id),i=dropInfo(e);if(!pr||!i.row||i.row.kind!=='v'||S.dropT==null)return;
   addTitle('center',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.type==='title'){applyPreset(c,pr);if(pr.font){c.font=pr.font;delete c.weight;}changed();}}
@@ -190,7 +191,7 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
   else if(k==='ebin'){S.ebin=e.target.value;saveAview();draw();}
   else if(k==='binname'){renameBin(e.target.dataset.bid,e.target.value);}
   else if(k==='tanimK'||k==='tanimD'){var ta=selTitle();if(ta){mark();var key=e.target.dataset.key,o=ta[key]||{};if(k==='tanimK'){o.k=e.target.value;if(!o.d)o.d=0.6;}else o.d=Math.max(0.1,Math.min(5,parseFloat(e.target.value)||0.6));if(o.k)ta[key]=o;else delete ta[key];changed();}}
-  else if(k==='fxColor'||k==='fxSel'||k==='fxChk'){var cc=hostById(e.target.dataset.cid);if(cc){if(!e.target._marked)mark();e.target._marked=0;var key=e.target.dataset.k;if(key==='spK')setShapeKind(cc,e.target.value);else cc[key]=k==='fxChk'?(e.target.checked?1:0):e.target.value;if(key==='mkS'&&!cc.mkS)delete cc.mkS;if(key==='bm'&&cc.bm==='normal')delete cc.bm;changed();}}
+  else if(k==='fxColor'||k==='fxSel'||k==='fxChk'){var cc=hostById(e.target.dataset.cid);if(cc){if(!e.target._marked)mark();e.target._marked=0;var key=e.target.dataset.k;if(key==='spK')setShapeKind(cc,e.target.value);else if(key==='lgt'){var ln=lightName(cc);setLightKind(cc,e.target.value);if(cc.label===ln)cc.label=lightName(cc);}else cc[key]=k==='fxChk'?(e.target.checked?1:0):e.target.value;if(key==='mkS'&&!cc.mkS)delete cc.mkS;if(key==='bm'&&cc.bm==='normal')delete cc.bm;changed();}}
   else if(k==='tlook'){var lv=e.target.value;if(lv==='custom')return;if(lv)ACT.tLook(lv);else ACT.tLookOff();}
   else if(k==='trTarget'){S.trTarget=e.target.value;}
   else if(k==='kfProp'){S.kfProp=e.target.value;draw();}

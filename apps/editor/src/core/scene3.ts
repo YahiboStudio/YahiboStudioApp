@@ -42,9 +42,9 @@ export function isCam(c: any): boolean {
 export function isNull3(c: any): boolean {
   return !!c && c.type === 'adj' && !!c.nul;
 }
-/** 映らないもの（カメラ・ヌル） */
-export const isAux = (c: any): boolean => isCam(c) || isNull3(c);
-/** カメラ・ヌルの、キーフレームを付けられる項目 */
+/** 映らないもの（カメラ・ヌル・ライト。ライトの中身は light3.ts） */
+export const isAux = (c: any): boolean => isCam(c) || isNull3(c) || (!!c && c.type === 'adj' && !!c.lgt);
+/** カメラ・ヌルの、キーフレームを付けられる項目（ライトは light3.ts の lightKeys） */
 export const aux3Keys = (c: any): string[] => (isCam(c) ? CAM_KEYS.filter((k) => (c.c1 ? !/^t/.test(k) : !/^c[ab]$/.test(k))) : ['x', 'y', 'z', 'rx', 'ry', 'rot', 'scale']);
 /** 新しいヌル */
 export function newNull(o: { id: string; tr: string; start: number; out: number }) {

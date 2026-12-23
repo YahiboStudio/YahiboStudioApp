@@ -2,11 +2,14 @@
 /* ================================================================
    3D の描画（three.js）。プレビューと書き出しで、同じものを使う。
    描くものは、どれも { mat：置き方, op：不透明度 } と、次のどれか
-     tex  … 平らな絵（canvas・映像のコマ）。色を変えずにそのまま描く
+     tex  … 平らな絵（canvas・映像のコマ）。ライトがなければ、色を変えずにそのまま描く
      node … three.js の物（立体の文字・3D モデル）。ライトの影響を受ける
+   lit（光を受ける）・cast（影を落とす）・recv（影を受ける）・gloss（つや）は core/light3.ts の litOf
    平らな絵は、不透明なところを前後を見て描き、半透明なところを奥から順に重ねる
    ================================================================ */
 import { BASE_H, apply, camAxes, orthoDist } from '../../core/scene3';
+import { castMat, litPlane, placeLights, resetLights } from './lit';
+import { boxPts } from '../../core/light3';
 
 var R = null, CV = null, SC = null, ROOT = null, LOST = false, GEO = null, POOL = {}, LIGHTS = null, ENV = null;
 var VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -18,29 +21,30 @@ function init(L) {
     CV = document.createElement('canvas');
     R = new L.WebGLRenderer({ canvas: CV, antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, logarithmicDepthBuffer: false });
   } catch (e) { LOST = true; return false; }
-  R.setClearColor(0, 0); R.setPixelRatio(1); R.sortObjects = true;
-  CV.addEventListener('webglcontextlost', function (e) { e.preventDefault(); R = null; POOL = {}; });
+  R.setClearColor(0, 0); R.setPixelRatio(1); R.sortObjects = true; R.shadowMap.enabled = true; R.shadowMap.type = L.PCFShadowMap;
+  CV.addEventListener('webglcontextlost', function (e) { e.preventDefault(); R = null; POOL = {}; resetLights(); });
   SC = new L.Scene(); ROOT = new L.Group(); ROOT.rotation.x = Math.PI; SC.add(ROOT);
   LIGHTS = new L.Group(); LIGHTS.add(new L.HemisphereLight(0xffffff, 0x8a8a92, 0.9)); var d = new L.DirectionalLight(0xffffff, 2.4); d.position.set(-0.55, 0.75, 1); LIGHTS.add(d); SC.add(LIGHTS);
   /* 映り込みの絵（金属・つやのある質感に使う）：明るい上・暗い下に、横長の照明を 3 つ置いた部屋 */
   try { var ew = 128, eh = 64, ed = new Float32Array(ew * eh * 4), box = [[.12, .62, .16, .2, 7], [.55, .7, .1, .16, 5], [.82, .55, .05, .3, 4]];
     for (var y = 0; y < eh; y++) for (var x = 0; x < ew; x++) { var v = y / eh, u = x / ew, e = v > .5 ? .6 + (v - .5) * 1.1 : .22 + v * .76, p = (y * ew + x) * 4; box.forEach(function (b) { var dx = Math.abs(u - b[0]), dy = Math.abs(v - b[1]); if (dx > .5) dx = 1 - dx; e += b[4] * Math.max(0, Math.min(1, (b[2] / 2 - dx) * 30)) * Math.max(0, Math.min(1, (b[3] / 2 - dy) * 30)); }); ed[p] = e * .98; ed[p + 1] = e; ed[p + 2] = e * 1.04; ed[p + 3] = 1; }
     var et = new L.DataTexture(ed, ew, eh, L.RGBAFormat, L.FloatType); et.mapping = L.EquirectangularReflectionMapping; et.minFilter = et.magFilter = L.LinearFilter; et.needsUpdate = true;
-    var pm = new L.PMREMGenerator(R); ENV = pm.fromEquirectangular(et).texture; et.dispose(); SC.environment = ENV; SC.environmentIntensity = 0.75; } catch (e) { console.warn('3D env', e); }
+    var pm = new L.PMREMGenerator(R); ENV = pm.fromEquirectangular(et).texture; et.dispose(); /* 立体の物だけに使う（場面全体に付けると、平らな絵まで明るくなる） */ } catch (e) { console.warn('3D env', e); }
   /* 平らな板：幅・高さ 1。Y は下向き、表は手前（Z のマイナス側） */
   GEO = new L.BufferGeometry();
   GEO.setAttribute('position', new L.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
-  GEO.setAttribute('uv', new L.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); GEO.setIndex([0, 2, 1, 0, 3, 2]);
+  GEO.setAttribute('uv', new L.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); GEO.setAttribute('normal', new L.BufferAttribute(new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1]), 3)); GEO.setIndex([0, 2, 1, 0, 3, 2]);
   return true;
 }
+function over(L, m) { m.blending = L.CustomBlending; m.blendEquation = L.AddEquation; m.blendSrc = L.OneFactor; m.blendDst = L.OneMinusSrcAlphaFactor; m.blendSrcAlpha = L.OneFactor; m.blendDstAlpha = L.OneMinusSrcAlphaFactor; return m; }
+function drop(q) { if (q.tex) q.tex.dispose(); [q.a, q.b].forEach(function (o) { o.userData.raw.dispose(); if (o.userData.lit) o.userData.lit.dispose(); }); if (q.c) q.c.dispose(); }
 function plane(L, key) {
   var q = POOL[key]; if (q) return q;
   var mk = function (cut) {
     var m = new L.ShaderMaterial({ uniforms: { map: { value: null }, op: { value: 1 }, cut: { value: cut } }, vertexShader: VS, fragmentShader: FS, side: L.DoubleSide, transparent: !cut, depthWrite: !!cut, polygonOffset: true });
-    m.blending = L.CustomBlending; m.blendEquation = L.AddEquation; m.blendSrc = L.OneFactor; m.blendDst = L.OneMinusSrcAlphaFactor; m.blendSrcAlpha = L.OneFactor; m.blendDstAlpha = L.OneMinusSrcAlphaFactor;
-    var o = new L.Mesh(GEO, m); o.frustumCulled = false; o.matrixAutoUpdate = false; return o;
+    var o = new L.Mesh(GEO, over(L, m)); o.userData.raw = m; o.userData.cut = cut; o.frustumCulled = false; o.matrixAutoUpdate = false; return o;
   };
-  return (POOL[key] = { a: mk(0.998), b: mk(0), tex: null, used: 0 });
+  return (POOL[key] = { a: mk(0.998), b: mk(0), tex: null, c: null, used: 0 });
 }
 /* 絵を GPU へ。src：canvas・画像、または { data, width, height }（書き出しで FFmpeg から受け取った rgba） */
 function texture(L, q, src) {
@@ -56,8 +60,8 @@ function texture(L, q, src) {
 }
 function mat4(L, m, sx, sy) { return new L.Matrix4().set(m[0] * sx, m[1] * sy, m[2], m[3], m[4] * sx, m[5] * sy, m[6], m[7], m[8] * sx, m[9] * sy, m[10], m[11], 0, 0, 0, 1); }
 
-/** 描いて、その canvas を返す（次に描くまで使える）。items は下のトラックから上へ */
-export function render3(L, items, cam, W, H) {
+/** 描いて、その canvas を返す（次に描くまで使える）。items は下のトラックから上へ。lights は core/light3.ts の lightAt の並び */
+export function render3(L, items, cam, W, H, lights) {
   if (!init(L)) return null;
   if (CV.width !== W || CV.height !== H) R.setSize(W, H, false);
   while (ROOT.children.length) ROOT.remove(ROOT.children[0]);
@@ -65,19 +69,27 @@ export function render3(L, items, cam, W, H) {
   /* カメラからの距離（半透明なところを奥から順に重ねる） */
   var dep = items.map(function (it) { var p = apply(it.mat, [0, 0, 0]); return (p[0] - cam.pos[0]) * ax[2][0] + (p[1] - cam.pos[1]) * ax[2][1] + (p[2] - cam.pos[2]) * ax[2][2]; });
   var ord = items.map(function (_, i) { return i; }).sort(function (a, b) { return dep[b] - dep[a] || a - b; }), rank = {}; ord.forEach(function (i, r) { rank[i] = r; });
+  /* ライト：影を写す範囲は、影を落とすものと、映るもの全部の大きさから決める */
+  var on = !!(lights && lights.length), cst = [], all = [];
+  if (on) items.forEach(function (it) { if (it.op <= 0) return; var p = it.box ? boxPts(it.mat, it.box[0], it.box[1], it.box[2], it.box[3]) : it.tex ? boxPts(it.mat, it.w, it.h) : []; all = all.concat(p); if (it.cast) cst = cst.concat(p); });
+  var amb = placeLights(L, SC, on ? lights : null, cst, all); var glow = on ? Math.min(1.5, amb) * 1.6 : 0.75;
   items.forEach(function (it, i) {
-    if (it.node) { lit = true; it.node.matrixAutoUpdate = false; it.node.matrix.copy(mat4(L, it.mat, 1, 1)); it.node.matrixWorldNeedsUpdate = true; it.node.traverse(function (o) { if (o.isMesh && o.userData.ord != null) o.renderOrder = (it.op < 0.999 || o.userData.glass ? 100000 + rank[i] : -1) + o.userData.ord; }); ROOT.add(it.node); return; }
+    if (it.node) { lit = true; it.node.traverse(function (o) { if (o.isMesh && o.userData.part) { if (o.material.envMap !== ENV) { o.material.envMap = ENV; o.material.needsUpdate = true; } o.material.envMapIntensity = glow; o.castShadow = on && !!it.cast; o.receiveShadow = on && it.recv !== false; } }); it.node.matrixAutoUpdate = false; it.node.matrix.copy(mat4(L, it.mat, 1, 1)); it.node.matrixWorldNeedsUpdate = true; it.node.traverse(function (o) { if (o.isMesh && o.userData.ord != null) o.renderOrder = (it.op < 0.999 || o.userData.glass ? 100000 + rank[i] : -1) + o.userData.ord; }); ROOT.add(it.node); return; }
     if (it.op <= 0 || !it.tex) return;
     var q = plane(L, it.key), fr = it.from && POOL[it.from], t = fr && fr.tex ? fr.tex : it.keep && q.tex ? q.tex : texture(L, q, it.tex), M = mat4(L, it.mat, it.w, it.h); q.used = Date.now();
     [q.a, q.b].forEach(function (o, j) {
       if (!j && it.op < 0.998) return;
-      o.matrix.copy(M); o.matrixWorldNeedsUpdate = true; var u = o.material.uniforms; u.map.value = t; u.op.value = it.op;
+      var shade = on && it.lit, U = o.userData; if (shade && !U.lit) U.lit = over(L, litPlane(L, U.cut)); o.material = shade ? U.lit : U.raw;
+      if (shade) { o.material.uniforms.map2.value = t; o.material.uniforms.op2.value = it.op; o.material.specular.setScalar((it.gloss || 0) * 0.12); }
+      o.receiveShadow = shade && it.recv !== false; o.castShadow = !!(j && on && it.cast);
+      if (o.castShadow) { if (!q.c) q.c = castMat(L); o.customDepthMaterial = o.customDistanceMaterial = q.c; q.c.uniforms.map2.value = t; q.c.uniforms.op2.value = it.op; q.c.uniforms.has.value = 1; }
+      o.matrix.copy(M); o.matrixWorldNeedsUpdate = true; if (!shade) { var u = o.material.uniforms; u.map.value = t; u.op.value = it.op; }
       /* 同じ奥行きの面は、上のトラックを手前にする */
       o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -i * 16;
       o.renderOrder = j ? 100000 + rank[i] : -rank[i]; ROOT.add(o);
     });
   });
-  LIGHTS.visible = lit;
+  LIGHTS.visible = lit && !on;
   var c;
   if (cam.ortho) { var hh = Math.tan(cam.fov * Math.PI / 360) * orthoDist(cam); c = new L.OrthographicCamera(-hh * asp, hh * asp, hh, -hh, -far, far); }
   else c = new L.PerspectiveCamera(cam.fov, asp, near, far);
@@ -92,6 +104,6 @@ export function flush3(L, v, W, H) { if (v === CV) return; render3(L, [{ key: 'x
 export function pixels3(W, H, out) { var g = R.getContext(), b = out || new Uint8Array(W * H * 4); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, b); return b; }
 /* しばらく使っていない絵を片付ける */
 export function rendererOf() { return R; }
-function sweep() { var n = Date.now(), k = Object.keys(POOL); if (k.length < 24) return; k.forEach(function (x) { var q = POOL[x]; if (n - q.used > 10000) { if (q.tex) q.tex.dispose(); q.a.material.dispose(); q.b.material.dispose(); delete POOL[x]; } }); }
-export function free3(prefix) { Object.keys(POOL).forEach(function (x) { if (x.indexOf(prefix) === 0) { var q = POOL[x]; if (q.tex) q.tex.dispose(); delete POOL[x]; } }); }
+function sweep() { var n = Date.now(), k = Object.keys(POOL); if (k.length < 24) return; k.forEach(function (x) { var q = POOL[x]; if (n - q.used > 10000) { drop(q); delete POOL[x]; } }); }
+export function free3(prefix) { Object.keys(POOL).forEach(function (x) { if (x.indexOf(prefix) === 0) { drop(POOL[x]); delete POOL[x]; } }); }
 export { BASE_H };

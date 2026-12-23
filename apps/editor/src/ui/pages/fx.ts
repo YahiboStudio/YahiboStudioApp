@@ -27,6 +27,7 @@ import { COLOR_PRESETS, hasColor } from '../../core/color';
 import { fxIcon } from '../fxIcons';
 import { FX_KF, fxKfKeys, kfName } from '../fxkf';
 import { aux3Keys, isAux } from '../../core/scene3';
+import { isLight, lightKeys } from '../../core/light3';
 import { KF_EPS, KF_PROPS, MOTION_PRESETS, bzEase, easeNumName, parseBz, kfIndex, kfList, kfTimes, srcTime, valueAt } from '../../core/keyframes';
 import { TRANSITIONS } from '../transitions';
 import { primary } from '../editOps';
@@ -124,7 +125,7 @@ export function canKf(c) { return kfPropsOf(c).length > 0; }
 /** 選んでいるプロパティ（そのクリップで選べないものなら最初のもの） */
 export function curProp(c) { var L = kfPropsOf(c); return L.indexOf(S.kfProp) >= 0 ? S.kfProp : L[0] || 'scale'; }
 /** キーフレームを付けられるプロパティ（調整レイヤーは、範囲があるときの位置だけ） */
-export function kfPropsOf(c) { if (!c) return []; if (isAux(c)) return aux3Keys(c); if (c.type === 'media' || c.type === 'title' && c.st !== 'credit') return KF_PROPS.slice().concat(fxKfKeys(c)); if (c.type === 'adj' && ((c.maskW != null && c.maskW < 100) || (c.maskH != null && c.maskH < 100))) return ['x', 'y', 'rot', 'maskW', 'maskH']; return []; }
+export function kfPropsOf(c) { if (!c) return []; if (isAux(c)) return isLight(c) ? lightKeys(c) : aux3Keys(c); if (c.type === 'media' || c.type === 'title' && c.st !== 'credit') return KF_PROPS.slice().concat(fxKfKeys(c)); if (c.type === 'adj' && ((c.maskW != null && c.maskW < 100) || (c.maskH != null && c.maskH < 100))) return ['x', 'y', 'rot', 'maskW', 'maskH']; return []; }
 
 /* 左：エフェクトの一覧 */
 function libPanel(c) {

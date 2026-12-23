@@ -23,6 +23,7 @@ import { wheelPx } from './wheel';
 import { kfList, kfTimes, setKf, setValue } from '../core/keyframes';
 import { BASE_H, aimOf, apply, camAt, camAxes, inv, is3d, isAux, isCam, isNull3, num3, parentMat, project, worldCam, worldMat } from '../core/scene3';
 import { VIEWS, anglesOf, axesOf, fitTo, hitPlane, moveBy, norm, onAxis, onPlane, orbit, rayAt, segment, turned, unitAt, viewCam, viewDef } from '../core/view3d';
+import { hasAt, hasPos, isLight, lightAt } from '../core/light3';
 import { camClip, flat3, scene3 } from './three/scene';
 import { three } from './three/load';
 
@@ -93,10 +94,10 @@ var add = function (a, b, k) { return [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + 
 var cross = function (a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; };
 
 /** 選んでいるもの（いま動かせるもの） */
-function sel3() { var c = C(S.sel[0]); return c && (is3d(c) || isAux(c)) && live(c) && !locked(c) ? c : null; }
+function sel3() { var c = C(S.sel[0]); return c && (is3d(c) || isAux(c)) && !(isLight(c) && !hasPos(c)) && live(c) && !locked(c) ? c : null; }
 function wm(c, t, cam) { return worldMat(c, t == null ? S.t.edit : t, aspect(), C, cam ? camAxes(cam) : null); }
 /** 回転の中心（つまみを出す所）。カメラは、カメラの位置 */
-function pivot(c, t) { t = t == null ? S.t.edit : t; if (isCam(c)) return worldCam(c, t, aspect(), C).pos; return apply(wm(c, t), [num3(c, 'apx', t), num3(c, 'apy', t), num3(c, 'apz', t)]); }
+function pivot(c, t) { t = t == null ? S.t.edit : t; if (hasPos(c)) return worldCam(c, t, aspect(), C).pos; return apply(wm(c, t), [num3(c, 'apx', t), num3(c, 'apy', t), num3(c, 'apz', t)]); }
 /** クリップの絵の四隅（空間の座標） */
 function corners(c, cam) {
   var ar = aspect(), W = BASE_H * ar, b = isNull3(c) ? null : boundsOf(flat3(c), ar), m = wm(c, null, cam);
@@ -105,7 +106,7 @@ function corners(c, cam) {
 }
 function allPts() {
   var W = BASE_H * aspect() / 2, H = BASE_H / 2, L = [[-W, -H, 0], [W, H, 0]], t = S.t.edit; clips3().forEach(function (c) { L = L.concat(corners(c) || []); });
-  P.clips.forEach(function (c) { if (!live(c)) return; if (isNull3(c)) L.push(pivot(c)); if (isCam(c)) { var k = worldCam(c, t, aspect(), C); L.push(k.pos, k.at); } });
+  P.clips.forEach(function (c) { if (!live(c)) return; if (isNull3(c)) L.push(pivot(c)); if (hasPos(c)) { var k = worldCam(c, t, aspect(), C); L.push(k.pos); if (hasAt(c)) L.push(k.at); } });
   return L;
 }
 
@@ -124,7 +125,7 @@ function gridOf(o, v, dark) {
   var pt = function (a, b) { var q = [0, 0, 0]; q[pl[0]] = a; q[pl[1]] = b; q[pl[2]] = pl[3]; return q; }, c = dark ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.3)';
   for (var i = -N; i <= N; i += st) { o.seg(pt(i, -N), pt(i, N), i ? c : AXC[pl[1]], i ? 1 : 1.25); o.seg(pt(-N, i), pt(N, i), i ? c : AXC[pl[0]], i ? 1 : 1.25); }
 }
-function pathOf(c) { var K = isCam(c) ? CPOS : POS, L = []; K.forEach(function (k) { if ((kfList(c, k) || []).length > 1) kfTimes(c, k).forEach(function (t) { if (!L.some(function (u) { return Math.abs(u - t) < 1e-3; })) L.push(t); }); }); return L.sort(function (a, b) { return a - b; }); }
+function pathOf(c) { var K = hasPos(c) ? CPOS : POS, L = []; K.forEach(function (k) { if ((kfList(c, k) || []).length > 1) kfTimes(c, k).forEach(function (t) { if (!L.some(function (u) { return Math.abs(u - t) < 1e-3; })) L.push(t); }); }); return L.sort(function (a, b) { return a - b; }); }
 function drawPath(o, c) {
   var L = pathOf(c); if (L.length < 2) return; var n = Math.min(120, L.length * 24), a = L[0], b = L[L.length - 1], q = pivot(c, a);
   for (var i = 1; i <= n; i++) { var r = pivot(c, a + (b - a) * i / n); o.seg(q, r, '#ffd21f', 1.25); q = r; }
@@ -139,12 +140,22 @@ function camShape(o, c, sel) {
   if (!c.c1) { o.seg(k.pos, k.at, col, 1); o.dot(k.at, 5, sel ? '#ffd21f' : '#777'); }
   o.dot(k.pos, 5, col, 1);
 }
+/* ライトの形：平行光は向きの線、スポットライトは円すい、点光源は光の筋 */
+function lightShape(o, c, sel) {
+  var l = lightAt(c, S.t.edit, aspect(), C), col = sel ? '#ffd21f' : '#d9c27a', k = { pos: l.pos, at: l.at, roll: 0, fov: 50, ortho: false }, ax = camAxes(k), r = 45, D = Math.hypot.apply(null, sub(l.at, l.pos));
+  var circ = function (O, rad, n) { var L = []; for (var i = 0; i < n; i++) { var w = i / n * Math.PI * 2; L.push(add(add(O, ax[0], Math.cos(w) * rad), ax[1], Math.sin(w) * rad)); } return L; };
+  if (l.k === 'point') { for (var i = 0; i < 3; i++) { var a = [0, 0, 0]; a[i] = 1; o.seg(add(l.pos, a, -r * 1.6), add(l.pos, a, r * 1.6), col, 1.25); } }
+  if (l.k === 'dir') { circ(l.pos, r, 4).forEach(function (q) { o.seg(q, add(q, ax[2], Math.min(D, 260)), col, 1.25); }); o.loop(circ(l.pos, r, 20), col, 1.25); }
+  if (l.k === 'spot') { var e = circ(l.at, Math.tan(Math.min(1.35, l.ang)) * D, 32); if (sel) o.loop(e, col, 1); else o.loop(e = circ(add(l.pos, ax[2], 200), Math.tan(Math.min(1.35, l.ang)) * 200, 20), col, 1); [0, e.length / 4, e.length / 2, e.length * 3 / 4].forEach(function (i) { o.seg(l.pos, e[i], col, 1); }); }
+  if (l.k !== 'point' && sel) { o.seg(l.pos, l.at, col, 1); o.dot(l.at, 5, '#ffd21f'); }
+  o.dot(l.pos, 6, l.col, 0, col);
+}
 /** つまみの形：軸の先・輪（空間の座標）。見えないときは null */
 function gizmo(p, c) {
   if (isCam(c) && !p.work && camClip(S.t.edit) === c) return null;
   var O = pivot(c), q = project(p.cam, O); if (!q) return null;
-  var tool = v3s().tool; if (CAMT[tool] || isCam(c)) tool = 'move';
-  var u = unitAt(p.cam, O) / p.k, ax = axesOf(isCam(c) && v3s().ax === 'local' ? 'world' : tool === 'scale' ? 'local' : v3s().ax, isCam(c) ? null : wm(c), p.cam), R = 74 * u;
+  var tool = v3s().tool; if (CAMT[tool] || hasPos(c)) tool = 'move';
+  var u = unitAt(p.cam, O) / p.k, ax = axesOf(hasPos(c) && v3s().ax === 'local' ? 'world' : tool === 'scale' ? 'local' : v3s().ax, hasPos(c) ? null : wm(c), p.cam), R = 74 * u;
   return { tool: tool, O: O, ax: ax, R: R, tips: ax.map(function (a) { return add(O, a, R); }), see: ax.map(function (a) { var e = project(p.cam, add(O, a, R)); return !!e && Math.hypot(e[0] - q[0], e[1] - q[1]) * p.k > 12; }), scr: q };
 }
 function ring(g, i) { var a = g.ax[(i + 1) % 3], b = g.ax[(i + 2) % 3], L = []; for (var j = 0; j < 48; j++) { var w = j / 24 * Math.PI; L.push(add(add(g.O, a, Math.cos(w) * g.R), b, Math.sin(w) * g.R)); } return L; }
@@ -161,7 +172,7 @@ function drawGizmo(x, o, p, c) {
   o.dot(g.O, 6, HOT === 'gc' ? '#ffd21f' : '#fff', 1);
 }
 function drawSel3(x, o, p, c) {
-  if (!isCam(c)) { var L = corners(c, worldCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 4, '#fff', 0, '#2f6f73'); }); } }
+  if (!hasPos(c)) { var L = corners(c, worldCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 4, '#fff', 0, '#2f6f73'); }); } }
   drawPath(o, c); drawGizmo(x, o, p, c);
 }
 function label(x, d, s) { x.font = 500 + ' ' + 11 * d + 'px sans-serif'; var w = x.measureText(s).width; x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(8 * d, 8 * d, w + 12 * d, 20 * d); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(s, 14 * d, 18.5 * d); }
@@ -185,7 +196,7 @@ function drawWork(cv) {
 var SH = [];
 /* ヌルとカメラの目印 */
 function marks(o, sc, work) {
-  P.clips.forEach(function (c) { if (!live(c)) return; if (isCam(c) && work) camShape(o, c, c === sc); else if (isNull3(c) && c !== sc) { var q = corners(c); if (q) o.loop(q, '#e0a84a', 1.25); } });
+  P.clips.forEach(function (c) { if (!live(c)) return; if (isCam(c) && work) camShape(o, c, c === sc); else if (isLight(c)) { if (hasPos(c)) lightShape(o, c, c === sc); } else if (isNull3(c) && c !== sc) { var q = corners(c); if (q) o.loop(q, '#e0a84a', 1.25); } });
 }
 export function draw3ui() {
   if (!on3()) return;
@@ -219,8 +230,8 @@ function toSeg(q, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0
 /** つまみ・経路の点・目標点など。{ k 種類, … } か null */
 function partAt(p, pt, slack) {
   var c = sel3(); if (!c) return null; var tol = (slack || 8) / p.k, near = function (v, r) { var q = project(p.cam, v); return q && Math.hypot(q[0] - pt[0], q[1] - pt[1]) <= tol * (r || 1); };
-  var cam = isCam(c); if (cam && !p.work && camClip(S.t.edit) === c) return null;
-  if (cam && !c.c1 && near(worldCam(c, S.t.edit, aspect(), C).at)) return { k: 'at', c: c };
+  var cam = hasPos(c); if (isCam(c) && !p.work && camClip(S.t.edit) === c) return null;
+  if (hasAt(c) && near(worldCam(c, S.t.edit, aspect(), C).at)) return { k: 'at', c: c };
   var g = gizmo(p, c);
   if (g) {
     if (g.tool !== 'rot' && near(g.O)) return { k: 'gc', c: c, g: g };
@@ -232,7 +243,7 @@ function partAt(p, pt, slack) {
   return null;
 }
 function iconAt(p, pt, slack) {
-  var tol = (slack || 10) / p.k, r = null; P.clips.forEach(function (c) { if (!live(c) || locked(c) || !(isNull3(c) || p.work && isCam(c))) return; var L = isNull3(c) ? (corners(c) || []).map(function (v) { return project(p.cam, v); }) : [], q = project(p.cam, pivot(c)); if (q && Math.hypot(q[0] - pt[0], q[1] - pt[1]) <= tol) r = c; if (L.length && L.every(Boolean)) L.forEach(function (a, i) { if (toSeg(pt, a, L[(i + 1) % 4]) < tol * .6) r = c; }); });
+  var tol = (slack || 10) / p.k, r = null; P.clips.forEach(function (c) { if (!live(c) || locked(c) || !(isNull3(c) || isLight(c) && hasPos(c) || p.work && isCam(c))) return; var L = isNull3(c) ? (corners(c) || []).map(function (v) { return project(p.cam, v); }) : [], q = project(p.cam, pivot(c)); if (q && Math.hypot(q[0] - pt[0], q[1] - pt[1]) <= tol) r = c; if (L.length && L.every(Boolean)) L.forEach(function (a, i) { if (toSeg(pt, a, L[(i + 1) % 4]) < tol * .6) r = c; }); });
   return r;
 }
 
@@ -244,18 +255,18 @@ function put(c, k, v) {
 }
 /** 親の中での動き */
 function localD(c, d) { var m = parentMat(c, S.t.edit, aspect(), C), q = m && inv(m); return q ? sub(apply(q, d), apply(q, [0, 0, 0])) : d; }
-function starts(L) { return L.map(function (c) { return { c: c, v: (isCam(c) ? CPOS.concat(TPOS) : POS).map(function (k) { return isCam(c) ? camVal(c, k) : num3(c, k, S.t.edit); }) }; }); }
+function starts(L) { return L.map(function (c) { return { c: c, v: (hasPos(c) ? CPOS.concat(TPOS) : POS).map(function (k) { return hasPos(c) ? camVal(c, k) : num3(c, k, S.t.edit); }) }; }); }
 function camVal(c, k) { var q = camAt(c, S.t.edit, aspect()), i = CPOS.indexOf(k); return i >= 0 ? q.pos[i] : num3(c, k, S.t.edit); }
 /** 始めの値から d だけ動かす。only：カメラの 'at' 目標点だけ */
 function shift(L, d, only) {
   L.forEach(function (o) {
-    var l = isCam(o.c) ? localD(o.c, d) : moveBy(o.c, S.t.edit, aspect(), C, d);
+    var l = hasPos(o.c) ? localD(o.c, d) : moveBy(o.c, S.t.edit, aspect(), C, d);
     if (only === 'at') { TPOS.forEach(function (k, i) { if (Math.abs(l[i]) > 1e-6) put(o.c, k, o.v[3 + i] + l[i]); }); return; }
-    (isCam(o.c) ? CPOS : POS).forEach(function (k, i) { if (Math.abs(l[i]) > 1e-6 || kfList(o.c, k)) put(o.c, k, o.v[i] + l[i]); });
+    (hasPos(o.c) ? CPOS : POS).forEach(function (k, i) { if (Math.abs(l[i]) > 1e-6 || kfList(o.c, k)) put(o.c, k, o.v[i] + l[i]); });
   });
 }
 /** 一緒に動かすもの（親も選んでいるものは、親に付いて動くので除く） */
-function group(c) { var L = S.sel.map(C).filter(function (x) { return x && (is3d(x) || isNull3(x)) && live(x) && !locked(x); }); if (isCam(c) || L.indexOf(c) < 0) return [c]; return L.filter(function (x) { for (var q = x.par && C(x.par), n = 0; q && n < 32; q = q.par && C(q.par), n++) if (L.indexOf(q) >= 0) return false; return true; }); }
+function group(c) { var L = S.sel.map(C).filter(function (x) { return x && (is3d(x) || isNull3(x)) && live(x) && !locked(x); }); if (hasPos(c) || L.indexOf(c) < 0) return [c]; return L.filter(function (x) { for (var q = x.par && C(x.par), n = 0; q && n < 32; q = q.par && C(q.par), n++) if (L.indexOf(q) >= 0) return false; return true; }); }
 
 /** ドラッグ。mv(点, イベント, 動かした px)。1 コマに 1 回だけ計算する */
 function drag(p, e, cur, mv, o) {
@@ -274,8 +285,8 @@ function dragPart(p, e, a) {
   var c = a.c, g = a.g, pt = ptOf(p, e), T0 = S.t.edit, ray = function (q) { return rayAt(p.cam, q[0], q[1]); };
   if (a.k === 'at') { var L0 = starts([c]); return dragPlane(p, e, worldCam(c, T0, aspect(), C).at, function (d) { shift(L0, d, 'at'); }); }
   if (a.k === 'kf') {
-    var K = (isCam(c) ? CPOS : POS).filter(function (k) { return kfList(c, k); }), v0 = K.map(function (k) { return num3(c, k, a.t); }), all = isCam(c) ? CPOS : POS;
-    return dragPlane(p, e, pivot(c, a.t), function (d) { var l; if (isCam(c)) { var m = parentMat(c, a.t, aspect(), C), q = m && inv(m); l = q ? sub(apply(q, d), apply(q, [0, 0, 0])) : d; } else l = moveBy(c, a.t, aspect(), C, d); K.forEach(function (k, i) { setKf(c, k, a.t, +(v0[i] + l[all.indexOf(k)]).toFixed(2)); }); });
+    var K = (hasPos(c) ? CPOS : POS).filter(function (k) { return kfList(c, k); }), v0 = K.map(function (k) { return num3(c, k, a.t); }), all = hasPos(c) ? CPOS : POS;
+    return dragPlane(p, e, pivot(c, a.t), function (d) { var l; if (hasPos(c)) { var m = parentMat(c, a.t, aspect(), C), q = m && inv(m); l = q ? sub(apply(q, d), apply(q, [0, 0, 0])) : d; } else l = moveBy(c, a.t, aspect(), C, d); K.forEach(function (k, i) { setKf(c, k, a.t, +(v0[i] + l[all.indexOf(k)]).toFixed(2)); }); });
   }
   if (a.k === 'cn' || a.k === 'gc' && g.tool === 'scale') {
     var q0 = project(p.cam, pivot(c)), r0 = Math.hypot(pt[0] - q0[0], pt[1] - q0[1]), s0 = num3(c, 'scale', T0);

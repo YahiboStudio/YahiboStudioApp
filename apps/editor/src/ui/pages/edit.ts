@@ -43,6 +43,7 @@ import { SHAPES, isShape, isLine, shapeGallery, sv } from '../shapes';
 import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
 import { aux3Keys, canParent, is3d, isAux, isCam, isNull3, loops, num3 } from '../../core/scene3';
+import { AMB_DEF, FALLS, LIGHTS, isLight, lightKeys } from '../../core/light3';
 import { R } from './media';
 import { asrPanel, asrTracks } from '../asr';
 import { hasSpeed, mediaAt } from '../../core/speed';
@@ -167,7 +168,7 @@ export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
   /* ◇：モーション（位置・拡大率・回転・不透明度）は、再生ヘッドの位置にキーフレームを置く・消す。キーフレームがあれば色を付ける */
   /* ◇：動きのほか、エフェクトや文字サイズの値にも付けられる（fxkf.ts。重ねた 2 つ目からのエフェクトの値は除く） */
   /* 重ねた 2 つ目からのエフェクトは、クリップに「重ねた鍵/値の鍵」で持つ（kfTarget） */
-  var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&(isAux(tc0)?aux3Keys(tc0).indexOf(key)>=0:(KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit'))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
+  var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&(isAux(tc0)?(isLight(tc0)?lightKeys(tc0):aux3Keys(tc0)).indexOf(key)>=0:(KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit'))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
   return '<div class="pr">'+(kp?'<button class="kf'+(any?' has':'')+'" aria-label="'+label+'のキーフレームを追加／削除" title="キーフレームを追加／削除" aria-pressed="'+at+'"'+A('kfTog',(tc0?tc0.id:id)+'|'+tg.k)+'>'+(at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>')+'</button>':'<span class="kf" aria-hidden="true"></span>')+'<span class="t2">'+label+'</span>'+
     '<input type="range" class="rg" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="--p:'+propPct(key,v)+'%" data-in="cp" data-k="'+key+'" data-cid="'+id+'" aria-label="'+label+'">'+
     '<span class="stp"><button aria-label="'+label+'を減らす"'+A('cstep',id+'|'+key+'|-1')+'>'+TRI.l+'</button><button aria-label="'+label+'を増やす"'+A('cstep',id+'|'+key+'|1')+'>'+TRI.r+'</button></span>'+
@@ -328,7 +329,7 @@ function parRow(c){var L=P.clips.filter(function(x){return x.id!==c.id&&canParen
   return '<div class="fg"><span>親</span><select class="inp" data-in="par3" data-cid="'+c.id+'" aria-label="親"><option value="">なし</option>'+L.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.par?' selected':'')+'>'+h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')+'</option>';}).join('')+'</select></div>';}
 export function place3Form(c){var r='<div class="fg"><span>3D にする</span><input type="checkbox" data-in="d3On" data-cid="'+c.id+'"'+(c.d3?' checked':'')+' aria-label="3D にする"></div>';if(!c.d3)return r;
   return r+parRow(c)+chk3(c,'カメラを向く','bbd',1)+(isSolid(c)?'':chk3(c,'裏側を隠す','d3s','f'))+numRow('横の拡大',c,'sxp')+numRow('縦の拡大',c,'syp')+
-    sub3('回転の中心')+numRow('中心 X',c,'apx')+numRow('中心 Y',c,'apy')+numRow('中心 Z',c,'apz');}
+    sub3('回転の中心')+numRow('中心 X',c,'apx')+numRow('中心 Y',c,'apy')+numRow('中心 Z',c,'apz')+litRows(c);}
 function chk3(c,label,key,val){return '<div class="fg"><span>'+label+'</span><input type="checkbox" data-in="chk3" data-cid="'+c.id+'" data-k="'+key+'" data-on="'+val+'"'+(c[key]?' checked':'')+' aria-label="'+label+'"></div>';}
 var LENS=[15,20,24,35,50,85,135,200];
 function camForm(c){var f=num3(c,'fl',S.t.edit),fw=Math.round(2*Math.atan(18/f)*1800/Math.PI)/10;
@@ -337,6 +338,20 @@ function camForm(c){var f=num3(c,'fl',S.t.edit),fw=Math.round(2*Math.atan(18/f)*
     (c.c1?sub3('向き')+numRow('上下の向き',c,'ca')+numRow('左右の向き',c,'cb'):sub3('目標点')+numRow('目標点 X',c,'tx')+numRow('目標点 Y',c,'ty')+numRow('目標点 Z',c,'tz'))+numRow('傾き',c,'cr')+
     sub3('レンズ')+'<div class="fg"><span>レンズの見本</span><select class="inp" data-in="lens3" data-cid="'+c.id+'" aria-label="レンズの見本"><option value="">選ぶ…</option>'+LENS.map(function(x){return '<option value="'+x+'"'+(x===f?' selected':'')+'>'+x+' mm</option>';}).join('')+'</select></div>'+numRow('焦点距離',c,'fl')+kv('画角（横）',fw+'°')+chk3(c,'平行投影','co',1)+
     numRow('シャッター角',c,'mb')+sub3('親子付け')+parRow(c);}
+/* ライト（core/light3.ts） */
+function sel4(c,label,key,list){return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(x){return '<option value="'+x[0]+'"'+((c[key]||'')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}
+function chk4(c,label,key){return '<div class="fg"><span>'+label+'</span><input type="checkbox" data-in="fxChk" data-cid="'+c.id+'" data-k="'+key+'"'+(c[key]!==0&&(c[key]||/^lg(On|Cs|Rs)$/.test(key))?' checked':'')+' aria-label="'+label+'" style="justify-self:start"></div>';}
+function lightForm(c){var k=c.lgt,amb=k==='amb',far=k==='spot'||k==='point';
+  return sel4(c,'種類','lgt',LIGHTS)+colorRow('色',c,'lgC')+numRow('明るさ',c,'lgI')+
+    (amb?'':sub3('ライトの位置')+numRow('位置 X',c,'cx')+numRow('位置 Y',c,'cy')+numRow('位置 Z',c,'cz'))+
+    (k==='dir'||k==='spot'?sub3('目標点')+numRow('目標点 X',c,'tx')+numRow('目標点 Y',c,'ty')+numRow('目標点 Z',c,'tz'):'')+
+    (k==='spot'?sub3('円すい')+numRow('角度',c,'lgA')+numRow('ふちのぼかし',c,'lgF'):'')+
+    (far?sub3('距離による減り方')+sel4(c,'減り方','lgK',FALLS)+(c.lgK?numRow('距離',c,'lgR'):''):'')+
+    (amb?'':sub3('影')+chk4(c,'影を落とす','lgS')+(c.lgS?numRow('濃さ',c,'lgD')+numRow('ぼかし',c,'lgB'):'')+sub3('親子付け')+parRow(c))+
+    (!amb&&!P.clips.some(function(x){return x.lgt==='amb';})?'<p class="mu" style="margin:8px 0 0">環境光を置いていないときは、明るさ '+AMB_DEF+'% の環境光が入ります。</p>':'');}
+/** 3D のクリップの、光と影の受け方。ライトを置いたプロジェクトでだけ出す */
+function litRows(c){if(!P.clips.some(isLight))return '';var on=c.lgOn!==0;
+  return sub3('ライト')+chk4(c,'光を受ける','lgOn')+(on?chk4(c,'影を受ける','lgRs'):'')+chk4(c,'影を落とす','lgCs')+(on&&!isSolid(c)?numRow('つや',c,'lgSp'):'');}
 function nullForm(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('位置 Z',c,'z')+numRow('拡大率',c,'scale')+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot')+parRow(c);}
 export function selTitle(){var c=primary();return c&&c.type==='title'?c:null;}
 /** 開始・長さを数で決めるもの（テロップ・トランジションのオブジェクト） */
@@ -382,6 +397,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(v&&v.type==='media'&&m&&(m.k==='映像'||m.k==='画像'))h2+=fsec('place3','3D',null,place3Form(v),1);
   if(v&&isCam(v))h2+=fsec('cam3','カメラ',null,camForm(v),1);
   if(v&&isNull3(v))h2+=fsec('null3','ヌル',null,nullForm(v),1);
+  if(v&&isLight(v))h2+=fsec('lgt3','ライト',null,lightForm(v),1);
   if(v&&v.type==='adj'&&!isAux(v))h2+=fsec('mask','範囲',null,maskForm(v),1);
   if(v&&v.type==='adj'&&!isAux(v))h2+=fsec('color','色補正',null,colorForm(v),1);
   var tq=v&&trPairs().filter(function(q){return q.b===v;})[0];
@@ -419,6 +435,7 @@ PROPS={bgO:{min:0,max:100,step:1,unit:'%',def:60,dec:0},bgP:{min:0,max:200,step:
   z:{min:-5000,max:5000,step:1,unit:'px',def:0,dec:0},sxp:{min:0,max:400,step:1,unit:'%',def:100,dec:0},syp:{min:0,max:400,step:1,unit:'%',def:100,dec:0},apx:{min:-2000,max:2000,step:1,unit:'px',def:0,dec:0},apy:{min:-2000,max:2000,step:1,unit:'px',def:0,dec:0},apz:{min:-2000,max:2000,step:1,unit:'px',def:0,dec:0},
   cx:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},cy:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},cz:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},tx:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},ty:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},tz:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},ca:{min:-90,max:90,step:0.1,unit:'°',def:0,dec:1},cb:{min:-360,max:360,step:0.1,unit:'°',def:0,dec:1},cr:{min:-360,max:360,step:1,unit:'°',def:0,dec:0},fl:{min:8,max:300,step:1,unit:'mm',def:50,dec:0},rx:{min:-360,max:360,step:1,unit:'°',def:0,dec:0},ry:{min:-360,max:360,step:1,unit:'°',def:0,dec:0},
   exFr:{min:0,max:100,step:1,unit:'%',def:55,dec:0},exFt:{min:0,max:100,step:1,unit:'%',def:0,dec:0},exFe:{min:0,max:300,step:1,unit:'%',def:0,dec:0},exFo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},exSr:{min:0,max:100,step:1,unit:'%',def:55,dec:0},exSt:{min:0,max:100,step:1,unit:'%',def:0,dec:0},exSe:{min:0,max:300,step:1,unit:'%',def:0,dec:0},exSo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},exBr:{min:0,max:100,step:1,unit:'%',def:55,dec:0},exBt:{min:0,max:100,step:1,unit:'%',def:0,dec:0},exBe:{min:0,max:300,step:1,unit:'%',def:0,dec:0},exBo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},exKr:{min:0,max:100,step:1,unit:'%',def:55,dec:0},exKt:{min:0,max:100,step:1,unit:'%',def:0,dec:0},exKe:{min:0,max:300,step:1,unit:'%',def:0,dec:0},exKo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},
+  lgI:{min:0,max:500,step:1,unit:'%',def:100,dec:0},lgA:{min:1,max:160,step:1,unit:'°',def:60,dec:0},lgF:{min:0,max:100,step:1,unit:'%',def:50,dec:0},lgR:{min:1,max:10000,step:1,unit:'px',def:2000,dec:0},lgD:{min:0,max:100,step:1,unit:'%',def:60,dec:0},lgB:{min:0,max:300,step:1,unit:'px',def:20,dec:0},lgSp:{min:0,max:100,step:1,unit:'%',def:0,dec:0},
   exD:{min:0,max:600,step:1,unit:'px',def:80,dec:0},exS:{min:10,max:300,step:1,unit:'%',def:100,dec:0},exT:{min:2,max:98,step:1,unit:'%',def:50,dec:0},exW:{min:0,max:60,step:0.5,unit:'px',def:8,dec:1},exH:{min:0,max:200,step:0.5,unit:'px',def:8,dec:1},exN:{min:1,max:16,step:1,unit:'',def:6,dec:0},
   maskW:{min:2,max:100,step:1,unit:'%',def:100,dec:0},trX:{min:-50,max:150,step:0.1,unit:'%',def:50,dec:1},trY:{min:-50,max:150,step:0.1,unit:'%',def:50,dec:1},trS:{min:5,max:500,step:1,unit:'%',def:100,dec:0},trR:{min:-720,max:720,step:0.1,unit:'°',def:0,dec:1},maskF:{min:0,max:200,step:1,unit:'px',def:0,dec:0},
   bdW:{min:0,max:60,step:0.5,unit:'px',def:0,dec:1},shOp:{min:0,max:100,step:1,unit:'%',def:0,dec:0},shX:{min:-100,max:100,step:1,unit:'px',def:12,dec:0},shY:{min:-100,max:100,step:1,unit:'px',def:12,dec:0},shB:{min:0,max:100,step:1,unit:'px',def:16,dec:0},

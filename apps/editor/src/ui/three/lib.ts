@@ -4,7 +4,7 @@ export {
   WebGLRenderer, Scene, Group, Mesh, PerspectiveCamera, OrthographicCamera, Matrix4,
   BufferGeometry, BufferAttribute, ShaderMaterial, MeshStandardMaterial,
   ShapeUtils, DataUtils, RGFormat, HalfFloatType, PMREMGenerator, EquirectangularReflectionMapping, RepeatWrapping, FloatType, Color, MeshBasicMaterial,
-  Texture, CanvasTexture, DataTexture, HemisphereLight, DirectionalLight,
+  Texture, CanvasTexture, DataTexture, HemisphereLight, DirectionalLight, AmbientLight, SpotLight, PointLight, MeshPhongMaterial, PCFShadowMap,
   DoubleSide, CustomBlending, AddEquation, OneFactor, OneMinusSrcAlphaFactor,
   LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType, Box3, Vector3,
 } from 'three';
