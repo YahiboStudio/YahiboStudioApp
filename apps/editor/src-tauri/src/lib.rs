@@ -56,11 +56,12 @@ mod seg;
 mod server;
 mod settings;
 mod state;
+mod store;
 mod swsite;
+mod three;
 mod thumbs;
 mod tools;
 mod track;
-mod store;
 mod update;
 
 use tauri::{DragDropEvent, Manager, RunEvent, WebviewEvent, WindowEvent};
@@ -124,6 +125,7 @@ pub fn run() {
         .manage(state::AppState::default())
         .manage(history::History::default())
         .manage(export::Exports::default())
+        .manage(three::Three::default())
         .manage(rec::Recorder::default())
         .manage(audio::AudioEngine::default())
         .setup(move |app| {
@@ -302,6 +304,13 @@ pub fn run() {
             export::export_allow,
             export::export_start,
             export::export_cancel,
+            three::three_begin,
+            three::three_layer,
+            three::three_read,
+            three::three_out,
+            three::three_write,
+            three::three_done,
+            three::three_end,
             export::export_codecs,
             export::export_space,
             burn::burn_drives,

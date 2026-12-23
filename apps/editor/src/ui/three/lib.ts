@@ -1,0 +1,10 @@
+// @ts-nocheck
+// three.js（MIT）のうち、使うものだけ。3D を使ったときに load.ts が読み込む
+export {
+  WebGLRenderer, Scene, Group, Mesh, PerspectiveCamera, OrthographicCamera, Matrix4,
+  BufferGeometry, BufferAttribute, ShaderMaterial, MeshStandardMaterial,
+  Texture, CanvasTexture, DataTexture, HemisphereLight, DirectionalLight,
+  DoubleSide, CustomBlending, AddEquation, OneFactor, OneMinusSrcAlphaFactor,
+  LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType, Box3, Vector3,
+} from 'three';
+export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';

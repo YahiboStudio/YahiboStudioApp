@@ -3747,3 +3747,91 @@ fn new_effects_filters_mattes_and_copies() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 3D：クリップの絵を 1 コマずつ取り出し（位置・大きさは掛けない）、描いたコマを透明つきの映像にして、ふつうの素材として重ねる
+#[test]
+fn three_frames_in_and_out() {
+    use matsuko_core::export::layer_args;
+    use matsuko_core::frames::{Reader, Writer};
+    let Some(ffmpeg) = tool("ffmpeg") else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("matsuko-three-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("red.mp4");
+    ff(
+        &ffmpeg,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=64x64:r=30:d=2",
+            "-c:v",
+            "mpeg4",
+            "-q:v",
+            "1",
+            &src.to_string_lossy(),
+        ],
+    );
+    // 分けられたクリップ（~s0・~s1）と、関係のない調整レイヤー（カメラの項目つき）
+    let project: Project = serde_json::from_value(serde_json::json!({
+        "media": [{"id": "m", "n": "red", "k": "映像", "file": 1, "path": src.to_string_lossy(), "w": 64, "h": 64, "d": 2}],
+        "tracks": [{"id": "V2", "kind": "v"}, {"id": "V1", "kind": "v"}],
+        "clips": [
+            {"id": "a~s0", "type": "media", "m": "m", "tr": "V1", "start": 0, "in": 0, "out": 0.5, "x": 50, "scale": 20, "op": 30, "d3": 1, "z": 100},
+            {"id": "a~s1", "type": "media", "m": "m", "tr": "V1", "start": 0.5, "in": 0.5, "out": 1, "x": 50, "scale": 20, "d3": 1},
+            {"id": "k", "type": "adj", "cam": 1, "fl": 35, "tr": "V2", "start": 0, "in": 0, "out": 1}
+        ]
+    }))
+    .unwrap();
+    let mut st = settings(0.0, 1.0);
+    st.width = 128;
+    st.height = 64;
+    let steps = layer_args(&project, &[], &st, "a", 3, 27);
+    assert_eq!(steps.iter().map(|s| s.1).collect::<Vec<_>>(), [12, 12]);
+    let mut r = Reader::open(&ffmpeg, &dir, steps, 128, 64);
+    let mut n = 0;
+    while let Some(b) = r.next_frame().unwrap() {
+        assert_eq!(b.len(), 128 * 64 * 4);
+        let at = |x: usize, y: usize| &b[(y * 128 + x) * 4..][..4];
+        // 中央に 100% で置いた正方形。左右は透明
+        assert!(
+            at(64, 32)[0] > 240 && at(64, 32)[3] == 255,
+            "{:?}",
+            at(64, 32)
+        );
+        assert_eq!(at(4, 32)[3], 0);
+        n += 1;
+    }
+    assert_eq!(n, 24);
+    // 途中で閉じても止まらない
+    let steps = layer_args(&project, &[], &st, "a", 0, 30);
+    let mut r = Reader::open(&ffmpeg, &dir, steps, 128, 64);
+    r.next_frame().unwrap();
+    drop(r);
+    // 下の半分だけ、半透明の緑（不透明度を掛けた色で、下の行から渡す）
+    let mut w = Writer::open(&ffmpeg, &dir.join("t.mkv"), 128, 64, Fps::parse("30")).unwrap();
+    let mut f = vec![0u8; 128 * 64 * 4];
+    for p in f[..128 * 32 * 4].chunks_mut(4) {
+        p.copy_from_slice(&[0, 128, 0, 128]);
+    }
+    assert!(w.write(&f[4..]).is_err());
+    for _ in 0..10 {
+        w.write(&f).unwrap();
+    }
+    let out = w.finish().unwrap();
+    let o = Command::new(&ffmpeg)
+        .args(["-v", "error", "-i"])
+        .arg(&out)
+        .args(["-f", "rawvideo", "-pix_fmt", "rgba", "-"])
+        .output()
+        .unwrap()
+        .stdout;
+    assert_eq!(o.len(), 128 * 64 * 4 * 10);
+    assert_eq!(o[3], 0);
+    let q = &o[(48 * 128 + 5) * 4..][..4];
+    // 色の並びの変換で、1 段階ほどずれることがある
+    assert!(q[1] >= 250 && q[3].abs_diff(128) <= 2, "{q:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

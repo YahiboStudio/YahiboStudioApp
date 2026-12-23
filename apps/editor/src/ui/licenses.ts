@@ -28,6 +28,7 @@ export var LICENSES = [
   ['RNNoise（ブラウザ版のノイズ除去）', 'BSD 3-Clause', ['rnnoise-COPYING.txt']],
   ['@jitsi/rnnoise-wasm', 'Apache License 2.0', ['LICENSE']],
   ['98.css', 'MIT', ['98.css-LICENSE.txt']],
+  ['three.js', 'MIT', ['three-LICENSE.txt']],
   ['Adobe Spectrum のデザイントークン', 'Apache License 2.0', ['spectrum-tokens-LICENSE.txt']]
 ].concat(FONTS.map(function (f) { return [f[0], 'SIL Open Font License 1.1', ['fonts/' + f[1] + '-OFL.txt']]; }))
   .concat([['ライブラリ（Rust・npm）', '一覧', ['libraries.md']]]);

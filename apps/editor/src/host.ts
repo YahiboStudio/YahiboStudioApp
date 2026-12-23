@@ -166,6 +166,16 @@ export interface Host {
     onJob(fn: (e: { id: string; state: 'progress' | 'done' | 'error'; p: number; data: Record<string, unknown> | null }) => void): Promise<UnlistenFn>;
   };
   /** DVD への書き込み（burn.rs）。進み具合・結果は export.onJob、中止は export.cancel */
+  /** 3D の書き出し：映像のコマを受け取り、描いたコマを渡す（three.rs） */
+  three: {
+    begin(req: Record<string, unknown>): Promise<void>;
+    layer(n: number, clip: string, from: number, to: number): Promise<void>;
+    read(n: number): Promise<Uint8Array>;
+    out(n: number): Promise<void>;
+    write(n: number, frame: Uint8Array): Promise<void>;
+    done(n: number): Promise<string>;
+    end(clean: boolean): Promise<void>;
+  };
   burn: {
     drives(): Promise<{ id: string; name: string }[]>;
     media(drive: string): Promise<{ state: 'none' | 'blank' | 'rewritable' | 'used'; kind: string; sectors: number | null }>;
@@ -425,6 +435,15 @@ const host: Host = {
     space: () => invoke('export_space'),
     cancel: (id) => invoke('export_cancel', { id }),
     onJob: (fn) => listen('export-job', (e) => fn(e.payload as Parameters<typeof fn>[0])),
+  },
+  three: {
+    begin: (req) => invoke('three_begin', { req }),
+    layer: (n, clip, from, to) => invoke('three_layer', { n, clip, from, to }),
+    read: async (n) => new Uint8Array(await invoke<ArrayBuffer>('three_read', { n })),
+    out: (n) => invoke('three_out', { n }),
+    write: (n, frame) => invoke('three_write', frame, { headers: { 'x-n': String(n) } }),
+    done: (n) => invoke('three_done', { n }),
+    end: (clean) => invoke('three_end', { clean }),
   },
   burn: {
     drives: () => invoke('burn_drives'),

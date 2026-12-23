@@ -13,6 +13,7 @@ Yahibo Studio（Matsuko Editor・Scenario Writer・Yahibo Media Browser）のソ
 | Tauri とその部品 | MIT または Apache 2.0 | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) |
 | フォント：Noto Sans JP・Noto Serif JP・M PLUS Rounded 1c・Dela Gothic One・Mochiy Pop One・Yusei Magic・DotGothic16・Zen Kaku Gothic New・BIZ UDPGothic・Murecho・Shippori Mincho・Zen Old Mincho・Zen Maru Gothic・Kiwi Maru・Reggae One・RocknRoll One・Rampart One・Zen Antique・Kaisei Decol・Klee One・Yomogi・Hachi Maru Pop | SIL Open Font License 1.1 | [Fontsource](https://fontsource.org/) の配布物。全文：`fonts/` |
 | 98.css（テーマ「レトロ」） | MIT（Copyright 2020 Jordan Scales） | [jdan/98.css](https://github.com/jdan/98.css)。全文：`98.css-LICENSE.txt` |
+| three.js（3D の表示） | MIT（Copyright © 2010-2026 three.js authors） | [mrdoob/three.js](https://github.com/mrdoob/three.js)。全文：`three-LICENSE.txt` |
 | RNNoise（ブラウザ版のノイズ除去） | BSD 3-Clause（Copyright (c) 2017 Mozilla、2007-2017 Jean-Marc Valin、2005-2017 Xiph.Org Foundation、2003-2004 Mark Borgerding） | [xiph/rnnoise](https://github.com/xiph/rnnoise) を [@jitsi/rnnoise-wasm](https://github.com/jitsi/rnnoise-wasm)（Apache 2.0）が WebAssembly にしたもの（`rnnoise.wasm`）。全文：`rnnoise-COPYING.txt` |
 | Adobe Spectrum のデザイントークン（テーマ「モダン」） | Apache 2.0（Copyright 2026 Adobe） | [@adobe/spectrum-tokens](https://github.com/adobe/spectrum-design-data)。全文：`spectrum-tokens-LICENSE.txt` |
 

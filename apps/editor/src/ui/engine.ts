@@ -22,6 +22,8 @@ import { blurFx, colorize, fxOf, mosaicFx, process, setCubeLoaded } from './colo
 import { valueAt } from '../core/keyframes';
 import { hasSpeed, mediaAt, rateAt } from '../core/speed';
 import { transView } from '../core/transObj';
+import { is3d, isCam } from '../core/scene3';
+import { draw3 } from './three/scene';
 import { blendOp } from '../core/blend';
 import { fadeOp } from './fxExtra';
 import { fxEval } from './fxkf';
@@ -166,10 +168,14 @@ export function drawFrame(cx,W,H,t,skip){if(NOBG)cx.clearRect(0,0,W,H);else{cx.f
 /* トラックを下から重ねる。view があれば、クリップをその形にして描く（トランジションのオブジェクトの A・B） */
 function drawTracks(cx,W,H,t,skip,L,view){
   var MT=mattesAt(t);
+  /* 3D レイヤー：続けて並んだものを 1 つのまとまりにして、同じ空間に描く。間に 3D でないクリップがあれば、そこで分かれる（書き出しの plan3 と同じ） */
+  var G3=[],flush3=function(){if(!G3.length)return;var g=G3;G3=[];var fl=function(x,w,h,c,tt){(c.type==='title'?drawTitleClip:drawClip)(x,w,h,c,tt);};
+    if(!draw3(cx,W,H,t,g,fl,function(){idleRedraw();}))g.forEach(function(c){fl(cx,W,H,c,t);});};
   L.slice().reverse().forEach(function(tr){if(tr.hide||MT.use[tr.id])return;var q=view?null:pairAt(t,tr.id);
-    if(MT.on[tr.id]){drawMatted(cx,W,H,t,tr,MT.on[tr.id],view,skip);return;}
-    if(q)drawPair(cx,W,H,q,t);
+    if(MT.on[tr.id]){flush3();drawMatted(cx,W,H,t,tr,MT.on[tr.id],view,skip);return;}
+    if(q){flush3();drawPair(cx,W,H,q,t);}
     P.clips.forEach(function(c0){if(c0.tr!==tr.id||c0.type==='trans')return;var c=view?view(c0):c0;if(!c||t<c.start-1e-9||t>=cEnd(c))return;if(q&&(c0===q.a||c0===q.b))return;if(skip&&skip[c.id])return;
+    if(isCam(c))return;if(is3d(c)){G3.push(c);return;}flush3();
     /* 合成モード：クリップを透明な層に描いてから、その合成のしかたで重ねる（書き出しの blend と同じ） */
     var bop=c.type!=='adj'&&blendOp(c.bm);
     if(bop&&hasMotionFx(c)){var nl=motionLayers(c,t,W/H).length,fnL=c.type==='title'?drawTitleClip:drawClip;
@@ -177,7 +183,7 @@ function drawTracks(cx,W,H,t,skip,L,view){
     if(bop){var bl=blendLayer(W,H),bx=bl.getContext('2d');if(c.type==='title')mbDraw(drawTitleClip,bx,W,H,c,t);else mbDraw(drawClip,bx,W,H,c,t);
       cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=bop;cx.drawImage(bl,0,0);cx.restore();return;}
     if(c.type==='title')mbDraw(drawTitleClip,cx,W,H,c,t);
-    else if(c.type==='adj')adjust(cx,W,H,c,t);else mbDraw(drawClip,cx,W,H,c,t);});});}
+    else if(c.type==='adj')adjust(cx,W,H,c,t);else mbDraw(drawClip,cx,W,H,c,t);});});flush3();}
 /* ---------- トラックマット（zmt） ----------
    クリップを、1 つ上の（表示している）トラックの形か明るさで切り抜く。形に使うトラックは、その間は映さない。書き出し（stack の matte）と同じ */
 var ONLY=-1;

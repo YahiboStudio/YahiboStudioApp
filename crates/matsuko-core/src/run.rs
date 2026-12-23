@@ -21,7 +21,7 @@ pub struct Done {
     pub elapsed: f64,
 }
 
-fn command(exe: &Path) -> Command {
+pub(crate) fn command(exe: &Path) -> Command {
     let mut c = Command::new(exe);
     c.stdin(Stdio::null())
         .stdout(Stdio::piped())

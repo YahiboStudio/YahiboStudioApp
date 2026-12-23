@@ -37,6 +37,7 @@
     "@jitsi/rnnoise-wasm": "0.2.1",
     "@tauri-apps/api": "2.12.5",
     "ag-psd": "^34.2.8",
+    "three": "0.188.0",
     "yjs": "^13.6.33"
   },
   "devDependencies": {

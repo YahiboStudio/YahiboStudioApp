@@ -337,66 +337,9 @@ pub fn plan(
         });
     }
 
-    // 映る映像のトラック（V1 から上へ）
-    let vtracks: Vec<&str> = p
-        .tracks
-        .iter()
-        .rev()
-        .filter(|t| t.kind == TrackKind::Video && !t.hide)
-        .map(|t| t.id.as_str())
-        .collect();
-    let visible = |c: &Clip| vtracks.contains(&c.tr.as_str()) && c.len() > 0.0;
-    // 区間の境目：範囲の端と、範囲の中にあるクリップの端（フレームにそろえる）
-    let mut cuts = vec![f0, f1];
-    for c in p.clips.iter().filter(|c| visible(c)) {
-        for t in [c.start, c.end()] {
-            let f = fps.frame(t);
-            if f > f0 && f < f1 {
-                cuts.push(f);
-            }
-        }
-    }
-    // トランジションの始めと終わりも境目にする（その間は、前と後ろのクリップを xfade で切り替える）
+    let vtracks = shown_tracks(p);
     let prs = pairs(p, &vtracks);
-    for q in &prs {
-        for t in [q.w0, q.w1] {
-            let f = fps.frame(t);
-            if f > f0 && f < f1 {
-                cuts.push(f);
-            }
-        }
-    }
-    // テロップの登場・退場のアニメーションの境目
-    for t in titles {
-        let Some(c) = p.clips.iter().find(|c| c.id == t.clip && visible(c)) else {
-            continue;
-        };
-        let (cs, ce) = (fps.frame(c.start), fps.frame(c.end()));
-        let mut add = |f: u64| {
-            if f > f0 && f < f1 {
-                cuts.push(f);
-            }
-        };
-        if let Some(q) = &t.anim_in {
-            add(cs + q.count);
-        }
-        if let Some(q) = &t.anim_out {
-            add(ce.saturating_sub(q.count));
-        }
-    }
-    // キーフレームで動くクリップは、2 秒（60 フレーム）ごとにも区間を分ける（1 区間のフィルターが大きくなりすぎないように）
-    for c in p.clips.iter().filter(|c| visible(c) && c.animated()) {
-        let (a, b) = (fps.frame(c.start), fps.frame(c.end()));
-        let mut f = a + ANIM_STEP;
-        while f < b {
-            if f > f0 && f < f1 {
-                cuts.push(f);
-            }
-            f += ANIM_STEP;
-        }
-    }
-    cuts.sort_unstable();
-    cuts.dedup();
+    let cuts = cut_frames(p, titles, fps, f0, f1, &vtracks, &prs);
     let mut list_text = String::new();
     for (i, w) in cuts.windows(2).enumerate() {
         let (a, b) = (w[0], w[1]);
@@ -438,6 +381,136 @@ pub fn plan(
         seconds,
     })
 }
+
+/// 映る映像のトラック（V1 から上へ）
+fn shown_tracks(p: &Project) -> Vec<&str> {
+    p.tracks
+        .iter()
+        .rev()
+        .filter(|t| t.kind == TrackKind::Video && !t.hide)
+        .map(|t| t.id.as_str())
+        .collect()
+}
+
+/// 区間の境目のフレーム（範囲の端を含む）
+fn cut_frames(
+    p: &Project,
+    titles: &[TitleImage],
+    fps: Fps,
+    f0: u64,
+    f1: u64,
+    vtracks: &[&str],
+    prs: &[Pair],
+) -> Vec<u64> {
+    let visible = |c: &Clip| vtracks.contains(&c.tr.as_str()) && c.len() > 0.0;
+    // 区間の境目：範囲の端と、範囲の中にあるクリップの端（フレームにそろえる）
+    let mut cuts = vec![f0, f1];
+    for c in p.clips.iter().filter(|c| visible(c)) {
+        for t in [c.start, c.end()] {
+            let f = fps.frame(t);
+            if f > f0 && f < f1 {
+                cuts.push(f);
+            }
+        }
+    }
+    // トランジションの始めと終わりも境目にする（その間は、前と後ろのクリップを xfade で切り替える）
+    for q in prs {
+        for t in [q.w0, q.w1] {
+            let f = fps.frame(t);
+            if f > f0 && f < f1 {
+                cuts.push(f);
+            }
+        }
+    }
+    // テロップの登場・退場のアニメーションの境目
+    for t in titles {
+        let Some(c) = p.clips.iter().find(|c| c.id == t.clip && visible(c)) else {
+            continue;
+        };
+        let (cs, ce) = (fps.frame(c.start), fps.frame(c.end()));
+        let mut add = |f: u64| {
+            if f > f0 && f < f1 {
+                cuts.push(f);
+            }
+        };
+        if let Some(q) = &t.anim_in {
+            add(cs + q.count);
+        }
+        if let Some(q) = &t.anim_out {
+            add(ce.saturating_sub(q.count));
+        }
+    }
+    // キーフレームで動くクリップは、2 秒（60 フレーム）ごとにも区間を分ける（1 区間のフィルターが大きくなりすぎないように）
+    for c in p.clips.iter().filter(|c| visible(c) && c.animated()) {
+        let (a, b) = (fps.frame(c.start), fps.frame(c.end()));
+        let mut f = a + ANIM_STEP;
+        while f < b {
+            if f > f0 && f < f1 {
+                cuts.push(f);
+            }
+            f += ANIM_STEP;
+        }
+    }
+    cuts.sort_unstable();
+    cuts.dedup();
+    cuts
+}
+
+/// 3D に置くクリップの絵を、1 フレームずつ取り出す（透明つきの rgba を標準出力へ）。
+/// 位置・大きさ・回転・不透明度は 3D の側で掛けるので、ここでは画面の中央に 100% で置いた絵にする。
+/// 色補正・エフェクト・速度は掛かったもの。区間ごとの引数と、そのフレーム数を返す（つなげて読めば f0〜f1 になる）
+pub fn layer_args(
+    p: &Project,
+    titles: &[TitleImage],
+    st: &Settings,
+    clip: &str,
+    f0: u64,
+    f1: u64,
+) -> Vec<(Vec<String>, u64)> {
+    let mut p2 = p.clone();
+    // 書き出し用に分けたクリップ（~s0・~v1 など）も、元のクリップの続きとして読む
+    p2.clips.retain(|c| c.id.split('~').next() == Some(clip));
+    for t in &mut p2.tracks {
+        t.hide = false;
+    }
+    for c in &mut p2.clips {
+        c.x = None;
+        c.y = None;
+        c.scale = None;
+        c.rot = None;
+        c.op = None;
+        c.bm = None;
+        c.xin = None;
+        if let Some(kf) = &mut c.kf {
+            for k in ["x", "y", "scale", "rot", "op"] {
+                kf.remove(k);
+            }
+        }
+    }
+    let mut st2 = st.clone();
+    st2.mattes.clear();
+    let vtracks = shown_tracks(&p2);
+    let cuts = cut_frames(&p2, titles, st.fps, f0, f1, &vtracks, &[]);
+    cuts.windows(2)
+        .map(|w| {
+            let a = segment_args(
+                &p2,
+                titles,
+                &st2,
+                w[0],
+                w[1],
+                &vtracks,
+                &[],
+                Path::new("-"),
+                RAW,
+            );
+            (a, w[1] - w[0])
+        })
+        .collect()
+}
+
+/// segment_args の encoder に渡すと、透明つきの生の画素（rgba）を出す
+const RAW: &str = "rawvideo";
 
 /// トラックを下から順に、cur の上に重ねる。view があれば、トランジションのオブジェクトの A（false）・B（true）の形にしたクリップで重ねる
 #[allow(clippy::too_many_arguments)]
@@ -802,8 +875,18 @@ fn segment_args(
     let mut args: Vec<String> = HEAD.map(s).to_vec();
     // 0 番：黒い画面
     args.extend(["-f", "lavfi", "-i"].map(s));
-    args.push(format!("color=c=black:s={w}x{h}:r={}", fps.arg()));
-    let mut graph: Vec<String> = vec![format!("[0:v]setsar=1,format=yuv420p[b0]")];
+    let raw = encoder == RAW;
+    let (back, base) = if raw {
+        ("black@0", "rgba")
+    } else {
+        ("black", "yuv420p")
+    };
+    args.push(format!(
+        "color=c={back}:s={w}x{h}:r={}{}",
+        fps.arg(),
+        if raw { ",format=rgba" } else { "" }
+    ));
+    let mut graph: Vec<String> = vec![format!("[0:v]setsar=1,format={base}[b0]")];
     let mut cur = "b0".to_string();
     let mut n = 1; // 次の入力の番号
     let mut k = 0; // 重ねた数
@@ -891,13 +974,26 @@ fn segment_args(
         &mut n,
         &mut k,
     );
-    graph.push(format!("[{cur}]{}[out]", out_format(encoder)));
+    graph.push(if raw {
+        format!("[{cur}]format=rgba[out]")
+    } else {
+        format!("[{cur}]{}[out]", out_format(encoder))
+    });
     args.push("-filter_complex".into());
     args.push(graph.join(";"));
     args.extend(["-map", "[out]", "-an", "-frames:v"].map(s));
     args.push((b - a).to_string());
     args.push("-r".into());
     args.push(fps.arg());
+    if raw {
+        args.extend(
+            [
+                "-c:v", "rawvideo", "-pix_fmt", "rgba", "-f", "rawvideo", "-",
+            ]
+            .map(s),
+        );
+        return args;
+    }
     args.extend(encoder_args(encoder, st.video_bitrate, fps));
     args.extend(["-progress", "pipe:1"].map(s));
     args.push(output.to_string_lossy().into_owned());

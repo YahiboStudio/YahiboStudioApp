@@ -35,6 +35,7 @@
 | @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | 98.css | 0.1.21 | MIT | https://github.com/jdan/98.css |
 | ag-psd | 34.2.8 | MIT | https://github.com/Agamnentzar/ag-psd |
+| three | 0.188.0 | MIT | https://github.com/mrdoob/three.js |
 | yjs | 13.6.33 | MIT | https://github.com/yjs/yjs |
 
 ## Rust のクレート（606 個）

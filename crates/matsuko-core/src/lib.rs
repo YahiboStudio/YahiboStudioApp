@@ -8,6 +8,7 @@ pub mod asr;
 pub mod dvd;
 pub mod export;
 pub mod face;
+pub mod frames;
 pub mod keyframes;
 pub mod model;
 pub mod paths;

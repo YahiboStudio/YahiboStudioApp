@@ -193,6 +193,12 @@ pub struct ExportReq {
     codec: Option<String>,
 }
 
+impl ExportReq {
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DvdReq {
@@ -271,25 +277,16 @@ async fn h264_encoders() -> Vec<String> {
     v
 }
 
-/// 書き出しを始める。すぐに戻り、進み具合と結果は "export-job" で届く
-#[tauri::command]
-pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> {
-    let out = PathBuf::from(&req.out);
-    if !app
-        .state::<Exports>()
-        .outputs
-        .lock()
-        .unwrap()
-        .contains(&out)
-    {
-        return Err("書き出す場所を選び直してください".into());
-    }
-    let is_iso = out
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("iso"));
-    if is_iso != req.dvd.is_some() {
-        return Err("書き出す場所を選び直してください".into());
-    }
+/// 画面から渡された内容を、組み立てに使う形にしたもの（書き出しと、3D のコマの取り出しで使う）
+pub struct Prepared {
+    pub project: Project,
+    pub titles: Vec<TitleImage>,
+    pub settings: Settings,
+    pub work: PathBuf,
+}
+
+/// 作業用のフォルダーに画像・LUT を置き、設定を作る
+pub fn prepare(app: &AppHandle, req: &ExportReq) -> Result<Prepared, String> {
     let project: Project = serde_json::from_value(req.project.clone())
         .map_err(|e| format!("プロジェクトを読めませんでした：{e}"))?;
     let work = app
@@ -384,7 +381,7 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
             },
         );
     }
-    let mut settings = Settings {
+    let settings = Settings {
         width: req.width.max(16) / 2 * 2,
         height: req.height.max(16) / 2 * 2,
         fps: Fps::parse(&req.fps),
@@ -397,12 +394,45 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
         luts,
         decos,
         mattes: req.mattes.clone(),
-        mask_dir: state(&app)
+        mask_dir: state(app)
             .current()
             .map(|p| p.cache("mask"))
             .unwrap_or_default(),
         audio_pcm: None,
     };
+    Ok(Prepared {
+        project,
+        titles,
+        settings,
+        work,
+    })
+}
+
+/// 書き出しを始める。すぐに戻り、進み具合と結果は "export-job" で届く
+#[tauri::command]
+pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> {
+    let out = PathBuf::from(&req.out);
+    if !app
+        .state::<Exports>()
+        .outputs
+        .lock()
+        .unwrap()
+        .contains(&out)
+    {
+        return Err("書き出す場所を選び直してください".into());
+    }
+    let is_iso = out
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("iso"));
+    if is_iso != req.dvd.is_some() {
+        return Err("書き出す場所を選び直してください".into());
+    }
+    let Prepared {
+        project,
+        titles,
+        mut settings,
+        work,
+    } = prepare(&app, &req)?;
     let encoders = match req.codec.as_deref() {
         Some("prores") => vec!["prores_ks".to_string()],
         Some("mjpeg") => vec!["mjpeg".to_string()],
