@@ -22,6 +22,7 @@ import { frameSec, openProjectSettings, rebuildProxies, renderProjectSettings, s
 import { historyMore, historyName, historyNameOk, openHistory, restoreHistory, restoreTeam } from './history';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { D } from './data';
+import { fxDrop } from '../core/fxToggle';
 import { openProjectFile, saveProjectFile } from './projectFile';
 import { webCreate, webDelete, webNewDlg, webOpen, webOpenDlg } from './webProjects';
 import { PHONE, phMenuWas } from './phone';
@@ -39,7 +40,7 @@ import { burnDrop, burnJob, burnRe } from './burn';
 import { X, deskEnqueue, exportFrame, pickTile, presetX, saveJobTo, xCancel, xPause, xStart } from './exporter';
 import { PROPS, detectSilence, drawTL, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
 import { newJob } from './pages/export';
-import { fxTlMode, fxZoom } from './pages/fx';
+import { fxTlMode, fxToggle, fxZoom } from './pages/fx';
 import { styleSelection, unstyleSelection } from './canvasEdit';
 import { ACT3 } from './view3';
 import { instValue } from './fxkf';
@@ -155,8 +156,10 @@ ACT={
   selPath:function(v){var cc=hostById(v);if(!cc)return;if(Array.isArray(cc.slP)&&cc.slP.length>=3){mark();cc.slS='path';changed();return;}selPathStart(v);},
   selRedraw:function(v){selPathStart(v);},
   selPick:function(v){S.selPick=S.selPick===v?null:v;draw();},fxSet:function(v){var a=v.split('|'),cc=hostById(a[0]);if(!cc)return;mark();cc[a[1]]=a[2];changed();},
+  fxTgl:function(v){var a=v.split('|');fxToggle(a[0],a[1]);},
   fxOff:function(v){var a=v.split('|'),i=a[0].indexOf('::');if(i>=0){var cc=C(a[0].slice(0,i)),key=a[0].slice(i+2);if(!cc||!cc.fxx)return;mark();delete cc.fxx[key];if(!Object.keys(cc.fxx).length)delete cc.fxx;if(cc.fxOrder)cc.fxOrder=cc.fxOrder.filter(function(x){return x!==key;});changed();return;}
-    var c=C(a[0]);if(!c)return;mark();a[1].split(',').forEach(function(k){delete c[k];if(c.kf&&c.kf[k]&&KF_PROPS.indexOf(k)<0){delete c.kf[k];if(!Object.keys(c.kf).length)delete c.kf;}});changed();},
+    var c=C(a[0]);if(!c)return;mark();if(a[1][0]==='!'){var dk=a[1].slice(1);fxDrop(c,dk);if(dk.indexOf('~')>0&&c.fxOrder)c.fxOrder=c.fxOrder.filter(function(x){return x!==dk;});changed();return;}
+    a[1].split(',').forEach(function(k){delete c[k];if(c.kf&&c.kf[k]&&KF_PROPS.indexOf(k)<0){delete c.kf[k];if(!Object.keys(c.kf).length)delete c.kf;}});changed();},
   fxApply:function(v){S.fx=v;fxApplySel(fxClip(),v);},
   trSel:function(){var c=fxClip();if(S.pDraw){pathCancel();return;}S.trSel=!S.trSel;if(S.trSel&&c&&trShape(c)==='path'){pathStart(c,'tr');return;}draw();},pathDraw:function(v){var c=C(v)||fxClip();if(!c)return;if(S.pDraw&&S.pDraw.cid===c.id){pathCancel();return;}if(S.page!=='fx'){S.sel=[c.id];ACT.go('fx');}pathStart(c,'adj');},trShape:function(v){S.trShape=v;var c=fxClip();if(c&&c.track){mark();c.track.shape=v;changed();}else draw();},trGo:function(v){var c=fxClip();if(c)trackStart(c,v==='back');},trStop:function(){trackCancel();},
   selGo:function(v){var a=String(v).split('|'),id=a[0],c=C(id.split('::')[0]);if(c)selTrackStart(c,id.split('::')[1]||'sel',a[1]==='back');},

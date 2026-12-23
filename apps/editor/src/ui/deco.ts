@@ -19,6 +19,7 @@ import { FXN, FXN_BY, FXN_IDS, FXN_DEF, fvals, fxnOn } from './fxNew';
 import { PIX, colorVals } from '../core/fxPix';
 import { pixUnit } from './fxGL';
 import { customUnit } from './fxCustom';
+import { offKeys } from '../core/fxToggle';
 
 /* ---------- 同じエフェクトを重ねる ----------
    1 つ目の値はクリップに平らに持ち、2 つ目からは c.fxx に { 'stShadow~2': { shOp: 60, ... } } の形で持つ。
@@ -37,7 +38,7 @@ export function hostById(cid) {
 /** 同じエフェクトをもう 1 つ足す（新しい鍵を返す）。値は既定の値から */
 export function addInstance(c, u, init) {
   c.fxx = c.fxx || {};
-  var n = 2; while (c.fxx[u + '~' + n]) n++;
+  var n = 2; while (c.fxx[u + '~' + n] || c.fxOff && c.fxOff[u + '~' + n]) n++;
   var key = u + '~' + n; c.fxx[key] = Object.assign({}, init || {});
   return key;
 }
@@ -117,7 +118,7 @@ export function unitOn(c, key, colorOn) {
 }
 /** 掛ける順（付いていないものも含む） */
 export function fxOrder(c) {
-  var extra = Object.keys(c && c.fxx || {});
+  var extra = Object.keys(c && c.fxx || {}).concat(offKeys(c).filter(function (k) { return k.indexOf('~') > 0; }));
   var o = (c && c.fxOrder || []).filter(function (u, i, a) { return (UNITS.indexOf(u) >= 0 || extra.indexOf(u) >= 0) && a.indexOf(u) === i; });
   /* モザイクは前の版ではぼかしと 1 つ（fxblur）だったので、並びにないときは、ぼかしのすぐあとに入れる */
   UNITS.concat(extra).forEach(function (u) { if (o.indexOf(u) >= 0) return; var b = u === 'fxmosaic' ? o.indexOf('fxblur') : -1; if (b >= 0) o.splice(b + 1, 0, u); else o.push(u); });
@@ -125,6 +126,8 @@ export function fxOrder(c) {
 }
 /** 付いているものを、掛ける順に */
 export function activeOrder(c, colorOn) { return fxOrder(c).filter(function (u) { return unitOn(c, u, colorOn); }); }
+/** 欄に並べるもの：付いているものと、無効にしているもの */
+export function shownOrder(c, colorOn) { var off = offKeys(c); return fxOrder(c).filter(function (u) { return unitOn(c, u, colorOn) || off.indexOf(u) >= 0; }); }
 /** u を、付いているものの最後に回す（新しく付けたとき） */
 export function moveLast(c, u) { var o = fxOrder(c).filter(function (x) { return x !== u; }); o.push(u); c.fxOrder = o; }
 /** u を before の前に移す（before が null なら最後） */

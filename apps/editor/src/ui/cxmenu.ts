@@ -55,7 +55,9 @@ function fxSecItems(sec) {
     var L = fxList(), i = L.indexOf(key);
     o.push(['一番上へ', 'cxFxMv@' + key + '|top', '', '', i <= 0], ['1 つ上へ', 'cxFxMv@' + key + '|up', '', '', i <= 0], ['1 つ下へ', 'cxFxMv@' + key + '|down', '', '', i < 0 || i >= L.length - 1], ['一番下へ', 'cxFxMv@' + key + '|bottom', '', '', i < 0 || i >= L.length - 1]);
   }
-  if (x) { if (o.length) o.push('-'); o.push(['エフェクトを削除', 'fxOff@' + x.dataset.v]); }
+  var ck = sec.querySelector('.fxon');
+  if (ck) { if (o.length) o.push('-'); o.push([ck.checked ? 'エフェクトを無効にする' : 'エフェクトを有効にする', 'fxTgl@' + ck.dataset.cid + '|' + key]); }
+  if (x) { if (o.length && !ck) o.push('-'); o.push(['エフェクトを削除', 'fxOff@' + x.dataset.v]); }
   return o.length ? o : null;
 }
 function fxList() { return [].map.call(document.querySelectorAll('[data-fxu][data-fxdrag]'), function (s) { return s.dataset.fxu; }); }

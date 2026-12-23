@@ -32,12 +32,13 @@ import { isLight, lightKeys } from '../../core/light3';
 import { KF_EPS, KF_PROPS, MOTION_PRESETS, bzEase, easeNumName, parseBz, kfIndex, kfList, kfTimes, srcTime, valueAt } from '../../core/keyframes';
 import { TRANSITIONS } from '../transitions';
 import { primary } from '../editOps';
+import { fxDisable, fxEnable, fxShown, fxStash } from '../../core/fxToggle';
 import { blendRow, colorRow, trColorRow, insClosed, insWidth, offBtn, styleForms, PROPS, colorForm, maskForm, numRow, titleAnimForm, titleBgForm, inspectorSecs, motionForm, titleMotion, maskRows } from './edit';
 import { R } from './media';
 import { fxApplySel } from '../colorUI';
 import { multiTitles } from '../fanout';
 import { isShape } from '../shapes';
-import { activeOrder, baseOf, moveBefore, styleOn, dv } from '../deco';
+import { baseOf, moveBefore, shownOrder, styleOn, unitOn, dv } from '../deco';
 import { FXN, FXN_BY, fxnKeys, fval } from '../fxNew';
 import { TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { HOST } from '../desktop';
@@ -349,6 +350,31 @@ var UNIT_TITLE = { sel: '選択範囲', glow: '発光', flash: '閃光', dclip: 
 var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP', 'slA', 'slC', 'slT'], glow: ['glS', 'glR'], ripple: ['rpA', 'rpL', 'rpS', 'rpX', 'rpY'], rgbs: ['caA', 'caD'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
   stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'], stShadow: ['shOp', 'shX', 'shY', 'shB', 'shC'] };
 FXN.forEach(function (d) { UNIT_TITLE[d.id] = d.name; UNIT_KEYS[d.id] = fxnKeys(d.id); });
+/* 無効にするときにしまう値。人物の切り抜き・顔を隠すは、調べた結果（sg・fc）を選択範囲と共用しているので、種類だけをしまう */
+var OFF_KEYS = { seg: ['sgM'], face: ['fcM'], tanim: ['tin', 'tout'] };
+function animOn(c) { return !!(c.tin && c.tin.k || c.tout && c.tout.k); }
+function keyOn(c, key) { return key === 'tanim' ? animOn(c) : unitOn(c, key, hasColor(c)); }
+/** 無効にしているか（しまったあとに同じものを付け直していれば、有効として扱う） */
+function isOff(c, key) { return !!fxStash(c, key) && !keyOn(c, key); }
+/** 有効・無効を切り替える（テロップを複数選んでいるときは、同じエフェクトを持つものをまとめて） */
+export function fxToggle(id, key) {
+  var c = C(id); if (!c) return;
+  var on = isOff(c, key), mt = multiTitles(), L = mt && mt.indexOf(c) >= 0 ? mt : [c]; mark();
+  L.forEach(function (x) { if (on) { if (isOff(x, key)) fxEnable(x, key); } else if (keyOn(x, key)) fxDisable(x, key, OFF_KEYS[key] || UNIT_KEYS[baseOf(key)] || [], KF_PROPS); });
+  changed();
+}
+/** 見出しに、名前の横の有効・無効のチェックボックスを付ける。無効なら、中身は薄くして触れないようにする */
+function withToggle(html, c, key, title) {
+  var off = isOff(c, key), sec = (/data-v="([^"]*)"/.exec(html) || [])[1];
+  html = html.replace('</button>', '</button><input type="checkbox" class="fxon" data-in="fxOnOff" data-cid="' + c.id + '" data-k="' + key + '"' + (off ? '' : ' checked') + ' aria-label="' + h(title) + 'を有効にする" title="' + (off ? '有効にする' : '無効にする') + '"><button class="tgx" tabindex="-1" aria-hidden="true"' + A('sec', sec) + '></button>');
+  html = html.replace('<div class="fs">', '<div class="fs fst' + (off ? ' fxoff' : '') + '">');
+  return off ? html.replace('<div class="bd">', '<div class="bd" inert>') : html;
+}
+/** アニメーションの欄（登場・退場のどちらかがあるときだけ、チェックボックスを出す） */
+export function tanimSec(c) {
+  var off = isOff(c, 'tanim'), html = fsec('tanim', 'アニメーション', null, titleAnimForm(off ? fxShown(c, 'tanim') : c), 2);
+  return off || animOn(c) ? withToggle(html, c, 'tanim', 'アニメーション') : html;
+}
 function unitBody(c, u) {
   if (FXN_BY[u]) return newBody(c, u);
   switch (u) {
@@ -440,7 +466,7 @@ function selForm(c) {
 function unitList(c, keys, drag) {
   var out = '', open = false;
   keys.forEach(function (u) {
-    if (baseOf(u) === 'sel') { if (open) out += selEnd(); out += unitSec(c, u, drag) + '<div class="selin" data-selin="' + u + '">'; open = true; return; }
+    if (baseOf(u) === 'sel' && !isOff(c, u)) { if (open) out += selEnd(); out += unitSec(c, u, drag) + '<div class="selin" data-selin="' + u + '">'; open = true; return; }
     out += unitSec(c, u, drag);
   });
   if (open) out += selEnd();
@@ -449,10 +475,11 @@ function unitList(c, keys, drag) {
 function selEnd() { return '<div class="seldrop">この枠の中のエフェクトが、選択範囲にかかります（見出しをドラッグして出し入れ）</div></div>'; }
 function unitSec(c, key, drag) {
   /* 2 つ目からは、値を c.fxx に持つ（欄の id は 'クリップ::鍵'）。見出しは「シャドー 2」など */
+  var off = isOff(c, key), c0 = c; if (off) c = fxShown(c, key);
   var u = baseOf(key), n = key.split('~')[1], host = n ? Object.assign({ id: c.id + '::' + key, type: c.type }, c.fxx[key]) : c, title = UNIT_TITLE[u] + (n ? ' ' + n : u === 'sel' ? ' 1' : '');
   var html = fsec(n ? 'fx_' + key : u === 'vig' ? 'fxvig' : u, title, null, unitBody(host, u), 2);
-  html = html.replace('</button>', '</button><button class="ib fxx" aria-label="' + title + 'を削除" title="削除"' + A('fxOff', n ? host.id + '|' : c.id + '|' + UNIT_KEYS[u].join(',')) + '>' + ic('close', 12) + '</button>');
-  return html.replace('<div class="fs">', '<div class="fs" data-fxu="' + key + '"' + (drag ? ' data-fxdrag' : '') + '>');
+  html = html.replace('</button>', '</button><button class="ib fxx" aria-label="' + title + 'を削除" title="削除"' + A('fxOff', off ? c.id + '|!' + key : n ? host.id + '|' : c.id + '|' + UNIT_KEYS[u].join(',')) + '>' + ic('close', 12) + '</button>');
+  return withToggle(html, c0, key, title).replace('<div class="fs fst', '<div data-fxu="' + key + '"' + (drag ? ' data-fxdrag' : '') + ' class="fs fst');
 }
 
 /** 編集のページのインスペクタに出す、足したエフェクトの項目（エフェクトのページと同じ欄。並べ替えはここではしない） */
@@ -460,9 +487,11 @@ export function addedFx(c) {
   if (!c || c.type === 'adj' || c.type === 'trans') return '';
   var m = c.m && M(c.m), pic = c.type === 'media' && m && (m.k === '映像' || m.k === '画像');
   if (!pic && !(c.type === 'title' && c.st !== 'credit')) return '';
-  return unitList(c, activeOrder(c, hasColor(c)), false);
+  return unitList(c, shownOrder(c, hasColor(c)), false);
 }
 
+/** 調整レイヤーの色補正の欄 */
+export function adjColorSec(c) { return withToggle(fsec('color', '色補正', null, colorForm(isOff(c, 'color') ? fxShown(c, 'color') : c), 1), c, 'color', '色補正'); }
 /* 右：エフェクトコントロール */
 function controls(c) {
   if (!c) return '<div class="mu" style="padding:16px">再生ヘッドの位置にクリップがありません</div>';
@@ -478,14 +507,14 @@ function controls(c) {
   /* トラッキング：左の一覧から付けたもの（trM）か、追跡の結果があるときだけ。× で外す（結果も消す） */
   if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを削除" title="削除"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
   if (c.type === 'adj' && !isAux(c)) out += fsec('mask', '範囲', null, maskForm(c), 1);
-  if (c.type === 'title' && c.st !== 'credit') out += fsec('tanim', 'アニメーション', null, titleAnimForm(c), 2);
+  if (c.type === 'title' && c.st !== 'credit') out += tanimSec(c);
   /* テロップの背景・位置などは、インスペクタと同じく「テロップ」の項目（insTop）に入っている */
   if (c.type !== 'adj' && canKf(c) && !(c.type === 'title' && !isShape(c))) out += fsec('fxmotion', 'モーション', null, motionForm(c), 1);
   var tit = c.type === 'title' && c.st !== 'credit', fxs = '';
   if (pic || tit || c.type === 'adj' && !isAux(c)) {
     /* 付けているエフェクトだけ、掛ける順に出す（見出しをドラッグして順を変える。× で外す） */
-    if (c.type === 'adj') out += fsec('color', '色補正', null, colorForm(c), 1);
-    else fxs = unitList(c, activeOrder(c, hasColor(c)), true);
+    if (c.type === 'adj') out += adjColorSec(c);
+    else fxs = unitList(c, shownOrder(c, hasColor(c)), true);
   }
   var tq = c.type === 'media' && trPairs().filter(function (q) { return q.b === c; })[0];
   if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + trColorRow(c, tq.k) + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn('削除', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
@@ -711,7 +740,7 @@ function onLibDown(e) {
 /* エフェクトの欄の見出しをドラッグして、掛ける順を変える */
 function onSecDown(e) {
   if (S.page !== 'fx' || e.button !== 0) return;
-  var hd = e.target.closest && e.target.closest('[data-fxdrag]>.h'); if (!hd || e.target.closest('.fxx')) return;
+  var hd = e.target.closest && e.target.closest('[data-fxdrag]>.h'); if (!hd || e.target.closest('.fxx,.fxon')) return;
   var sec = hd.parentElement, u = sec.dataset.fxu, y0 = e.clientY, gh = null, line = null, before = undefined;
   var mv = function (ev) {
     if (!gh) { if (Math.abs(ev.clientY - y0) < 6) return; noSel(true); gh = document.createElement('div'); gh.className = 'fxgh'; gh.textContent = hd.innerText.trim(); document.body.appendChild(gh); line = document.createElement('div'); line.className = 'fxline'; document.body.appendChild(line); sec.classList.add('fxmoving'); }

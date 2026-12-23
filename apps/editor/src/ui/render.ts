@@ -63,12 +63,15 @@ function navFit(){var el=document.getElementById('pages'),ind=el&&el.querySelect
 addEventListener('resize',navFit);
 /* 文字（フォント）が読み込まれて幅が変わったら、下線の位置を合わせ直す */
 if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',navFit);
-export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,sw=f&&f.dataset&&f.dataset.sw,pos=f&&f.selectionStart;
+/* 描き直したあとに入力の位置を戻すため、同じ欄（種類・クリップ・値の鍵が同じもの）を探す。
+   種類だけで探すと、上のほうの別の欄に移ってしまい、欄が先頭までスクロールしてしまう */
+function sameIn(pg,f){var d=f.dataset;return [].filter.call(pg.querySelectorAll('[data-in="'+CSS.escape(d.in)+'"]'),function(e){var q=e.dataset;return q.cid===d.cid&&q.k===d.k&&q.key===d.key;});}
+export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,sw=f&&f.dataset&&f.dataset.sw,fi=fk?sameIn(pg,f).indexOf(f):-1,pos=f&&f.selectionStart;
   var sc=[].map.call(pg.querySelectorAll('.scroll'),function(e){return e.scrollTop;});
   pg.innerHTML=R[S.page]();phoneLayout();head();nav();
   if(lastPage!==S.page)lastPage=S.page;
   else [].forEach.call(pg.querySelectorAll('.scroll'),function(e,i){if(sc[i])e.scrollTop=sc[i];});
-  if(fk){var n=pg.querySelector('[data-in="'+fk+'"]');if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}}
+  if(fk){var n=sameIn(pg,f)[Math.max(0,fi)];if(n){n.focus({preventScroll:true});try{n.setSelectionRange(pos,pos);}catch(e){}}}
   if(sw){var sn=pg.querySelector('[data-sw="'+CSS.escape(sw)+'"]');if(sn){sn.focus({preventScroll:true});if(pos!=null)try{sn.setSelectionRange(pos,pos);}catch(e){}}}
   var box=pg.querySelector('[data-srcbox]');if(box){var m=M(S.src);var el=m&&srcEl(m);if(el)box.appendChild(el);}
   if(S.page==='edit'||(S.page==='fx'||S.page==='audio')&&document.querySelector('[data-tlwrap]'))tlAfter();

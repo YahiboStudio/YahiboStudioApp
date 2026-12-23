@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { fxEnable, fxStash } from '../core/fxToggle';
 import { detModels } from './tracking';
 /* 色補正（M6）の操作：プリセット・元に戻す・LUT の読み込み。値の計算は core/color.ts、プレビューは colorGL.ts */
 import { faceStart, segStart } from './segment';
@@ -78,9 +79,11 @@ export function fxApply(c, id) {
   var nw = FXN_BY[id]; if (nw) unit = id;
   /* もう付いているエフェクトなら、もう 1 つ重ねる（2 つ目からは c.fxx に持つ） */
   var INIT = { sel: { slS: 'rect' }, rblur: { rbA: 30 }, lblur: { lbR: 12 }, blur: { fxBlur: 8 }, mosaic: { fxMosaic: 24 }, vig: { fxVig: 40 }, 'st:border': { bdW: 8 }, 'st:shadow': { shOp: 60 }, 'st:crop': { cpL: 10, cpR: 10 }, 'st:mask': { mkS: 'rect' }, 'st:maskRect': { mkS: 'rect' }, 'st:maskEllipse': { mkS: 'ellipse' }, 'st:grad': { grOp: 100, grA: '#ffffff', grB: '#000000' }, 'st:bevel': { bvW: 12 } };
-  if (unit && MULTI[unit] && (c.type === 'media' || c.type === 'title') && unitOn(c, unit, false)) {
+  if (unit && MULTI[unit] && (c.type === 'media' || c.type === 'title') && (unitOn(c, unit, false) || fxStash(c, unit))) {
     mark(); var ni = null; if (nw) { ni = {}; fxnAdd(ni, id, 0, 0); } var key = addInstance(c, unit, ni || INIT[id]); moveLast(c, key); S.open['fx_' + key] = 1; changed(); return;
   }
+  /* 無効にしているエフェクトを付け直したら、有効に戻す */
+  if (unit && fxStash(c, unit)) { mark(); fxEnable(c, unit); changed(); if (id.indexOf('cc:') !== 0) return; }
   /* 新しく付けたエフェクトは、掛ける順の最後へ */
   if (unit && (c.type === 'media' || c.type === 'title')) moveLast(c, unit);
   if (id.indexOf('cc:') === 0) return colorPreset(c.id, id.slice(3));

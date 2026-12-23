@@ -355,7 +355,7 @@ export function cornerBase(c,W,H){
   var d=srcDims(c),s=Math.min(W/d[0],H/d[1]);return [-d[0]*s/2,-d[1]*s/2,d[0]*s,d[1]*s];}
 export function drawTitle(cx,W,H,ti,t){
   if(ti.trace){var tq=ti.trace,sh=ti.st==='shape',fz=(ti.fsz||59)*H/1080,sq=sh?shapeRect(W,H,Object.assign({},ti.clip,{spSW:0})):null,len=sh?2*(sq[2]+sq[3])*(sv(ti.clip,'spK')==='star'?1.5:1):fz*6,o0=Object.assign({},ti,{trace:null});
-    traceDraw(cx,tq,H/1080,len,function(x,tr){drawTitle(x,W,H,tr&&sh?Object.assign({},o0,{clip:Object.assign({},ti.clip,{spFillOn:1,spSW:0})}):o0,t);});return;}
+    traceDraw(cx,tq,H/1080,len,function(x,tr){drawTitle(x,W,H,tr&&sh?Object.assign({},o0,{clip:Object.assign({},ti.clip,{spFillOn:1,spSW:0})}):o0,t);},!sh);return;}
   /* 図形（shapes.ts）：文字の代わりに図形を描く。1 文字ずつのアニメーションは、まとまりのフェードにする */
   if(ti.st==='shape'){var an0=ti.anim;cx.save();if(an0){if(CHAR_KINDS[an0.k])cx.globalAlpha*=Math.max(0,Math.min(1,an0.u));else blockAnim(cx,an0,shapeRect(W,H,ti.clip),W,H);}drawShape(cx,W,H,ti.clip);cx.restore();return;}
   if(!String(ti.label||'').trim()){if(NOPH||(X&&X.run))return;cx.save();var o={};for(var k in ti)o[k]=ti[k];o.label=TITLE_PH;o.ph=1;drawTitle(cx,W,H,o,t);cx.restore();return;}var sz={'小':.042,'中':.055,'大':.075}[ti.sz||'中']||.055,fs=ti.fsz?Math.max(4,Math.round(H*ti.fsz/1080)):Math.round(H*sz),lines=String(ti.label||'').split('\n'),lh=fs*((ti.lh||135)/100),pad=fs*.6;

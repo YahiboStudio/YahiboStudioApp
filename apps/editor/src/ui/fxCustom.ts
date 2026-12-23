@@ -104,13 +104,28 @@ export function countText(s, from, pct) {
 }
 /* ---------- 線を描く ----------
    文字・図形の「塗り」を、途中までの線に置き換えて描く。draw(cx)：いつもの描き方 */
-export function traceDraw(cx, p, k, len, draw) {
+/** 線だけを描く紙。文字は、字の形の外側にはみ出した分だけを残す
+    （字の形は、重なり合う線でできていることがあり、そのままなぞると「た」「を」などの重なりの中にも線が出るため） */
+var TRC = null;
+export function traceDraw(cx, p, k, len, draw, text) {
   var f = Math.max(0, Math.min(1, p.zldF / 100)), s = Math.min(p.zldS, p.zldE) / 100, e = Math.max(p.zldS, p.zldE) / 100;
   if (f > 0) { cx.save(); cx.globalAlpha *= f; draw(cx); cx.restore(); }
   if (e - s < 0.0005) return;
   var P = CanvasRenderingContext2D.prototype, on = function (go) {
     this.save(); this.strokeStyle = p.zldC; this.lineWidth = Math.max(0.5, p.zldW * k); this.lineCap = 'round'; this.lineJoin = 'round'; this.shadowColor = 'transparent';
     if (e - s < 0.9995) { this.setLineDash([len * (e - s), len * 3]); this.lineDashOffset = -len * s; } go.call(this); this.restore(); };
+  if (text) {
+    var cv = cx.canvas, v = TRC || (TRC = document.createElement('canvas')); if (v.width !== cv.width || v.height !== cv.height) { v.width = cv.width; v.height = cv.height; }
+    var l = v.getContext('2d'), none = function () {}, pass = function (go) {
+      l.save(); l.setTransform(cx.getTransform()); l.font = cx.font; l.fillText = go; l.fill = l.stroke = l.strokeText = l.fillRect = none;
+      try { draw(l, true); } finally { delete l.fillText; delete l.fill; delete l.stroke; delete l.strokeText; delete l.fillRect; l.restore(); } };
+    l.setTransform(1, 0, 0, 1, 0, 0); l.globalAlpha = 1; l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, v.width, v.height);
+    /* 2 倍の太さでなぞり、字の形の中を抜く（見える太さは設定どおり） */
+    pass(function (t, x, y) { on.call(this, function () { this.lineWidth *= 2; P.strokeText.call(this, t, x, y); }); });
+    pass(function (t, x, y) { this.save(); this.globalCompositeOperation = 'destination-out'; this.globalAlpha = 1; this.shadowColor = 'transparent'; this.fillStyle = '#000'; P.fillText.call(this, t, x, y); this.restore(); });
+    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(v, 0, 0); cx.restore();
+    return;
+  }
   /* この絵に描く間だけ、描く命令を差し替える */
   cx.fillText = function (t, x, y) { on.call(this, function () { P.strokeText.call(this, t, x, y); }); };
   /* 図形（Path2D）だけを線にする。背景の四角などは、塗りの不透明度のほうで見せる */
