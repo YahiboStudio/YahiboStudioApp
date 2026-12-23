@@ -87,6 +87,8 @@ export interface Host {
   systemFonts(): Promise<SysFont[]>;
   /** ほかのアプリ（Yahibo Studio・Scenario Writer）を開く */
   openApp(name: string): Promise<void>;
+  /** Scenario Writer を開く */
+  openScenario(url: string): Promise<void>;
   /** メインのウインドウ：閉じようとしたとき（fn が true を返したら閉じない）・閉じる */
   window: {
     onCloseRequested(fn: () => boolean): Promise<UnlistenFn>;
@@ -364,6 +366,8 @@ const host: Host = {
   envInfo: () => invoke<EnvInfo>('env_info'),
   systemFonts: () => invoke<SysFont[]>('system_fonts'),
   openApp: (name) => invoke('app_open', { name }),
+  /** Scenario Writer を開く（url はサイトの scenario/ の下） */
+  openScenario: (url) => invoke('app_open_scenario', { url }),
   window: {
     onCloseRequested: (fn) => getCurrentWindow().onCloseRequested((e) => { if (fn()) e.preventDefault(); }),
     close: () => getCurrentWindow().destroy(),

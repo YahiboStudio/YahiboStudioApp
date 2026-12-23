@@ -29,7 +29,7 @@ function rows() {
   }).join('') + '</div>';
 }
 function show(body) {
-  dlg('メンバーとロール', body, btn('閉じる', 'dlgNo', '', 'pri'), 640);
+  dlg('メンバーとロール', body, btn('チームの管理…', 'teamMng', cur() ? where(cur()).pj : '', 'sec') + btn('閉じる', 'dlgNo', '', 'pri'), 640);
 }
 function draw() {
   var c = M.c;

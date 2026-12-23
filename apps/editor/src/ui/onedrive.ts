@@ -593,7 +593,7 @@ export function teamBase() { if (HOST) return SITE.replace(/\/$/, ''); return /^
 /** チームで共有できるか（Yahibo Studio にログインしているか） */
 export function shareOk() { return !!(teamBase() && teamWho()); }
 /* projThumb.ts からも使う */
-export function teamApi(path, body) { return tapi(path, body); }
+export function teamApi(path, body, keep) { return tapi(path, body, keep); }
 function tapi(path, body, keep) {
   var t = teamWho(); if (!t || !teamBase()) return Promise.reject(new Error(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください'));
   var o = { method: body ? 'POST' : 'GET', headers: { 'x-pid': t.pid, 'x-tok': t.tok }, cache: 'no-store' };

@@ -12,6 +12,7 @@ import { HOST } from './desktop';
 import { toast } from './menus';
 import { draw } from './render';
 import { btn, h, A } from './util';
+import { swFlush } from './swInfo';
 import { importText, scriptSettings, setScriptSetting } from './scriptLink';
 
 const SECS = ['plan', 'scenes', 'rows', 'cards', 'memos', 'cast', 'link'];
@@ -98,7 +99,7 @@ export function teamImport() {
   if (!st.team) return teamPick();
   if (!teamOk()) return toast(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください');
   toast('チームのプロジェクトを読み込んでいます…');
-  fetchSnap(st.team).then(function (o) {
+  swFlush().then(function () { return fetchSnap(st.team); }).then(function (o) {
     S.scrNotice = false;
     importText(JSON.stringify(o), st.teamName || 'チームのプロジェクト');
   }).catch(function (e) { toast('読み込めませんでした：' + e.message); });

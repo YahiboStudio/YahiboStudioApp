@@ -62,6 +62,8 @@ import { init as iCo } from './collab';
 import { init as iCm } from './comments';
 import { init as iTh } from './teamHistory';
 import { init as iMb } from './members';
+import { init as iSw } from './swInfo';
+import { init as iTm } from './teamMng';
 import { init as iSq } from './seqs';
 import { init as iFd } from './fileDialog'
 import { init as iAp } from './assetPanel';
@@ -128,6 +130,8 @@ iCo();
 iCm();
 iTh();
 iMb();
+iSw();
+iTm();
 iSq();
 iFd();iAp();iMs(); // 保存・開くの画面
 i26();

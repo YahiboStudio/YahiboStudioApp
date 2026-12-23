@@ -9,7 +9,7 @@ var CHEV = '<svg class="spkc" width="10" height="10" viewBox="0 0 10 10" aria-hi
 var CHECK = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 4.8 9 10 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function labelOf(sel) { var o = sel.options[sel.selectedIndex]; return o ? o.text : ''; }
-function sync(sel) {
+export function sync(sel) {
   var b = sel._spk; if (!b) return;
   /* 変わったときだけ書く（書くと MutationObserver が動くため） */
   var l = b.querySelector('.spkl'), t = labelOf(sel); if (l.textContent !== t) l.textContent = t;
