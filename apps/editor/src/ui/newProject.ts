@@ -105,13 +105,12 @@ function when(t) {
   return (d.toDateString() === n.toDateString() ? '今日 ' : (d.getMonth() + 1) + '月' + d.getDate() + '日 ') + p(d.getHours()) + ':' + p(d.getMinutes());
 }
 /* ---------- クラウド・チーム ---------- */
-/** 開く場所（「最近」タブの上の切り替え）：最近・OneDrive・Google ドライブ・チームで共有・チームの保存先 */
+/** 開く場所（「最近」タブの上の切り替え）：最近・OneDrive・Google ドライブ・チームで共有（チームの保存先のものも入る） */
 function openPlaces() {
   var L = [{ id: 'recent', n: '最近' }];
   if (odOn()) L.push({ id: 'od', n: 'OneDrive' });
   if (gdOn()) L.push({ id: 'gd', n: 'Google ドライブ' });
   if (shareOk()) L.push({ id: 'team', n: 'チームで共有' });
-  if (tmOn()) tmCached().forEach(function (t) { L.push({ id: 'tm:' + t.id, n: t.name }); });
   return L;
 }
 /** 保存先 */
@@ -154,7 +153,7 @@ function render() {
       var it = NP.it[x.id];
       if (!it || it === 'load') wait = true;
       else if (it.st) need.push({ id: x.id, n: x.n, st: it.st });
-      else if (Array.isArray(it)) it.forEach(function (r, i) { L.push({ pl: x.id, src: itemSrc(x.id, r.raw), team: x.id === 'team', key: x.id + '|' + i, name: r.name, at: r.at || 0, cur: r.cur, by: r.by, where: x.id === 'team' ? 'チームで共有' : /^tm:/.test(x.id) ? 'チーム：' + x.n : x.n }); });
+      else if (Array.isArray(it)) it.forEach(function (r, i) { L.push({ pl: x.id, src: itemSrc(x.id, r.raw), team: x.id === 'team', key: x.id + '|' + i, name: r.name, at: r.at || 0, cur: r.cur, by: r.by, where: x.id === 'team' ? 'チーム：' + (r.raw.pjName || 'チームで共有') : x.n }); });
     });
     /* クラウドのファイルを開いた写しは、クラウドのものとして 1 つにまとめる（押すと写しを開き、元のファイルにつなぐ） */
     L = mergeSame(L);

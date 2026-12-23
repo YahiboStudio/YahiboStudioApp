@@ -21,7 +21,7 @@ import { saveP, flushWeb } from './store';
 import { head } from './render';
 import { canSave } from './storeLicense';
 import { DOC_ICON } from './docIcon';
-import { cloudReattach, odOn, gdOn, cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, cloudDetach, lockWho, teamList, teamShareStart, shareOk, openShare, isLoginErr, CLOUD_DIR } from './onedrive';
+import { cloudReattach, odOn, gdOn, cloudBack, cloudList, cloudLogin, cloudOpen, cloudSaveAs, cloudDetach, lockWho, teamList, teamShareStart, shareOk, openShare, openTeamFile, isLoginErr, CLOUD_DIR } from './onedrive';
 import { webCur, webList, webOpen, webDelete } from './webProjects';
 import { saveProjectFile, openProjectFile } from './projectFile';
 import { tmOn, tmList, tmCached, TM } from './teamDrive';
@@ -98,7 +98,7 @@ function places() {
   if (gdOn()) L.push({ g: '場所', id: 'gd', name: 'Google ドライブ', icon: IC.gd, pv: 'gd' });
   if (FD.mode === 'open' && shareOk()) L.push({ g: 'チーム', id: 'team', name: 'チームで共有', icon: IC.team });
   /* チームの保存先（管理者がつないだ Google ドライブ。ブラウザ版・デスクトップ版） */
-  if (tmOn()) tmCached().filter(function (t) { return !ex || cloudBack('tm:' + t.id).canWrite(); }).forEach(function (t) { L.push({ g: 'チームの保存先', id: 'tm:' + t.id, name: t.name, icon: IC.team, pv: 'tm:' + t.id }); });
+  if (tmOn()) tmCached().filter(function (t) { return FD.mode === 'open' ? !t.store : !ex || cloudBack('tm:' + t.id).canWrite(); }).forEach(function (t) { L.push({ g: 'チームの保存先', id: 'tm:' + t.id, name: t.name, icon: IC.team, pv: 'tm:' + t.id }); });
   return L;
 }
 function placeOf(id) { return places().filter(function (p) { return p.id === id; })[0] || null; }
@@ -120,6 +120,7 @@ function defPlace() {
     return { id: 'pc', dir: /^[\\/]|^[A-Za-z]:/.test(last) ? last : P.saveFile ? P.saveFile.replace(/[\\/][^\\/]*$/, '') : null };
   }
   if (S.od && S.od.p === P && placeOf(odPlace())) return { id: odPlace() };
+  if (S.od && S.od.p === P && S.od.pv === 'tm' && placeOf('team')) return { id: 'team' };
   if (HOST && PREF && (PREF.cloud === 'gd:' || PREF.cloud === 'od:') && !P.saveFile && placeOf(PREF.cloud.slice(0, 2))) return { id: PREF.cloud.slice(0, 2) };
   if (HOST) return { id: 'pc', dir: P.saveFile ? P.saveFile.replace(/[\\/][^\\/]*$/, '') : null };
   return { id: 'web' };
@@ -338,6 +339,7 @@ function ok(confirmed) {
     if (x.k === 'file') unpackProject(x.id);
     else if (x.k === 'cloud') cloudOpen(pv, x.raw);
     else if (x.k === 'web') webOpen(x.id);
+    else if (x.k === 'team' && x.raw.prov === 'tm') openTeamFile(x.raw.pj, x.raw.fid);
     else if (x.k === 'team') openShare(x.raw.pj, x.raw.prov, x.raw.fid);
     else if (x.k === 'rec') { if (!x.open) openProject(function () { return HOST.project.openRecent(x.id); }); }
     return;

@@ -17,6 +17,8 @@ const GRAPH: &str = "https://graph.microsoft.com/v1.0";
 const OD_CHUNK: u64 = 320 * 1024 * 32;
 /// 1 回に送る大きさ（256 KiB の倍数）
 const CHUNK: u64 = 256 * 1024 * 32;
+/// チームの保存先へ 1 回に送る大きさ（中継は回数に上限があるので、大きくする）
+const TM_CHUNK: u64 = 256 * 1024 * 80;
 
 fn client() -> Result<reqwest::Client, String> {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
@@ -258,7 +260,7 @@ pub async fn gd_upload(
     let mut off = 0u64;
     loop {
         progress(&app, off, total);
-        let end = (off + CHUNK).min(total);
+        let end = (off + if team.is_some() { TM_CHUNK } else { CHUNK }).min(total);
         let mut buf = vec![0u8; (end - off) as usize];
         f.seek(SeekFrom::Start(off)).map_err(|e| e.to_string())?;
         f.read_exact(&mut buf).map_err(|e| e.to_string())?;

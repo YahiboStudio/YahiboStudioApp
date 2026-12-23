@@ -17,6 +17,7 @@ var UP = 'https://www.googleapis.com/upload/drive/v3';
 var DIR = 'Matsuko Editor';
 var FOLDER = 'application/vnd.google-apps.folder';
 var CHUNK = 256 * 1024 * 20; /* 5 MiB（256 KiB の倍数） */
+var SMALL = 4 * 1024 * 1024; /* ここまでは 1 回で送る（Google の決まりは 5 MB まで） */
 
 
 function now() { return Math.floor(Date.now() / 1000); }
@@ -42,8 +43,8 @@ function login() {
    env.put(loc, o)：アップロードの続き。env.loc(r)：アップロードの続きの場所
    env.delNow(path)：閉じるときに消す（keepalive）。env.dirKey・env.dirName：フォルダーの目印と名前（チームの保存先） */
 export function driveCore(env) {
-  var dirId = null, lockIds = {};
-  var g = env.g;
+  var dirId = null, lockIds = {}, noLock = {}; /* noLock：ロックがないと確かめた時刻 */
+  var g = env.g, PART = env.chunk || CHUNK;
 /* ---------- Drive API ---------- */
 function jsonOrThrow(r) { if (r.ok) return r.status === 204 ? null : r.json(); return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
 function find(qs, fields) { return g('/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&fields=' + encodeURIComponent('files(' + (fields || 'id,name') + ')') + '&pageSize=1000&spaces=drive').then(jsonOrThrow).then(function (j) { return j.files || []; }); }
@@ -58,7 +59,7 @@ function folder(make) {
     return g('/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m) }).then(jsonOrThrow).then(function (j) { return (dirId = j.id); });
   });
 }
-function byName(name) { return folder(false).then(function (d) { return d ? find('name=' + q(name) + ' and ' + q(d) + ' in parents', 'id,name,version').then(function (L) { return L[0] || null; }) : null; }); }
+function byName(name) { return folder(false).then(function (d) { return d ? find('name=' + q(name) + ' and ' + q(d) + ' in parents', 'id,name,version').catch(function (e) { /* フォルダーがなくなった（管理者がつなぎ直した）：探し直す */ if (e.status === 404) dirId = null; throw e; }).then(function (L) { return L[0] || null; }) : null; }); }
 
 /** re：一覧に出すファイルの名前（なければ .matsuko） */
 function list(re) {
@@ -70,28 +71,44 @@ function list(re) {
       all.forEach(function (x) { if (/\.matsuko-lock$/i.test(x.name)) { locks[x.name.slice(0, -5)] = x; lockIds[x.name.slice(0, -5)] = x.id; } });
       var L = all.filter(function (x) { return re.test(x.name) && x.name.indexOf('~$') !== 0; });
       return Promise.all(L.map(function (x) {
-        return (locks[x.name] ? readLock(x.name) : Promise.resolve(null)).then(function (o) { return { id: x.id, name: x.name, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, eTag: x.version, lock: o }; });
+        /* 15 分より前のロックは、もう使われていない（onedrive.ts の STALE と同じ）ので読まない */
+        var k = locks[x.name], old = k && Date.now() - (Date.parse(k.modifiedTime) || 0) > 16 * 60000;
+        return (k && !old ? lockBody(k.id).catch(function () { return null; }) : Promise.resolve(null)).then(function (o) { return { id: x.id, name: x.name, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, eTag: x.version, lock: o }; });
       }));
     });
   });
 }
 
 /* ---------- ロック（形は onedrive.ts・pkglock.rs と同じ） ---------- */
+function lockBody(id) { return g('/files/' + id + '?alt=media').then(function (r) { if (r.status === 404) { var e = new Error('404'); e.status = 404; throw e; } return r.ok ? r.json().catch(function () { return null; }) : null; }); }
+/* 場所を知っているロックは、探さずに読む（中継の回数を減らす）。なくなっていれば探し直す */
 function readLock(name) {
-  return byName(name + '-lock').then(function (f) {
-    if (!f) { delete lockIds[name]; return null; }
-    lockIds[name] = f.id;
-    return g('/files/' + f.id + '?alt=media').then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; });
-  }).catch(function () { return null; });
+  var find1 = function () {
+    return byName(name + '-lock').then(function (f) {
+      if (!f) { delete lockIds[name]; noLock[name] = Date.now(); return null; }
+      lockIds[name] = f.id;
+      return lockBody(f.id);
+    });
+  };
+  return (lockIds[name] ? lockBody(lockIds[name]).catch(function (e) { if (e.status !== 404) throw e; delete lockIds[name]; return find1(); }) : find1()).catch(function () { return null; });
+}
+/** 中身の小さいファイルを、1 回の通信で作る・置き換える */
+function sendSmall(id, m, blob, type, fields) {
+  var b = 'mk' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+  var body = new Blob(['--' + b + '\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(m) + '\r\n--' + b + '\r\ncontent-type: ' + type + '\r\n\r\n', blob, '\r\n--' + b + '--']);
+  return g(UP + '/files' + (id ? '/' + id : '') + '?uploadType=multipart&fields=' + fields, { method: id ? 'PATCH' : 'POST', headers: { 'content-type': 'multipart/related; boundary=' + b }, body: body }).then(jsonOrThrow);
 }
 function putLock(name, o) {
   var body = JSON.stringify(o);
-  return byName(name + '-lock').then(function (f) {
-    if (f) return f.id;
-    return folder(true).then(function (d) { return g('/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: name + '-lock', parents: [d], mimeType: 'application/json' }) }).then(jsonOrThrow).then(function (j) { return j.id; }); });
-  }).then(function (id) { lockIds[name] = id; return g(UP + '/files/' + id + '?uploadType=media', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: body }).then(jsonOrThrow); });
+  var put = function (id) { lockIds[name] = id; return g(UP + '/files/' + id + '?uploadType=media', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: body }).then(jsonOrThrow); };
+  var make = function () { return folder(true).then(function (d) { return sendSmall('', { name: name + '-lock', parents: [d], mimeType: 'application/json' }, body, 'application/json', 'id'); }).then(function (j) { lockIds[name] = j.id; delete noLock[name]; return j; }); };
+  var look = function () { return byName(name + '-lock').then(function (f) { return f ? put(f.id) : make(); }); };
+  if (lockIds[name]) return put(lockIds[name]).catch(function (e) { if (e.status !== 404) throw e; delete lockIds[name]; return look(); });
+  /* たった今、ないと確かめた：探さずに作る */
+  if (noLock[name] && Date.now() - noLock[name] < 15000) return make();
+  return look();
 }
-function delLock(name) { return byName(name + '-lock').then(function (f) { delete lockIds[name]; if (f) return g('/files/' + f.id, { method: 'DELETE' }); }); }
+function delLock(name) { var id = lockIds[name]; if (id) { delete lockIds[name]; return g('/files/' + id, { method: 'DELETE' }); } return byName(name + '-lock').then(function (f) { delete lockIds[name]; if (f) return g('/files/' + f.id, { method: 'DELETE' }); }); }
 function delLockNow(name) { var id = lockIds[name]; if (id) env.delNow('/files/' + id); }
 
 /* ---------- 保存・読み込み ---------- */
@@ -106,17 +123,24 @@ function upload(name, blob, ver, force, onp) {
   }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
 }
 function send(f, d, name, blob, onp) {
+      if (blob.size <= SMALL) { if (onp) onp(0, blob.size); return sendSmall(f ? f.id : '', f ? {} : { name: name, parents: [d] }, blob, 'application/octet-stream', 'id,name,version'); }
       var url = f ? UP + '/files/' + f.id + '?uploadType=resumable&fields=id,name,version' : UP + '/files?uploadType=resumable&fields=id,name,version';
       var meta = f ? {} : { name: name, parents: [d] };
       return g(url, { method: f ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(meta) }).then(function (r) {
         if (!r.ok) return jsonOrThrow(r);
         var loc = env.loc(r); if (!loc) throw new Error('アップロードを始められませんでした');
-        var off = 0, total = blob.size;
+        var off = 0, total = blob.size, size = PART, bad = 0;
         function next() {
-          var end = Math.min(off + CHUNK, total);
+          var end = Math.min(off + size, total);
           if (onp) onp(off, total);
           var hd = { 'Content-Range': total ? 'bytes ' + off + '-' + (end - 1) + '/' + total : 'bytes */0' };
-          return env.put(loc, { method: 'PUT', headers: hd, body: blob.slice(off, end) }).then(function (r2) {
+          return env.put(loc, { method: 'PUT', headers: hd, body: blob.slice(off, end) }).catch(function (e) {
+            /* 通信が途切れた：どこまで届いたかを聞いて、小さく分けて続ける */
+            if (!(e instanceof TypeError) || ++bad > 4) throw e;
+            size = Math.max(CHUNK, Math.floor(size / 2 / 262144) * 262144);
+            return new Promise(function (ok) { setTimeout(ok, 1000 * bad); }).then(function () { return env.put(loc, { method: 'PUT', headers: { 'Content-Range': 'bytes */' + total } }); }).then(function (r3) { if (r3.status === 308 && !r3.headers.get('range')) { off = 0; return null; } return r3; });
+          }).then(function (r2) {
+            if (!r2) return next();
             if (r2.status === 308) { var rg = r2.headers.get('range'); off = rg ? +rg.split('-')[1] + 1 : end; return next(); }
             return jsonOrThrow(r2);
           });
@@ -136,9 +160,9 @@ function download(id, onp) {
 
 
 /** 必要な部分だけ読む（projectFile.ts の openRemote） */
-function remote(id) {
+function remote(id, known) {
   var u = '/files/' + encodeURIComponent(id);
-  return g(u + '?fields=size').then(jsonOrThrow).then(function (m) {
+  return (known ? Promise.resolve({ size: known }) : g(u + '?fields=size').then(jsonOrThrow)).then(function (m) {
     var size = +m.size || 0;
     function get(a, b) {
       return g(u + '?alt=media', { headers: { Range: 'bytes=' + a + '-' + (b - 1) } }).then(function (r) {
@@ -151,7 +175,14 @@ function remote(id) {
   });
 }
 /** ID で見る（共有されたファイル。選んでいない・共有されていなければ 404） */
-function meta(id) { return g('/files/' + encodeURIComponent(id) + '?fields=id,name,version,capabilities/canEdit').then(jsonOrThrow); }
+function meta(id) { return g('/files/' + encodeURIComponent(id) + '?fields=id,name,version,size,modifiedTime,parents,capabilities/canEdit').then(jsonOrThrow); }
+/** ID で、一覧の 1 件と同じ形を作る（一覧を全部読まない） */
+function item(id) {
+  return meta(id).then(function (f) {
+    if (!dirId && f.parents && f.parents[0]) dirId = f.parents[0];
+    return readLock(f.name).then(function (o) { return { id: f.id, name: f.name, size: +f.size || 0, mt: Date.parse(f.modifiedTime) || 0, eTag: f.version, lock: o }; });
+  });
+}
 /** ID で保存する（共有されたファイル。ver と違えば CHANGED） */
 function uploadById(id, blob, ver, force, onp) {
   return meta(id).then(function (f) {
@@ -160,7 +191,7 @@ function uploadById(id, blob, ver, force, onp) {
   }).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; });
 }
   return {
-    reset: function () { dirId = null; lockIds = {}; }, folder: folder, byName: byName,
+    reset: function () { dirId = null; lockIds = {}; noLock = {}; }, item: item, folder: folder, byName: byName,
     list: function (re) { return list(re); }, readLock: readLock, putLock: putLock, delLock: delLock, delLockNow: delLockNow,
     upload: upload, send: send, download: download, meta: meta, remote: remote, uploadById: uploadById
   };

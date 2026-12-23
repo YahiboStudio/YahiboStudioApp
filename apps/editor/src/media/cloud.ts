@@ -257,6 +257,13 @@ async function gSub(pv, name, make) {
 }
 /** 大きさにかかわらず、分けてアップロードする（id があれば中身を置き換える） */
 async function gPut(pv, meta, blob, id, onp) {
+  /* 小さいファイルは 1 回で送る（チームの中継の回数を減らす） */
+  if (blob.size && blob.size <= 4 * 1024 * 1024) {
+    const b = 'mk' + rnd(24), body = new Blob(['--' + b + '\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(id ? {} : meta) + '\r\n--' + b + '\r\ncontent-type: ' + (blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--' + b + '--']);
+    const j1 = await okJson(await req(pv, GUP + '/files' + (id ? '/' + encodeURIComponent(id) : '') + '?uploadType=multipart&fields=id,name', { method: id ? 'PATCH' : 'POST', headers: { 'content-type': 'multipart/related; boundary=' + b }, body }));
+    if (onp) onp(blob.size, blob.size);
+    return j1;
+  }
   const url = id ? GUP + '/files/' + encodeURIComponent(id) + '?uploadType=resumable&fields=id,name' : GUP + '/files?uploadType=resumable&fields=id,name';
   const r0 = await req(pv, url, { method: id ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(id ? {} : meta) });
   if (!r0.ok) await okJson(r0);
@@ -264,16 +271,25 @@ async function gPut(pv, meta, blob, id, onp) {
   if (!loc) throw new Error('アップロードを始められませんでした');
   const put = (o) => (isTm(pv) ? tmReq(pv, loc, o) : fetch(loc, o));
   if (!blob.size) return okJson(await put({ method: 'PUT', body: blob }));
-  const C = 256 * 1024 * 20;
-  let j = null;
-  for (let o = 0; o < blob.size; o += C) {
-    const e = Math.min(blob.size, o + C);
-    const r = await put({ method: 'PUT', headers: { 'Content-Range': 'bytes ' + o + '-' + (e - 1) + '/' + blob.size }, body: blob.slice(o, e) });
-    if (r.status === 308) { if (onp) onp(e, blob.size); continue; }
-    j = await okJson(r);
-    if (onp) onp(e, blob.size);
+  const C = 256 * 1024 * (isTm(pv) ? 80 : 20);
+  /* 通信が途切れたら、どこまで届いたかを聞いて、小さく分けて続ける（はじめから送り直さない） */
+  let size = C, bad = 0, o = 0;
+  const upto = (r) => { const m = /-(\d+)$/.exec(r.headers.get('range') || ''); return m ? +m[1] + 1 : -1; };
+  for (;;) {
+    const e = Math.min(blob.size, o + size);
+    let r;
+    try { r = await put({ method: 'PUT', headers: { 'Content-Range': 'bytes ' + o + '-' + (e - 1) + '/' + blob.size }, body: blob.slice(o, e) }); } catch (er) {
+      if (!(er instanceof TypeError) || ++bad > 4) throw er;
+      size = Math.max(256 * 1024 * 20, Math.floor(size / 2 / 262144) * 262144);
+      await new Promise((ok) => { setTimeout(ok, 1000 * bad); });
+      try { r = await put({ method: 'PUT', headers: { 'Content-Range': 'bytes */' + blob.size } }); } catch (e2) { if (!(e2 instanceof TypeError)) throw e2; continue; }
+      if (r.status === 308) { o = Math.max(0, upto(r)); continue; }
+    }
+    if (r.status === 308) { const n = upto(r); o = n > 0 ? n : e; if (onp) onp(o, blob.size); continue; }
+    const j = await okJson(r);
+    if (onp) onp(blob.size, blob.size);
+    return j;
   }
-  return j;
 }
 async function gTrash(pv, id) { const r = await req(pv, GAPI + '/files/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); if (!r.ok && r.status !== 404) await okJson(r); }
 async function gLibFile(pv) { const root = await gRoot(pv, false); if (!root) return null; const L = await gFind(pv, 'name=' + q(LIB_FILE) + ' and ' + q(root) + ' in parents'); return L[0] || null; }
@@ -445,22 +461,25 @@ export function copyFileName(name, taken) {
    素材は「Yahibo Media/.projects」に 1 つずつ置く（「.」で始まるので、素材の一覧には出ない）。名前は「素材の ID_大きさ_名前」 */
 export const PROJ_DIR = '.projects';
 /** 置いてある素材：名前 → { id, size } */
-export async function projMediaList(pv) {
+const PDIR = {}; // チームの「.projects」フォルダーの ID（毎回探さない）
+async function pDir(pv, make) { if (PDIR[pv]) return PDIR[pv]; const d = await gSub(pv, PROJ_DIR, make); if (d && isTm(pv)) PDIR[pv] = d; return d; }
+export async function projMediaList(pv, retry) {
   const o = {};
   if (pv === 'od') { (await odKids(PROJ_DIR)).forEach((x) => { if (x.file) o[x.name] = { id: x.id, size: x.size || 0 }; }); return o; }
-  const d = await gSub(pv, PROJ_DIR, false); if (!d) return o;
+  if (isTm(pv) && !retry && PDIR[pv]) { try { return await projMediaList(pv, true); } catch (e) { if (e.status !== 404) throw e; delete PDIR[pv]; delete G[pv]; } }
+  const d = await pDir(pv, false); if (!d) return o;
   (await gFind(pv, q(d) + ' in parents', 'id,name,size')).forEach((x) => { o[x.name] = { id: x.id, size: +x.size || 0 }; });
   return o;
 }
 /** 素材を 1 つ送る（ブラウザ版）。{ id } を返す */
 export async function projMediaPut(pv, name, blob, onp) {
   if (pv === 'od') { const j = await odPut(PROJ_DIR + '/' + name, blob, onp); return { id: j && j.id }; }
-  const d = await gSub(pv, PROJ_DIR, true);
+  const d = await pDir(pv, true);
   const j = await gPut(pv, { name, parents: [d] }, blob, null, onp);
   return { id: j && j.id };
 }
 /** デスクトップ版の送り先：OneDrive は Graph の場所、Google ドライブはフォルダーの ID */
 export async function projMediaWhere(pv, name) {
   if (pv === 'od') return '/me/drive/root:/' + [MEDIA_DIR, PROJ_DIR, name].map(encodeURIComponent).join('/') + ':';
-  return gSub(pv, PROJ_DIR, true);
+  return pDir(pv, true);
 }

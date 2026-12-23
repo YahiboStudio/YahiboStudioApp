@@ -2190,5 +2190,10 @@
   "同時編集を続けられませんでした": "Live editing was interrupted",
   "受け取れませんでした": "Not received",
   "ほかのメンバーが追加した素材を受け取っています。完了してから保存してください": "Receiving media added by someone else. Save after it finishes",
-  "同じプロジェクトを開いているメンバー": "Members in this project"
+  "同じプロジェクトを開いているメンバー": "Members in this project",
+  "クラウドに接続していないメンバーがいます": "Some members are not connected to the cloud",
+  "チームの保存先がありません": "No team storage",
+  "このまま共有": "Share anyway",
+  "Google ドライブを接続": "Connect Google Drive",
+  "このまま共有すると、次のメンバーは開けません。": "If you share it as is, these members cannot open it."
 }

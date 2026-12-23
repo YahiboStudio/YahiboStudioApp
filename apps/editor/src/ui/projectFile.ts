@@ -83,6 +83,12 @@ function unzip(file) {
         out.push({ name: dec.decode(new Uint8Array(cb, p + 46, nl)), method: method, size: size, lo: lo });
         p += 46 + nl + xl + cl;
       }
+      /* クラウドから：中身の場所は、まとめて受けるときに読む（openRemote） */
+      if (file.lazy) {
+        var by = out.slice().sort(function (a, b) { return a.lo - b.lo; });
+        by.forEach(function (x, i) { x.end = i + 1 < by.length ? by[i + 1].lo : co; });
+        return out;
+      }
       /* 中身の場所：それぞれのローカルヘッダーの長さを読む */
       return Promise.all(out.map(function (x) {
         return file.slice(x.lo, x.lo + 30).arrayBuffer().then(function (h) { var d = new DataView(h); x.data = x.lo + 30 + d.getUint16(26, true) + d.getUint16(28, true); return x; });
@@ -227,27 +233,54 @@ function oldFile(db, id) {
 }
 export function openRemote(o, after) {
   progressShow('プロジェクトを読んでいます', o.name); progressSet(null);
-  var R = { size: o.size, slice: function (a, b) { return { arrayBuffer: function () { return o.range(a, b == null ? o.size : Math.min(b, o.size)); } }; } };
+  /* 通信の回数を減らす：小さいファイルは 1 回で全部受け、大きいファイルは終わりの 1 MB（目次）をまとめて受ける */
+  var HEAD = o.size <= 8 * 1048576 ? 0 : o.size - 1048576, tailP = null;
+  function read(a, b) {
+    if (a < HEAD) return o.range(a, b);
+    if (!tailP) tailP = o.range(HEAD, o.size);
+    return tailP.then(function (ab) { return ab.slice(a - HEAD, b - HEAD); });
+  }
+  function part(a, b) { return a < HEAD ? o.part(a, b) : read(a, b).then(function (ab) { return new Blob([ab]); }); }
+  var R = { size: o.size, lazy: true, slice: function (a, b) { return { arrayBuffer: function () { return read(a, b == null ? o.size : Math.min(b, o.size)); } }; } };
+  function dataAt(ab, at) { var d = new DataView(ab, at, 30); return at + 30 + d.getUint16(26, true) + d.getUint16(28, true); }
   var z, pj, blobs = {};
   return unzip(R).then(function (zz) {
     z = zz; var x = z.map['project.json']; if (!x) throw new Error('Matsuko Editor のプロジェクトファイルではありません');
     if (x.method !== 0) throw new Error('圧縮されたファイルは開けません');
-    return o.range(x.data, x.data + x.size);
+    return read(x.lo, x.end).then(function (ab) { var p = dataAt(ab, 0); return ab.slice(p, p + x.size); });
   }).then(function (ab) {
     pj = JSON.parse(new TextDecoder().decode(ab));
     if (!pj || !pj.project || !pj.meta || pj.meta.app !== 'Matsuko Editor') throw new Error('Matsuko Editor のプロジェクトファイルではありません');
     var files = pj.meta.files || {}, db = webDbOf(o.src);
     var L = (pj.project.media || []).map(function (m) { var e = files[m.id] && z.map[files[m.id]]; return e && e.method === 0 ? { id: m.id, e: e, n: m.f || m.n || e.name } : null; }).filter(Boolean);
     var total = L.reduce(function (a, x) { return a + x.e.size; }, 0), done = 0, reused = 0, seq = Promise.resolve();
-    L.forEach(function (x, i) {
+    /* 前に開いたときの素材を先に調べ、残りを、ファイルの中で隣り合うものごとにまとめて受ける（1 回に 32 MB まで） */
+    var need = [], n = 0;
+    L.forEach(function (x) {
       seq = seq.then(function () { return oldFile(db, x.id); }).then(function (b) {
-        if (b && b.size === x.e.size) { blobs[x.e.name] = b; reused++; return; }
-        progressShow('素材を受け取っています', o.name);
-        progressSet(total ? done / total : 0, '素材 ' + (i + 1) + '／' + L.length + '：' + x.n + '（' + bytes(x.e.size) + '）');
-        return o.part(x.e.data, x.e.data + x.e.size).then(function (b2) { blobs[x.e.name] = b2; });
-      }).then(function () { done += x.e.size; });
+        if (b && b.size === x.e.size) { blobs[x.e.name] = b; reused++; done += x.e.size; } else need.push(x);
+      });
     });
-    return seq.then(function () { return reused; });
+    return seq.then(function () {
+      need.sort(function (a, b) { return a.e.lo - b.e.lo; });
+      var G = [];
+      need.forEach(function (x) { var g = G[G.length - 1]; if (g && g.b === x.e.lo && x.e.end - g.a <= 32 * 1048576) { g.b = x.e.end; g.L.push(x); } else G.push({ a: x.e.lo, b: x.e.end, L: [x] }); });
+      var s2 = Promise.resolve();
+      G.forEach(function (g) {
+        s2 = s2.then(function () {
+          var x = g.L[0];
+          progressShow('素材を受け取っています', o.name);
+          progressSet(total ? done / total : 0, '素材 ' + (reused + n + 1) + '／' + L.length + '：' + x.n + '（' + bytes(g.b - g.a) + '）');
+          return part(g.a, g.b);
+        }).then(function (b) {
+          return Promise.all(g.L.map(function (x) {
+            var at = x.e.lo - g.a;
+            return b.slice(at, at + 30).arrayBuffer().then(function (h) { var p = at + dataAt(h, 0), c = b.slice(p, p + x.e.size); if (c.size !== x.e.size) throw new Error('素材を受け取れませんでした'); blobs[x.e.name] = c; done += x.e.size; n++; });
+          }));
+        });
+      });
+      return s2.then(function () { return reused; });
+    });
   }).then(function (reused) {
     progressHide();
     var zf = { map: z.map, blob: function (x) { if (!blobs[x.name]) throw new Error('素材を受け取れませんでした'); return blobs[x.name]; } };

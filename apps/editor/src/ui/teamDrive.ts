@@ -23,10 +23,13 @@ export function tmOn() { return !!(base() && who()); }
 
 /** チームのプロジェクトの一覧（{ id, name, store, admin }）。保存先がある・管理者のものだけ */
 var LIST = null, LAT = 0;
+var LGO = null;
 export function tmList(force) {
   if (!tmOn()) return Promise.resolve([]);
   if (LIST && !force && Date.now() - LAT < 30000) return Promise.resolve(LIST);
-  return api('projects').then(function (j) {
+  /* 同時に呼ばれたら、1 回の通信を分け合う */
+  if (LGO) return LGO;
+  return LGO = api('projects').then(function (j) {
     LIST = (j.projects || []).filter(function (p) { return p && p.id; }).map(function (p) {
       var r = p.roles || [];
       return { id: p.id, name: p.name || '無題のプロジェクト', store: p.store || '', admin: r.indexOf('管理者') >= 0, viewer: !r.some(function (x) { return x !== '閲覧者'; }) };
@@ -35,7 +38,7 @@ export function tmList(force) {
     /* 素材（media/cloud.ts）でも、保存先のあるチームを使えるようにする */
     TEAM.api = base() + '/api/'; TEAM.who = who; TEAM.list = LIST.filter(function (p) { return p.store; });
     return LIST;
-  });
+  }).finally(function () { LGO = null; });
 }
 /** ログインしている人（デスクトップ版の受け取りに使う） */
 export function tmWho() { return who(); }
@@ -58,9 +61,9 @@ function path(url) {
   if (/^\/(upload\/)?drive\//.test(url)) return url;
   return '/drive/v3' + url;
 }
-function relay(url, o, keep) {
+function relay(url, o, keep, pj0) {
   o = o || {};
-  var t = who(), pj = CUR.pj;
+  var t = who(), pj = pj0 || CUR.pj;
   if (!t || !pj) return Promise.reject(new Error('Yahibo Studio にログインしてください'));
   var init = Object.assign({}, o, { headers: Object.assign({ 'x-pid': t.pid, 'x-tok': t.tok }, o.headers || {}), cache: 'no-store' });
   if (keep) init.keepalive = true;
@@ -73,14 +76,26 @@ function relay(url, o, keep) {
     });
   });
 }
-var CORE = driveCore({
-  g: function (url, o) { return relay(url, o); },
-  put: function (loc, o) { return relay(loc, o); },
-  loc: function (r) { return r.headers.get('x-gdr-location'); },
-  delNow: function (p) { try { relay(p, { method: 'DELETE' }, true).catch(function () { }); } catch (e) { } },
-  dirKey: function () { return CUR.pj; },
-  dirName: function () { return 'Yahibo チーム - ' + (CUR.name || CUR.pj); }
-});
+/* 読み書きは、チームごとに分ける（ほかのチームの一覧を見ても、開いているファイルのロック・フォルダーを取り違えない） */
+var CORES = {};
+function core(pj) {
+  return CORES[pj] || (CORES[pj] = driveCore({
+    /* 中継は回数に上限があるので、1 回に送る量を大きくする（Cloudflare の上限は 100 MB） */
+    chunk: 256 * 1024 * 80,
+    g: function (url, o) { return relay(url, o, false, pj); },
+    put: function (loc, o) { return relay(loc, o, false, pj); },
+    loc: function (r) { return r.headers.get('x-gdr-location'); },
+    delNow: function (p) { try { relay(p, { method: 'DELETE' }, true, pj).catch(function () { }); } catch (e) { } },
+    dirKey: function () { return pj; },
+    dirName: function () { return 'Yahibo チーム - ' + ((cp(pj) || {}).name || pj); }
+  }));
+}
+/** ロックを持つあいだ使う、そのチームだけの窓口 */
+var ATS = {};
+function at(pj) {
+  var c = core(pj);
+  return ATS[pj] || (ATS[pj] = { id: 'tm', name: TM.name, user: TM.user, readLock: function (n) { return c.readLock(n); }, putLock: function (n, o) { return c.putLock(n, o); }, delLock: function (n) { return c.delLock(n); }, delLockNow: function (n) { c.delLockNow(n); } });
+}
 
 /** 管理者：チームの保存先に Google ドライブをつなぐ（押した操作の中で呼ぶ） */
 export function tmConnect(pj) {
@@ -104,7 +119,8 @@ export function tmConnect(pj) {
       }, 100);
     });
   }).then(function (code) { return api('p/' + encodeURIComponent(pj) + '/tstore', { code: code, verifier: ver }); }).then(function (j) {
-    var p = cp(pj); if (p) p.store = 'gd';
+    var p = cp(pj); if (p) p.store = 'gd'; core(pj).reset(); delete HDIR[pj];
+    TEAM.list = (LIST || []).filter(function (x) { return x.store; });
     return j.store;
   });
 }
@@ -119,14 +135,13 @@ export function tmInitGa(id, code) { if (id && !GA.id) gaInit(id, code); }
 var HDIR = {};
 export function tmHist(pj) {
   function ok(r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok) return j; var e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }); }
-  function call(url, o) { TM.use(pj); return relay(url, o); }
+  function call(url, o) { return relay(url, o, false, pj); }
   function qv(v) { return "'" + String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
   function query(qs, more) { return call('/files?q=' + encodeURIComponent(qs + ' and trashed=false') + '&spaces=drive' + more).then(ok); }
   function mine(fid) { return "appProperties has { key='mhfid' and value=" + qv(fid) + ' }'; }
   function dir() {
     if (HDIR[pj]) return Promise.resolve(HDIR[pj]);
-    TM.use(pj);
-    return CORE.folder(true).then(function (d) {
+    return core(pj).folder(true).then(function (d) {
       return query("name='変更履歴' and mimeType='application/vnd.google-apps.folder' and " + qv(d) + ' in parents', '&fields=' + encodeURIComponent('files(id)')).then(function (j) {
         if (j.files && j.files[0]) return j.files[0];
         return call('/files?fields=id', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '変更履歴', mimeType: 'application/vnd.google-apps.folder', parents: [d] }) }).then(ok);
@@ -172,7 +187,7 @@ export var TM = {
   id: 'tm', name: 'チームの保存先', hint: null,
   get pj() { return CUR.pj; },
   /** どのプロジェクトの保存先を使うか */
-  use: function (pj) { if (CUR.pj !== pj) { CUR.pj = pj; CORE.reset(); } var p = cp(pj); CUR.name = p ? p.name : CUR.name; return TM; },
+  use: function (pj) { CUR.pj = pj; var p = cp(pj); CUR.name = p ? p.name : CUR.name; return TM; },
   title: function () { return TM.titleOf(CUR.pj); },
   titleOf: function (pj) { var p = cp(pj); return p ? p.name : 'チーム'; },
   /* 鍵の持ち主（ロックの名前）は、Yahibo Studio のメンバー */
@@ -182,12 +197,15 @@ export var TM = {
   isAdmin: function () { var p = cp(CUR.pj); return !!(p && p.admin); },
   login: function () { return tmConnect(CUR.pj).then(function () { return TM.user(); }); },
   clear: function () { },
-  list: function (re) { return CORE.list(re); }, readLock: CORE.readLock, putLock: CORE.putLock, delLock: CORE.delLock, delLockNow: CORE.delLockNow,
+  at: at,
+  list: function (re) { return core(CUR.pj).list(re); }, item: function (id) { return core(CUR.pj).item(id); },
+  readLock: function (n) { return core(CUR.pj).readLock(n); }, putLock: function (n, o) { return core(CUR.pj).putLock(n, o); }, delLock: function (n) { return core(CUR.pj).delLock(n); }, delLockNow: function (n) { core(CUR.pj).delLockNow(n); },
   /* デスクトップ版：ファイルは Rust（gdapi.rs）が、サイトの中継で送り・受ける。PC の作業用のフォルダーに取り出して開く */
   deskDownload: DESK ? function (id, name) { var t = who(), pj = CUR.pj; return inv('cloud_download', { pv: 'tm:' + pj, at: t && t.tok, pid: t && t.pid, id: id, drive: null, name: name }); } : undefined,
   deskUpload: DESK ? function (name, path, ver, force) {
-    return CORE.folder(true).then(function (d) {
-      return CORE.byName(name).then(function (f) {
+    var C = core(CUR.pj);
+    return C.folder(true).then(function (d) {
+      return C.byName(name).then(function (f) {
         if (f && !ver && !force) throw new Error('EXISTS');
         if (f && ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
         return deskSend({ path: path, id: f ? f.id : null, parent: d, name: name });
@@ -195,10 +213,11 @@ export var TM = {
     });
   } : undefined,
   deskUploadById: DESK ? function (id, path, ver, force) {
-    return CORE.meta(id).then(function (f) {
+    return core(CUR.pj).meta(id).then(function (f) {
       if (ver && !force && String(f.version) !== String(ver)) throw new Error('CHANGED');
       return deskSend({ path: path, id: f.id, parent: null, name: f.name });
     });
   } : undefined,
-  upload: CORE.upload, download: CORE.download, meta: CORE.meta, remote: CORE.remote, uploadById: CORE.uploadById
+  upload: function (n, b, v, f, p) { return core(CUR.pj).upload(n, b, v, f, p); }, download: function (id, p) { return core(CUR.pj).download(id, p); }, meta: function (id) { return core(CUR.pj).meta(id); },
+  remote: function (id, n) { return core(CUR.pj).remote(id, n); }, uploadById: function (id, b, v, f, p) { return core(CUR.pj).uploadById(id, b, v, f, p); }
 };

@@ -132,8 +132,8 @@ export function fileItems(){var o=[['新規プロジェクト…','new'],['開�
   if(HOST){var r=RECENT.filter(function(x){return !HOST.project.current||x.dir!==HOST.project.current.dir;}).slice(0,5);if(r.length){o.push('-',{h:'最近使ったプロジェクト'});r.forEach(function(x,i){o.push([h(x.name),'orec:'+i]);});}}
   /* 保存：前に保存した場所に上書き。名前を付けて保存・開くは、保存の画面（fileDialog.ts）で場所を選ぶ */
   o=o.concat(['-',['保存','save'],['名前を付けて保存…','saveAs']]);
-  /* チームで共有：Yahibo Studio にログインしていて、クラウドに保存しているとき */
-  if(shareOk()&&S.od&&S.od.p===P)o.push(['チームに共有…','teamShare']);
+  /* チームで共有：Yahibo Studio にログインしているとき（保存する場所は onedrive.ts が決める） */
+  if(shareOk())o.push(['チームに共有…','teamShare']);
   return o.concat(['-',['素材を読み込む…','imp'],['サンプルプロジェクトを開く…','sample'],'-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],'-',['環境設定…','prefs']]);}
 /* ほかのモジュールから置き換えるための関数 */
 export function setJOBS(v){JOBS=v;}
