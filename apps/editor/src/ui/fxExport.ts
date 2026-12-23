@@ -4,12 +4,13 @@
    くり返す絵（seqs）と、トラックマットの指定（mattes）を作る。crates/matsuko-core の units_chain・stack が使う。
    フィルターの中の {t} は鎖の名前の頭、{t0} はクリップの頭からの秒、{pad} はまわりの余白（px）に、あとで置き換わる
    ================================================================ */
-import { timeExpr, toGeq } from '../core/pix';
+import { CO, timeExpr, toExpr, toGeq } from '../core/pix';
+import { fastFilter } from '../core/fastGeq';
 import { PIX, colorVals } from '../core/fxPix';
 import { valueAt } from '../core/keyframes';
 import { FXN_BY, fval, fvals, fxnOn } from './fxNew';
 import { baseOf, paramsOf, pixPad } from './deco';
-import { PT_LOOP, RAY_DIV, SOBEL, drawParticles, edgeDiv, raySpec } from './fxCustom';
+import { PT_LOOP, rayDiv, SOBEL, drawParticles, edgeDiv, raySpec } from './fxCustom';
 import { C, P } from './project';
 
 /** 値の変化を式で書き出せるもの（キーフレームがあっても、クリップを分けなくてよい） */
@@ -34,14 +35,16 @@ function valsOf(c, key, u, w, h, k, fps, derive) {
 /** 1 つのエフェクトのフィルター（先頭に「,」） */
 export function unitFilter(c, key, w, h, k, fps) {
   var u = baseOf(key), p = fvals(paramsOf(c, key), u);
-  if (FXN_BY[u].kind === 'pix') return toGeq(PIX[u].spec(p), valsOf(c, key, u, w, h, k, fps, PIX[u].derive));
+  if (FXN_BY[u].kind === 'pix') { var sp0 = PIX[u].spec(p), v0 = valsOf(c, key, u, w, h, k, fps, PIX[u].derive); return fastFilter(u, sp0, p, v0, w, h, k) || toGeq(sp0, v0); }
   if (u === 'zry') {
-    var D = RAY_DIV, g = toGeq(raySpec(true), valsOf(c, key, u, w, h, k / D, fps)).split('{pad}').join('({pad}/' + D + ')');
+    var D = rayDiv(k), g = toGeq(raySpec(true), valsOf(c, key, u, w, h, k / D, fps)).split('{pad}').join('({pad}/' + D + ')');
     return ",format=gbrap,split[{t}a][{t}b];[{t}b]scale=w='max(2,round(iw/" + D + "))':h='max(2,round(ih/" + D + "))':flags=area" + g + '[{t}c];[{t}c][{t}a]scale2ref=flags=bicubic[{t}d][{t}e];[{t}d]format=gbrap[{t}f];[{t}e]format=gbrap[{t}g];[{t}g][{t}f]blend=c0_mode=addition:c1_mode=addition:c2_mode=addition:c3_mode=normal';
   }
   if (u === 'zed') {
     var d = colorVals(p), E = edgeDiv(p, k), b = Math.max(0, Math.min(1, p.zedB / 100)).toFixed(4), G = p.zedG * k, l = p.zedL / 100;
-    var sp = Object.assign({}, SOBEL, { pre: false, r: 'zedC_r', g: 'zedC_g', b: 'zedC_b' }), eg = toGeq(sp, function (q) { return d[q] != null ? d[q] : p[q] != null ? +p[q] : null; }).split('{pad}').join('0');
+    /* 輪郭の濃さは、明るさの 1 枚の絵から計算する（透明なところは黒） */
+    var one = { v: SOBEL.v.map(function (q) { return q[0] === 'm' ? q : [q[0], 'R' + q[1].match(/R(\([^)]*\))/)[1]]; }) };
+    var eg = ",colorchannelmixer=gr=0.299:gg=0.587:gb=0.114,format=gbrap,extractplanes=g,geq=lum='" + toExpr(one, '255*m', function (q) { return p[q] != null ? +p[q] : null; }, Object.assign({}, CO, { x: 'X', y: 'Y', smp: function (i, x, y) { return '(lum(' + x + ',' + y + ')/255)'; } })) + "',split[{t}m][{t}n];[{t}n]format=gbrap,lutrgb=r=" + (255 * d.zedC_r).toFixed(2) + ':g=' + (255 * d.zedC_g).toFixed(2) + ':b=' + (255 * d.zedC_b).toFixed(2) + '[{t}o];[{t}o][{t}m]alphamerge,format=gbrap';
     var s = ',format=gbrap,split[{t}a][{t}b];[{t}b]' + (E > 1 ? "scale=w='max(2,round(iw/" + E.toFixed(4) + "))':h='max(2,round(ih/" + E.toFixed(4) + "))':flags=area," : '') + 'premultiply=inplace=1' + eg + '[{t}c];[{t}c][{t}a]scale2ref=flags=bicubic[{t}d][{t}e];[{t}e]colorchannelmixer=rr=' + b + ':gg=' + b + ':bb=' + b + '[{t}f];[{t}d]format=gbrap';
     if (G < 0.5 || !(l > 0)) return s + '[{t}g];[{t}f][{t}g]overlay=format=gbrp,format=gbrap';
     return s + ',split[{t}g][{t}h];[{t}f][{t}g]overlay=format=gbrp,format=gbrap[{t}i];[{t}h]premultiply=inplace=1,gblur=sigma=' + G.toFixed(2) + ':steps=2,lutrgb=r=val*' + l + ':g=val*' + l + ':b=val*' + l + ',format=gbrap[{t}j];[{t}i][{t}j]blend=c0_mode=addition:c1_mode=addition:c2_mode=addition:c3_mode=normal';

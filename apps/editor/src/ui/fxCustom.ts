@@ -8,9 +8,10 @@ import { colorVals } from '../core/fxPix';
 import { runPix } from './fxGL';
 
 /* ---------- 放射光 ----------
-   明るいところを、中心から外へ引き伸ばして足す。1/4 に縮めて計算する */
+   明るいところを、中心から外へ引き伸ばして足す。縮めて計算する */
 var RN = 28;
-export var RAY_DIV = 4;
+/* 縮める割合：540p で 1/4、1080p で 1/8（プレビューと書き出しで、光の細かさをそろえる） */
+export function rayDiv(k) { return 4 * Math.max(1, k * 2); }
 export function raySpec(ex) {
   var o = function (C, q) {
     var s = []; for (var i = 0; i < RN; i++) s.push(((RN - i) / RN).toFixed(4) + '*max(0,' + C + '(ex+dx*(1-ln*' + (i / RN).toFixed(4) + '),ey+dy*(1-ln*' + (i / RN).toFixed(4) + '))-th)');
@@ -23,7 +24,7 @@ function cvs(v, w, h) { v = v || document.createElement('canvas'); if (v.width !
 /* 元の絵の見える形に切り抜く（光は、絵の外へは出さない。文字・図形は、まわりへ広がるように切り抜かない） */
 function keepShape(x, src) { x.globalCompositeOperation = 'destination-in'; x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-over'; }
 function rays(buf, x, p, k, r, title) {
-  var w = buf.width, h = buf.height, D = RAY_DIV, sw = Math.max(2, Math.round(w / D)), sh = Math.max(2, Math.round(h / D));
+  var w = buf.width, h = buf.height, D = rayDiv(k), sw = Math.max(2, Math.round(w / D)), sh = Math.max(2, Math.round(h / D));
   SM = cvs(SM, sw, sh); var s = SM.getContext('2d'); s.drawImage(buf, 0, 0, sw, sh);
   var d = colorVals(p); runPix(SM, s, raySpec(), function (n) { return n === 'k' ? k / D : d[n] != null ? d[n] : p[n] != null ? +p[n] : null; }, { x: r.x / D, y: r.y / D, w: r.w / D, h: r.h / D });
   T2 = cvs(T2, w, h); T2.getContext('2d').drawImage(buf, 0, 0);

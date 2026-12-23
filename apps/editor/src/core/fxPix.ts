@@ -15,7 +15,7 @@ const LUM = '0.299*cr+0.587*cg+0.114*cb';
 /** ずらした場所の色をそのまま使う形（m は濃さ） */
 function warp(v: [string, string][], m = 'ins(sx,sy)'): PixSpec {
   const o = (c: string) => `${c}(sx,sy)*q`;
-  return { pre: true, v: [...v, ['q', m]], r: o('R'), g: o('G'), b: o('B'), a: o('A') };
+  return { pre: true, warp: m === '1' ? 'full' : 'cut', v: [...v, ['q', m]], r: o('R'), g: o('G'), b: o('B'), a: o('A') };
 }
 function hex(s: string | number): number[] {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(s)),
@@ -40,7 +40,7 @@ const rad = (v: number | string) => (+v * Math.PI) / 180;
 /* 射影変換：置いたあとの場所 → 元の絵の場所 */
 const HOMO: PixSpec = warp([
   ['d', 'hg*x+hh*y+hi'],
-  ['iz', 'if(d>0.00001,1/d,0)'],
+  ['iz', '1/max(d,0.00001)'],
   ['sx', '(ha*x+hb*y+hc)*iz'],
   ['sy', '(hd*x+he*y+hf)*iz'],
 ], 'ins(sx,sy)*(d>0.00001)');
@@ -209,6 +209,7 @@ export const PIX: Record<string, PixFx> = {
         g: o('G', 'g'),
         b: o('B', 'b'),
         a: 'a0',
+        ex: { m: 'g' },
       };
     },
     moves: (p) => +p.zshS > 0,
@@ -237,7 +238,7 @@ export const PIX: Record<string, PixFx> = {
         ['ln', '1-zglN/100*(0.5+0.5*cos(2*PI*y/(4*k)))'],
       );
       const sc = (c: string, x: string) => `${c}(${x},y)*ln`;
-      return { pre: true, v, r: sc('R', 'sx-cs'), g: sc('G', 'sx'), b: sc('B', 'sx+cs'), a: 'max(A(sx,y),max(A(sx-cs,y),A(sx+cs,y)))' };
+      return { pre: true, v, ex: { r: '0-of-cs', g: '0-of', b: 'cs-of', ln: 'ln' }, r: sc('R', 'sx-cs'), g: sc('G', 'sx'), b: sc('B', 'sx+cs'), a: 'max(A(sx,y),max(A(sx-cs,y),A(sx+cs,y)))' };
     },
     moves: () => true,
   },
@@ -251,13 +252,14 @@ export const PIX: Record<string, PixFx> = {
   /* フィルムグレイン */
   zgr: {
     spec: (p) => {
-      const n = (c: string, i: number) =>
-        `${c}(x,y)+zgrS/100*0.9*(fract(437.585*sin(6.2831853*fract(gx*0.7548777+gy*0.5698403+fr*0.3819+${p.zgrT === 'c' ? i * 0.271 : 0})))-0.5)`;
+      const e = (i: number) => `zgrS/100*0.9*(fract(437.585*sin(6.2831853*fract(gx*0.7548777+gy*0.5698403+fr*0.3819+${p.zgrT === 'c' ? i * 0.271 : 0})))-0.5)`,
+        n = (c: string, i: number) => `${c}(x,y)+${e(i)}`;
       return {
         v: [['gx', 'floor(x/max(1,zgrL*k))'], ['gy', 'floor(y/max(1,zgrL*k))'], ['fr', 'mod(floor(t*24),97)']],
         r: n('R', 0),
         g: n('G', 1),
         b: n('B', 2),
+        ex: { r: e(0), g: e(1), b: e(2) },
         a: 'A(x,y)',
       };
     },
@@ -288,6 +290,7 @@ export const PIX: Record<string, PixFx> = {
         g: o('cg', 'g'),
         b: o('cb', 'b'),
         a: 'A(x,y)',
+        ex: { m: 'm' },
       };
     },
   },
@@ -299,6 +302,7 @@ export const PIX: Record<string, PixFx> = {
       g: 'cg',
       b: 'cb',
       a: 'A(x,y)*ss((l-zlkA/100)/max(0.004,zlkF/100))',
+      ex: { m: 'ss((l-zlkA/100)/max(0.004,zlkF/100))' },
     }),
   },
   /* 集中線・スピード線 */
@@ -326,7 +330,7 @@ export const PIX: Record<string, PixFx> = {
               ['m', 'clamp((clamp(ed*2,0,1)*zslB/100*(0.2+0.8*hash(i*3+1))-abs(fract(j)-0.5)*2)*hypot(dx,dy)*PI/zslN+0.5,0,1)*(ed>0)'],
             ];
       const o = (c: string, q: string) => `mix(${c}(x,y),zslC_${q},m)`;
-      return { v, r: o('R', 'r'), g: o('G', 'g'), b: o('B', 'b'), a: 'A(x,y)' };
+      return { v, r: o('R', 'r'), g: o('G', 'g'), b: o('B', 'b'), a: 'A(x,y)', ex: { m: 'm' } };
     },
     moves: (p) => +p.zslS > 0,
   },

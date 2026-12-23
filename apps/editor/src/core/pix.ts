@@ -7,6 +7,10 @@
 // pre が true なら、色に不透明度を掛けた絵で計算する（絵をずらす・混ぜるときに、透明なところの黒がにじまない）。
 
 export interface PixSpec {
+  /** 位置をずらすだけのもの：絵の外を透明にするか（書き出しは fastGeq.ts の remap を使う） */
+  warp?: 'cut' | 'full';
+  /** 書き出しで使う途中の値（1 枚の明るさの絵にするもの。fastGeq.ts） */
+  ex?: Record<string, string>;
   pre?: boolean;
   /** 変数（書いた順に計算する） */
   v?: [string, string][];
@@ -238,7 +242,22 @@ const fn6 = (v: number) => {
   const s = String(+v.toPrecision(9));
   return /e/.test(s) ? v.toFixed(12) : s;
 };
-function ge(n: Node, id: (s: string) => string): string {
+/** 座標・大きさ・絵の読み方。小さな絵で計算するときに差し替える */
+export interface Co {
+  x: string;
+  y: string;
+  w: string;
+  h: string;
+  smp(i: number, x: string, y: string): string;
+}
+export const CO: Co = {
+  x: '(X+0.5-{pad})',
+  y: '(Y+0.5-{pad})',
+  w: '(W-2*{pad})',
+  h: '(H-2*{pad})',
+  smp: (i, x, y) => '(' + ['r', 'g', 'b', 'alpha'][i] + '(' + x + '-0.5+{pad},' + y + '-0.5+{pad})/255)',
+};
+function ge(n: Node, id: (s: string) => string, co: Co): string {
   switch (n.k) {
     case 'n':
       return n.v < 0 ? '(' + fn6(n.v) + ')' : fn6(n.v);
@@ -247,11 +266,11 @@ function ge(n: Node, id: (s: string) => string): string {
     case 'raw':
       return n.s;
     case 'op':
-      return '(' + ge(n.a, id) + n.o + ge(n.b, id) + ')';
+      return '(' + ge(n.a, id, co) + n.o + ge(n.b, id, co) + ')';
     default: {
-      const a = n.a.map((q) => ge(q, id));
+      const a = n.a.map((q) => ge(q, id, co));
       const i = SAMP.indexOf(n.f);
-      if (i >= 0) return '(' + ['r', 'g', 'b', 'alpha'][i] + '(' + a[0] + '-0.5+{pad},' + a[1] + '-0.5+{pad})/255)';
+      if (i >= 0) return co.smp(i, a[0], a[1]);
       if (n.f === 'fract') return 'mod(' + a[0] + ',1)';
       if (n.f === 'if') return 'if(gt(' + a[0] + ',0.5),' + a[1] + ',' + a[2] + ')';
       if (n.f === 'clamp') return 'clip(' + a.join(',') + ')';
@@ -260,7 +279,14 @@ function ge(n: Node, id: (s: string) => string): string {
     }
   }
 }
+/** 式 e（spec の途中の値 v を使ってよい）を、FFmpeg の 1 つの式にする。値はそのまま（0〜255 にしない） */
+export function toExpr(sp: PixSpec, e: string, vals: (name: string) => number | { raw: string } | null, co: Co): string {
+  return node({ ...build({ ...sp, r: e, g: '0', b: '0', a: '0' }, vals) }, 0, co);
+}
 function plane(p: Prog, i: number): string {
+  return node(p, i, CO, true);
+}
+function node(p: Prog, i: number, co: Co, px = false): string {
   /* 使わない変数を除き、1 回だけのものは埋め込む */
   const use: Record<string, number> = {};
   let out = p.out[i];
@@ -289,13 +315,12 @@ function plane(p: Prog, i: number): string {
     free = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
   const id = (s: string): string => {
     if (reg[s] != null) return 'ld(' + reg[s] + ')';
-    if (s === 'x' || s === 'y') return '(' + s.toUpperCase() + '+0.5-{pad})';
-    if (s === 'w' || s === 'h') return '(' + s.toUpperCase() + '-2*{pad})';
+    if (s === 'x' || s === 'y' || s === 'w' || s === 'h') return co[s];
     throw new Error('値のない名前：' + s);
   };
   let s = '';
   keep.forEach(([n, e], j) => {
-    const q = ge(e, id);
+    const q = ge(e, id, co);
     Object.keys(reg).forEach((v) => {
       if (last[v] === j) free.push(reg[v]), delete reg[v];
     });
@@ -304,7 +329,7 @@ function plane(p: Prog, i: number): string {
     reg[n] = r;
     s += 'st(' + r + ',' + q + ');';
   });
-  return s + '255*clip(' + ge(out, id) + ',0,1)';
+  return s + (px ? '255*clip(' + ge(out, id, co) + ',0,1)' : ge(out, id, co));
 }
 /** FFmpeg のフィルター（先頭に「,」）。{pad} は、絵のまわりに付けた余白（px）に、あとで置き換える */
 export function toGeq(sp: PixSpec, vals: (name: string) => number | { raw: string } | null): string {

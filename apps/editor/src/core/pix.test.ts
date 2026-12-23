@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { fastFilter } from './fastGeq';
 import { PIX, colorVals } from './fxPix';
 import { parse, runJs, timeExpr, toGeq, toGlsl } from './pix';
-import { FXN, defaults } from '../ui/fxNew';
+import { FXN, defaults, fvals } from '../ui/fxNew';
 
 describe('pix', () => {
   it('式の誤りは知らせる', () => {
@@ -41,5 +42,21 @@ describe('pix', () => {
     expect(timeExpr([5, 5, 5], 30, 'T', 0.01)).toBe(5);
     const r = timeExpr([0, 1, 2, 3, 2, 1], 30, 'T', 0.01) as { raw: string };
     expect(r.raw.match(/lt\(/g)).toHaveLength(1);
+  });
+});
+
+describe('速い書き出しの形（fastGeq）', () => {
+  it('画素ごとのエフェクトはすべて、速い形がある（変数は 10 個まで・置き換えの印だけが残る）', () => {
+    FXN.filter((d: any) => d.kind === 'pix').forEach((d: any) => {
+      const sel = d.rows.filter((r: any) => r[0] === 's')[0];
+      (sel ? sel[3].map((q: any) => q[0]) : [null]).forEach((kd: any) => {
+        const p: any = fvals({}, d.id);
+        if (kd) p[sel[1]] = kd;
+        const own: any = { ...colorVals(p), ...p, k: 1, t: { raw: '(T+{t0})' }, ...(PIX[d.id].derive ? PIX[d.id].derive!(p, 1920, 1080, 1) : {}) };
+        const f = fastFilter(d.id, PIX[d.id].spec(p), p, (q) => (own[q] == null ? null : typeof own[q] === 'object' ? own[q] : +own[q]), 1920, 1080, 1);
+        expect(f, d.id).toBeTruthy();
+        expect(f!.replace(/\{(t|t0|pad)\}/g, '')).not.toMatch(/[{}]|NaN|undefined|Infinity/);
+      });
+    });
   });
 });
