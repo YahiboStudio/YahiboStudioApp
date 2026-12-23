@@ -2,15 +2,16 @@
 /* ================================================================
    台本ページの、Scenario Writer の情報（内部の docs/team-script-plan.md の TS2）
    - 紐づけたチームのプロジェクトの、企画書・構成・キャスト・絵コンテ・台本・メモを表示・編集する
+   - 画面の配置・見出し・操作は Scenario Writer に合わせる（左のメニュー・中央・右の制作メモ）
    - Scenario Writer の同時編集の部屋に入り、変えた欄だけを送る（core/swDoc.ts）。形は Scenario Writer と同じ
    - 書ける部分は、サーバーが返すチケットの write に従う
    - サーバーの使用量を抑える：カーソルなどは送らない。写し（D1 の sections）は 30 秒ごとに、自分が変えた部分だけ
    ================================================================ */
 import { S } from './state';
 import { P } from './project';
-import { A, btn, h, tabs } from './util';
+import { A, btn, h } from './util';
 import { ACT } from './actions';
-import { toast } from './menus';
+import { openCx, toast } from './menus';
 import { draw } from './render';
 import { SITE } from '../core/site';
 import { HOST } from './desktop';
@@ -21,7 +22,7 @@ import { teamOk } from './teamScript';
 import { dlg } from './mediaLink';
 import { sync as syncSel } from './spectrum';
 
-var TABS = [['link', 'クリップとの紐づけ'], ['plan', '企画書'], ['scenes', '構成'], ['cast', 'キャスト'], ['cards', '絵コンテ'], ['rows', '台本'], ['memos', 'メモ']];
+var TABS = [['link', 'クリップとの紐づけ'], ['plan', 'プロジェクト'], ['scenes', '構成'], ['cast', 'キャスト'], ['cards', '絵コンテ'], ['rows', '台本']];
 var NAME = { plan: '企画書', scenes: '構成・進捗', cards: '絵コンテ', rows: '台本', memos: 'メモ', cast: 'キャスト' }; /* 変更履歴の書き方（Scenario Writer と同じ） */
 var NEED = { plan: ['企画担当'], rows: ['台本担当'], scenes: ['企画担当', '台本担当', '講師・ディレクター', '確認担当'], cards: ['台本担当'], cast: ['企画担当', '台本担当'] };
 var STS = ['未着手', '作業中', '確認待ち', '完了'], TYPES = ['セリフ', 'ナレーション', '映像指示', 'BGM', '効果音', 'テロップ', 'インタビュー', '場面転換', '権利情報'];
@@ -30,6 +31,7 @@ var FLUSH = 30000, KEEP = 180000;
 var W = null; /* 開いているプロジェクト { id, d, ws, mem, me, st, err, dirty, timer, wait, away } */
 
 function tab() { return S.swTab || 'link'; }
+function hidden() { if (S.swMemoHide == null) try { S.swMemoHide = localStorage.getItem('msw-mh') === '1'; } catch (e) { } return !!S.swMemoHide; }
 function path(x) { return 'p/' + encodeURIComponent(W.id) + '/' + x; }
 
 /* ---------- つなぐ ---------- */
@@ -129,69 +131,85 @@ function opts(L, v) { return L.map(function (o) { return '<option value="' + h(o
 function sel(sec, x, f, label, L) { var v = x[f] == null ? '' : x[f]; if (v !== '' && !L.some(function (o) { return String(o[0]) === String(v); })) L = L.concat([[v, v]]); return '<select class="inp"' + F(sec, x.id || '', f) + ' aria-label="' + label + '"' + dis(sec) + '>' + opts(L, v) + '</select>'; }
 function same(L) { return L.map(function (t) { return [t, t]; }); }
 function fld(l, c, cls) { return '<label class="swf' + (cls ? ' ' + cls : '') + '"><span>' + l + '</span>' + c + '</label>'; }
-function acts(sec, id, i, n, more) {
+function acts(sec, id, i, n, last) {
   if (!can(sec)) return '<div class="swa"></div>';
-  return '<div class="swa"><button class="b s"' + A('swUp', sec + '|' + id) + ' aria-label="上へ" title="上へ"' + (i ? '' : ' disabled') + '>↑</button><button class="b s"' + A('swDown', sec + '|' + id) + ' aria-label="下へ" title="下へ"' + (i < n - 1 ? '' : ' disabled') + '>↓</button>' + (more || '') + '<button class="b s"' + A('swDel', sec + '|' + id) + '>削除</button></div>';
+  return '<div class="swa"><button class="b"' + A('swUp', sec + '|' + id) + ' aria-label="上へ" title="上へ"' + (i ? '' : ' disabled') + '>↑</button><button class="b"' + A('swDown', sec + '|' + id) + ' aria-label="下へ" title="下へ"' + (i < n - 1 ? '' : ' disabled') + '>↓</button>' + (last || '<button class="b"' + A('swDel', sec + '|' + id) + '>削除</button>') + '</div>';
 }
 function none(t) { return '<div class="mu" style="padding:28px;text-align:center">' + t + '</div>'; }
 function sceneOpts(sc) { return sc.map(function (s, i) { return [s.id, 'S' + (i + 1) + '　' + (s.t || '')]; }); }
 function live(L) { return L.filter(function (r) { return !r.deleted; }); }
 
+/* 見出し・説明・カードの並びは、Scenario Writer の画面に合わせる */
+function head2(t, note, k) {
+  return '<h2>' + t + '</h2>' + (note ? '<p class="swd">' + note + '</p>' : '') + (can(k) ? '' : '<p class="swno">' + (W.ro ? '同時編集のサーバーに接続できないため、閲覧のみです。' : 'この項目を編集する権限がありません。' + (NEED[k] ? '必要なロール：管理者、' + NEED[k].join('、') : '')) + '</p>');
+}
+function card(x, cls) { return '<div class="swc' + (cls ? ' ' + cls : '') + '">' + x + '</div>'; }
+function more(k) { return can(k) ? '<p class="swad"><button class="b"' + A('swAdd', k) + '>＋ ' + ADD[k] + '</button></p>' : ''; }
+function no3(i) { return 'R-' + ('00' + (i + 1)).slice(-3); }
 var V = {
   plan: function (d) {
-    var p = d.read('plan');
-    return '<div class="swform"><div class="swg3">' + fld('番組名', inp('plan', p, 'title', '番組名')) + fld('尺', inp('plan', p, 'len', '尺')) + fld('対象視聴者', inp('plan', p, 'target', '対象視聴者')) + '</div>' +
-      fld('テーマ', inp('plan', p, 'theme', 'テーマ')) + fld('番組概要', area('plan', p, 'over', '番組概要', 4)) + fld('企画意図', area('plan', p, 'intent', '企画意図', 4)) + '</div>';
+    var p = d.read('plan'), L = d.read('scenes'), done = L.filter(function (x) { return +x.s === 3; }).length, pc = L.length ? Math.round(done / L.length * 100) : 0;
+    var ms = Object.keys(W.mem).map(function (k) { return W.mem[k]; }), who = [['', '（未割り当て）']].concat(ms.map(function (m) { return [m.uid, m.name || '名前なし']; }));
+    return head2('企画書', '', 'plan') + card('<div class="swg3">' + fld('番組名', inp('plan', p, 'title', '番組名')) + fld('尺', inp('plan', p, 'len', '尺')) + fld('対象視聴者', inp('plan', p, 'target', '対象視聴者')) + '</div>' +
+      fld('テーマ', inp('plan', p, 'theme', 'テーマ')) + fld('番組概要', area('plan', p, 'over', '番組概要', 4)) + fld('企画意図', area('plan', p, 'intent', '企画意図', 4))) +
+      '<h2>メンバー</h2>' + card(ms.map(function (m) { return '<div class="swmm"><b>' + h(m.name || '名前なし') + (W.me && m.uid === W.me.uid ? '（自分）' : '') + '</b><span class="mu">' + h((m.roles || []).join('、')) + '</span></div>'; }).join('') + '<p class="swad">' + btn('チームの管理…', 'teamMng', W.id) + '</p>') +
+      head2('担当・進捗', '', 'scenes') + card('<b>全体の進捗　' + pc + '%</b><i class="swpb"><b style="width:' + pc + '%"></b></i><span class="mu">完了 ' + done + ' / ' + L.length + ' シーン</span>') +
+      '<div class="sww"><table class="swt swtm"><thead><tr><th>シーン</th><th>担当者</th><th>状態</th></tr></thead><tbody>' + L.map(function (x, i) {
+        return '<tr data-swid="' + h(x.id) + '"><td>S' + (i + 1) + '　<span data-swv="' + h('scenes|' + x.id + '|t') + '">' + h(x.t || '') + '</span></td><td>' + sel('scenes', x, 'w', '担当者', who) + '</td><td>' + sel('scenes', x, 's', '状態', STS.map(function (t, k) { return [k, t]; })) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
   },
   scenes: function (d) {
-    var L = d.read('scenes'), rows = live(d.read('rows')), done = L.filter(function (x) { return +x.s === 3; }).length, pc = L.length ? Math.round(done / L.length * 100) : 0;
-    var who = [['', '（未割り当て）']].concat(Object.keys(W.mem).map(function (k) { return [W.mem[k].uid, W.mem[k].name || '名前なし']; }));
-    return '<div class="swpg"><span>進捗 ' + pc + '%</span><i><b style="width:' + pc + '%"></b></i><span class="mu">完了 ' + done + ' / ' + L.length + ' シーン</span></div>' +
-      '<div class="swr swsc swh"><span>番号</span><span>シーン名</span><span>開始時間</span><span>担当者</span><span>状態</span><span>台本の行</span><span></span></div>' +
-      L.map(function (x, i) {
-        return '<div class="swr swsc" data-swid="' + h(x.id) + '"><b>S' + (i + 1) + '</b>' + inp('scenes', x, 't', 'シーン名') + inp('scenes', x, 'm', '開始時間') +
-          sel('scenes', x, 'w', '担当者', who) + sel('scenes', x, 's', '状態', STS.map(function (t, k) { return [k, t]; })) +
-          '<span class="mu">' + rows.filter(function (r) { return r.sceneId === x.id; }).length + ' 行</span>' + acts('scenes', x.id, i, L.length) + '</div>';
-      }).join('') + (L.length ? '' : none('シーンはまだありません'));
+    var L = d.read('scenes');
+    return head2('番組構成', '行をクリックして選択します。選択したシーンは、絵コンテと連動します。', 'scenes') + L.map(function (x, i) {
+      return '<div class="swr" data-swid="' + h(x.id) + '" data-swpk="' + h(x.id) + '"' + (S.swSel === x.id ? ' aria-current="true"' : '') + '><b>S' + (i + 1) + '</b>' + inp('scenes', x, 't', 'シーン名') + inp('scenes', x, 'm', '開始時間') + acts('scenes', x.id, i, L.length) + '</div>';
+    }).join('') + (L.length ? '' : card('シーンはまだありません', 'mu')) + more('scenes');
   },
   cast: function (d) {
     var L = d.read('cast'), sc = d.read('scenes');
-    return L.map(function (x, i) {
+    return head2('キャスト', '', 'cast') + '<div class="swcb"><span class="mu">' + L.length + ' 人</span>' + (can('cast') ? btn('＋ キャストを追加', 'swAdd', 'cast', 'pri') : '') + '</div>' + (L.map(function (x, i) {
       var on = Array.isArray(x.scenes) ? x.scenes : [];
-      return '<div class="swc" data-swid="' + h(x.id) + '"><div class="swch"><b>' + (i + 1) + '</b><span class="grow"></span>' + acts('cast', x.id, i, L.length) + '</div><div class="swg3">' +
+      return '<div class="swc" data-swid="' + h(x.id) + '"><div class="swch"><span class="mu">' + (i + 1) + '</span><b data-swv="' + h('cast|' + x.id + '|role') + '">' + h(x.role || '') + '</b>' + acts('cast', x.id, i, L.length) + '</div><div class="swg3">' +
         fld('役名・人物名', inp('cast', x, 'role', '役名・人物名')) + fld('演者', inp('cast', x, 'actor', '演者')) + fld('区分', sel('cast', x, 'kind', '区分', [['', '（なし）']].concat(same(KINDS)))) + '</div>' +
         fld('人物の設定・説明', area('cast', x, 'desc', '人物の設定・説明')) +
         '<div class="swf"><span>出演シーン</span><div class="swck">' + (sc.length ? sc.map(function (s, k) { return '<label><input type="checkbox" data-swcs="' + h(x.id + '|' + s.id) + '"' + (on.indexOf(s.id) >= 0 ? ' checked' : '') + dis('cast') + '> S' + (k + 1) + '　' + h(s.t || '') + '</label>'; }).join('') : '<span class="mu">シーンがありません</span>') + '</div></div>' +
         fld('メモ', inp('cast', x, 'note', 'メモ')) + '</div>';
-    }).join('') || none('キャストはまだいません');
+    }).join('') || card('キャストはまだいません', 'mu'));
   },
   cards: function (d) {
     var L = d.read('cards'), sc = [['', '（シーン未割り当て）']].concat(sceneOpts(d.read('scenes'))), im = {};
     (P.script && P.script.cards || []).forEach(function (c) { if (c.img) im[c.id] = c.img; });
-    return L.length ? '<div class="swcds">' + L.map(function (x, i) {
-      return '<div class="swc" data-swid="' + h(x.id) + '"><div class="swim">' + (im[x.id] ? '<img src="' + h(im[x.id]) + '" alt="">' : '<span class="mu">画像は共有されていません</span>') + '</div>' +
-        (x.name ? '<div class="mu swnm" title="' + h(x.name) + '">' + h(x.name) + '</div>' : '') + fld('シーン', sel('cards', x, 'sceneId', 'シーン', sc)) + fld('説明', area('cards', x, 'cap', '説明')) + acts('cards', x.id, i, L.length) + '</div>';
-    }).join('') + '</div>' : none('絵コンテはまだありません');
+    return head2('絵コンテ', '', 'cards') + (L.length ? '<div class="swcds">' + L.map(function (x, i) {
+      return '<div class="swcd" data-swid="' + h(x.id) + '" data-swpk="' + h(x.sceneId || '') + '"' + (x.sceneId && S.swSel === x.sceneId ? ' aria-current="true"' : '') + '><div class="swim">' + (im[x.id] ? '<img src="' + h(im[x.id]) + '" alt="">' : '') + '</div>' + (im[x.id] ? '' : '<div class="mu">画像は共有されていません</div>') +
+        (x.name ? '<div class="mu swnm" title="' + h(x.name) + '">' + h(x.name) + '</div>' : '') + fld('シーン', sel('cards', x, 'sceneId', 'シーン', sc)) + inp('cards', x, 'cap', 'カードのメモ', 'メモ（任意）') + acts('cards', x.id, i, L.length) + '</div>';
+    }).join('') + '</div>' : card('絵コンテはまだありません', 'mu')) + more('cards');
   },
   rows: function (d) {
-    var all = d.read('rows'), L = live(all), sc = sceneOpts(d.read('scenes')), del = all.length - L.length;
-    return '<div class="swr swrw swh"><span>番号</span><span>シーン</span><span>時間</span><span>図画・音楽</span><span>映像</span><span>内容</span><span>種別</span><span></span></div>' +
+    var all = d.read('rows'), L = live(all), sc = sceneOpts(d.read('scenes')), del = all.filter(function (r) { return r.deleted; });
+    var td = function (l, x, c) { return '<td data-l="' + l + '"' + (c ? ' class="' + c + '"' : '') + '>' + x + '</td>'; };
+    return head2('台本（4列）', '行には、固有の ID が付いています（行番号にカーソルを置くと表示）。並べ替えや削除をしても、ID は変わりません。', 'rows') +
+      '<div class="sww"><table class="swt swts"><colgroup><col style="width:58px"><col style="width:124px"><col style="width:70px"><col style="width:124px"><col style="width:144px"><col><col style="width:140px"><col style="width:118px"></colgroup><thead><tr><th>行</th><th>シーン</th><th>時間</th><th>図画・音楽</th><th>映像</th><th>内容</th><th>種別</th><th>操作</th></tr></thead><tbody>' +
       L.map(function (x, i) {
-        return '<div class="swr swrw" data-swid="' + h(x.id) + '"><b title="' + h(x.id) + '">R-' + ('00' + (i + 1)).slice(-3) + '</b>' + sel('rows', x, 'sceneId', 'シーン', sc) + inp('rows', x, 'tm', '時間') + area('rows', x, 'mu', '図画・音楽', 1) + area('rows', x, 'vi', '映像', 1) +
-          area('rows', x, 'bd', '内容', 1) + sel('rows', x, 'ty', '種別', same(TYPES)) + acts('rows', x.id, i, L.length, '<button class="b s"' + A('swAdd', 'rows|' + x.id) + ' aria-label="下に行を追加" title="下に行を追加">＋</button>') + '</div>';
-      }).join('') + (L.length ? '' : none('台本はまだありません')) + (del ? '<div class="mu" style="padding:12px 16px">削除した行が ' + del + ' 行あります。Scenario Writer で元に戻せます。</div>' : '');
-  },
-  memos: function (d) {
-    var L = d.read('memos'), sc = d.read('scenes'), rows = live(d.read('rows')), adm = W.me && (W.me.roles || []).indexOf('管理者') >= 0;
-    var tg = [['all', '対象：全体']].concat(sc.map(function (s, i) { return ['scene:' + s.id, 'S' + (i + 1) + '　' + (s.t || '')]; }), rows.map(function (r, i) { return ['row:' + r.id, 'R-' + ('00' + (i + 1)).slice(-3) + '　' + String(r.bd || '').slice(0, 14)]; }));
-    var nm = function (t) { if (!t || t === 'all') return '全体'; var o = tg.filter(function (x) { return x[0] === t; })[0]; return o ? o[1] : t.indexOf('row:') === 0 ? '（削除された行）' : '（削除されたシーン）'; };
-    return (can('memos') ? '<div class="swmf"><select class="inp" id="swMt" aria-label="メモの対象">' + opts(tg, S.swMt || 'all') + '</select><textarea class="inp swta" id="swMi" rows="2" aria-label="メモ" placeholder="メモを入力"></textarea>' + btn('追加', 'swMemo', '', 'pri') + '</div>' : '') +
-      L.slice().reverse().map(function (m) {
-        return '<div class="swc"><div class="swch"><b>' + h(m.w || '') + '</b><span class="mu">' + (m.ts ? h(new Date(m.ts).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '') + '</span><span class="chip c-mu">' + h(nm(m.tgt)) + '</span><span class="grow"></span>' +
-          (can('memos') && (adm || W.me && m.uid === W.me.uid) ? btn('削除', 'swDel', 'memos|' + m.id, 's') : '') + '</div><div style="white-space:pre-wrap;line-height:1.6">' + h(m.t || '') + '</div></div>';
-      }).join('') + (L.length ? '' : none('メモはありません'));
+        return '<tr data-swid="' + h(x.id) + '"><td class="swno1" title="' + h(x.id) + '">' + no3(i) + '</td>' + td('シーン', sel('rows', x, 'sceneId', 'シーン', sc)) + td('時間', inp('rows', x, 'tm', '時間')) + td('図画・音楽', inp('rows', x, 'mu', '図画・音楽')) + td('映像', inp('rows', x, 'vi', '映像')) +
+          td('内容', area('rows', x, 'bd', '内容', 1), 'swbd') + td('種別', sel('rows', x, 'ty', '種別', same(TYPES))) + '<td>' + acts('rows', x.id, i, L.length, '<button class="b"' + A('swMore', x.id) + ' aria-haspopup="menu" aria-label="その他の操作" title="その他の操作">…</button>') + '</td></tr>';
+      }).join('') + (L.length ? '' : '<tr><td colspan="8" class="mu">行がありません</td></tr>') + '</tbody></table></div>' + more('rows') +
+      (del.length ? card('<b>削除済みの行（' + del.length + '）</b>' + del.map(function (r) { return '<div class="swgo"><span class="mu" title="' + h(r.id) + '">' + h((r.tm || '') + '　' + (r.bd || '') + (r.mergedInto ? '　（結合済み）' : '')) + '</span>' + (can('rows') ? btn('元に戻す', 'swRow', 'restore|' + r.id) : '') + '</div>'; }).join('')) : '');
   },
 };
+/* 右側の「制作メモ（共有）」。どの画面でも表示する */
+function aside() {
+  var d = W.d, L = d.read('memos'), sc = d.read('scenes'), rows = live(d.read('rows')), adm = W.me && (W.me.roles || []).indexOf('管理者') >= 0;
+  var tg = [['all', '対象：全体']].concat(sc.map(function (s, i) { return ['scene:' + s.id, 'S' + (i + 1) + '　' + (s.t || '')]; }), rows.map(function (r, i) { return ['row:' + r.id, no3(i) + '　' + String(r.bd || '').slice(0, 14)]; }));
+  var nm = function (t) { if (!t || t === 'all') return '全体'; var o = tg.filter(function (x) { return x[0] === t; })[0]; return o ? o[1] : t.indexOf('row:') === 0 ? '（削除された行）' : '（削除されたシーン）'; };
+  return '<div class="swml">' + (L.map(function (m) {
+    return '<div class="swm"><b>' + h(m.w || '') + '</b> <small class="mu">' + (m.ts ? h(new Date(m.ts).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '') + '</small><div><span class="chip c-mu">' + h(nm(m.tgt)) + '</span></div><div class="swmt">' + h(m.t || '') + '</div>' +
+      (can('memos') && (adm || W.me && m.uid === W.me.uid) ? '<button class="b s"' + A('swDel', 'memos|' + m.id) + '>削除</button>' : '') + '</div>';
+  }).join('') || '<div class="mu">メモはありません</div>') + '</div>' +
+    (can('memos') ? '<div class="swmf"><select class="inp" id="swMt" aria-label="メモの対象">' + opts(tg, S.swMt || 'all') + '</select><input class="inp" id="swMi" aria-label="メモ" placeholder="メモを書く">' + btn('追加', 'swMemo', '', 'pri') + '</div>' : '');
+}
+function asideBox() {
+  var hd = hidden(), l = hd ? '制作メモを開く' : '制作メモを格納';
+  return '<aside class="swas' + (hd ? ' mh' : '') + '"><h3><span>制作メモ（共有）</span><button class="ib"' + A('swMh') + ' aria-expanded="' + !hd + '" aria-label="' + l + '" title="' + l + '"><svg width="8" height="10" viewBox="0 0 8 10" fill="currentColor" aria-hidden="true"><polygon points="' + (hd ? '7,0 1,5 7,10' : '1,0 7,5 1,10') + '"/></svg></button></h3><div id="swAs">' + aside() + '</div></aside>';
+}
 var ADD = { scenes: 'シーンを追加', cast: 'キャストを追加', cards: 'カードを追加', rows: '行を追加' };
 
 function stTxt() { return !W || W.st !== 'on' ? '' : W.ro ? '閲覧のみ' : W.off ? '接続し直しています…' : !W.d.write.length ? '' : Object.keys(W.dirty).length ? '保存中…' : '保存しました'; }
@@ -199,13 +217,14 @@ function status() { var e = document.getElementById('swSt'); if (e) e.textConten
 function body(k) {
   if (W.st === 'err') return '<div style="padding:40px;text-align:center"><p class="t-wn">読み込めませんでした：' + h(W.err) + '</p>' + btn('もう一度読み込む', 'swRe') + '</div>';
   if (W.st !== 'on') return none('読み込んでいます…');
-  return (can(k) ? '' : '<div class="swno">' + (W.ro ? '同時編集のサーバーに接続できないため、閲覧のみです。' : 'この項目を編集する権限がありません。' + (NEED[k] ? '必要なロール：管理者、' + NEED[k].join('、') : '')) + '</div>') + V[k](W.d);
+  return (V[k] || V.plan)(W.d);
 }
 /** 台本ページ全体。link は、これまでの「クリップとの紐づけ」の画面 */
 export function swPage(link) {
   var st = scriptSettings(), t = tab();
   if (!teamOk() && !st.team) return link();
-  var top = '<div class="swtabs">' + tabs(TABS, t, 'swTab', '台本') + '</div>', wrap = function (x) { return '<div class="pc swpc">' + top + x + '</div>'; };
+  var nav = '<nav class="swnv" aria-label="台本">' + TABS.map(function (x) { return '<button' + A('swTab', x[0]) + (t === x[0] ? ' aria-current="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</nav>';
+  var wrap = function (x, r) { return '<div class="pc swpc"><div class="swbd0">' + nav + '<div class="swmn">' + x + '</div>' + (r || '') + '</div></div>'; };
   if (t === 'link') return wrap(link());
   if (!teamOk()) return wrap(none(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください'));
   if (!st.team) return wrap('<div style="margin:auto;text-align:center;padding:24px"><div style="font-size:16px;font-weight:500;margin-bottom:8px">チームのプロジェクトと紐づけると、Scenario Writer の情報を表示・編集できます</div>' +
@@ -213,35 +232,44 @@ export function swPage(link) {
   if (!W || W.id !== st.team) open(st.team);
   W.away = 0;
   return wrap('<div class="swbar"><b title="' + h(st.teamName || '') + '">' + h(st.teamName || 'チームのプロジェクト') + '</b><span class="mu" id="swSt">' + stTxt() + '</span><span class="grow"></span>' +
-    (W.st === 'on' && ADD[t] && can(t) ? btn('＋ ' + ADD[t], 'swAdd', t, 's') : '') + btn('チームの管理…', 'teamMng', st.team, 's') + btn('Scenario Writer で開く', 'swOpen', '', 's') + '</div><div class="scroll" id="swBody">' + body(t) + '</div>');
+    btn('Scenario Writer で開く', 'swOpen', '', 's') + '</div><div class="scroll" id="swBody">' + body(t) + '</div>', W.st === 'on' ? asideBox() : '');
 }
 function onPage() { return S.page === 'script' && tab() !== 'link' && !!document.getElementById('swBody'); }
 /* 中身だけを描き直す。書いている欄とカーソルの位置は保つ */
 function paint(focus) {
   if (!onPage()) return;
-  var b = document.getElementById('swBody'), a = document.activeElement, k = a && b.contains(a) && a.dataset.sw, p = k && a.selectionStart, q = k && a.selectionEnd, top = b.scrollTop, mi = document.getElementById('swMi'), mv = mi && mi.value, mf = mi && a === mi;
-  if (!b.dataset.on && W && W.st === 'on') { draw(); b = document.getElementById('swBody'); b.dataset.on = 1; } else b.innerHTML = body(tab());
+  var b = document.getElementById('swBody'), a = document.activeElement, k = a && b.contains(a) && a.dataset.sw, p = k && a.selectionStart, q = k && a.selectionEnd, top = b.scrollTop;
+  if (W && W.st === 'on' && !document.getElementById('swAs')) { draw(); b = document.getElementById('swBody'); } else { b.innerHTML = body(tab()); memos(); }
   b.scrollTop = top; status();
-  if (mv) { mi = document.getElementById('swMi'); if (mi) { mi.value = mv; if (mf) mi.focus(); } }
   var el = focus || k ? b.querySelector('[data-sw="' + CSS.escape(focus || k) + '"]') : null;
   if (el) { el.focus(focus ? undefined : { preventScroll: true }); if (!focus && p != null) try { el.setSelectionRange(p, q); } catch (e) { } }
+}
+/* 制作メモだけを描き直す。書きかけの文は保つ */
+function memos() {
+  var e = document.getElementById('swAs'); if (!e || !W || W.st !== 'on') return;
+  var i = document.getElementById('swMi'), v = i && i.value, f = i && document.activeElement === i, l = e.querySelector('.swml'), y = l ? l.scrollTop : 0, m = document.getElementById('swMt'); if (m) S.swMt = m.value;
+  e.innerHTML = aside(); l = e.querySelector('.swml'); if (l) l.scrollTop = y;
+  i = document.getElementById('swMi'); if (i && v) i.value = v; if (i && f) i.focus();
 }
 var LATE = false, COMP = false;
 /* 変わった欄だけを書き換える。項目が増えた・減った・並びが変わったときは描き直す */
 function remote(secs) {
   if (!onPage()) return;
   if (COMP) { LATE = true; return; }
-  var t = tab(), b = document.getElementById('swBody'), dep = { scenes: ['scenes', 'rows'], cast: ['cast', 'scenes'], cards: ['cards', 'scenes'], rows: ['rows', 'scenes'], memos: ['memos', 'scenes', 'rows'], plan: ['plan'] }[t];
+  var t = tab(), b = document.getElementById('swBody'), dep = { scenes: ['scenes'], cast: ['cast', 'scenes'], cards: ['cards', 'scenes'], rows: ['rows', 'scenes'], plan: ['plan', 'scenes'] }[t];
+  if (secs.has('memos') || secs.has('scenes') || secs.has('rows')) memos();
   if (!dep.some(function (k) { return secs.has(k); })) return;
   var ids = [].map.call(b.querySelectorAll('[data-swid]'), function (e) { return e.dataset.swid; }).join('|');
-  var now = t === 'plan' || t === 'memos' ? '' : (t === 'rows' ? live(W.d.read(t)) : W.d.read(t)).map(function (x) { return x.id; }).join('|');
+  var now = (t === 'plan' ? W.d.read('scenes') : t === 'rows' ? live(W.d.read(t)) : W.d.read(t)).map(function (x) { return x.id; }).join('|');
   var a = document.activeElement, typing = a && b.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.dataset.sw;
   if (typing) sync1(a);
-  if (ids !== now || !typing || t === 'memos') return paint();
+  if (ids !== now || !typing) return paint();
   [].forEach.call(b.querySelectorAll('[data-sw]'), function (e) { if (e !== a) sync1(e); });
 }
+/* 見出しなどに出している同じ文 */
+function echo(k, v) { var e = document.querySelector('#swBody [data-swv="' + CSS.escape(k) + '"]'); if (e && e.textContent !== v) e.textContent = v; }
 function sync1(el) {
-  var k = el.dataset.sw.split('|'), v = W.d.get(k[0], k[1], k[2]); v = v == null ? '' : String(v);
+  var k = el.dataset.sw.split('|'), v = W.d.get(k[0], k[1], k[2]); v = v == null ? '' : String(v); echo(el.dataset.sw, v);
   if (el.value === v) { el.__b = v; return; }
   var foc = document.activeElement === el && el.selectionStart != null, o = el.value, p = foc && [el.selectionStart, el.selectionEnd];
   el.value = v; el.__b = v;
@@ -277,6 +305,51 @@ function mv(v, by) {
   if (i < 0 || !t) return;
   d.undo.stopCapturing(); d.move(k[0], k[1], t.id); d.undo.stopCapturing(); paint();
 }
+/* 台本の行の「…」：Scenario Writer と同じ操作・同じ記録 */
+function rowMore(id) {
+  var b = document.activeElement && document.activeElement.dataset.a === 'swMore' ? document.activeElement : document.querySelector('[data-a="swMore"][data-v="' + CSS.escape(id) + '"]'), r = b.getBoundingClientRect();
+  setTimeout(function () { openCx(r.left, r.bottom + 2, [['下に行を追加', 'swAdd@rows|' + id], ['複製', 'swRow@dup|' + id], ['分割', 'swRow@split|' + id], ['次の行と結合', 'swRow@merge|' + id], '-', ['削除', 'swDel@rows|' + id]]); }, 0);
+}
+function rowOp(v) {
+  var k = split(v), id = k[1], d = W && W.d; if (!d || !can('rows')) return;
+  var L = live(d.read('rows')), i = L.findIndex(function (x) { return x.id === id; }), r = L[i];
+  if (k[0] === 'split') return r && splitDlg(r);
+  if (k[0] === 'merge' && r && !L[i + 1]) return toast('結合する次の行がありません');
+  d.undo.stopCapturing();
+  d.edit(function () {
+    if (k[0] === 'dup' && r) d.add('rows', copyOf(r, { copiedFrom: id }), id);
+    else if (k[0] === 'merge' && r) {
+      var n = L[i + 1];
+      d.set('rows', id, 'bd', (r.bd || '') + (r.bd && n.bd ? ' ' : '') + (n.bd || '')); stamp(id, true);
+      d.set('rows', n.id, 'deleted', true); d.set('rows', n.id, 'deletedAt', Date.now()); d.set('rows', n.id, 'mergedInto', id); stamp(n.id);
+    } else if (k[0] === 'restore') { d.set('rows', id, 'deleted', false); d.set('rows', id, 'deletedAt', undefined); d.set('rows', id, 'mergedInto', undefined); stamp(id); }
+  });
+  d.undo.stopCapturing(); paint();
+}
+function copyOf(r, o) {
+  var c = Object.assign({}, r, { id: nid('row'), rev: 1, deleted: false, modifiedAt: Date.now(), modifiedBy: W.me && W.me.uid || 'local' });
+  ['deletedAt', 'mergedInto', 'splitFrom', 'copiedFrom', 'legacyNo'].forEach(function (k) { delete c[k]; });
+  return Object.assign(c, o);
+}
+var SPL = null;
+function splitDlg(r) {
+  SPL = r.id;
+  dlg('行を分割', '<p>分割する位置にカーソルを置いて、「分割する」を押してください。カーソルより前が元の行に残り、後ろが新しい行になります。</p><textarea class="inp swta" id="swSp" rows="5" readonly aria-label="内容">' + h(r.bd || '') + '</textarea>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('分割する', 'swSplit', '', 'pri'), 480);
+}
+function splitGo() {
+  var e = document.getElementById('swSp'), d = W && W.d, id = SPL, r = d && live(d.read('rows')).filter(function (x) { return x.id === id; })[0]; if (!e || !r) return;
+  var a = e.value.slice(0, e.selectionStart).trim(), b = e.value.slice(e.selectionStart).trim();
+  if (!a || !b) return toast('分割する位置にカーソルを置いてください');
+  if ((r.bd || '') !== e.value) { document.getElementById('dlg').hidden = true; return toast('ほかのメンバーがこの行を変更しました。もう一度分割してください'); }
+  d.undo.stopCapturing();
+  d.edit(function () { d.set('rows', id, 'bd', a); stamp(id, true); d.add('rows', copyOf(r, { bd: b, splitFrom: id }), id); });
+  d.undo.stopCapturing(); document.getElementById('dlg').hidden = true; paint();
+}
+/* シーンの選択（構成と絵コンテで共通） */
+function pick(id) {
+  if (!id || S.swSel === id) return; S.swSel = id;
+  [].forEach.call(document.querySelectorAll('#swBody [data-swpk]'), function (e) { if (e.dataset.swpk === id) e.setAttribute('aria-current', 'true'); else e.removeAttribute('aria-current'); });
+}
 var DEL = null;
 function del(v) {
   var k = split(v), d = W && W.d; if (!d || !can(k[0])) return;
@@ -299,8 +372,9 @@ function memo() {
   S.swMt = document.getElementById('swMt').value;
   i.value = ''; W.d.undo.stopCapturing();
   W.d.add('memos', { id: nid('memo'), w: W.me && W.me.name || '', uid: W.me && W.me.uid || '', t: t, ts: Date.now(), tgt: S.swMt });
-  W.d.undo.stopCapturing(); paint();
+  W.d.undo.stopCapturing(); memos();
   i = document.getElementById('swMi'); if (i) i.focus();
+  var l = document.querySelector('.swml'); if (l) l.scrollTop = l.scrollHeight;
 }
 /** 台本ページのタブを開いているあいだの「元に戻す・やり直し」。使ったら true */
 export function swUndo(redo) {
@@ -315,6 +389,11 @@ export function swReload(id) { if (W && (!id || W.id === id)) { shut(); if (S.pa
 
 export function init() {
   ACT.swTab = function (v) { S.swTab = v; draw(); };
+  ACT.swMore = rowMore; ACT.swRow = rowOp; ACT.swSplit = splitGo;
+  ACT.swMh = function () { S.swMemoHide = !hidden(); try { localStorage.setItem('msw-mh', S.swMemoHide ? '1' : '0'); } catch (e) { } draw(); };
+  var pk = function (e) { var t = e.target.closest && e.target.closest('#swBody [data-swpk]'); if (t) pick(t.dataset.swpk); };
+  document.addEventListener('click', pk); document.addEventListener('focusin', pk);
+  document.addEventListener('keydown', function (e) { if (e.target && e.target.id === 'swMi' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); memo(); } });
   ACT.swRe = function () { shut(); draw(); };
   ACT.swAdd = add; ACT.swDel = del; ACT.swDelGo = delGo; ACT.swMemo = memo;
   ACT.swUp = function (v) { mv(v, -1); }; ACT.swDown = function (v) { mv(v, 1); };
