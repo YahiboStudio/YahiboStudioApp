@@ -68,7 +68,7 @@ export function render3(L, items, cam, W, H) {
   items.forEach(function (it, i) {
     if (it.node) { lit = true; it.node.matrixAutoUpdate = false; it.node.matrix.copy(mat4(L, it.mat, 1, 1)); it.node.matrixWorldNeedsUpdate = true; it.node.traverse(function (o) { if (o.isMesh && o.userData.ord != null) o.renderOrder = (it.op < 0.999 || o.userData.glass ? 100000 + rank[i] : -1) + o.userData.ord; }); ROOT.add(it.node); return; }
     if (it.op <= 0 || !it.tex) return;
-    var q = plane(L, it.key), t = it.keep && q.tex ? q.tex : texture(L, q, it.tex), M = mat4(L, it.mat, it.w, it.h); q.used = Date.now();
+    var q = plane(L, it.key), fr = it.from && POOL[it.from], t = fr && fr.tex ? fr.tex : it.keep && q.tex ? q.tex : texture(L, q, it.tex), M = mat4(L, it.mat, it.w, it.h); q.used = Date.now();
     [q.a, q.b].forEach(function (o, j) {
       if (!j && it.op < 0.998) return;
       o.matrix.copy(M); o.matrixWorldNeedsUpdate = true; var u = o.material.uniforms; u.map.value = t; u.op.value = it.op;
@@ -86,6 +86,8 @@ export function render3(L, items, cam, W, H) {
   c.matrixAutoUpdate = false; c.matrix.set(r[0], -d[0], -f[0], p[0], -r[1], d[1], f[1], -p[1], -r[2], d[2], f[2], -p[2], 0, 0, 0, 1); c.matrixWorldNeedsUpdate = true; c.updateMatrixWorld(true);
   c.updateProjectionMatrix(); R.render(SC, c); sweep(); return CV;
 }
+/** 2D で重ねた絵 v を、そのままの大きさで描く（pixels3 で読むため） */
+export function flush3(L, v, W, H) { if (v === CV) return; render3(L, [{ key: 'xflush', tex: v, w: BASE_H * W / H, h: BASE_H, mat: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], op: 1 }], { pos: [0, 0, -1000], at: [0, 0, 0], roll: 0, fov: 2 * Math.atan(BASE_H / 2000) * 180 / Math.PI, ortho: true }, W, H); }
 /** いま描いた絵の画素（下の行から。色には不透明度が掛かっている） */
 export function pixels3(W, H, out) { var g = R.getContext(), b = out || new Uint8Array(W * H * 4); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, b); return b; }
 /* しばらく使っていない絵を片付ける */

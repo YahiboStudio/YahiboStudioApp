@@ -22,7 +22,7 @@ import { blurFx, colorize, fxOf, mosaicFx, process, setCubeLoaded } from './colo
 import { valueAt } from '../core/keyframes';
 import { hasSpeed, mediaAt, rateAt } from '../core/speed';
 import { transView } from '../core/transObj';
-import { is3d, isCam } from '../core/scene3';
+import { is3d, isAux } from '../core/scene3';
 import { draw3 } from './three/scene';
 import { D3_KEYS } from '../core/scene3';
 import { blendOp } from '../core/blend';
@@ -167,16 +167,20 @@ export function drawFrame(cx,W,H,t,skip){if(NOBG)cx.clearRect(0,0,W,H);else{cx.f
     mixTransition(cx,to.c.tk,la,lb,(t-s)/Math.max(1e-6,e-s),W,H,to.c.xc);L=L.slice(0,to.ti+1);}
   drawTracks(cx,W,H,t,skip,L,null);}
 /* トラックを下から重ねる。view があれば、クリップをその形にして描く（トランジションのオブジェクトの A・B） */
+function flat2(x,w,h,c,t){(c.type==='title'?drawTitleClip:drawClip)(x,w,h,c,t);}
+/* 3D レイヤーのまとまりを重ねる。3D が使えないとき（読み込み中など）は、平らなまま */
+function into3(cx,W,H,t,g,view){if(!draw3(cx,W,H,t,g,flat2,function(){idleRedraw();},view))g.forEach(function(c){flat2(cx,W,H,c,t);});}
 function drawTracks(cx,W,H,t,skip,L,view){
   var MT=mattesAt(t);
   /* 3D レイヤー：続けて並んだものを 1 つのまとまりにして、同じ空間に描く。間に 3D でないクリップがあれば、そこで分かれる（書き出しの plan3 と同じ） */
-  var G3=[],flush3=function(){if(!G3.length)return;var g=G3;G3=[];var fl=function(x,w,h,c,tt){(c.type==='title'?drawTitleClip:drawClip)(x,w,h,c,tt);};
-    if(!draw3(cx,W,H,t,g,fl,function(){idleRedraw();}))g.forEach(function(c){fl(cx,W,H,c,t);});};
+  var G3=[],flush3=function(){if(!G3.length)return;var g=G3;G3=[];into3(cx,W,H,t,g,view);};
   L.slice().reverse().forEach(function(tr){if(tr.hide||MT.use[tr.id])return;var q=view?null:pairAt(t,tr.id);
     if(MT.on[tr.id]){flush3();drawMatted(cx,W,H,t,tr,MT.on[tr.id],view,skip);return;}
     if(q){flush3();drawPair(cx,W,H,q,t);}
     P.clips.forEach(function(c0){if(c0.tr!==tr.id||c0.type==='trans')return;var c=view?view(c0):c0;if(!c||t<c.start-1e-9||t>=cEnd(c))return;if(q&&(c0===q.a||c0===q.b))return;if(skip&&skip[c.id])return;
-    if(isCam(c))return;if(is3d(c)){G3.push(c);return;}flush3();
+    if(isAux(c))return;if(is3d(c)){
+      /* 合成モードの付いた 3D レイヤーは、それだけで描いてから重ねる（ほかの 3D とは交差しない） */
+      if(!blendOp(c.bm)){G3.push(c);return;}flush3();var b3=blendLayer(W,H);into3(b3.getContext('2d'),W,H,t,[c],view);cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=blendOp(c.bm);cx.drawImage(b3,0,0);cx.restore();return;}flush3();
     /* 合成モード：クリップを透明な層に描いてから、その合成のしかたで重ねる（書き出しの blend と同じ） */
     var bop=c.type!=='adj'&&blendOp(c.bm);
     if(bop&&hasMotionFx(c)){var nl=motionLayers(c,t,W/H).length,fnL=c.type==='title'?drawTitleClip:drawClip;
@@ -196,7 +200,7 @@ var MTC=[];
 function matteCanvas(i,W,H){var v=MTC[i]=MTC[i]||document.createElement('canvas');if(v.width!==W||v.height!==H){v.width=W;v.height=H;}var x=v.getContext('2d');x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);return v;}
 /* 1 つのトラックだけを、透明な絵に描く */
 function drawOne(x,W,H,t,tr,view,skip){var q=view?null:pairAt(t,tr.id);if(q)drawPair(x,W,H,q,t);
-  P.clips.forEach(function(c0){if(c0.tr!==tr.id||c0.type==='trans'||c0.type==='adj')return;var c=view?view(c0):c0;if(!c||t<c.start-1e-9||t>=cEnd(c)||(q&&(c0===q.a||c0===q.b))||(skip&&skip[c.id]))return;mbDraw(c.type==='title'?drawTitleClip:drawClip,x,W,H,c,t);});}
+  P.clips.forEach(function(c0){if(c0.tr!==tr.id||c0.type==='trans'||c0.type==='adj')return;var c=view?view(c0):c0;if(!c||t<c.start-1e-9||t>=cEnd(c)||(q&&(c0===q.a||c0===q.b))||(skip&&skip[c.id]))return;if(is3d(c)){into3(x,W,H,t,[c],view);return;}mbDraw(c.type==='title'?drawTitleClip:drawClip,x,W,H,c,t);});}
 function drawMatted(cx,W,H,t,tr,mt,view,skip){
   var a=matteCanvas(0,W,H),ax=a.getContext('2d'),b=matteCanvas(1,W,H),bx=b.getContext('2d');drawOne(ax,W,H,t,tr,view,skip);drawOne(bx,W,H,t,mt.m,view,null);
   if(mt.k==='l')runPix(b,bx,{pre:true,r:'0',g:'0',b:'0',a:'0.299*R(x,y)+0.587*G(x,y)+0.114*B(x,y)'},function(){return null;},{x:0,y:0,w:W,h:H});
@@ -226,7 +230,7 @@ export function mbDraw(fn,cx,W,H,c,t){var n=mbCount(c);if(n<2)return fn(cx,W,H,c
 var LAYER={};
 function blendLayer(W,H){var c=LAYER.bm;if(!c){c=LAYER.bm=document.createElement('canvas');}if(c.width!==W||c.height!==H){c.width=W;c.height=H;}var x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);return c;}
 function layer(k,W,H){var c=LAYER[k];if(!c){c=LAYER[k]=document.createElement('canvas');}if(c.width!==W||c.height!==H){c.width=W;c.height=H;}var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,W,H);return c;}
-export function drawPair(cx,W,H,q,t){var la=layer('a',W,H),lb=layer('b',W,H);drawClip(la.getContext('2d'),W,H,q.a,t);drawClip(lb.getContext('2d'),W,H,q.b,t);
+export function drawPair(cx,W,H,q,t){var la=layer('a',W,H),lb=layer('b',W,H);[[la,q.a],[lb,q.b]].forEach(function(p){var x=p[0].getContext('2d');if(is3d(p[1]))into3(x,W,H,t,[p[1]],null);else drawClip(x,W,H,p[1],t);});
   mixTransition(cx,q.k,la,lb,(t-q.w0)/q.d,W,H,q.b.xc);}
 /* 調整レイヤーの範囲に形があるか（楕円・回転・境界のぼかし・大きさのキーフレーム） */
 /** 範囲の形がパス（点が 3 つ以上）か（書き出しの adj_path と同じ） */

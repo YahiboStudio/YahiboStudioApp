@@ -34,7 +34,7 @@ import { importFiles, openPicker } from './importWeb';
 import { HOST, JOBS, importPaths, createProject, ensureProject, newProjectDlg, openProject, packProject, projName, relink, saveNow, unpackProject, closeSave, closeNoSave, PKG_ACT } from './desktop';
 import { E, heads, progPlay, progStop, setProg } from './engine';
 import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
-import { addTitle, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
+import { addAux3, addTitle, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
 import { burnDrop, burnJob, burnRe } from './burn';
 import { X, deskEnqueue, exportFrame, pickTile, presetX, saveJobTo, xCancel, xPause, xStart } from './exporter';
 import { PROPS, detectSilence, drawTL, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
@@ -167,7 +167,7 @@ ACT={
   selTkClear:function(v){var id=String(v),c=C(id.split('::')[0]);if(c)selTrackClear(c,id.split('::')[1]||'sel');},trOff:function(v){var c=C(v);if(!c)return;mark();delete c.trM;if(c.track)trackClear(c);else changed();},segGo:function(){var c=fxClip();if(c)segStart(c);},segStop:function(){segCancel();},segPrefs:function(){openPrefs('ai');},asrOpen:function(v){openAsr(v);},asrGo:function(){asrStart();},asrStop:function(){asrCancel();},asrClose:function(){closeAsr();},asrMode:function(v){asrRange('mode',v);},asrHead:function(v){asrRange(v,'head');},asrPrefs:function(){closeAsr();openPrefs('ai');},faceGo:function(){var c=fxClip();if(c)faceStart(c);},faceStop:function(){faceCancel();},faceT:function(v){var c=fxClip();if(!c||!c.fc)return;mark();c.fcT=v;changed();faceRemask(c);},facePick:function(v){facePick(fxClip(),+v);},stampP:function(v){S.stampP=v;draw();},stampGo:function(v){var c=fxClip();if(c)faceStamp(c,v,S.stampP||'eyes');},
   trFollow:function(){var c=fxClip();if(c)followTrack(c,S.trTarget);},trHide:function(v){var c=fxClip();if(c)hideTrack(c,v||S.trFx||'mosaic',!!S.trOut);},trClear:function(){trackClear(fxClip());},
   /* 図形を再生ヘッドの位置に置く（テロップと同じ置き方） */
-  shapeAdd:function(v){addTitle('shape',S.t.edit);var c=C(S.sel[0]);if(c&&c.st==='shape'){setShapeKind(c,v);delete c.label;changed();}},
+  shapeAdd:function(v){if(v==='cam3'||v==='null3')return addAux3(v,S.t.edit);addTitle('shape',S.t.edit);var c=C(S.sel[0]);if(c&&c.st==='shape'){setShapeKind(c,v);delete c.label;changed();}},
   fxPrevCut:function(){fxCut(-1);},fxNextCut:function(){fxCut(1);},
   ccReset:function(v){colorReset(v);},ccLut:function(v){pickLut(v);},ccLutOff:function(v){lutOff(v);},
   mreset:function(v){var c=C(v);if(!c)return;mark();if(c.spd||c.kf&&c.kf.spd){if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);}['x','y','scale','rot','op'].forEach(function(k){delete c[k];});delete c.kf;changed();},

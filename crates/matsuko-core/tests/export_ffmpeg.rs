@@ -3810,6 +3810,24 @@ fn three_frames_in_and_out() {
     let mut r = Reader::open(&ffmpeg, &dir, steps, 128, 64);
     r.next_frame().unwrap();
     drop(r);
+    // トランジション：クリップの前後にはみ出した分も、同じ数だけ出る（写しの ~r1 は重ねない）
+    let mut p2 = project.clone();
+    p2.clips.retain(|c| c.id == "a~s0");
+    p2.clips[0].id = "a".into();
+    p2.clips[0].start = 1.0;
+    let mut copy = p2.clips[0].clone();
+    copy.id = "a~r1".into();
+    p2.clips.push(copy);
+    let steps = layer_args(&p2, &[], &st, "a", 15, 60);
+    assert_eq!(steps.iter().map(|s| s.1).sum::<u64>(), 45);
+    let mut r = Reader::open(&ffmpeg, &dir, steps, 128, 64);
+    let mut n = 0;
+    while let Some(b) = r.next_frame().unwrap() {
+        let q = &b[(32 * 128 + 64) * 4..][..4];
+        assert!(q[0] > 240 && q[3] == 255, "{n}: {q:?}");
+        n += 1;
+    }
+    assert_eq!(n, 45);
     // 下の半分だけ、半透明の緑（不透明度を掛けた色で、下の行から渡す）
     let mut w = Writer::open(&ffmpeg, &dir.join("t.mkv"), 128, 64, Fps::parse("30")).unwrap();
     let mut f = vec![0u8; 128 * 64 * 4];

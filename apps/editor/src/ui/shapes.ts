@@ -135,8 +135,12 @@ function thumb(k) {
 }
 var CATS = [['基本図形', ['rect', 'rrect', 'circle', 'tri', 'diamond', 'star']], ['多角形', ['pent', 'hex', 'oct', 'poly']],
   ['矢印', ['arR', 'arLR', 'arU', 'arChev', 'arPent']], ['線', ['ln', 'lnA', 'lnAA', 'lnD', 'lnDD', 'lnDA']]];
+/* 3D のもの：カメラと、ほかのクリップの親にするヌル（core/scene3.ts） */
+var AUX3 = [['cam3', 'カメラ', '<rect x="14" y="34" width="44" height="32" rx="2"/><path d="M58 46l24-12v32L58 54z"/>'], ['null3', 'ヌル', '<rect x="22" y="22" width="52" height="52"/><path d="M48 36v24M36 48h24"/>']];
 export function shapeGallery() {
-  return CATS.map(function (g) { return '<h4 class="tsh">' + h(g[0]) + '</h4>' + oneGallery(g[1].map(function (k) { return SHAPES.filter(function (x) { return x[0] === k; })[0]; })); }).join('');
+  return CATS.map(function (g) { return '<h4 class="tsh">' + h(g[0]) + '</h4>' + oneGallery(g[1].map(function (k) { return SHAPES.filter(function (x) { return x[0] === k; })[0]; })); }).join('') + '<h4 class="tsh">3D</h4><div class="tsg" role="list">' + AUX3.map(function (x) {
+    return '<button class="tsl" role="listitem" title="' + h(x[1]) + 'を追加" aria-label="' + h(x[1]) + 'を追加"' + A('shapeAdd', x[0]) + '><span class="tsb"><svg viewBox="0 0 96 96" width="48" height="48" fill="none" stroke="#9aa4b2" stroke-width="4" aria-hidden="true">' + x[2] + '</svg></span><span class="tsn">' + h(x[1]) + '</span></button>';
+  }).join('') + '</div>';
 }
 function oneGallery(L) {
   return '<div class="tsg" role="list">' + L.map(function (x) {

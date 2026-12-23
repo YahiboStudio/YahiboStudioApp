@@ -21,7 +21,9 @@ import { HIST, changed, mark, saveP } from './store';
 import { importFiles } from './importWeb';
 import { HOST } from './desktop';
 import { redrawProg } from './engine';
-import { addTitle, addToTimeline, carve, gapAt, locked, placeMedia, reorderV1, selClips, selIds, zoomTo } from './editOps';
+import { addAux3, addTitle, addToTimeline, carve, gapAt, locked, placeMedia, reorderV1, selClips, selIds, zoomTo } from './editOps';
+import { aimOf, bind3, camAt, release3 } from '../core/scene3';
+import { seqWH } from './projectSettings';
 import { CLIP_COLORS, drawTL, saveAview, selTimed, selTitle, setProp, syncTLScroll, tlScrolled } from './pages/edit';
 import { draw, go } from './render';
 import { asrEdit, asrPick, asrRange, asrPickTrack, asrReady, asrSearch, asrSet, asrable } from './asr';
@@ -66,6 +68,7 @@ export function ghostTitle(e){var g=document.querySelector('[data-ghost]'),i=dro
   var t=i.t,sb=snapBy([t,t+4],snapPts({}));if(sb)t=Math.max(0,t+sb.d);S.dropT=t;S.dropRow=i.row.id;g.hidden=false;g.style.cssText='left:'+(t*(S.pps||10))+'px;top:'+i.row.y+'px;width:'+Math.max(4,4*(S.pps||10))+'px;height:'+i.row.h+'px';}
 export function dropMyTpl(e,id){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var i=dropInfo(e);if(!i.row||i.row.kind!=='v'||S.dropT==null)return;placeTemplate(id,S.dropT,i.row.id);}
 export function dropShape(e,k){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var i=dropInfo(e);if(!i.row||i.row.kind!=='v'||S.dropT==null)return;
+  if(k==='cam3'||k==='null3')return addAux3(k,S.dropT,i.row.id);
   addTitle('shape',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.st==='shape'){setShapeKind(c,k);delete c.label;changed();}}
 export function dropTitle(e,id){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var pr=presetById(id),i=dropInfo(e);if(!pr||!i.row||i.row.kind!=='v'||S.dropT==null)return;
   addTitle('center',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.type==='title'){applyPreset(c,pr);if(pr.font){c.font=pr.font;delete c.weight;}changed();}}
@@ -193,6 +196,13 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
   /* キーフレームの繰り返し（秒）：最初のキーフレームから、この周期で同じ動きを繰り返す。空・0 で繰り返さない */
   else if(k==='kfRep'){var rc=fxClip();if(rc){mark();var rv=parseFloat(e.target.value);if(rv>0)rc.kfRep=Math.round(rv*1000)/1000;else delete rc.kfRep;changed();}}
   else if(k==='recDev'){RC.dev=e.target.value;}
+  else if(k==='d3On'){var dc=C(e.target.dataset.cid);if(dc){mark();if(e.target.checked)dc.d3=1;else{exOff(dc);delete dc.d3;}changed();}}
+  else if(k==='chk3'){var hc=C(e.target.dataset.cid),hk=e.target.dataset.k;if(hc){mark();if(e.target.checked)hc[hk]=e.target.dataset.on==='1'?1:e.target.dataset.on;else delete hc[hk];changed();}}
+  else if(k==='par3'){var pc=C(e.target.dataset.cid);if(pc){var wa=seqWH(),as=wa[0]/wa[1];mark();if(e.target.value){if(!bind3(pc,e.target.value,S.t.edit,as,C)){HIST.pop();toast('このクリップは親にできません');}}else release3(pc,S.t.edit,as,C);changed();}}
+  else if(k==='lens3'){var lc=C(e.target.dataset.cid);if(lc&&e.target.value){mark();setProp(lc.id,'fl',+e.target.value);changed();}}
+  else if(k==='cam1'){var cc1=C(e.target.dataset.cid);if(cc1){mark();var w1=seqWH(),cm=camAt(cc1,S.t.edit,w1[0]/w1[1]);
+    /* 種類を変えても、いまの見え方は変えない */
+    if(e.target.value){var am=aimOf(cm.pos,cm.at);cc1.c1=1;cc1.ca=+am[0].toFixed(3);cc1.cb=+am[1].toFixed(3);}else{delete cc1.c1;['tx','ty','tz'].forEach(function(q,n){cc1[q]=+cm.at[n].toFixed(1);});}changed();}}
   else if(k==='exOn'){var ex=C(e.target.dataset.cid);if(ex){mark();if(e.target.checked)exOn(ex);else exOff(ex);changed();}}
   else if(k==='exPre'){var ep=C(e.target.dataset.cid);if(ep&&e.target.value){mark();applyExPreset(ep,e.target.value);changed();}}
   else if(k==='exPart'){S.exPart=e.target.value;draw();}

@@ -13,6 +13,8 @@ import { go } from './render';
 import { toast } from './menus';
 import * as K from '../core/timeline';
 import { lockHere } from './seqLock';
+import { camDist, newCam, newNull, release3 } from '../core/scene3';
+import { seqWH } from './projectSettings';
 
 /* ================================================================
    タイムラインの編集操作（docs/timeline-spec.md）
@@ -45,6 +47,8 @@ export function closeRange(tid,a,b){K.closeRange(P,tid,a,b);}
 /* 時刻 t に長さ len の場所を空ける（ロックしていない全トラック。t をまたぐクリップは分割する） */
 export function openRange(t,len,skip){K.openRange(ctx(),t,len,skip);}
 export function delClips(ids,ripple){var L=ids.map(C).filter(function(c){return c&&!locked(c);});if(!L.length)return toast('削除するクリップを選んでください');mark();
+  /* 親を消すときは、子の見た目が変わらないように、先に親子付けを解除する */
+  var gone={},wa=seqWH();L.forEach(function(c){gone[c.id]=1;});P.clips.forEach(function(c){if(c.par&&gone[c.par]&&!gone[c.id])release3(c,S.t.edit,wa[0]/wa[1],C);});
   K.deleteClips(ctx(),L,ripple);
   S.sel=[];changed();toast(ripple?'削除して、後ろを詰めました':'削除しました（空白は Shift+Delete で詰められます）');}
 /* トラック tid の時刻 t にあるすき間 [a,b) */
@@ -67,6 +71,12 @@ export function reorderV1(id,toId,after){var c=C(id),tg=C(toId);if(!c||!tg||c===
 export function addTitle(st,t,tid){mark();var c=K.addTitle(ctx(),st,t,tid),tr=T(c.tr),df=defFont();if(df&&st!=='shape'){c.font=df;if(fontById(df).weight)delete c.weight;}
   S.sel=[c.id];S.open.clip=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();toast(st==='shape'?'図形を '+tr.id+' に追加しました':TST[st]+'を '+tr.id+' に追加しました。右側のインスペクタでテキストを入力してください');
   var ta=document.getElementById('ttext');if(ta){ta.focus();ta.select();}}
+/** カメラ・ヌルを足す（tid のトラックが空いていなければ、上の空いているトラックへ） */
+export function addAux3(k,t,tid){mark();t=Math.max(0,t||0);var d=5,wh=seqWH(),L=P.tracks.filter(function(x){return x.kind==='v';}),pr=primary(),base=pr&&T(pr.tr).kind==='v'?pr.tr:L[L.length-1]&&L[L.length-1].id;
+  var tr=tid&&T(tid)&&!T(tid).lock&&!P.clips.some(function(c){return c.tr===tid&&c.start<t+d&&cEnd(c)>t;})?T(tid):freeTrack(k==='cam3'?null:base,[[t,t+d]],k==='cam3'?L.slice(1).map(function(x){return x.id;}):[]);
+  var o={id:uid('c'),tr:tr.id,start:t,out:d},c=k==='cam3'?Object.assign(newCam(o),{label:'カメラ',cz:-Math.round(camDist(wh[0]/wh[1]))}):newNull(o);
+  P.clips.push(c);S.sel=[c.id];S.open.clip=1;S.open[k]=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();
+  toast((k==='cam3'?'カメラ':'ヌル')+'を '+tr.id+' に追加しました。「3D にする」にチェックを入れたクリップに効きます');}
 /* トラックの追加・削除 */
 export function addTrack(kind){return K.addTrack(P,kind);}
 /** base のトラックより上で、ranges が空いている映像トラック（なければ足す） */

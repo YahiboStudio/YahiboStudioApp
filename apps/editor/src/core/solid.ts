@@ -51,4 +51,4 @@ export function exOn(c: any): void {
   c.d3 = 1; c.ex = 1;
   if (c.exD == null) { c.exD = EX_DEF.exD; if (!c.rx && !c.ry && !(c.kf && (c.kf.rx || c.kf.ry))) { c.rx = -12; c.ry = 24; } }
 }
-export function exOff(c: any): void { delete c.ex; delete c.d3; }
+export function exOff(c: any): void { delete c.ex; }

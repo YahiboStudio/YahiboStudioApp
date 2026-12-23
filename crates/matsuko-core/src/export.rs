@@ -469,7 +469,23 @@ pub fn layer_args(
 ) -> Vec<(Vec<String>, u64)> {
     let mut p2 = p.clone();
     // 書き出し用に分けたクリップ（~s0・~v1 など）も、元のクリップの続きとして読む
-    p2.clips.retain(|c| c.id.split('~').next() == Some(clip));
+    // （~r は、リピーターなどの写し。置き場所は 3D の側で決めるので、絵は 1 つでよい）
+    p2.clips
+        .retain(|c| c.id.split('~').next() == Some(clip) && !c.id.split('~').any(is_copy));
+    // トランジションの間は、クリップの前後にはみ出した分も要る（素材の続き。なければ端の絵のまま）
+    let (t0, t1) = (f0 as f64 / st.fps.value(), f1 as f64 / st.fps.value());
+    let by = |a: &&mut Clip, b: &&mut Clip| a.start.total_cmp(&b.start);
+    if let Some(c) = p2.clips.iter_mut().min_by(by) {
+        let d = c.start - t0;
+        if d > 0.0 {
+            c.ms = c.ms.map(|ms| ms - d * c.rate());
+            c.start = t0;
+            c.src_in -= d;
+        }
+    }
+    if let Some(c) = p2.clips.iter_mut().max_by(by) {
+        c.src_out += (t1 - c.end()).max(0.0);
+    }
     for t in &mut p2.tracks {
         t.hide = false;
     }
@@ -507,6 +523,12 @@ pub fn layer_args(
             (a, w[1] - w[0])
         })
         .collect()
+}
+
+/// 動きのエフェクト（リピーター・残像など）の写しの印（r1・r2 …）
+fn is_copy(s: &str) -> bool {
+    s.strip_prefix('r')
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// segment_args の encoder に渡すと、透明つきの生の画素（rgba）を出す

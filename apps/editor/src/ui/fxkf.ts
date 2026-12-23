@@ -27,7 +27,8 @@ export var FX_KF = {
 };
 Object.assign(FX_KF, FXN_KF);
 /* 3D の位置・回転と、立体化（core/solid.ts） */
-Object.assign(FX_KF, { z: '3D の奥行き', rx: '3D の回転 X', ry: '3D の回転 Y', exD: '立体化の厚さ', exS: '立体化の縦横の拡大', exW: '立体化の角の幅', exH: '立体化の角の深さ' });
+Object.assign(FX_KF, { z: '3D の奥行き', rx: '3D の回転 X', ry: '3D の回転 Y', sxp: '横の拡大', syp: '縦の拡大', apx: '回転の中心 X', apy: '回転の中心 Y', apz: '回転の中心の奥行き',
+  cx: 'カメラの位置 X', cy: 'カメラの位置 Y', cz: 'カメラの奥行き', tx: '目標点 X', ty: '目標点 Y', tz: '目標点の奥行き', ca: '上下の向き', cb: '左右の向き', cr: 'カメラの傾き', fl: '焦点距離', exD: '立体化の厚さ', exS: '立体化の縦横の拡大', exW: '立体化の角の幅', exH: '立体化の角の深さ' });
 /** 動き以外でキーフレームが付いている値 */
 export function fxKfKeys(c) { if (!c || !c.kf) return []; return Object.keys(c.kf).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && c.kf[k] && c.kf[k].length; }); }
 /** 時刻 T の値を入れたクリップの写し（エフェクト・文字サイズなど）。キーフレームがなければそのまま */

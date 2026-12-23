@@ -4,31 +4,67 @@
    書き出しの本体（matsuko-core）には、3D のクリップの代わりに、そのファイルをふつうの映像として渡す
    ================================================================ */
 import { M, P, T, cEnd } from '../project';
-import { camAt, groups3, is3d, isCam } from '../../core/scene3';
-import { camClip, flat3, place3 } from './scene';
+import { is3d, isAux } from '../../core/scene3';
+import { flat3, scene3 } from './scene';
 import { isSolid } from '../../core/solid';
-import { solidItems } from './solid';
 import { threeReady } from './load';
-import { free3, pixels3, render3 } from './render';
+import { flush3, free3, pixels3 } from './render';
+import { mattesAt, pairAt, transAt } from '../engine';
+import { blendOp } from '../../core/blend';
+import { mixTransition } from '../transitions';
+import { transView } from '../../core/transObj';
 
 export function uses3() { return P.clips.some(is3d); }
-/** 書き出す範囲を、3D のまとまりが変わらない区間に分ける → [{ a, b（フレーム）, list（下から上へ）}] */
+/**
+ * 書き出す範囲で、先に描いておくもの。engine.ts の drawFrame・drawTracks と同じ順に、区間ごとに調べる
+ *   { a, b（フレーム）, tr 置くトラック, list（下から上へ）, own（合成モード・トラックマットを引き継ぐクリップ）,
+ *     side トランジションのオブジェクトの a・b と、その範囲 s・e（秒）, pair つなぎ目のトランジション }
+ */
 export function plan3(from, to, fps) {
-  var f = function (s) { return Math.round(s * fps); }, a = f(from), b = f(to), cut = {}, out = [];
-  var tr = P.tracks.filter(function (x) { return x.kind === 'v' && !x.hide; }).reverse(), ok = {}; tr.forEach(function (x) { ok[x.id] = 1; });
-  cut[a] = cut[b] = 1; P.clips.forEach(function (c) { if (ok[c.tr]) [f(c.start), f(cEnd(c))].forEach(function (n) { if (n > a && n < b) cut[n] = 1; }); });
+  var f = function (s) { return Math.round(s * fps); }, a = f(from), b = f(to), cut = {}, out = [], open = {};
+  var vis = {}; P.tracks.forEach(function (x) { if (x.kind === 'v' && !x.hide) vis[x.id] = 1; });
+  var add = function (s) { var n = f(s); if (n > a && n < b) cut[n] = 1; };
+  cut[a] = cut[b] = 1; P.clips.forEach(function (c) { if (!vis[c.tr]) return; add(c.start); add(cEnd(c)); if (c.xin) { var q = pairAt(c.start, c.tr); if (q) { add(q.w0); add(q.w1); } } });
   var k = Object.keys(cut).map(Number).sort(function (x, y) { return x - y; });
   for (var i = 0; i + 1 < k.length; i++) {
-    var mid = (k[i] + k[i + 1]) / 2 / fps, shown = [];
-    tr.forEach(function (x) { P.clips.forEach(function (c) { if (c.tr === x.id && !isCam(c) && c.start <= mid && mid < cEnd(c)) shown.push(c); }); });
-    groups3(shown, is3d).forEach(function (g) { out.push({ a: k[i], b: k[i + 1], list: g }); });
+    var A = k[i], B = k[i + 1], mid = (A + B) / 2 / fps, now = {}, obj = transAt(mid), MT = mattesAt(mid), L = obj ? obj.L : P.tracks.filter(function (x) { return x.kind === 'v'; });
+    var put = function (o) {
+      o.a = A; o.b = B; var key = [o.tr, o.side || '', o.pair ? 'x' : '', o.own ? 1 : 0].concat(o.list.map(function (c) { return c.id; })).join('|'), was = open[key];
+      if (was && was.b === A) { was.b = B; o = was; } else out.push(o); now[key] = o;
+    };
+    var walk = function (tracks, side) {
+      var view = side ? function (c) { return transView(c, obj.c.start, cEnd(obj.c), side); } : null, cur = [];
+      var base = function (o) { if (side) { o.side = side; o.s = obj.c.start; o.e = cEnd(obj.c); } put(o); }, flush = function () { if (cur.length) base({ tr: cur[0].tr, list: cur }); cur = []; };
+      tracks.slice().reverse().forEach(function (tr) {
+        if (tr.hide) return; var mat = MT.on[tr.id] || MT.use[tr.id]; if (mat) flush();
+        var q = side ? null : pairAt(mid, tr.id);
+        if (q) { flush(); if (is3d(q.a) || is3d(q.b)) base({ tr: tr.id, list: [q.a, q.b], pair: q, own: [q.a, q.b].filter(function (c) { return mid >= c.start && mid < cEnd(c); })[0] }); }
+        P.clips.forEach(function (c0) {
+          if (c0.tr !== tr.id || c0.type === 'trans' || q && (c0 === q.a || c0 === q.b)) return; var c = view ? view(c0) : c0;
+          if (!c || mid < c.start || mid >= cEnd(c) || isAux(c)) return;
+          if (!is3d(c)) { flush(); return; }
+          if (mat || blendOp(c.bm)) { flush(); base({ tr: tr.id, list: [c0], own: c0 }); } else cur.push(c0);
+        });
+        if (mat) flush();
+      });
+      flush();
+    };
+    if (obj) { walk(L.slice(obj.ti + 1), 'a'); walk(L.slice(obj.ti + 1), 'b'); walk(L.slice(0, obj.ti + 1), null); } else walk(L, null);
+    open = now;
   }
   return out;
+}
+/* 書き出しの本体に渡すクリップの時刻。トランジションのオブジェクトの A・B の選び方（trans_view）に、余計なものが掛からないように、端をわずかにずらす */
+function spanOf(s, fps) {
+  var a = s.a / fps, b = s.b / fps, S = a, E = b, G = 2e-6;
+  if (s.side === 'a') { S = s.s; E = s.e; } else if (s.side === 'b') { S = s.s + G; E = s.e + 2 * G; }
+  else P.clips.forEach(function (c) { if (c.type !== 'trans') return; var e = cEnd(c); if (Math.round(e * fps) === s.a) S = Math.max(S, e + G); if (Math.round(c.start * fps) === s.b) E = Math.min(E, c.start); });
+  return { start: S, in: S - a, out: E - a };
 }
 /** io：{ layer(n, clip, a, b), read(n) → Uint8Array, out(n), write(n, bytes), done(n) → 場所 }。
     draw(cx, W, H, clip, t)：テロップ・画像の絵。each(進み具合 0〜1) が false を返したら中止 */
 export async function bake3(req, fps, io, draw, each) {
-  var S = plan3(req.from, req.to, fps), W = req.width, H = req.height, proj = req.project; if (!S.length) return req;
+  var S = plan3(req.from, req.to, fps), W = req.width, H = req.height, proj = req.project, mixC = {}, sheetOf = function (k) { var v = mixC[k] || (mixC[k] = document.createElement('canvas')); v.width = W; v.height = H; var x = v.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); return v; }; if (!S.length) return req;
   var L = await threeReady(), total = S.reduce(function (n, s) { return n + s.b - s.a; }, 0), done = 0, rn = 0, made = [];
   for (var si = 0; si < S.length; si++) {
     var s = S[si], lay = []; free3('x');
@@ -43,26 +79,32 @@ export async function bake3(req, fps, io, draw, each) {
     var ask = function () { return Promise.all(lay.map(function (q) { return q.n ? io.read(q.n) : null; })); }, next = ask(), wr = null;
     for (var fr = s.a; fr < s.b; fr++) {
       var t = fr / fps + 1e-6, got = await next; next = fr + 1 < s.b ? ask() : null; if (next) next.catch(function () {});
-      var items = []; lay.forEach(function (q, j) {
-        if (q.s) { items = items.concat(solidItems(L, q.c, t, W, H, draw)); return; }
-        var src = q.v;
-        if (q.n) { if (!got[j] || !got[j].length) throw new Error('3D に置く映像を読めませんでした'); src = { data: got[j], width: W, height: H }; }
-        else { var x = q.v.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); draw(x, W, H, flat3(q.c), t); }
-        items.push(place3(q.c, t, W, H, src, 'x' + j));
-      });
-      if (!render3(L, items, camAt(camClip(t), t, W / H), W, H)) throw new Error('この環境では 3D を描けません（WebGL が使えません）');
+      var src = function (c) {
+        var j = lay.findIndex(function (q) { return q.c.id === c.id; }), q = lay[j];
+        if (q.n) { if (!got[j] || !got[j].length) throw new Error('3D に置く映像を読めませんでした'); return { data: got[j], width: W, height: H }; }
+        var x = q.v.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H); draw(x, W, H, flat3(c), t); return q.v;
+      };
+      var view = s.side ? function (c) { return transView(c, s.s, s.e, s.side); } : null, shot = function (list, o) { var r = scene3(L, view ? list.map(view) : list, t, W, H, src, draw, Object.assign({ pre: 'x', view: view }, o)); if (!r) throw new Error('この環境では 3D を描けません（WebGL が使えません）'); return r; };
+      if (s.pair) {
+        /* つなぎ目のトランジション：前と後ろを、それぞれ黒の上に描いてから切り替える（engine.ts の drawPair と同じ） */
+        var p = s.pair, two = [p.a, p.b].map(function (c, n) { var v = sheetOf(n); v.getContext('2d').drawImage(shot([c], { pre: 'x' + n, std: !is3d(c) }), 0, 0); return v; }), mx = sheetOf('m');
+        mixTransition(mx.getContext('2d'), p.k, two[0], two[1], Math.max(0, Math.min(1, (t - p.w0) / p.d)), W, H, p.b.xc); flush3(L, mx, W, H);
+      } else flush3(L, shot(s.list, {}), W, H);
       var px = pixels3(W, H); await wr; wr = io.write(si, px); wr.catch(function () {}); done++; if (each && each(done / total) === false) throw new Error('中止しました');
     }
     await wr; made.push({ s: s, path: await io.done(si) });
   }
   free3('x');
-  /* 3D のクリップとカメラを、できた映像に置き換える */
-  var drop = {}; P.clips.forEach(function (c) { if ((is3d(c) || isCam(c)) && T(c.tr)) drop[c.id] = 1; });
-  proj.clips = proj.clips.filter(function (c) { return !drop[String(c.id).split('~')[0]]; });
+  /* 3D のクリップとカメラ・ヌルを、できた映像に置き換える。相手が 3D のトランジションは、もう掛かっているので外す（できた映像を、同じトラックのいちばん上に重ねる） */
+  var drop = {}, cutx = {}; P.clips.forEach(function (c) { if ((is3d(c) || isAux(c)) && T(c.tr)) drop[c.id] = 1; }); S.forEach(function (s) { if (s.pair) cutx[s.pair.b.id] = 1; });
+  var root = function (c) { return String(c.id).split('~')[0]; };
+  proj.clips = proj.clips.filter(function (c) { return !drop[root(c)]; }); proj.clips.forEach(function (c) { if (cutx[root(c)]) delete c.xin; });
   made.forEach(function (q, i) {
-    var d = (q.s.b - q.s.a) / fps, id = 'three' + i;
-    proj.media.push({ id: id, n: '3D', k: '映像', d: d, path: q.path, file: 1, w: W, h: H, col: [] });
-    proj.clips.push({ id: id, type: 'media', m: id, tr: q.s.list[0].tr, start: q.s.a / fps, in: 0, out: d });
+    var s = q.s, id = 'three' + i, n = { id: id, type: 'media', m: id, tr: s.tr };
+    Object.assign(n, spanOf(s, fps)); if (s.own && s.own.bm && !s.pair) n.bm = s.own.bm;
+    if (s.own && req.mattes && req.mattes[s.own.id]) { req.mattes[id] = req.mattes[s.own.id]; if (s.own.bm) n.bm = s.own.bm; }
+    proj.media.push({ id: id, n: '3D', k: '映像', d: (s.b - s.a) / fps, path: q.path, file: 1, w: W, h: H, col: [] });
+    proj.clips.push(n);
   });
   return req;
 }

@@ -41,6 +41,7 @@ import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
 import { SHAPES, isShape, isLine, shapeGallery, sv } from '../shapes';
 import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
+import { aux3Keys, canParent, isAux, isCam, isNull3, loops, num3 } from '../../core/scene3';
 import { R } from './media';
 import { asrPanel, asrTracks } from '../asr';
 import { hasSpeed, mediaAt } from '../../core/speed';
@@ -163,7 +164,7 @@ export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
   /* ◇：モーション（位置・拡大率・回転・不透明度）は、再生ヘッドの位置にキーフレームを置く・消す。キーフレームがあれば色を付ける */
   /* ◇：動きのほか、エフェクトや文字サイズの値にも付けられる（fxkf.ts。重ねた 2 つ目からのエフェクトの値は除く） */
   /* 重ねた 2 つ目からのエフェクトは、クリップに「重ねた鍵/値の鍵」で持つ（kfTarget） */
-  var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&((KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit'))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
+  var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&(isAux(tc0)?aux3Keys(tc0).indexOf(key)>=0:(KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit'))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
   return '<div class="pr">'+(kp?'<button class="kf'+(any?' has':'')+'" aria-label="'+label+'のキーフレームを追加／削除" title="キーフレームを追加／削除" aria-pressed="'+at+'"'+A('kfTog',(tc0?tc0.id:id)+'|'+tg.k)+'>'+(at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>')+'</button>':'<span class="kf" aria-hidden="true"></span>')+'<span class="t2">'+label+'</span>'+
     '<input type="range" class="rg" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="--p:'+propPct(key,v)+'%" data-in="cp" data-k="'+key+'" data-cid="'+id+'" aria-label="'+label+'">'+
     '<span class="stp"><button aria-label="'+label+'を減らす"'+A('cstep',id+'|'+key+'|-1')+'>'+TRI.l+'</button><button aria-label="'+label+'を増やす"'+A('cstep',id+'|'+key+'|1')+'>'+TRI.r+'</button></span>'+
@@ -305,7 +306,6 @@ function exChk(c,label,key){return '<div class="fg"><span>'+label+'</span><input
 export function solidForm(c){var on=isSolid(c),r='<div class="fg"><span>立体にする</span><input type="checkbox" data-in="exOn" data-cid="'+c.id+'"'+(on?' checked':'')+' aria-label="立体にする" style="justify-self:start"></div>';if(!on)return r;
   var p=EX_PARTS.some(function(x){return x[0]===S.exPart;})?S.exPart:'F',k='ex'+p,m=ev(c,k+'m'),bv=ev(c,'exK'),imgs=P.media.filter(function(x){return x.k==='画像'&&x.url;}),sub=function(t){return '<div class="fsub">'+t+'</div>';};
   r+='<div class="fg"><span>質感の見本</span><select class="inp" data-in="exPre" data-cid="'+c.id+'" aria-label="質感の見本"><option value="">選ぶ…</option>'+EX_PRESETS.map(function(x){return '<option value="'+x.id+'">'+h(x.name)+'</option>';}).join('')+'</select></div>'+
-    sub('向きと位置')+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('奥行きの位置',c,'z')+
     sub('厚み')+numRow('厚さ',c,'exD')+exSel(c,'厚みの基準','exB',EX_BASES)+numRow('縦横の拡大',c,'exS')+
     sub('角')+exSel(c,'角の形','exK',EX_BEVELS)+(bv!=='none'?numRow('角の幅',c,'exW')+numRow('角の深さ',c,'exH')+(bv!=='cham'?numRow('なめらかさ',c,'exN'):'')+exChk(c,'背面も削る','exBk'):'')+
     sub('質感')+'<div class="fg"><span>面</span><select class="inp" data-in="exPart" aria-label="質感を変える面">'+EX_PARTS.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===p?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+exSel(c,'種類',k+'m',EX_MODES[p]);
@@ -314,6 +314,26 @@ export function solidForm(c){var on=isSolid(c),r='<div class="fg"><span>立体�
   if(m==='img')r+=exSel(c,'画像',k+'i',[['','（選ぶ）']].concat(imgs.map(function(x){return [x.id,x.n];})));
   if(m!=='same')r+=(m!=='tex'?numRow('粗さ',c,k+'r')+numRow('金属感',c,k+'t')+numRow('発光',c,k+'e'):'')+numRow('不透明度',c,k+'o');
   return r+sub('輪郭')+exChk(c,'縁取りを含む','exOl')+numRow('しきい値',c,'exT')+exChk(c,'影と光を残す','exG');}
+/* 3D の配置（core/scene3.ts）：3D にする・奥行きと向き・回転の中心・親子付け */
+function sub3(t){return '<div class="fsub">'+t+'</div>';}
+function parRow(c){var L=P.clips.filter(function(x){return x.id!==c.id&&canParent(x)&&T(x.tr)&&T(x.tr).kind==='v'&&!loops(x,c.id,C);});
+  var nm=function(x){var m=x.m&&M(x.m);return (x.type==='title'?String(x.label||'テロップ').split('\n')[0]:x.label||(m?m.n:''))||'クリップ';};
+  L.sort(function(a,b){return !!b.nul-!!a.nul||a.start-b.start;});
+  return '<div class="fg"><span>親</span><select class="inp" data-in="par3" data-cid="'+c.id+'" aria-label="親"><option value="">なし</option>'+L.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.par?' selected':'')+'>'+h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')+'</option>';}).join('')+'</select></div>';}
+export function place3Form(c){var r='<div class="fg"><span>3D にする</span><input type="checkbox" data-in="d3On" data-cid="'+c.id+'"'+(c.d3?' checked':'')+' aria-label="3D にする"></div>';if(!c.d3)return r;
+  return r+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('奥行きの位置',c,'z')+numRow('横の拡大',c,'sxp')+numRow('縦の拡大',c,'syp')+
+    sub3('回転の中心')+numRow('中心 X',c,'apx')+numRow('中心 Y',c,'apy')+numRow('中心の奥行き',c,'apz')+
+    sub3('見え方')+chk3(c,'カメラの方を向く','bbd',1)+(isSolid(c)?'':chk3(c,'裏側を隠す','d3s','f'))+
+    sub3('親子付け')+parRow(c);}
+function chk3(c,label,key,val){return '<div class="fg"><span>'+label+'</span><input type="checkbox" data-in="chk3" data-cid="'+c.id+'" data-k="'+key+'" data-on="'+val+'"'+(c[key]?' checked':'')+' aria-label="'+label+'"></div>';}
+var LENS=[15,20,24,35,50,85,135,200];
+function camForm(c){var f=num3(c,'fl',S.t.edit),fw=Math.round(2*Math.atan(18/f)*1800/Math.PI)/10;
+  return '<div class="fg"><span>種類</span><select class="inp" data-in="cam1" data-cid="'+c.id+'" aria-label="カメラの種類"><option value="">目標点を見る</option><option value="1"'+(c.c1?' selected':'')+'>向きを直接決める</option></select></div>'+
+    sub3('カメラの位置')+numRow('位置 X',c,'cx')+numRow('位置 Y',c,'cy')+numRow('奥行きの位置',c,'cz')+
+    (c.c1?sub3('向き')+numRow('上下の向き',c,'ca')+numRow('左右の向き',c,'cb'):sub3('目標点')+numRow('目標点 X',c,'tx')+numRow('目標点 Y',c,'ty')+numRow('目標点の奥行き',c,'tz'))+numRow('傾き',c,'cr')+
+    sub3('レンズ')+'<div class="fg"><span>レンズの見本</span><select class="inp" data-in="lens3" data-cid="'+c.id+'" aria-label="レンズの見本"><option value="">選ぶ…</option>'+LENS.map(function(x){return '<option value="'+x+'"'+(x===f?' selected':'')+'>'+x+' mm</option>';}).join('')+'</select></div>'+numRow('焦点距離',c,'fl')+kv('画角（横）',fw+'°')+chk3(c,'平行投影','co',1)+
+    sub3('モーションブラー')+numRow('シャッター角',c,'mb')+sub3('親子付け')+parRow(c);}
+function nullForm(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('奥行きの位置',c,'z')+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転',c,'rot')+numRow('拡大率',c,'scale')+sub3('親子付け')+parRow(c);}
 export function selTitle(){var c=primary();return c&&c.type==='title'?c:null;}
 /** 開始・長さを数で決めるもの（テロップ・トランジションのオブジェクト） */
 export function selTimed(){var c=primary();return c&&(c.type==='title'||c.type==='trans')?c:null;}
@@ -343,11 +363,11 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   var pair=L.length===2&&L[0].link&&L[0].link===L[1].link;
   if(L.length>1&&!pair){var tot=L.reduce(function(a,x){return a+cLen(x);},0);
     return {name:L.length+' 個を選択',html:fsec('clip','選んだクリップ',null,kv('数',L.length+' 個')+kv('合計の長さ',mmss(tot))+'<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+btn(L.some(function(x){return x.link;})?'リンク解除':'リンク','lnk','','s')+btn('コピー','copy','','s')+'</div>')};}
-  if(isShape(c))return {name:'図形',html:fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')+fsec('shape','図形',null,motionRows(c)+shapeForm(c),1)+fsec('solid','立体化',null,solidForm(c),1)+fsec('tanim','アニメーション',null,titleAnimForm(c),2)};
+  if(isShape(c))return {name:'図形',html:fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')+fsec('shape','図形',null,motionRows(c)+shapeForm(c),1)+fsec('place3','3D',null,place3Form(c),1)+fsec('solid','立体化',null,solidForm(c),1)+fsec('tanim','アニメーション',null,titleAnimForm(c),2)};
   if(c.type==='trans')return {name:'トランジション',html:fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.tk?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+trColorRow(c,c.tk)+
     '<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(2)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.1" data-in="tdur" value="'+cLen(c).toFixed(2)+'" aria-label="長さ（秒）"></div>'+
     '<div class="row" style="gap:8px;padding-top:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')};
-  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('solid','立体化',null,solidForm(c),1)+fsec('tanim','アニメーション',null,titleAnimForm(c),2):'')};
+  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('place3','3D',null,place3Form(c),1)+fsec('solid','立体化',null,solidForm(c),1)+fsec('tanim','アニメーション',null,titleAnimForm(c),2):'')};
   var m=c.m?M(c.m):null,a=pair?L.filter(function(x){return T(x.tr).kind==='a';})[0]:T(c.tr).kind==='a'?c:null,v=T(c.tr).kind==='v'?c:null;
   var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'?kv('イン',tc(mediaAt(c,c.in)),'cinf-in')+kv('アウト',tc(mediaAt(c,c.out)),'cinf-out'):'')+kv('長さ',mmss(cLen(c)),'cinf-len')+
     '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('再生ヘッドで分割','split','','s')+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+(c.link||pair?btn('リンク解除','lnk','','s'):'')+'</div>';
@@ -355,8 +375,11 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
   if(v&&v.type==='media'&&m&&m.psd)h2+=fsec('tachie','立ち絵',null,tachieForm(v),1);
-  if(v&&v.type==='adj')h2+=fsec('mask','範囲',null,maskForm(v),1);
-  if(v&&v.type==='adj')h2+=fsec('color','色補正',null,colorForm(v),1);
+  if(v&&v.type==='media'&&m&&(m.k==='映像'||m.k==='画像'))h2+=fsec('place3','3D',null,place3Form(v),1);
+  if(v&&isCam(v))h2+=fsec('cam3','カメラ',null,camForm(v),1);
+  if(v&&isNull3(v))h2+=fsec('null3','ヌル',null,nullForm(v),1);
+  if(v&&v.type==='adj'&&!isAux(v))h2+=fsec('mask','範囲',null,maskForm(v),1);
+  if(v&&v.type==='adj'&&!isAux(v))h2+=fsec('color','色補正',null,colorForm(v),1);
   var tq=v&&trPairs().filter(function(q){return q.b===v;})[0];
   if(tq)h2+=fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===tq.k?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+trColorRow(v,tq.k)+numRow('長さ',v,'xd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('削除','trDel',v.id,'s')+'</div>');
   if(a)h2+=fsec('audio','音量',null,numRow('音量',a,'vol')+numRow('フェードイン',a,'fin')+numRow('フェードアウト',a,'fout'));
@@ -388,7 +411,8 @@ PROPS={bgO:{min:0,max:100,step:1,unit:'%',def:60,dec:0},bgP:{min:0,max:200,step:
   ccExp:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccCon:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccSat:{min:-100,max:100,step:1,unit:'',def:0,dec:0},
   ccTemp:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccTint:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccGam:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccLutAmt:{min:0,max:100,step:1,unit:'%',def:100,dec:0},
   fxBlur:{min:0,max:40,step:0.5,unit:'px',def:0,dec:1},slT:{min:0,max:100,step:1,unit:'%',def:15,dec:0},slX:{min:-50,max:50,step:0.5,unit:'%',def:0,dec:1},slY:{min:-50,max:50,step:0.5,unit:'%',def:0,dec:1},slW:{min:1,max:200,step:0.5,unit:'%',def:30,dec:1},slH:{min:1,max:200,step:0.5,unit:'%',def:30,dec:1},slR:{min:-180,max:180,step:1,unit:'°',def:0,dec:0},slF:{min:0,max:200,step:1,unit:'px',def:8,dec:0},slE:{min:-200,max:200,step:1,unit:'px',def:0,dec:0},fxBlurAsp:{min:25,max:400,step:1,unit:'%',def:100,dec:0},fxMosAsp:{min:25,max:400,step:1,unit:'%',def:100,dec:0},fxMosG:{min:1,max:20,step:1,unit:'px',def:2,dec:0},fxMosGo:{min:0,max:100,step:1,unit:'%',def:50,dec:0},fxMosaic:{min:0,max:120,step:1,unit:'px',def:0,dec:0},fxVig:{min:0,max:100,step:1,unit:'',def:0,dec:0},
-  z:{min:-5000,max:5000,step:5,unit:'px',def:0,dec:0},rx:{min:-360,max:360,step:1,unit:'°',def:0,dec:0},ry:{min:-360,max:360,step:1,unit:'°',def:0,dec:0},
+  z:{min:-5000,max:5000,step:1,unit:'px',def:0,dec:0},sxp:{min:0,max:400,step:1,unit:'%',def:100,dec:0},syp:{min:0,max:400,step:1,unit:'%',def:100,dec:0},apx:{min:-2000,max:2000,step:1,unit:'px',def:0,dec:0},apy:{min:-2000,max:2000,step:1,unit:'px',def:0,dec:0},apz:{min:-2000,max:2000,step:1,unit:'px',def:0,dec:0},
+  cx:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},cy:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},cz:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},tx:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},ty:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},tz:{min:-10000,max:10000,step:1,unit:'px',def:0,dec:0},ca:{min:-90,max:90,step:0.1,unit:'°',def:0,dec:1},cb:{min:-360,max:360,step:0.1,unit:'°',def:0,dec:1},cr:{min:-360,max:360,step:1,unit:'°',def:0,dec:0},fl:{min:8,max:300,step:1,unit:'mm',def:50,dec:0},rx:{min:-360,max:360,step:1,unit:'°',def:0,dec:0},ry:{min:-360,max:360,step:1,unit:'°',def:0,dec:0},
   exFr:{min:0,max:100,step:1,unit:'%',def:55,dec:0},exFt:{min:0,max:100,step:1,unit:'%',def:0,dec:0},exFe:{min:0,max:300,step:1,unit:'%',def:0,dec:0},exFo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},exSr:{min:0,max:100,step:1,unit:'%',def:55,dec:0},exSt:{min:0,max:100,step:1,unit:'%',def:0,dec:0},exSe:{min:0,max:300,step:1,unit:'%',def:0,dec:0},exSo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},exBr:{min:0,max:100,step:1,unit:'%',def:55,dec:0},exBt:{min:0,max:100,step:1,unit:'%',def:0,dec:0},exBe:{min:0,max:300,step:1,unit:'%',def:0,dec:0},exBo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},exKr:{min:0,max:100,step:1,unit:'%',def:55,dec:0},exKt:{min:0,max:100,step:1,unit:'%',def:0,dec:0},exKe:{min:0,max:300,step:1,unit:'%',def:0,dec:0},exKo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},
   exD:{min:0,max:600,step:1,unit:'px',def:80,dec:0},exS:{min:10,max:300,step:1,unit:'%',def:100,dec:0},exT:{min:2,max:98,step:1,unit:'%',def:50,dec:0},exW:{min:0,max:60,step:0.5,unit:'px',def:8,dec:1},exH:{min:0,max:200,step:0.5,unit:'px',def:8,dec:1},exN:{min:1,max:16,step:1,unit:'',def:6,dec:0},
   maskW:{min:2,max:100,step:1,unit:'%',def:100,dec:0},trX:{min:-50,max:150,step:0.1,unit:'%',def:50,dec:1},trY:{min:-50,max:150,step:0.1,unit:'%',def:50,dec:1},trS:{min:5,max:500,step:1,unit:'%',def:100,dec:0},trR:{min:-720,max:720,step:0.1,unit:'°',def:0,dec:1},maskF:{min:0,max:200,step:1,unit:'px',def:0,dec:0},

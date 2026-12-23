@@ -25,6 +25,7 @@ import { canvasAttrs } from '../projectSettings';
 import { COLOR_PRESETS, hasColor } from '../../core/color';
 import { fxIcon } from '../fxIcons';
 import { FX_KF, fxKfKeys, kfName } from '../fxkf';
+import { aux3Keys, isAux } from '../../core/scene3';
 import { KF_EPS, KF_PROPS, MOTION_PRESETS, bzEase, easeNumName, parseBz, kfIndex, kfList, kfTimes, srcTime, valueAt } from '../../core/keyframes';
 import { TRANSITIONS } from '../transitions';
 import { primary } from '../editOps';
@@ -99,10 +100,10 @@ export function fxClip() {
   }
   return null;
 }
-function clipName(c) { if (!c) return ''; var mt = multiTitles(); if (mt && mt.indexOf(c) >= 0) return 'テロップ（' + mt.length + ' 個）'; if (c.type === 'title') return c.label ? String(c.label).split('\n')[0] : 'テロップ'; if (c.type === 'adj') return '調整レイヤー'; if (c.type === 'trans') return 'トランジション'; var m = M(c.m); return m ? m.n : ''; }
+function clipName(c) { if (!c) return ''; var mt = multiTitles(); if (mt && mt.indexOf(c) >= 0) return 'テロップ（' + mt.length + ' 個）'; if (c.type === 'title') return c.label ? String(c.label).split('\n')[0] : 'テロップ'; if (c.type === 'adj') return isAux(c) ? c.label || (c.cam ? 'カメラ' : 'ヌル') : '調整レイヤー'; if (c.type === 'trans') return 'トランジション'; var m = M(c.m); return m ? m.n : ''; }
 /** 付けられるエフェクトか：色補正・ぼかしなどは映像・画像と調整レイヤー、動きは映像・画像・テロップ（クレジット以外） */
 export function canFx(c, id) {
-  if (!c || c.type === 'trans') return false;
+  if (!c || c.type === 'trans' || isAux(c)) return false;
   var m = c.m && M(c.m), pic = c.type === 'media' && m && (m.k === '映像' || m.k === '画像');
   if (id.indexOf('mo:') === 0 || id === 'mb') return pic || c.type === 'title' && c.st !== 'credit';
   var tit = c.type === 'title' && c.st !== 'credit';
@@ -122,7 +123,7 @@ export function canKf(c) { return kfPropsOf(c).length > 0; }
 /** 選んでいるプロパティ（そのクリップで選べないものなら最初のもの） */
 export function curProp(c) { var L = kfPropsOf(c); return L.indexOf(S.kfProp) >= 0 ? S.kfProp : L[0] || 'scale'; }
 /** キーフレームを付けられるプロパティ（調整レイヤーは、範囲があるときの位置だけ） */
-export function kfPropsOf(c) { if (!c) return []; if (c.type === 'media' || c.type === 'title' && c.st !== 'credit') return KF_PROPS.slice().concat(fxKfKeys(c)); if (c.type === 'adj' && ((c.maskW != null && c.maskW < 100) || (c.maskH != null && c.maskH < 100))) return ['x', 'y', 'rot', 'maskW', 'maskH']; return []; }
+export function kfPropsOf(c) { if (!c) return []; if (isAux(c)) return aux3Keys(c); if (c.type === 'media' || c.type === 'title' && c.st !== 'credit') return KF_PROPS.slice().concat(fxKfKeys(c)); if (c.type === 'adj' && ((c.maskW != null && c.maskW < 100) || (c.maskH != null && c.maskH < 100))) return ['x', 'y', 'rot', 'maskW', 'maskH']; return []; }
 
 /* 左：エフェクトの一覧 */
 function libPanel(c) {
@@ -473,12 +474,12 @@ function controls(c) {
   out += insTop;
   /* トラッキング：左の一覧から付けたもの（trM）か、追跡の結果があるときだけ。× で外す（結果も消す） */
   if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを削除" title="削除"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
-  if (c.type === 'adj') out += fsec('mask', '範囲', null, maskForm(c), 1);
+  if (c.type === 'adj' && !isAux(c)) out += fsec('mask', '範囲', null, maskForm(c), 1);
   if (c.type === 'title' && c.st !== 'credit') out += fsec('tanim', 'アニメーション', null, titleAnimForm(c), 2);
   /* テロップの背景・位置などは、インスペクタと同じく「テロップ」の項目（insTop）に入っている */
   if (c.type !== 'adj' && canKf(c) && !(c.type === 'title' && !isShape(c))) out += fsec('fxmotion', 'モーション', null, motionForm(c), 1);
   var tit = c.type === 'title' && c.st !== 'credit', fxs = '';
-  if (pic || tit || c.type === 'adj') {
+  if (pic || tit || c.type === 'adj' && !isAux(c)) {
     /* 付けているエフェクトだけ、掛ける順に出す（見出しをドラッグして順を変える。× で外す） */
     if (c.type === 'adj') out += fsec('color', '色補正', null, colorForm(c), 1);
     else fxs = unitList(c, activeOrder(c, hasColor(c)), true);

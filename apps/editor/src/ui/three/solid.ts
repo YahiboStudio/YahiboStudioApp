@@ -94,15 +94,15 @@ function node(L, id) {
 function dropNode(q) { ['mesh', 'pre'].forEach(function (g) { Object.keys(q[g]).forEach(function (n) { q[g][n].material.dispose(); }); }); }
 
 /** 立体化したクリップを、render3 に渡す物にする（中身がなければ空） */
-export function solidItems(L, c0, t, W, H, drawFlat) {
+export function solidItems(L, c0, t, W, H, drawFlat, o) {
   var c = fxEval(c0, t), r = raster(L, c, t, W / H, drawFlat); if (!r) return [];
-  var it = place3(c0, t, W, H, null, 's' + c0.id), op = it.op * fadeOp(c0, t - c0.start, c0.out - c0.in), D = Math.max(0, +ev(c, 'exD')), b = ev(c, 'exB'), z = b === 'f' ? 0 : b === 'b' ? -D : -D / 2, xy = Math.max(0.001, +ev(c, 'exS') / 100);
+  var it = place3(o.c, o.t, W, H, null, o.key, o.cam), op = it.op * fadeOp(c0, t - c0.start, c0.out - c0.in), D = Math.max(0, +ev(c, 'exD')), b = ev(c, 'exB'), z = b === 'f' ? 0 : b === 'b' ? -D : -D / 2, xy = Math.max(0.001, +ev(c, 'exS') / 100);
   if (op <= 0) return [];
-  var g = solidOf(L, r, c), q = node(L, c0.id); q.in.scale.set(xy, xy, 1); q.in.position.z = z;
+  var g = solidOf(L, r, c), q = node(L, o.key); q.in.scale.set(xy, xy, 1); q.in.position.z = z;
   Object.keys(PART).forEach(function (n) { var on = !!g[n]; if (on) q.mesh[n].geometry = q.pre[n].geometry = g[n]; q.mesh[n].visible = on; });
   dress(L, q, c, r, op); Object.keys(PART).forEach(function (n) { if (!g[n]) q.pre[n].visible = false; });
   var out = [{ node: q.root, mat: it.mat, op: op }];
   /* 影・光・ぼかしなど、輪郭の外にはみ出す部分は、厚みの真ん中に平らな絵として残す */
-  if (r.soft && +ev(c, 'exG')) { var m = it.mat, cx = (r.w / 2 - r.ox) / r.k * xy, cy = (r.h / 2 - r.oy) / r.k * xy, cz = z + D / 2, n = m.slice(); [0, 4, 8].forEach(function (i) { n[i + 3] = m[i] * cx + m[i + 1] * cy + m[i + 2] * cz + m[i + 3]; }); out.unshift({ key: 'g' + c0.id, tex: r.cv, w: r.w / r.k * xy, h: r.h / r.k * xy, mat: n, op: op * 0.997 }); }
+  if (r.soft && +ev(c, 'exG')) { var m = it.mat, cx = (r.w / 2 - r.ox) / r.k * xy, cy = (r.h / 2 - r.oy) / r.k * xy, cz = z + D / 2, n = m.slice(); [0, 4, 8].forEach(function (i) { n[i + 3] = m[i] * cx + m[i + 1] * cy + m[i + 2] * cz + m[i + 3]; }); out.unshift({ key: 'g' + o.key, tex: r.cv, w: r.w / r.k * xy, h: r.h / r.k * xy, mat: n, op: op * 0.997 }); }
   return out;
 }
