@@ -15,8 +15,8 @@
 :root[data-skin="default"] .ov .b{min-height:0;height:24px;padding-top:0;padding-bottom:0}
 :root[data-skin="default"] .ov .dlg,:root[data-skin="default"] .ov .npd,:root[data-skin="default"] .ov .fdg,:root[data-skin="default"] .mpw{box-shadow:none}
 
-/* ----- 画面の区切りと明るさ（Ableton Live を参考にした、濃い隙間と面の差）。--gap を変えると、全体の太さが変わる ----- */
-:root[data-skin="default"]{--gap:4px;--tk-v:#8fd3ee;--tk-wave:#4f9fe0;--tk-bgm:#2fbf98;--tk-na:#9a7be0}
+/* ----- 画面の区切りと明るさ（Ableton Live を参考にした、濃い線と面の差）。--gap で全体の太さが変わる。トラックの区切りと同じ 1px ----- */
+:root[data-skin="default"]{--gap:1px;--tk-v:#8fd3ee;--tk-wave:#4f9fe0;--tk-bgm:#2fbf98;--tk-na:#9a7be0}
 :root[data-skin="default"][data-theme="dark"]{--bg0:#191919;--bg1:#2b2b2b;--bg2:#323232;--bg3:#3a3a3a;--bg4:#484848;--ln:#0f0f0f;--dv:#1d1d1d;--bd:#5f5f5f;--bdb:#4a4a4a;--bdbh:#6a6a6a;--tr:#666666;--tx:#eeeeee;--tx2:#d2d2d2;--mu:#b2b2b2;--chip:#414141;--page:#0f0f0f;--lane:#242424;--monbg:#161616}
 :root[data-skin="default"][data-theme="light"]{--bg0:#fbfbfb;--bg1:#ebebeb;--bg2:#e1e1e1;--bg3:#d6d6d6;--bg4:#c8c8c8;--ln:#8c8c8c;--dv:#bdbdbd;--bd:#9c9c9c;--bdh:#747474;--bdb:#adadad;--bdbh:#8a8a8a;--tr:#bababa;--tx:#1f1f1f;--tx2:#3b3b3b;--mu:#575757;--chip:#d3d3d3;--page:#8c8c8c;--lane:#d9d9d9;--monbg:#cdcdcd}
 :root[data-skin="default"] #page{gap:var(--gap)}
@@ -25,8 +25,8 @@
 :root[data-skin="default"] .tp{height:36px!important;border-bottom:var(--gap) solid var(--ln)!important}
 :root[data-skin="default"] .abar{border-bottom:var(--gap) solid var(--ln)}
 :root[data-skin="default"] .xr{border-left-width:var(--gap)}
-:root[data-skin="default"] .atl-mxb{height:31px;border-top-width:var(--gap)}
-:root[data-skin="default"] .atl-sb{height:44px;border-top-width:var(--gap)}
+:root[data-skin="default"] .atl-mxb{height:28px;border-top-width:var(--gap)}
+:root[data-skin="default"] .atl-sb{height:42px;border-top-width:var(--gap)}
 :root[data-skin="default"] .swas{border-left:var(--gap) solid var(--ln)}
 :root[data-skin="default"] .swnv{border-right:var(--gap) solid var(--ln)}
 :root[data-skin="default"] .tlside{border-right:1px solid var(--ln)}
@@ -67,5 +67,5 @@
 :root[data-skin="default"] .mt.h,:root[data-skin="default"] .tk.h{background:var(--bg2);color:var(--tx2)}
 @container (min-height:34px){:root[data-skin="default"] .tl2 .ci.snd .cl{left:0;right:0;top:0;height:15px;line-height:15px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,.8);color:#111;text-shadow:none}:root[data-skin="default"] .tl2 .ci.snd .wv{top:15px;height:calc(100% - 15px)}}
 /* スマホ：区切りは細いまま */
-:root.phone[data-skin="default"]{--gap:2px}
+:root.phone[data-skin="default"]{--gap:1px}
 :root.phone[data-skin="default"] #page{gap:0}:root.phone[data-skin="default"] #page:is(.ph-edit,.ph-fx) .tp{height:48px!important}:root.phone[data-skin="default"] .tp{height:auto!important}:root.phone[data-skin="default"] #pages{height:auto}:root.phone[data-skin="default"] #pages button{border-right:0}
