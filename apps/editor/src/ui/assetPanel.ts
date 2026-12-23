@@ -25,13 +25,14 @@ var TI = {
   assets: SV('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M8 5v4M16 5v4"/>'),
   text: SV('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'),
   shape: SV('<rect x="3" y="11" width="9" height="9" rx="1"/><circle cx="16.5" cy="7.5" r="4.5"/>'),
+  three: SV('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'),
   trans: SV('<rect x="2" y="6" width="9" height="12" rx="1"/><rect x="13" y="6" width="9" height="12" rx="1"/><path d="M9 12h6M13 10l2 2-2 2"/>')
 };
 var FILT = SV('<path d="M3 5h18l-7 8v6l-4 2v-8z"/>');
 
 /** 上のタブ */
 export function assetTabs(cur) {
-  return '<div class="aptabs" role="tablist" aria-label="素材の種類">' + [['assets', '素材'], ['text', 'テロップ'], ['shape', '図形'], ['trans', 'トランジション']].map(function (t) {
+  return '<div class="aptabs" role="tablist" aria-label="素材の種類">' + [['assets', '素材'], ['text', 'テロップ'], ['shape', '図形'], ['three', '3D'], ['trans', 'トランジション']].map(function (t) {
     var on = t[0] === cur;
     return '<button role="tab" aria-selected="' + on + '"' + A('etab', t[0]) + '>' + TI[t[0]] + '<span>' + t[1] + '</span></button>';
   }).join('') + '</div>';

@@ -81,8 +81,14 @@ export function toggleTrack3(id){var tr=T(id);if(!tr)return;if(tr.lock||lockHere
   if(on)tr.d3=1;else delete tr.d3;
   P.clips.forEach(function(c){if(c.tr!==id||!can3(c)||coHeld(c)||!!is3d(c)===on)return;n++;if(on)c.d3=1;else delete c.d3;});
   changed();toast(tr.id+(on?' を 3D にしました':' を 2D に戻しました')+(n?'（クリップ '+n+' 個）':''));}
-/** 3D のトラックに新しく入ったクリップを 3D にする（クリップごとに切ったものは d3 が 0 なので、そのまま） */
-export function settle3(){P.tracks.forEach(function(tr){if(tr.d3)P.clips.forEach(function(c){if(c.tr===tr.id&&c.d3==null&&can3(c))c.d3=1;});});}
+/**
+ * 3D のトラックに新しく入ったクリップを 3D にする（クリップごとに切ったものは d3 が 0 なので、そのまま）。
+ * トラックの設定は、見えているアイコンに合わせる：すべてのクリップが 3D ならオン、1 つもなければオフ
+ */
+export function settle3(){P.tracks.forEach(function(tr){if(tr.kind!=='v')return;var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n;
+  if(tr.d3)L.forEach(function(c){if(c.d3==null)c.d3=1;});
+  if(!L.length)return;n=L.filter(is3d).length;
+  if(n===L.length)tr.d3=1;else if(!n&&tr.d3){delete tr.d3;L.forEach(function(c){delete c.d3;});}});}
 /** カメラ・ヌル・ライト（k は 'lgt:種類'）を足す（tid のトラックが空いていなければ、上の空いているトラックへ） */
 export function addAux3(k,t,tid){mark();t=Math.max(0,t||0);var d=5,wh=seqWH(),L=P.tracks.filter(function(x){return x.kind==='v';}),pr=primary(),base=pr&&T(pr.tr).kind==='v'?pr.tr:L[L.length-1]&&L[L.length-1].id;
   var tr=tid&&T(tid)&&!T(tid).lock&&!P.clips.some(function(c){return c.tr===tid&&c.start<t+d&&cEnd(c)>t;})?T(tid):freeTrack(k==='cam3'?null:base,[[t,t+d]],k==='cam3'?L.slice(1).map(function(x){return x.id;}):[]);

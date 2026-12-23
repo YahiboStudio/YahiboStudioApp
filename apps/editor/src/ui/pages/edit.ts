@@ -39,7 +39,7 @@ import { ANIM_DEF, TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { dv, hostById } from '../deco';
 import { libPanel } from '../library';
 import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
-import { SHAPES, isShape, isLine, shapeGallery, sv } from '../shapes';
+import { SHAPES, isShape, isLine, shapeGallery, threeGallery, sv } from '../shapes';
 import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
 import { aux3Keys, canParent, is3d, isAux, isCam, isNull3, loops, num3 } from '../../core/scene3';
@@ -446,7 +446,7 @@ PROPS={bgO:{min:0,max:100,step:1,unit:'%',def:60,dec:0},bgP:{min:0,max:200,step:
 Object.assign(PROPS,FXN_PROPS);
 R.edit=function(){
   var left;
-  if(S.etab!=='text'&&S.etab!=='trans'&&S.etab!=='shape')left=assetBody();
+  if(S.etab!=='text'&&S.etab!=='trans'&&S.etab!=='shape'&&S.etab!=='three')left=assetBody();
   else if(false){var L=P.media.filter(function(m){return (m.k==='映像'||m.k==='音声'||m.k==='画像'||m.k==='テイク')&&inBin(m,S.ebin||'all')&&(!S.eq||m.n.indexOf(S.eq)>=0);}),av=S.aview||'grid';
     left=asw+'<div class="row" style="padding:12px 16px 8px;gap:6px"><input class="inp grow" type="search" placeholder="素材を検索" aria-label="素材を検索" data-in="eq" value="'+h(S.eq||'')+'" style="height:28px">'+btn('＋ 読み込み','imp')+'</div>'+
 
@@ -456,11 +456,12 @@ R.edit=function(){
       '<span class="seg">'+[['list','リスト','list'],['grid','グリッド','grid'],['large','大きいグリッド','gridL']].map(function(x){return '<button class="b s ico'+(av===x[0]?' on':'')+'" aria-label="'+x[1]+'" title="'+x[1]+'" aria-pressed="'+(av===x[0])+'"'+A('aview',x[0])+'>'+ic(x[2],14)+'</button>';}).join('')+'</span></div>';}
   else if(S.etab==='trans')left='<div class="scroll" style="padding:14px">'+transGallery()+'</div>';
   else if(S.etab==='shape')left='<div class="scroll" style="padding:14px">'+shapeGallery()+'</div>';
+  else if(S.etab==='three')left='<div class="scroll" style="padding:14px">'+threeGallery()+'</div>';
   else{var cat=function(id,name,body){var closed=!!(S.tcatClosed||{})[id];return '<button'+A('tcat',id)+' aria-expanded="'+!closed+'" style="width:100%;height:30px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;border:0;border-top:1px solid var(--dv);border-bottom:1px solid var(--dv);background:var(--bg2);color:var(--tx2)">'+(closed?TRI.rr:TRI.d)+'<span>'+h(name)+'</span></button>'+(closed?'':'<div style="padding:14px">'+body+'</div>');};
     /* テロップのテンプレート：分類ごとに開閉できる。マイテンプレートは右クリックの「テンプレートを作成」で増える（myTemplates.ts） */
     left='<div class="scroll">'+cat('std','標準テキストスタイル',styleGallery())+cat('news','ニュース風',styleGallery('ニュース風'))+cat('mine','マイテンプレート',myGallery())+'</div>';}
   var ins=inspector();
-  return '<div class="pn l" style="width:'+leftWidth()+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'?S.etab:'assets')+left+'</div>'+
+  return '<div class="pn l" style="width:'+leftWidth()+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'||S.etab==='three'?S.etab:'assets')+left+'</div>'+
   '<div class="pc" style="background:var(--bg0)">'+
     '<div '+(S.pvMax?'class="pvmax" ':'')+pvh('editP',280)+';flex:none;display:flex;flex-direction:column;background:var(--bg1)">'+ph('プレビュー','<span class="x">全長 '+mmss(progDur())+'</span>')+bar3()+'<div class="mon'+monCls3()+'" style="flex:1;min-height:0"><canvas data-prog '+canvasAttrs()+' '+pvh('editP',203)+';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>'+canvas3()+vsplitter('editP')+'</div>'+
       '<div class="tp" style="height:34px;border-bottom:0;padding:0 12px"><span class="row tpl"><span class="tc" data-time="edit">'+tc(S.t.edit)+'</span><button class="ib tlib'+(S.snap?' on':'')+'" aria-pressed="'+S.snap+'"'+A('snapT')+' title="スナップ（N キー）" aria-label="スナップ">'+ic('magnet',16)+'</button><button class="ib tlib" aria-label="トラックを追加" title="トラックを追加"'+A('addTrk')+'>'+ic('addTrk',16)+'</button>'+seqBtn()+'</span><span class="mid">'+ibtn('inPt','イン点を設定（I キー）','pin')+ibtn('outPt','アウト点を設定（O キー）','pout')+'<span class="vsep"></span>'+ibtn('prevCut','前の編集点へ（↑）','prev')+ibtn('back','1フレーム戻る（←）','fb')+playBtn(E.playing)+ibtn('fwd','1フレーム進む（→）','ff')+ibtn('nextCut','次の編集点へ（↓）','next')+'<span class="vsep"></span>'+ibtn('split','再生ヘッドで分割（S キー）','split')+'</span><span class="end row" style="justify-content:flex-end;gap:6px"><button class="b s" style="height:24px;padding:0 8px;border:0;background:none;color:var(--mu)" title="プレビューの画質"'+A('psOpen')+'>'+pqLabel()+'</button>'+ibtn(S.pvMax?'shrink':'full',S.pvMax?'プレビューを元に戻す（'+(keyOf('pvMax')||'Esc')+' キー）':'プレビューを最大化（'+keyOf('pvMax')+' キー）','pvMax',S.pvMax?'on':'')+'</span></div></div>'+

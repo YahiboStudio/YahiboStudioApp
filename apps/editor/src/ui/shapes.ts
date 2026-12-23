@@ -140,9 +140,15 @@ var AUX3 = [['cam3', 'カメラ', '<rect x="14" y="34" width="44" height="32" rx
   ['lgt:dir', '平行光', '<circle cx="30" cy="30" r="12"/><path d="M46 36l34 14M42 44l30 30M34 48l12 34"/>'], ['lgt:spot', 'スポットライト', '<path d="M40 16h16l6 18H34z"/><path d="M34 34L16 78M62 34l18 44"/><ellipse cx="48" cy="78" rx="32" ry="7"/>'],
   ['lgt:point', '点光源', '<circle cx="48" cy="48" r="13"/><path d="M48 14v12M48 70v12M14 48h12M70 48h12M24 24l8 8M64 64l8 8M72 24l-8 8M32 64l-8 8"/>'], ['lgt:amb', '環境光', '<circle cx="48" cy="48" r="28"/><path d="M48 20v56" /><path d="M58 24v48M68 30v36"/>']];
 export function shapeGallery() {
-  return CATS.map(function (g) { return '<h4 class="tsh">' + h(g[0]) + '</h4>' + oneGallery(g[1].map(function (k) { return SHAPES.filter(function (x) { return x[0] === k; })[0]; })); }).join('') + '<h4 class="tsh">3D</h4><div class="tsg" role="list">' + AUX3.map(function (x) {
-    return '<button class="tsl" role="listitem" title="' + h(x[1]) + 'を追加" aria-label="' + h(x[1]) + 'を追加"' + A('shapeAdd', x[0]) + '><span class="tsb"><svg viewBox="0 0 96 96" width="48" height="48" fill="none" stroke="#9aa4b2" stroke-width="4" aria-hidden="true">' + x[2] + '</svg></span><span class="tsn">' + h(x[1]) + '</span></button>';
-  }).join('') + '</div>';
+  return CATS.map(function (g) { return '<h4 class="tsh">' + h(g[0]) + '</h4>' + oneGallery(g[1].map(function (k) { return SHAPES.filter(function (x) { return x[0] === k; })[0]; })); }).join('');
+}
+/** 3D のタブ：カメラ・ヌル・ライト。3D モデルを読み込めるようになったら、ここに分類を足す */
+export function threeGallery() {
+  return [['カメラ', AUX3.slice(0, 2)], ['ライト', AUX3.slice(2)]].map(function (g) {
+    return '<h4 class="tsh">' + h(g[0]) + '</h4><div class="tsg" role="list">' + g[1].map(function (x) {
+      return '<button class="tsl" role="listitem" title="' + h(x[1]) + 'を追加" aria-label="' + h(x[1]) + 'を追加"' + A('shapeAdd', x[0]) + '><span class="tsb"><svg viewBox="0 0 96 96" width="48" height="48" fill="none" stroke="#9aa4b2" stroke-width="4" aria-hidden="true">' + x[2] + '</svg></span><span class="tsn">' + h(x[1]) + '</span></button>';
+    }).join('') + '</div>';
+  }).join('');
 }
 function oneGallery(L) {
   return '<div class="tsg" role="list">' + L.map(function (x) {

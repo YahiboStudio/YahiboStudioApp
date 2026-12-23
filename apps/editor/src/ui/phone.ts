@@ -54,6 +54,7 @@ var IC = {
   redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
   media: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 5 5 3-3 5 5"/>',
   text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  three: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
   shape: '<circle cx="8" cy="8" r="4"/><rect x="11" y="11" width="10" height="10" rx="1"/>',
   trans: '<rect x="2" y="6" width="9" height="12" rx="1"/><rect x="13" y="6" width="9" height="12" rx="1"/><path d="M9 12h6"/>',
   fx: '<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
@@ -103,7 +104,7 @@ function editBar() {
     tool('split', null, 'split', '分割') + tool('phSheet', 'r', 'adj', '調整', sh === 'r' ? 'on' : '') + tool('dup', null, 'dup', '複製') +
     tool('copy', null, 'copy', 'コピー') + tool('paste', null, 'paste', '貼り付け') + tool('go', 'fx', 'fx', 'エフェクト') + tool('delSel', null, 'trash', '削除', 'dn');
   var on = function (k) { return sh === 'l' && et === k ? 'on' : ''; };
-  return tool('phTool', 'assets', 'media', '素材', on('assets')) + tool('phTool', 'text', 'text', 'テロップ', on('text')) + tool('phTool', 'shape', 'shape', '図形', on('shape')) +
+  return tool('phTool', 'assets', 'media', '素材', on('assets')) + tool('phTool', 'text', 'text', 'テロップ', on('text')) + tool('phTool', 'shape', 'shape', '図形', on('shape')) + tool('phTool', 'three', 'three', '3D', on('three')) +
     tool('phTool', 'trans', 'trans', 'トランジション', on('trans')) + tool('imp', null, 'imp', '読み込み') + tool('paste', null, 'paste', '貼り付け') + tool('phSheet', 'r', 'adj', 'インスペクタ', sh === 'r' ? 'on' : '');
 }
 
@@ -156,7 +157,7 @@ function barLayout(pg, ps) {
   if (!open) { S.phSheet = null; return; }
   open.classList.remove('ph-off'); open.classList.add('ph-sheet');
   var cur = tb.querySelector('.pht.on[data-a="phOpen"],.pht.on[data-a="phTool"]'), hd = document.createElement('div'); hd.className = 'phsh';
-  hd.innerHTML = '<span class="grab" aria-hidden="true"></span><b>' + (S.page === 'edit' && sh === 'l' ? { text: 'テロップ', shape: '図形', trans: 'トランジション' }[S.etab] || '素材' : cur ? cur.textContent : '調整') + '</b>' + ib('phSheet', '', 'close', '閉じる');
+  hd.innerHTML = '<span class="grab" aria-hidden="true"></span><b>' + (S.page === 'edit' && sh === 'l' ? { text: 'テロップ', shape: '図形', three: '3D', trans: 'トランジション' }[S.etab] || '素材' : cur ? cur.textContent : '調整') + '</b>' + ib('phSheet', '', 'close', '閉じる');
   open.insertBefore(hd, open.firstChild);
   /* 何も選んでいないときの詳細・情報 */
   if (sh === 'r' && (S.page === 'media' || S.page === 'cut') && !(open.querySelector('.scroll') || { children: [] }).children.length) hd.insertAdjacentHTML('afterend', '<div class="mu" style="padding:14px 16px">素材を選んでください</div>');
