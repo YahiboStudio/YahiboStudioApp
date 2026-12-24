@@ -5,6 +5,7 @@
    値（大きさなどは 1080p の画面での px）：spK 形、spW・spH 幅・高さ、spR 角丸、spSW 線の太さ、spFill・spStroke 色、spFillOn 塗る、
    spN 星の先の数・多角形の頂点の数、spIn 星の内側の大きさ（%）
    ================================================================ */
+import { pic3 } from './three/pics';
 import { A, h } from './util';
 import { M, P } from './project';
 import { imgFor } from './engine';
@@ -153,14 +154,14 @@ export function shapeGallery() {
 export function threeGallery() {
   return [['カメラ', AUX3.slice(0, 2)], ['ライト', AUX3.slice(2)], ['基本の形', PRIM3]].map(function (g) {
     return '<h4 class="tsh">' + h(g[0]) + '</h4><div class="tsg" role="list">' + g[1].map(function (x) {
-      return '<button class="tsl" role="listitem" title="' + h(x[1]) + 'を追加" aria-label="' + h(x[1]) + 'を追加"' + A('shapeAdd', x[0]) + '><span class="tsb"><svg viewBox="0 0 96 96" width="48" height="48" fill="none" stroke="#9aa4b2" stroke-width="4" aria-hidden="true">' + x[2] + '</svg></span><span class="tsn">' + h(x[1]) + '</span></button>';
+      return '<button class="tsl" role="listitem" title="' + h(x[1]) + 'を追加" aria-label="' + h(x[1]) + 'を追加"' + A('shapeAdd', x[0]) + '><span class="tsb p3" data-p3="' + x[0] + '">' + (pic3(x[0]) ? '<img alt="" src="' + pic3(x[0]) + '">' : '') + '</span><span class="tsn">' + h(x[1]) + '</span></button>';
     }).join('') + '</div>';
   }).join('') + modelList();
 }
 function modelList() {
   var L = P.media.filter(function (m) { return m.glb; });
   return '<h4 class="tsh">3D モデル</h4>' + (L.length ? '<div class="tsg" role="list">' + L.map(function (m) {
-    return '<button class="tsl" role="listitem" data-am="' + m.id + '" title="' + h(m.n) + '" aria-label="' + h(m.n) + 'を追加"' + A('mdPut', m.id) + '><span class="tsb">' + (m.thumb ? '<img src="' + h(m.thumb) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '') + '</span><span class="tsn" data-noi18n>' + h(m.n) + '</span></button>';
+    return '<button class="tsl" role="listitem" data-am="' + m.id + '" title="' + h(m.n) + '" aria-label="' + h(m.n) + 'を追加"' + A('mdPut', m.id) + '><span class="tsb p3" data-p3="g:' + m.id + '">' + (m.thumb ? '<img src="' + h(m.thumb) + '" alt="" style="object-fit:cover">' : '') + '</span><span class="tsn" data-noi18n>' + h(m.n) + '</span></button>';
   }).join('') + '</div>' : '') + '<button class="b" style="width:100%;margin-top:8px"' + A('mdPick') + '>3D モデルを読み込み</button><p class="mu" style="margin:8px 0 0">GLB・glTF・OBJ・STL に対応しています。</p>';
 }
 function oneGallery(L) {

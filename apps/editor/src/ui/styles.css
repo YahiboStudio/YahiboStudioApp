@@ -460,6 +460,7 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!impor
 .tsb{display:flex;align-items:center;justify-content:center;aspect-ratio:8/5;background:#000;border:1px solid transparent;overflow:hidden}
 .tsb img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 .tsn{font-size:11px;line-height:1.35;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.tsb.p3{position:relative;background:#3a3d42}.tsb .p3cv{position:absolute;inset:0;width:100%;height:100%;background:#3a3d42;pointer-events:none}
 .tsl:hover .tsb{border-color:var(--bdh)}
 .tsl:hover .tsn{color:var(--tx)}
 .tsl.on .tsb{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
