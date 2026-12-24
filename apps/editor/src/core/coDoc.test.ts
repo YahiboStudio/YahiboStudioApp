@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { isEmptyDoc, orders, readProject, writeProject } from './coDoc';
+import { differs, isEmptyDoc, orders, readProject, writeProject } from './coDoc';
 import type { Project } from './model';
 
 const J = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -111,5 +111,11 @@ describe('coDoc', () => {
     const sent = JSON.stringify([...d.share.values()].map((v) => (v as unknown as Y.Map<unknown>).toJSON()));
     expect(sent).not.toMatch(/saveFile|saveId|thumb/);
     expect(readProject(d, p)).toEqual(p);
+  });
+  it('手元の内容が文書と違うか：PC ごとの項目は比べず、文書は変えない', () => {
+    const d = new Y.Doc(), p = base(); writeProject(d, p, 'x'); const sv = Y.encodeStateVector(d).join();
+    const q = J(p); (q.media[0] as any).path = 'D:/b.mp4'; expect(differs(d, q)).toBe(false);
+    q.clips[0].start += 1; expect(differs(d, q)).toBe(true); expect(Y.encodeStateVector(d).join()).toBe(sv);
+    const r = J(p); r.media.pop(); expect(differs(d, r)).toBe(true);
   });
 });

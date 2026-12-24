@@ -71,10 +71,10 @@ export function init() {
     seqLock: function () {
       var id = seqId(P), me = teamWho(), n = seqName(); if (!me || !coTeam() || lockOf(id)) return;
       if (coOld(3)) { toast('前のバージョンを開いているメンバーがいます。全員がページを再読み込みしてからロックしてください'); return; }
-      coPut(function () { setLock(P, id, { pid: me.pid, n: String(me.name || '').slice(0, 40) }); }); lockBase(); S.dirty = true; saveP(); draw(); toast('「' + n + '」をロックしました。ほかのメンバーは編集できません');
+      coPut(function () { setLock(P, id, { pid: me.pid, n: String(me.name || '').slice(0, 40) }); }); lockBase(); S.dirty = true; S.edN = (S.edN || 0) + 1; S.edAt = Date.now(); saveP(); draw(); toast('「' + n + '」をロックしました。ほかのメンバーは編集できません');
     },
     seqUnlock: function () {
-      var id = seqId(P), lk = lockOf(id), n = seqName(), go = function () { coPut(function () { setLock(P, id, null); }); lockBase(); S.dirty = true; saveP(); draw(); toast('「' + n + '」のロックを解除しました'); };
+      var id = seqId(P), lk = lockOf(id), n = seqName(), go = function () { coPut(function () { setLock(P, id, null); }); lockBase(); S.dirty = true; S.edN = (S.edN || 0) + 1; S.edAt = Date.now(); saveP(); draw(); toast('「' + n + '」のロックを解除しました'); };
       if (!lk) return lockMine(id) ? go() : null;
       if (!coAdmin()) return toast('ロックを解除できるのは、' + lockName(lk) + 'さんと管理者です');
       ask('ロックを解除しますか', lockName(lk) + 'さんが「' + n + '」をロックしています。解除すると、ほかのメンバーも編集できるようになります。', 'ロックを解除', function () { if (seqId(P) === id && lockOf(id)) go(); });

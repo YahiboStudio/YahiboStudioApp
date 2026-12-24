@@ -136,6 +136,23 @@ export function webMark(src, sv) {
   r.old.forEach(function (e) { webDrop(e.id); });
   if (r.kept.length) toast('クラウドのファイルを開きました。クラウドに保存していなかった変更は、「' + r.kept[0].name + '」としてこのブラウザに残しました');
 }
+/** 今のプロジェクトの写しを残す（同時編集に入ると、画面の中身がほかのメンバーのものに置き換わるため）。結果：残した名前 */
+export function webKeepCopy() {
+  if (HOST) return saveNow().then(function () { return window.__TAURI_INTERNALS__.invoke('project_copy', { dir: dir() }); }).then(function () { refreshRecent(); return (P.name || '無題のプロジェクト') + ' のコピー'; });
+  if (!LIB) readLib();
+  var name = (P.name || '無題のプロジェクト') + '（未保存の変更）', o = JSON.parse(JSON.stringify(P, function (k, v) { return k === 'url' || k === 'loading' ? undefined : v; })), id = newId(), e = addEntry(LIB, id, name, Date.now()).list[0], to = null;
+  o.name = name;
+  return new Promise(function (ok, no) {
+    var q = indexedDB.open(e.db, 3);
+    q.onupgradeneeded = function () { ['files', 'kv'].forEach(function (n) { if (!q.result.objectStoreNames.contains(n)) q.result.createObjectStore(n); }); };
+    q.onsuccess = function () { to = q.result; ok(); }; q.onerror = function () { no(q.error); };
+  }).then(function () {
+    var put = function (s, k, v) { return new Promise(function (ok, no) { var tx = to.transaction(s, 'readwrite'); tx.objectStore(s).put(v, k); tx.oncomplete = ok; tx.onerror = tx.onabort = function () { no(tx.error || new Error('store')); }; }); };
+    return o.media.filter(function (m) { return m.file; }).reduce(function (q, m) { return q.then(function () { return IDB.get('files', m.id); }).then(function (b) { if (b && b.arrayBuffer) return put('files', m.id, b); }); }, Promise.resolve()).then(function () { return put('kv', 'project', o); });
+  }).then(function () {
+    to.close(); readLib(); var c = LIB.cur, t = current(LIB).thumb; if (t) e.thumb = t; LIB = select(addEntry(LIB, id, name, Date.now()), c); LIB.list = LIB.list.map(function (x) { return x.id === id ? e : x; }); writeLib(); return name;
+  }, function (er) { if (to) to.close(); try { indexedDB.deleteDatabase(e.db); } catch (x) { } throw er; });
+}
 /** 今のプロジェクトの一覧の項目（クラウドの元 src・版の印 sv・未保存の印 sd） */
 export function webCur() { if (HOST) return deskMap()[dir()] || null; readLib(); return LIB.list.filter(function (x) { return x.id === LIB.cur; })[0] || null; }
 /** クラウドに保存していない変更の印を変える（同時編集で、ほかの人が保存したとき・前の版の写しで分からないとき） */

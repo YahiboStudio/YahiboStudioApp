@@ -129,6 +129,15 @@ export function writeProject(doc: Y.Doc, p: Project, origin?: unknown): boolean 
 }
 
 /** 文書からプロジェクトを作る（シーケンスは決まった形。開くものは、呼んだ側が openSeq で選ぶ）。local を渡すと、PC ごとに違う項目（ファイルの場所など）をそこから取る */
+/** 手元の内容が、文書の内容と違うか（PC ごとに違う項目は比べない） */
+export function differs(doc: Y.Doc, p: Project): boolean {
+  const d = new Y.Doc();
+  Y.applyUpdate(d, Y.encodeStateAsUpdate(doc));
+  const r = writeProject(d, p, 'cmp');
+  d.destroy();
+  return r;
+}
+
 export function readProject(doc: Y.Doc, local?: Project | null): Project {
   const out: Obj = {}, lists = (doc.getMap('p').get('~lists') as string[]) || [];
   doc.getMap('p').forEach((v, k) => { if (k !== '~lists') out[k] = copy(v); });

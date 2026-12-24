@@ -32,7 +32,10 @@ import { kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
 import { CL, cloudName, cloudWrite, isTm, tmPvs, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, token as mcToken } from '../media/cloud';
 import { IDB, flushWeb, syncUnsaved } from './store';
-import { coLack, coLead, coLive, coSaved } from './collab';
+import { coJoining, coKept, coLack, coLead, coLive, coSaved, coTeam } from './collab';
+import { E } from './engine';
+import { DRAG } from './pointer';
+import { X } from './exporter';
 
 var AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 var GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -375,6 +378,7 @@ function who(o) { return (o.user || '') + (o.host ? '（' + o.host + '）' : '')
 
 /** OneDrive に保存（asNew：別の名前で保存） */
 export function odSave(asNew, force, nameIn) {
+  if (AUTO_S) return AUTO_S.then(function () { return odSave(asNew, force, nameIn); });
   if (P.media.some(function (m) { return m.loading; })) return toast('素材の読み込みが完了してから保存してください');
   if (coLive() && coLack()) return toast('ほかのメンバーが追加した素材を受け取っています。完了してから保存してください');
   return needLogin(function () {
@@ -406,6 +410,7 @@ export function odSave(asNew, force, nameIn) {
       if (!byId && (!coLive() || coLead())) take(it.name);
       afterCfg();
       if (!S.od.sh && b.id !== 'tm') attachShare();
+      AS.off = null; AS.bad = 0; AS.at = Date.now();
       toast(b.id === 'tm' ? '「' + TM.title() + '」のチームの保存先に「' + it.name + '」を保存しました' : J(b.name) + 'の「' + DIR + '」に「' + it.name + '」を保存しました');
     }).catch(function (e) {
       GDP = null; progressHide(); var m = String(e && e.message || e);
@@ -546,7 +551,7 @@ var GDP = null; /* 送り・受けの進み具合（gdapi.rs の gd-progress） 
 function deskPack(name, cm) {
   if (!HOST.project.current) return Promise.reject(new Error('プロジェクトが開かれていません'));
   return saveNow().then(function () { return window.__TAURI_INTERNALS__.invoke('gd_path', { name: name, pv: B().id === 'tm' ? 'tm:' + TM.pj : null }); }).then(function (path) {
-    progressShow('プロジェクトをまとめています', name); progressSet(null);
+    pShow('プロジェクトをまとめています', name); progressSet(null);
     var pj = forDisk(); (pj.media || []).forEach(function (m) { if (cm && cm[m.id]) m.cm = cm[m.id]; else delete m.cm; });
     return HOST.project.pack(pj, path, true).then(function () { return path; });
   });
@@ -631,7 +636,7 @@ export function coPerm(c, write) {
 export function coSavedBy(v) {
   var c = S.od; if (!c || c.p !== P) return;
   c.eTag = v.e; webUnsaved(false, v.e); if (c.sh) { c.sh.ver = Math.max(c.sh.ver, v.v); SHSEEN = c.sh.ver; }
-  toast((v.n || 'メンバー') + 'さんが保存しました');
+  if (!v.a) toast((v.n || 'メンバー') + 'さんが保存しました');
 }
 /** 共有をやめる（このプロジェクトを閉じる・切り替えるとき）：編集を手放す */
 function shRelease(keep) {
@@ -951,7 +956,7 @@ export function cloudRelink(tries) {
   /* クラウドの設定は、起動のあとに届く */
   if (e.pv !== 'tm' && !OD.cfg) { if (tries < 20) setTimeout(function () { if (n === RLN && P === p) cloudRelink(tries + 1); }, 500); return; }
   link(e, false).then(function (r) {
-    if (n === RLN && r === 'ok' && HOST && e.sd && S.od && S.od.p === P) { S.dirty = true; draw(); }
+    if (n === RLN && r === 'ok' && e.sd && S.od && S.od.p === P) { S.dirty = true; S.edAt = Date.now(); draw(); }
     if (n !== RLN || r === 'ok' || !r) return;
     whenFree(n, function () {
       var z = srcNow(); if (!z || z.pv + z.pj + z.id !== key || cur()) return;
@@ -1030,6 +1035,45 @@ export function cmDesk() {
 export function cloudOpen(pv, x) { setPv(pv); OD.files = [x]; openItem(0); }
 /** 名前を決めて保存する（force：同じ名前のファイルに上書きする） */
 export function cloudSaveAs(pv, name, force) { setPv(pv); return odSave(true, !!force, name); }
+/* ---------- チームのプロジェクトの自動保存 ----------
+   同時編集のサーバーは、全員が抜けると中身を消す。あとから開いたメンバーに変更が届くように、クラウドのファイルにも保存しておく。
+   - 手を止めて 20 秒たち、前の保存から 2 分以上たったとき（通信の回数を減らすため）。1 人になったときは、2 分を待たない
+   - 同時編集中は、まとめ役（ロックを持つ人）だけが保存する
+   - 画面は止めない。素材を丸ごと送り直す形（クラウドのファイルを共有したもの）は、合わせて 100 MB までのときだけ */
+var AUTO_S = null, AS = { at: 0, bad: 0, off: null, live: false }, QUIET = 20000, GAP = 120000, BIG = 100 * 1048576;
+function pShow(a, b) { if (!AUTO_S) progressShow(a, b); }
+function autoOk(c) {
+  var now = Date.now(), live = coLive(); if (AS.live && !live) AS.at = 0; AS.live = live;
+  if (!c || c.p !== P || c.ro || AS.off === c || !coTeam() || !S.dirty || AUTO_S || !P.media) return false;
+  if (now - (S.edAt || 0) < QUIET || now - AS.at < (AS.bad ? GAP * Math.min(8, AS.bad * 2) : GAP)) return false;
+  if ((live && !coLead()) || coJoining() || coLack()) return false;
+  if (E.playing || DRAG || (X && X.run) || progressOn() || !document.getElementById('dlg').hidden) return false;
+  if (P.media.some(function (m) { return m.loading; })) return false;
+  return !c.sh || P.media.reduce(function (a, m) { return a + (m.file ? +m.size || 0 : 0); }, 0) <= BIG;
+}
+function autoTick() {
+  var c = S.od; if (!autoOk(c)) return;
+  setPv(pvOf(c)); var b = B(), n0 = S.edN, tj = TM.pj, sh = c.sh || null, byId = sh && !sh.mine; if (!b.ready()) return;
+  var hs = b.id === 'tm' && OD.before ? OD.before() : null, chk = function () { if (S.od !== c || c.p !== P || c.ro) throw new Error('STOP'); };
+  AS.at = Date.now(); GDP = null;
+  AUTO_S = shCheck(sh ? c : null).then(function () { return sh ? null : cmPrep(b.id === 'tm' ? 'tm:' + tj : b.id).catch(function (e) { if (b.id === 'tm' && e.status === 403) return null; throw e; }); }).then(function (cm) {
+    chk(); n0 = S.edN; if (b.id === 'tm') TM.use(tj);
+    return HOST && b.deskUpload ? deskPack(c.name, cm).then(function (path) { chk(); return byId ? b.deskUploadById(c.id, path, c.eTag) : b.deskUpload(c.name, path, c.eTag); })
+      : buildProjectFile(cm).then(function (r) {
+        chk(); if (b.id === 'tm') TM.use(tj);
+        return byId ? (b.id === 'gd' ? b.uploadById(c.id, r.blob, c.eTag) : odUploadTo('/drives/' + encodeURIComponent(sh.drive) + '/items/' + encodeURIComponent(c.id), r.blob, c.eTag)) : b.upload(c.name, r.blob, c.eTag);
+      });
+  }).then(function (it) {
+    AS.bad = 0; c.eTag = it.eTag; if (S.od !== c || c.p !== P) return;
+    var more = S.edN !== n0; if (b.id === 'tm') TM.use(tj);
+    webMark(srcOf(b, c.id), it.eTag); if (more) { S.dirty = true; webUnsaved(true); }
+    coSaved(c, true); if (hs) OD.saved(c, hs); if (sh) shSaved(c); syncUnsaved();
+  }).catch(function (e) {
+    var m = String(e && e.message || e); AS.bad++; if (m === 'STOP' || S.od !== c) return;
+    if (m === 'CHANGED' || m === 'RO') { AS.off = c; toast('ほかの場所で保存されたため、自動保存を停止しました。「保存」を押して確認してください'); }
+    else if (AS.bad === 1) toast('自動保存できませんでした：' + (m === 'LOGIN' ? J(b.name) + 'の接続が切れています' : m));
+  }).then(function () { AUTO_S = null; });
+}
 /** 今のプロジェクトを、クラウドのファイルから切り離す（ほかの場所に保存したとき） */
 export function cloudDetach() { if (!S.od) { if (HOST) webUnmark(); return; } shRelease(); release(); clearInterval(SHT); SHT = 0; S.od = null; webUnmark(); afterCfg(); }
 export function lockWho(o) { return who(o); }
@@ -1046,6 +1090,9 @@ export function init(rerender) {
   try { var q0 = new URL(location.href).searchParams.get('cloud'); if (!HOST && (q0 === 'od' || q0 === 'gd')) early(q0); else if (!HOST && q0 === 'tm') { progressShow('チームの保存先から読み込んでいます'); progressSet(null); } } catch (e) { }
   check();
   addEventListener('pagehide', function () { shRelease(true); releaseNow(); });
+  setInterval(autoTick, 2000);
+  /* チームのプロジェクトをまだクラウドに保存していないとき（同じ内容を開いているメンバーがいれば、そのメンバーが保存する） */
+  if (!HOST) addEventListener('beforeunload', function (e) { var c = S.od; if (S.dirty && c && c.p === P && !c.ro && coTeam() && !coKept()) { e.preventDefault(); e.returnValue = ''; } });
   if (HOST) {
     listen('gd-progress', function (e) { if (GDP && e.payload) GDP(e.payload.d, e.payload.t); }).catch(function () { });
     ACT.gdDeskOpen = function () { deskOpen(); };

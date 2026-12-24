@@ -50,7 +50,7 @@ export function restore(s){var o=JSON.parse(s),was=seqId(P),sq0=P.seqs;['seqs','
 export function undo(){if(swUndo(false)||coUndo(false))return;if(!HIST.length)return toast('元に戻せる操作はありません');REDO.push(snap());restore(HIST.pop());changed();toast('元に戻しました');}
 export function redo(){if(swUndo(true)||coUndo(true))return;if(!REDO.length)return toast('やり直せる操作はありません');HIST.push(snap());restore(REDO.pop());changed();toast('やり直しました');}
 /* 編集のたびに、再生速度をリンクしたクリップにそろえる（speedOps.ts） */
-export function changed(){settle3();mirrorSel();settleSel();S.dirty=true;clampProg();saveP();draw();syncUnsaved();}
+export function changed(){settle3();mirrorSel();settleSel();S.dirty=true;S.edN=(S.edN||0)+1;S.edAt=Date.now();clampProg();saveP();draw();syncUnsaved();}
 /* ほかのモジュールから置き換えるための関数 */
 export function setHIST(v){HIST=v;}
 export function setREDO(v){REDO=v;}

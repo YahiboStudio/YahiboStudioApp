@@ -2189,6 +2189,7 @@
  "ディスクへの書き込みが終わりました": "Finished burning the disc",
  "書き込みを中止しました": "Burning stopped",
  "DVD（片面 1 層）に収まらない長さです": "Too long for a single-layer DVD",
+  "ほかの場所で保存されたため、自動保存を停止しました。「保存」を押して確認してください": "Autosave stopped because the project was saved elsewhere. Press Save to review it",
   "同時編集に参加しました": "Joined the live session",
   "プロジェクトが大きすぎるため、同時編集できません": "This project is too large for live editing",
   "同時編集を続けられませんでした": "Live editing was interrupted",

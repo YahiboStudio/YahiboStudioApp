@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { webUnsaved } from './webProjects';
+import { webCur, webKeepCopy, webUnsaved } from './webProjects';
 /* ================================================================
    同時編集（docs/next-features-plan.md の「共同作業」C2）
    - チームに共有したファイル・チームの保存先のファイルを開いているときに、同じファイルを開いている人とつながる
@@ -24,7 +24,7 @@ import { peaksOf } from './importWeb';
 import { CoMedia } from '../core/coMedia';
 import { typed as asMedia } from '../core/mime';
 import { teamApi, teamBase, teamWho, coLock, coPerm, coSavedBy } from './onedrive';
-import { LISTS, LOCAL, LOCAL_TOP, readProject, writeProject } from '../core/coDoc';
+import { LISTS, LOCAL, LOCAL_TOP, differs, readProject, writeProject } from '../core/coDoc';
 import { CoRoom, MINE } from '../core/coRoom';
 import { cmDrop, cmGot, cmLoad } from './comments';
 import { MAIN, eachSeq, openSeq, seqId } from '../core/seqs';
@@ -40,9 +40,11 @@ var down = false, composing = false, typed = 0, applying = false, was = {}, lock
 
 /** 同時に編集しているか */
 export function coLive() { return !!(K && K.room.phase === 'live' && K.c.p === P); }
+/** 部屋に入る途中か（中身を待っている・写しを残している） */
+export function coJoining() { return !!(K && (K.room.phase === 'wait' || K.keep)); }
 /** ファイルのロックを持つ人か（いちばん先に入った、編集できる人） */
 export function coLead() { return coLive() && K.room.lead(); }
-function canSend() { return !!(K && K.room.doc && K.room.write && (K.room.phase === 'live' || (K.room.phase === 'off' && K.room.undo)) && K.c.p === P); }
+function canSend() { return !!(K && !K.keep && K.room.doc && K.room.write && (K.room.phase === 'live' || (K.room.phase === 'off' && K.room.undo)) && K.c.p === P); }
 /** 編集できるほかのメンバーが、今も同じ内容を持っているか（自分の変更は、そのメンバーの画面にもある） */
 export function coKept() { return coLive() && people().some(function (p) { return p.w; }); }
 function people() { return K ? [].slice.call(Array.from(K.room.peers.values())).sort(function (a, b) { return a.id - b.id; }) : []; }
@@ -84,14 +86,30 @@ export function coUndo(re) {
 }
 
 /* ---------- ほかの人の変更を受け取る ---------- */
-function hold() { return down || !!DRAG || composing || Date.now() - typed < 1200 || !!(X && X.run) || progressOn(); }
+function hold() { return !!(K && K.keep) || down || !!DRAG || composing || Date.now() - typed < 1200 || !!(X && X.run) || progressOn(); }
 function applyLocal() {
   apply(false, true); var bad = false;
   coPutQuiet(function () { bad = lockGuard(); }); return bad;
 }
 function coPutQuiet(f) { f(); if (canSend()) writeProject(K.room.doc, P, 'lock'); }
+/* 部屋に入ると、画面の中身は部屋のものに置き換わる。手元にクラウドへ保存していない変更があり、部屋の中身と違うときは、先に写しを残す。
+   残せなければ入らない（変更を失わないため） */
+function keepMine() {
+  var k = K, e = webCur(); if (k.kept || !(S.dirty || (e && e.sd)) || !differs(k.room.doc, P)) return false;
+  k.keep = true;
+  webKeepCopy().then(function (name) {
+    k.kept = true; k.keep = false; if (K !== k) return;
+    apply(true); toast('ほかのメンバーの内容を開きました。クラウドに保存していなかった変更は、「' + name + '」として' + (HOST ? 'この PC' : 'このブラウザ') + 'に残しました');
+  }, function (er) {
+    k.keep = false; if (K !== k) return;
+    BAD[k.key] = 1; leave(); var o = S.od; if (o && !o.ro) coLock(o, false);
+    toast('未保存の変更を残せなかったため、同時編集に参加しませんでした：' + (er && er.message || er)); draw();
+  });
+  return true;
+}
 function apply(first, own) {
   if (!K || !K.room.doc || K.c.p !== P) return;
+  if (first && keepMine()) return;
   applying = true;
   try {
     stash();
@@ -110,7 +128,7 @@ function apply(first, own) {
     LISTS.forEach(function (k) { if ((k === 'tracks' || k === 'clips') && !P[k]) P[k] = []; });
     S.sel = S.sel.filter(function (id) { return C(id); });
     FAN.snap = null;
-    S.dirty = true;
+    S.dirty = true; S.edN = (S.edN || 0) + 1; S.edAt = Date.now();
     seqMoved(was);
     if (!own) lockBase();
     clampProg(); saveP(); draw(); sync(S.t.edit, !!E.playing);
@@ -299,9 +317,9 @@ function got(m, path, f, th) {
 }
 function ready(m) { delete E.imgs[m.id]; clearFxCache(); saveP(); drawWhenIdle(); toast('「' + (m.n || m.f) + '」を受け取りました'); }
 /** 保存したことを、ほかの人に知らせる（新しい版の印。次に保存する人が使う） */
-export function coSaved(c) {
+export function coSaved(c, auto) {
   if (!coLive() || !K.room.write) return;
-  K.room.doc.getMap('co').set('saved', { e: c.eTag, v: c.sh ? c.sh.ver + 1 : 0, by: K.room.id, n: (teamWho() || {}).name || '' });
+  K.room.doc.getMap('co').set('saved', { e: c.eTag, v: c.sh ? c.sh.ver + 1 : 0, by: K.room.id, n: (teamWho() || {}).name || '', a: auto ? 1 : 0 });
 }
 function watchSaved() {
   var d = K && K.room.doc; if (!d || K.seen === d) return; K.seen = d;
