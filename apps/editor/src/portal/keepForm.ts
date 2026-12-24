@@ -2,12 +2,12 @@
 // ホームは、ほかのアプリから戻るたびに一覧を読み直して全体を描き直すため、そのままでは入力した招待コードなどが消える
 let composing = false, later: (() => void) | null = null;
 if (typeof document !== 'undefined') {
-  document.addEventListener('compositionstart', (e) => { composing = !!(e.target as HTMLElement).closest?.('.dlg'); });
+  document.addEventListener('compositionstart', (e) => { composing = !!(e.target as HTMLElement).closest?.('.dlg,.ytm-pg'); });
   document.addEventListener('compositionend', () => { composing = false; const f = later; later = null; if (f) setTimeout(f, 0); });
 }
 /** 変換の途中なら、描き直しを終わるまで待たせる（true なら、今は描き直さない） */
 export function waitIme(again: () => void): boolean {
-  if (composing && !document.activeElement?.closest('.dlg')) composing = false;
+  if (composing && !document.activeElement?.closest('.dlg,.ytm-pg')) composing = false;
   if (composing) later = again;
   return composing;
 }

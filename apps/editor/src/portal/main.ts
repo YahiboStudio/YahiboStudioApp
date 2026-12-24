@@ -1,5 +1,5 @@
-import { teamNav, teamOfCard, teamSel, teamVal } from './teamBox';
-import { miniToast, openTeams } from '../team/panel';
+import { keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal } from './teamBox';
+import { miniToast, type TeamEnv } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
 import { DESK_SRC_KEY, parseDesk } from '../core/deskSrc';
 import '../ui/imeGuard';
@@ -29,7 +29,7 @@ import { gaState, gaUser, gaSet, handCode, handKey, unseal } from '../core/gauth
 
 export { h, when, thumb };
 
-type Page = 'home' | 'apps' | 'projects' | 'update' | 'account' | 'settings';
+type Page = 'home' | 'team' | 'apps' | 'projects' | 'update' | 'account' | 'settings';
 interface Avail { version: string; notes?: string | null; date?: string | null }
 const st = {
   page: 'home' as Page,
@@ -546,23 +546,25 @@ function ask(): string {
     '<div class="r"><button class="b" data-a="cancel">キャンセル</button><button class="b pri" data-a="go">更新する</button></div></div></div>';
 }
 
+const teamEnv = (): TeamEnv => ({ api, me: () => ({ pid: me()?.pid || '', name: me()?.name || '' }), site: SITE, c: { ov: 'ov', dlg: 'dlg', b: 'b', pri: 'pri', s: '' }, toast: miniToast, open: (id) => openTeam(id), changed: () => loadTeam() });
 function render(): void {
   if (waitIme(render)) return;
   const app = document.getElementById('app') as HTMLElement;
   const had = document.activeElement?.id === 'q';
   beforeRender(app);
-  const back = keepForm(app);
+  const back = keepForm(app), backT = keepTeams(teamEnv);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + t +
     (id === 'update' && found() ? '<span class="n" aria-label="新しいバージョンがあります">1</span>' : '') + '</button>';
-  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : update();
+  if (st.page === 'team' && (!me() || st.srv !== 'ok')) st.page = 'home';
+  const body = st.page === 'team' ? teamPage() : st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : update();
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + 'Yahibo Studio</div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc"><span>バージョン ' + h(st.ver) + '</span>' + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me() && st.srv === 'ok' ? teamNav() : '') + nav('update', '更新') + nav('account', 'アカウント') + nav('settings', '設定') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me() && st.srv === 'ok' ? teamNav(st.page === 'team') : '') + nav('update', '更新') + nav('account', 'アカウント') + nav('settings', '設定') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
-  back();
+  back(); backT();
   afterRender(app, st.page);
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
@@ -616,7 +618,7 @@ document.addEventListener('click', (e) => {
   const f = t.closest('[data-only]') as HTMLElement | null;
   if (f) { st.only = (f.dataset.only || '') as typeof st.only; render(); return; }
   const g = t.closest('[data-go]') as HTMLElement | null;
-  if (g) { st.page = g.dataset.go as Page; st.um = false; st.msg = ''; render(); if (st.page === 'account') { loadSave(); if (me()) loadAcct(); } return; }
+  if (g) { if (g.dataset.go === 'team') teamReset(); st.page = g.dataset.go as Page; st.um = false; st.msg = ''; render(); if (st.page === 'account') { loadSave(); if (me()) loadAcct(); } return; }
   const mb = t.closest('[data-more]') as HTMLElement | null;
   if (mb) { e.preventDefault(); more(mb); return; }
   const tp = t.closest('[data-tp]') as HTMLElement | null;
@@ -667,7 +669,6 @@ document.addEventListener('click', (e) => {
   if ((a === 'wl-next' || a === 'wl-back') && st.wl) { const n = wlMove(wlStepsNow(), st.wl, a === 'wl-next' ? 1 : -1); if (n) { st.wl = n; render(); } else wlClose(); return; }
   if (a === 'wl-cloud') { if (v === 'gd:' && gaState() !== 'ok') gdConnect(); else if (v === 'od:' && !cloudUser('od')) odConnect(); else setRoot(v); return; }
   if (a === 'wl-login') { wlClose(); desktopLogin((v || provs()[0]) as Prov); return; }
-  if (a === 'teams') { openTeams({ api, me: () => ({ pid: me()?.pid || '', name: me()?.name || '' }), site: SITE, c: { ov: 'ov', dlg: 'dlg', b: 'b', pri: 'pri', s: '' }, toast: miniToast, open: (id) => openTeam(id), changed: () => loadTeam() }); return; }
   if (a === 'pnew' || a === 'pjoin') { st.pdlg = a === 'pnew' ? 'new' : 'join'; st.err = ''; st.busy = false; render(); (document.getElementById('p1') as HTMLInputElement | null)?.focus(); return; }
   if (a === 'pcancel') { st.pdlg = ''; render(); return; }
   if (a === 'login') { st.dlg = 'login'; st.err = ''; render(); return; }

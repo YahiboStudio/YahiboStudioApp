@@ -63,6 +63,9 @@ export function miniToast(t: string): void {
   d.textContent = t; d.className = 'on'; clearTimeout(MT); MT = setTimeout(() => { d!.className = ''; }, 2600);
 }
 let MT: ReturnType<typeof setTimeout> | undefined;
+/* BOX：ダイアログ（またはページの中の、いま操作する部分）。PG：ページとして出しているときの入れ物（ホーム）。
+   ページでは、一覧とチームの中身はページに、作成・参加・確認などの短い画面だけをダイアログに出す */
+let PG: HTMLElement | null = null;
 let E: TeamEnv, BOX: HTMLElement | null = null, BACK: Element | null = null;
 let V: View = 'load', ERR = '', PICK = false, BUSY = false, ED = '', N = 0;
 let L: Team[] | null = null, T: { id: string; name: string; code: string; mem: Record<string, Mem> } | null = null;
@@ -76,23 +79,35 @@ const btn = (label: string, a: string, v = '', k = '') => '<button type="button"
 const field = (id: string, label: string, v = '', x = '') => '<label class="ytm-f"><span>' + h(label) + '</span><input id="' + id + '" maxlength="' + (id === 'ytmCode' ? 400 : 80) + '" autocomplete="off" value="' + h(v) + '"' + x + '></label>';
 const when = (t?: number) => (t ? new Date(t).toLocaleDateString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric' }) : '');
 
+const inPage = () => !!PG && ['load', 'err', 'list', 'team'].includes(V);
 function frame(title: string, body: string, foot: string, w = 600): void {
+  if (PG) {
+    if (inPage()) { if (BOX !== PG) { BOX?.remove(); BOX = PG; } } else if (!BOX || BOX === PG) { BACK = document.activeElement; BOX = box(E.c.ov + ' ytm'); document.body.appendChild(BOX); }
+  }
   if (!BOX) return;
   const a = document.activeElement as HTMLElement | null, key = a && BOX.contains(a) ? a.dataset.ytm ? '[data-ytm="' + a.dataset.ytm + '"]' + (a.dataset.v ? '[data-v="' + CSS.escape(a.dataset.v) + '"]' : '') : a.id ? '#' + a.id : '' : '';
   const top = BOX.querySelector('.ytm-b')?.scrollTop || 0, same = BOX.dataset.v === V;
   /* 開く動きは、最初の 1 回だけ */
   const moved = !!BOX.dataset.v;
   BOX.dataset.v = V;
+  if (inPage()) {
+    const at = scroller(PG!), y = at?.scrollTop || 0;
+    BOX.innerHTML = '<h1>' + h(V === 'team' ? 'チームの管理' : 'チーム') + '</h1>' + (foot ? '<div class="phacts">' + foot + '</div>' : '') + body;
+    if (same) { if (at) at.scrollTop = y; if (key) BOX.querySelector<HTMLElement>(key)?.focus({ preventScroll: true }); } else if (at) at.scrollTop = 0;
+    return;
+  }
   BOX.innerHTML = '<div class="' + E.c.dlg + ' ytm-d' + (moved ? ' ytm-n0' : '') + '" role="dialog" aria-modal="true" aria-labelledby="ytmT" style="width:' + w + 'px"><h2 id="ytmT">' + h(title) + '</h2><div class="ytm-b">' + body + '</div><div class="ytm-ft">' + foot + '</div></div>';
   if (same) { const b = BOX.querySelector('.ytm-b'); if (b) b.scrollTop = top; }
   const f = (same && key && BOX.querySelector<HTMLElement>(key)) || BOX.querySelector<HTMLElement>('input:not([type=checkbox]):not([data-name])') || BOX.querySelector<HTMLElement>('.ytm-ft button:last-child');
   f?.focus(); if (!same && f instanceof HTMLInputElement) f.select();
 }
+/** ページの、スクロールする要素 */
+function scroller(e: HTMLElement): HTMLElement | null { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p; return document.scrollingElement as HTMLElement | null; }
 const err = () => '<p class="ytm-er" role="alert">' + h(ERR) + '</p>';
 function draw(): void {
   if (!BOX) return;
-  if (V === 'load') return frame(PICK ? 'プロジェクトを選ぶ' : 'チームの管理', '<p class="ytm-mu">読み込んでいます…</p>', btn('閉じる', 'close'));
-  if (V === 'err') return frame('チームの管理', '<p class="ytm-er">チームを読み込めませんでした：' + h(ERR) + '</p>', btn('閉じる', 'close', '', 'pri'));
+  if (V === 'load') return frame(PICK ? 'プロジェクトを選ぶ' : 'チームの管理', '<p class="ytm-mu">読み込んでいます…</p>', PG ? '' : btn('閉じる', 'close'));
+  if (V === 'err') return frame('チームの管理', '<p class="ytm-er">チームを読み込めませんでした：' + h(ERR) + '</p>', PG ? btn('チームの一覧', 'list') : btn('閉じる', 'close', '', 'pri'));
   if (V === 'list') return list();
   if (V === 'team') return team();
   if (V === 'ask' && Q) return frame(Q.t, '<p>' + h(Q.m) + '</p>', btn('キャンセル', 'team') + btn(Q.yes, 'yes', '', 'pri'), 440);
@@ -114,7 +129,7 @@ function list(): void {
   const body = !xs.length ? '<p class="ytm-mu">チームはまだありません。チームを作成するか、招待コードで参加してください。</p>'
     : PICK ? xs.map((t) => '<div class="ytm-h">' + h(t.name) + '</div><div class="ytm-l">' + t.pjs.map(pjRow).join('') + '</div>').join('')
       : '<div class="ytm-l">' + xs.map((t) => '<div class="ytm-r"><div class="ytm-n"><b data-noi18n title="' + h(t.name) + '">' + h(t.name) + '</b><span class="ytm-mu">' + h(t.roles.join('・')) + '　メンバー ' + t.members + ' 人　プロジェクト ' + t.pjs.length + ' 件</span></div>' + btn('開く', 'team', t.id) + '</div>').join('') + '</div>';
-  frame(PICK ? 'プロジェクトを選ぶ' : 'チームの管理', body, btn('招待コードで参加…', 'join') + btn('チームを作成…', 'new', '', xs.length ? '' : 'pri') + btn('閉じる', 'close', '', xs.length ? 'pri' : ''));
+  frame(PICK ? 'プロジェクトを選ぶ' : 'チームの管理', body, btn('招待コードで参加…', 'join') + btn('チームを作成…', 'new', '', PG || !xs.length ? 'pri' : '') + (PG ? '' : btn('閉じる', 'close', '', xs.length ? 'pri' : '')));
 }
 function team(): void {
   if (!T) return;
@@ -133,7 +148,7 @@ function team(): void {
         (ED === k ? '<div class="ytm-ro">' + ROLES.map((r) => '<label><input type="checkbox" data-role="' + h(r) + '"' + (has(m, r) ? ' checked' : '') + '><span>' + h(r) + '<small class="ytm-mu">' + h(DOES[r]) + '</small></span></label>').join('') + '</div>' : '') + '</div>';
     }).join('') + '</div>' +
     '<div class="ytm-h"><span>チームの保存先</span><span class="ytm-mu">' + store + '</span>' + (!t?.store && adm && E.connect ? btn('Google ドライブを接続', 'conn', '', 's') : '') + '</div>',
-    btn('チームの一覧', 'list') + btn('閉じる', 'close', '', 'pri'), 680);
+    btn('チームの一覧', 'list') + (PG ? '' : btn('閉じる', 'close', '', 'pri')), 680);
 }
 
 async function loadList(): Promise<void> { L = groupTeams((await E.api('projects')).projects || []); }
@@ -210,8 +225,9 @@ function act(a: string, v: string): void {
 /* ダイアログの外にフォーカスがあるとき、アプリのショートカットが動かないようにする */
 function key(e: KeyboardEvent): void {
   if (!BOX) return;
+  if (BOX === PG) { if (e.key === 'Enter' && !e.isComposing && (e.target as HTMLElement).dataset?.name !== undefined && PG.contains(e.target as Node)) { e.preventDefault(); (e.target as HTMLElement).blur(); } return; }
   const inside = BOX.contains(e.target as Node);
-  if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); if (V === 'ask' || V === 'code' || V === 'me' || V === 'pj') act('team', ''); else close(); return; }
+  if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); if (V === 'ask' || V === 'code' || V === 'me' || V === 'pj') act('team', ''); else if (PG) act('list', ''); else close(); return; }
   if (e.key === 'Tab') {
     const f = [...BOX.querySelectorAll<HTMLElement>('button,input,a[href]')]; if (!f.length) return;
     const i = f.indexOf(document.activeElement as HTMLElement);
@@ -225,26 +241,42 @@ function key(e: KeyboardEvent): void {
 export const teamsOpen = () => !!BOX;
 export function close(): void {
   if (!BOX) return;
-  N++; BOX.remove(); BOX = null; T = null; L = null; PICK = false; BUSY = false;
+  N++; BOX.remove(); BOX = null; PG?.remove(); PG = null; T = null; L = null; PICK = false; BUSY = false;
   removeEventListener('keydown', key, true); (BACK as HTMLElement | null)?.focus?.();
 }
 export type OpenTo = { team?: string; view?: 'new' | 'join'; pick?: boolean };
 export function openTeams(env: TeamEnv, o: OpenTo = {}): void {
-  close(); E = env; PICK = !!o.pick; L = null; T = null;
-  if (!document.getElementById('ytmCss')) { const s = document.createElement('style'); s.id = 'ytmCss'; s.textContent = css; document.head.appendChild(s); }
+  close(); begin(env); PICK = !!o.pick;
   BACK = document.activeElement;
-  BOX = document.createElement('div'); BOX.className = E.c.ov + ' ytm'; document.body.appendChild(BOX);
-  BOX.addEventListener('click', (e) => { e.stopPropagation(); const b = (e.target as Element).closest<HTMLElement>('[data-ytm]'); if (b) act(b.dataset.ytm || '', b.dataset.v || ''); });
-  BOX.addEventListener('change', (e) => {
+  BOX = box(E.c.ov + ' ytm'); document.body.appendChild(BOX);
+  if (o.view) { N++; V = o.view; ERR = ''; draw(); } else if (o.team) show('team', o.team); else show('list');
+}
+/** ページとして出す（ホーム）。描き直しのたびに呼んでよい：すでに出していれば、そのまま host に入れ直す */
+export function mountTeams(env: TeamEnv, host: HTMLElement): void {
+  if (PG) { E = env; host.appendChild(PG); return; }
+  close(); begin(env);
+  PG = BOX = box('ytm-pg'); host.appendChild(PG);
+  show('list');
+}
+function begin(env: TeamEnv): void {
+  E = env; L = null; T = null;
+  if (!document.getElementById('ytmCss')) { const s = document.createElement('style'); s.id = 'ytmCss'; s.textContent = css; document.head.appendChild(s); }
+  addEventListener('keydown', key, true);
+}
+function box(cls: string): HTMLElement {
+  const BOX = document.createElement('div'); BOX.className = cls;
+  BOX.addEventListener('click', (e) => { if (cls !== 'ytm-pg') e.stopPropagation(); const b = (e.target as Element).closest<HTMLElement>('[data-ytm]'); if (b) act(b.dataset.ytm || '', b.dataset.v || ''); });
+  const edit = (e: Event) => {
     e.stopPropagation(); const t = e.target as HTMLInputElement;
-    if (t.dataset.role) role(t.dataset.role, t.checked);
-    else if (t.dataset.name !== undefined && T) {
+    if (t.dataset.role) { if (e.type === 'change') role(t.dataset.role, t.checked); }
+    else if (t.dataset.name !== undefined && T && t.isConnected) {
       const v = t.value.trim(); if (!v || v === T.name) { t.value = T.name; return; }
       T.name = v; const c = cur(); if (c) c.name = v;
       save(E.api('teams/' + encodeURIComponent(T.id), { name: v }), 'チームの名前を変更しました');
     }
-  });
+  };
+  /* focusout：ページを描き直して入力欄を入れ直すと、change が起きないことがある */
+  BOX.addEventListener('change', edit); BOX.addEventListener('focusout', edit);
   for (const k of ['input', 'pointerdown', 'mousedown', 'contextmenu', 'dblclick', 'submit']) BOX.addEventListener(k, (e) => e.stopPropagation());
-  addEventListener('keydown', key, true);
-  if (o.view) { N++; V = o.view; ERR = ''; draw(); } else if (o.team) show('team', o.team); else show('list');
+  return BOX;
 }

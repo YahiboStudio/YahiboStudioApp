@@ -1,5 +1,5 @@
-import { teamNav, teamOfCard, teamSel, teamVal } from './teamBox';
-import { miniToast, openTeams } from '../team/panel';
+import { keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal } from './teamBox';
+import { miniToast, type TeamEnv } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
 import '../ui/imeGuard';
 // Yahibo Studio の Web 版
@@ -23,7 +23,7 @@ import { welcome, wlSteps, wlStart, wlMove, WKEY, HELP_BTN, provBtns, provName, 
 import { mergeShares, shareKey, shareMeta, type EdShare, type TeamFile } from './share';
 import './phone.css';
 
-type Page = 'home' | 'apps' | 'projects' | 'account' | 'settings';
+type Page = 'home' | 'team' | 'apps' | 'projects' | 'account' | 'settings';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean; prov?: string }
 interface Cfg { ok?: boolean; clientId?: string; googleId?: string; ws?: boolean }
 /* Yahibo アカウント（サーバーの /api/account） */
@@ -473,22 +473,24 @@ function wlGo(s: WStep | ''): void {
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INST = e as InstallEv; render(); });
 addEventListener('appinstalled', () => { INST = null; render(); });
 
+const teamEnv = (): TeamEnv => ({ api, me: () => ({ pid: me().pid, name: me().name || '' }), site: location.origin, c: { ov: 'ov', dlg: 'dlg', b: 'b', pri: 'pri', s: '' }, toast: miniToast, href: (id) => SW + '?p=' + encodeURIComponent(id), changed: () => load() });
 function render(): void {
   if (waitIme(render)) return;
   const app = document.getElementById('app') as HTMLElement;
   const had = document.activeElement?.id === 'q';
   beforeRender(app);
-  const back = keepForm(app);
+  const back = keepForm(app), backT = keepTeams(teamEnv);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + '<span>' + t + '</span></button>';
-  const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : projects();
+  if (st.page === 'team' && (!me().ms || st.srv !== 'ok')) st.page = 'home';
+  const body = st.page === 'team' ? teamPage() : st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : projects();
   app.dataset.page = st.page;
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio</span></div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="hib" data-a="install" title="インストール" aria-label="インストール"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 8.5l4 4 4-4M4 15.5h12"/></svg></button>' : '') + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? teamNav() : '') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? teamNav(st.page === 'team') : '') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
-  back();
+  back(); backT();
   afterRender(app, st.page);
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
@@ -562,7 +564,7 @@ document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   if (st.um && !t.closest('[data-a="umenu"]')) { st.um = false; if (!t.closest('.um [data-go],.um [data-a]')) render(); }
   const g = t.closest('[data-go]') as HTMLElement | null;
-  if (g) { st.page = g.dataset.go as Page; st.msg = ''; render(); if (st.page === 'account') loadAcct(); return; }
+  if (g) { if (g.dataset.go === 'team') teamReset(); st.page = g.dataset.go as Page; st.msg = ''; render(); if (st.page === 'account') loadAcct(); return; }
   if (t.classList.contains('wl-ov')) { wlClose(); return; }
   const mb = t.closest('[data-more]') as HTMLElement | null;
   if (mb) { e.preventDefault(); more(mb); return; }
@@ -573,8 +575,7 @@ document.addEventListener('click', (e) => {
   if (a === 'umenu') { st.um = !st.um; render(); return; }
   if (settingsAction(a, v)) { render(); return; }
   if (a === 'phkind') { phKind = v as typeof phKind; render(); return; }
-  if (a === 'teams') openTeams({ api, me: () => ({ pid: me().pid, name: me().name || '' }), site: location.origin, c: { ov: 'ov', dlg: 'dlg', b: 'b', pri: 'pri', s: '' }, toast: miniToast, href: (id) => SW + '?p=' + encodeURIComponent(id), changed: () => load() });
-  else if (a === 'new' || a === 'join') openDlg(a);
+  if (a === 'new' || a === 'join') openDlg(a);
   else if (a === 'gdesk-go' && st.gdesk) {
     const g = st.gdesk;
     st.busy = true; st.err = ''; render();

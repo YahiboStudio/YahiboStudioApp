@@ -7,7 +7,7 @@
 :root .top .ver{width:auto;gap:8px}
 :root .top .srch{order:3;flex:1 0 100%;max-width:none;height:40px}
 :root .top .srch input{font-size:16px}
-#app[data-page=settings] .srch,#app[data-page=account] .srch{display:none}
+#app[data-page=settings] .srch,#app[data-page=account] .srch,#app[data-page=team] .srch{display:none}
 /* 下の切り替え：いつも画面の下に置く */
 :root .nav,:root[data-skin] .nav{position:fixed;left:0;right:0;bottom:0;z-index:5;width:auto;flex-direction:row;gap:0;padding:0 0 env(safe-area-inset-bottom,0px);margin:0;border-radius:0;background:var(--bg1);border:0;border-top:1px solid var(--dv)}
 :root .nav .nh,:root .nav .na,:root .nav .sp,:root .nav .ni-ind{display:none}
