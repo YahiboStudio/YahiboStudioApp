@@ -12,7 +12,7 @@ import { HOST } from './desktop';
 import { SITE } from '../core/site';
 import { teamApi, teamBase, teamWho } from './onedrive';
 import { teamOk } from './teamScript';
-import { tmConnect, tmList } from './teamDrive';
+import { tmConnect, tmForget, tmList } from './teamDrive';
 import { scriptSettings, setScriptSetting } from './scriptLink';
 import { swReload } from './swInfo';
 import { openTeams } from '../team/panel';
@@ -36,7 +36,7 @@ function open(o) {
     link: { cur: function () { return scriptSettings().team || ''; }, set: linkTo },
     /* 接続の画面（ポップアップ）は、ブラウザ版だけで開ける */
     connect: HOST ? undefined : function (id) { return tmConnect(id).then(function () { return tmList(true); }); },
-    changed: function (id) { swReload(id); tmList(true).catch(function () { }); }
+    changed: function (id, store) { if (store) tmForget(id); swReload(id); tmList(true).catch(function () { }); }
   }, o);
 }
 export function init() {

@@ -6,6 +6,7 @@
    アプリごとの違い（通信・見た目のクラス・開き方）は TeamEnv で受け取る。書いてよいかを確かめるのはサーバー
    ================================================================ */
 import css from './panel.css?inline';
+import { googleCode } from './gconnect';
 
 export interface TeamPj { id: string; name: string; created: number; edited?: number; roles: string[]; members: number; team: string; teamName: string; store?: string }
 export interface TeamEnv {
@@ -19,8 +20,8 @@ export interface TeamEnv {
   /** 台本を開く（href があれば、リンクにする） */
   href?(id: string): string;
   open?(id: string): void;
-  /** チームの中が変わった（一覧の読み直し） */
-  changed?(id: string): void;
+  /** チームの中が変わった（一覧の読み直し）。store：保存先が変わった */
+  changed?(id: string, store?: boolean): void;
   /** Matsuko Editor：台本をプロジェクトに紐づける */
   link?: { cur(): string; set(p: { id: string; name: string }): void };
   /** 保存先に Google ドライブを接続できるとき */
@@ -68,7 +69,10 @@ let MT: ReturnType<typeof setTimeout> | undefined;
 let PG: HTMLElement | null = null;
 let E: TeamEnv, BOX: HTMLElement | null = null, BACK: Element | null = null;
 let V: View = 'load', ERR = '', PICK = false, BUSY = false, ED = '', N = 0;
-let L: Team[] | null = null, T: { id: string; name: string; code: string; mem: Record<string, Mem>; inv: Inv[] } | null = null;
+let L: Team[] | null = null, T: { id: string; name: string; code: string; mem: Record<string, Mem>; inv: Inv[]; st?: Store } | null = null;
+/* チームの保存先（TM4）。quota：残りの容量（lost：接続が切れている）。stores：前に自分が接続した Google ドライブ */
+interface Store { store?: { email?: string } | null; quota?: { limit: number; used: number; lost?: boolean } | null; stores?: string[] }
+let SV: string[] = [];
 /* 招待（TM3）。INV：自分に届いている招待。IV：これから招待する人（作成・招待の画面） */
 interface Inv { uid: string; name: string; roles: string[] }
 let INV: { team: string; name: string; by: string; roles: string[] }[] = [];
@@ -118,12 +122,38 @@ function draw(): void {
   if (V === 'ask' && Q) return frame(Q.t, '<p>' + h(Q.m) + '</p>', btn('キャンセル', 'team') + btn(Q.yes, 'yes', '', 'pri'), 440);
   if (V === 'code' && T) return frame('招待コード', '<div class="ytm-big">' + h(T.code) + '</div><p class="ytm-mu ytm-c">' + h(E.site.replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</p>', btn('閉じる', 'team', '', 'pri'), 720);
   const nm = E.me().name || '', back = btn('キャンセル', V === 'pj' || V === 'me' || V === 'inv' ? 'team' : 'list');
-  if (V === 'new') return frame('チームを作成', field('ytmTeam', 'チームの名前', '') + field('ytmPj', '最初のプロジェクトの名前', '新しいプロジェクト') + field('ytmName', '表示名', nm) + (isAcct() ? '<div class="ytm-f"><span>招待するメンバー（あとからでも招待できます）</span></div>' + ivBox() : '') + err(), back + btn('作成', 'go', '', 'pri'), 520);
+  if (V === 'new') return frame('チームを作成', field('ytmTeam', 'チームの名前', '') + field('ytmPj', '最初のプロジェクトの名前', '新しいプロジェクト') + field('ytmName', '表示名', nm) + (isAcct() ? '<div class="ytm-f"><span>招待するメンバー（あとからでも招待できます）</span></div>' + ivBox() + '<div class="ytm-sv">' + svBody() + '</div>' : '') + err(), back + btn('作成', 'go', '', 'pri'), 520);
   if (V === 'inv') return frame('メンバーを招待', ivBox() + '<p class="ytm-mu">招待された人が「参加する」を押すと、「' + h(T?.name) + '」のメンバーになります。</p>' + err(), back + btn('招待する', 'go', '', 'pri'), 520);
   if (V === 'join') return frame('招待コードで参加', field('ytmCode', '招待コード', '', ' class="ytm-cd" autocapitalize="characters"') + field('ytmName', '表示名', nm) + '<p class="ytm-mu">参加すると、最初は閲覧者になります。</p>' + err(), back + btn('参加する', 'go', '', 'pri'), 440);
   if (V === 'pj') return frame('プロジェクトを作成', field('ytmPj', 'プロジェクトの名前', '新しいプロジェクト') + '<p class="ytm-mu">「' + h(T?.name) + '」のメンバー全員が使えます。</p>' + err(), back + btn('作成', 'go', '', 'pri'), 440);
   if (V === 'me') return frame('表示名を変更', field('ytmName', '表示名', mine()?.name || nm) + err(), back + btn('変更', 'go', '', 'pri'), 440);
 }
+/* 作成の画面：前に接続した Google ドライブがあるときだけ、チームの保存先を選べる */
+const svBody = () => (SV.length ? '<label class="ytm-f"><span>チームの保存先</span><select id="ytmSto"><option value="">あとで決める</option>' + SV.map((x) => '<option value="' + h(x) + '" data-noi18n>Google ドライブ（' + h(x) + '）</option>').join('') + '</select></label>' : '');
+/** 'cancel' は何も言わない。ポップアップが止められたときは知らせる */
+const conErr = (e: unknown) => { const m = msg(e); if (m !== 'cancel') E.toast(m === 'popup' ? 'ポップアップを許可してください' : '接続できませんでした：' + m); };
+/* ブラウザ版ならどのアプリでも接続できる（デスクトップ版はポップアップが使えない） */
+const canCon = () => !!E.connect || location.origin === E.site.replace(/\/$/, '');
+const stApi = (id: string, b: unknown) => E.api('p/' + encodeURIComponent(id) + '/tstore', b);
+const gb = (n: number) => { const x = n / 1073741824; return (x >= 100 ? Math.round(x) : Math.max(0, Math.floor(x * 10) / 10)) + ' GB'; };
+function storeBox(t: Team | null, adm: boolean): string {
+  const s = T?.st, q = s?.quota, on = !!t?.store, con = (l: string, p = '') => (canCon() ? btn(l, 'conn', '', p || 's') : '');
+  if (on) return '<div class="ytm-l"><div class="ytm-r"><div class="ytm-n"><b>Google ドライブ</b><span class="ytm-mu"><span data-noi18n>' + h(s?.store?.email || '') + '</span>' + (q && !q.lost && q.limit ? '　残り ' + gb(q.limit - q.used) + '（全体 ' + gb(q.limit) + '）' : '') + '</span>' +
+    (q?.lost ? '<span class="ytm-er">接続が切れています。' + (adm ? (canCon() ? '接続し直してください。' : 'ブラウザ版で接続し直してください。') : '管理者に、接続し直すように伝えてください。') + '</span>' : '') + '</div>' + (adm ? (q?.lost ? con('接続し直す') : '') + btn('接続を解除…', 'stoff', '', 's') : '') + '</div></div>';
+  return '<div class="ytm-l"><div class="ytm-r"><div class="ytm-n"><span>まだありません</span><span class="ytm-mu">' + (adm ? '接続すると、動画のプロジェクトと素材をチームで共有できます。ファイルは、接続した人の Google ドライブに保存されます。' + (canCon() ? '' : '新しい接続は、ブラウザ版で行えます。') : '管理者が接続すると、動画のプロジェクトと素材をチームで共有できます。') + '</span></div>' +
+    (adm ? (s?.stores || []).map((x) => '<button type="button" class="' + E.c.b + ' ' + E.c.s + ' ytm-s" data-ytm="stuse" data-v="' + h(x) + '"><span data-noi18n>' + h(x) + '</span>&nbsp;を使う</button>').join('') + con('Google ドライブを接続') : '') + '</div></div>';
+}
+/** 保存先の状態は、画面を出してから読む（Google への問い合わせを待たせない） */
+function loadStore(): void {
+  const t = T, c = cur(); if (!t || t.st || !c || !(c.store || has(mine(), '管理者'))) return;
+  E.api('p/' + encodeURIComponent(t.id) + '/tstore?quota=1').then((j) => { t.st = j; if (T === t && V === 'team') draw(); }, () => { /* 容量を出さないだけ */ });
+}
+function stored(id: string, on: boolean, t: string): void {
+  const c = (L || []).find((x) => x.id === id); if (c) c.store = on ? 'gd' : '';
+  if (T?.id === id) T.st = undefined; E.toast(t); E.changed?.(id, true);
+  if (T?.id === id && V === 'team') { draw(); loadStore(); }
+}
+
 /* 招待する人を決める部分：ユーザー ID を入力するか、同じチームのメンバーから選ぶ。ここだけを描き直して、ほかの入力欄を消さない */
 const ivBox = () => '<div class="ytm-iv">' + ivBody('') + '</div>';
 function ivBody(t: string): string {
@@ -139,7 +169,9 @@ function ivDraw(t = val('ytmUid'), focus = false): void {
 }
 const say = (t: string) => { const p = BOX?.querySelector('.ytm-er'); if (p) p.textContent = t; };
 function ivStart(): void {
-  IV = []; if (!isAcct() || MATES) return;
+  IV = []; if (!isAcct()) return;
+  if (V !== 'team') E.api('stores').then((j) => { SV = j.stores || []; const b = BOX?.querySelector('.ytm-sv'); if (b) b.innerHTML = svBody(); }, () => { /* あとで接続できる */ });
+  if (MATES) return;
   E.api('mates').then((j) => { MATES = j.mates || []; ivDraw(); }, () => { /* 候補がなくても、ID で招待できる */ });
 }
 /** 入力したユーザー ID の人を追加する。追加できたか、欄が空なら true */
@@ -199,7 +231,6 @@ function team(): void {
   if (!T) return;
   const t = cur(), adm = has(mine(), '管理者'), me = E.me().pid;
   const ks = Object.keys(T.mem).sort((a, b) => (T!.mem[a].joined || 0) - (T!.mem[b].joined || 0));
-  const store = t?.store ? 'Google ドライブ' : 'まだありません';
   frame('チームの管理',
     '<div class="ytm-top">' + (adm ? '<input data-name maxlength="80" aria-label="チームの名前" value="' + h(T.name) + '">' : '<b data-noi18n title="' + h(T.name) + '">' + h(T.name) + '</b>') + '</div>' +
     '<div class="ytm-i"><div><span class="ytm-mu">招待コード</span><b>' + h(T.code || '—') + '</b></div>' + (T.code ? btn('コードをコピー', 'copy', 'code', 's') + btn('招待文をコピー', 'copy', 'text', 's') + btn('拡大表示', 'code', '', 's') : '') + (adm ? btn('再発行…', 'renew', '', 's') : '') +
@@ -212,7 +243,7 @@ function team(): void {
         (ED === k ? '<div class="ytm-ro">' + ROLES.map((r) => '<label><input type="checkbox" data-role="' + h(r) + '"' + (has(m, r) ? ' checked' : '') + '><span>' + h(r) + '<small class="ytm-mu">' + h(DOES[r]) + '</small></span></label>').join('') + '</div>' : '') + '</div>';
     }).join('') + '</div>' +
     (T.inv.length ? '<div class="ytm-h"><span>招待中</span></div><div class="ytm-l">' + T.inv.map((x) => '<div class="ytm-r"><div class="ytm-n"><b data-noi18n>' + h(x.name || '名前なし') + '</b><span class="ytm-mu">' + h(x.roles.join('・')) + '　<span data-noi18n>' + h(x.uid) + '</span></span></div>' + btn('招待を取り消す', 'uninv', x.uid, 's') + '</div>').join('') + '</div>' : '') +
-    '<div class="ytm-h"><span>チームの保存先</span><span class="ytm-mu">' + store + '</span>' + (!t?.store && adm && E.connect ? btn('Google ドライブを接続', 'conn', '', 's') : '') + '</div>',
+    '<div class="ytm-h"><span>チームの保存先</span></div>' + storeBox(t, adm),
     btn('チームの一覧', 'list') + (PG ? '' : btn('閉じる', 'close', '', 'pri')), 680);
 }
 
@@ -231,7 +262,7 @@ async function show(v: 'list' | 'team', id = ''): Promise<void> {
       if (n !== N) return;
       T = { id: t.id, name: t.name, code: '', mem: {}, inv: [] }; await loadTeam();
     }
-    if (n !== N) return; V = v;
+    if (n !== N) return; V = v; if (v === 'team') loadStore();
   } catch (e) { if (n !== N) return; V = 'err'; ERR = msg(e); }
   draw();
 }
@@ -261,12 +292,14 @@ async function go(): Promise<void> {
   if ((V === 'new' || V === 'inv') && val('ytmUid')) { const n0 = N; if (!(await ivAdd()) || n0 !== N || BUSY) return; }
   if (V === 'inv') return sendInv();
   if (V === 'new' && need('ytmTeam', 'チームの名前を入力してください') || (V === 'new' || V === 'pj') && need('ytmPj', 'プロジェクトの名前を入力してください') || V === 'join' && need('ytmCode', '招待コードを入力してください') || V !== 'pj' && need('ytmName', '表示名を入力してください')) return;
+  const sto = V === 'new' ? BOX?.querySelector<HTMLSelectElement>('#ytmSto')?.value || '' : '';
   const v = V, n = N, name = val('ytmName'), er = BOX?.querySelector('.ytm-er'); if (er) er.textContent = '';
   if (v === 'me') { const m = mine(); if (m) m.name = name; V = 'team'; draw(); await save(write('update', 'members/' + E.me().pid, { name }), '表示名を変更しました'); return; }
   BUSY = true;
   try {
     const j = v === 'new' ? await E.api('projects', { name: val('ytmPj'), teamName: val('ytmTeam'), me: name, init: true, invites: IV.map((x) => ({ uid: x.uid, roles: x.roles })) }) : v === 'pj' ? await E.api('projects', { name: val('ytmPj'), team: T!.id, init: true }) : await E.api('join', { code: val('ytmCode'), name });
-    BUSY = false; L = null; E.toast(v === 'new' ? 'チームを作成しました' : v === 'pj' ? 'プロジェクトを作成しました' : 'チームに参加しました'); if ((j.invited || []).some((x: { error?: string }) => x.error)) E.toast('チームを作成しましたが、招待できなかった人がいます'); E.changed?.(j.id);
+    const se = sto ? await stApi(j.id, { op: 'use', email: sto }).then(() => '', msg) : '';
+    BUSY = false; L = null; E.toast(v === 'new' ? 'チームを作成しました' : v === 'pj' ? 'プロジェクトを作成しました' : 'チームに参加しました'); if ((j.invited || []).some((x: { error?: string }) => x.error)) E.toast('チームを作成しましたが、招待できなかった人がいます'); if (se) E.toast('チームを作成しましたが、保存先に接続できませんでした：' + se); E.changed?.(j.id);
     if (n !== N || !BOX) return;
     if (PICK && v === 'join') show('list'); else if (PICK) { E.link?.set({ id: j.id, name: j.name }); PICK = false; close(); } else show('team', j.team || j.id);
   } catch (e) { BUSY = false; if (n === N && V === v) { const p = BOX?.querySelector('.ytm-er'); if (p) p.textContent = msg(e); } else E.toast(msg(e)); }
@@ -307,7 +340,9 @@ function act(a: string, v: string): void {
   if (a === 'role') { ED = ED === v ? '' : v; draw(); return; }
   if (a === 'renew') ask('招待コードを再発行しますか？', '今の招待コードは使えなくなります。参加済みのメンバーには影響しません。', '再発行', () => { const c = newCode(); T!.code = c; draw(); save(write('update', 'meta/project', { code: c }), '招待コードを再発行しました'); });
   if (a === 'del') ask('メンバーを削除しますか？', '「' + (T.mem[v]?.name || '名前なし') + '」さんは、このチームのプロジェクトをすべて開けなくなります。', '削除', () => { const p = write('delete', 'members/' + v); delete T!.mem[v]; const t = cur(); if (t) t.members--; draw(); save(p, 'メンバーを削除しました'); });
-  if (a === 'conn') { const id = T.id; E.connect?.(id).then(() => { L = null; E.toast('チームの保存先に Google ドライブを接続しました'); E.changed?.(id); if (T?.id === id && V === 'team') show('team', id); }, (e) => { const m = msg(e); if (m !== 'cancel') E.toast(m === 'popup' ? 'ポップアップを許可してください' : '接続できませんでした：' + m); }); }
+  if (a === 'conn') { const id = T.id; (E.connect ? E.connect(id) : googleCode().then((c) => stApi(id, c))).then(() => stored(id, true, 'チームの保存先に Google ドライブを接続しました'), conErr); }
+  if (a === 'stuse') { const id = T.id; if (BUSY) return; BUSY = true; stApi(id, { op: 'use', email: v }).then(() => { BUSY = false; stored(id, true, 'チームの保存先に Google ドライブを接続しました'); }, (e) => { BUSY = false; conErr(e); }); }
+  if (a === 'stoff') { const id = T.id; ask('チームの保存先の接続を解除しますか？', '保存先にある動画のプロジェクトと素材を、チームで開けなくなります。Google ドライブのファイルは削除されません。同じ Google ドライブを接続し直すと、また使えます。', '解除', () => { stApi(id, { op: 'off' }).then(() => stored(id, false, 'チームの保存先の接続を解除しました'), (e) => E.toast('解除できませんでした：' + msg(e))); }); }
 }
 /* ダイアログの外にフォーカスがあるとき、アプリのショートカットが動かないようにする */
 function key(e: KeyboardEvent): void {
@@ -338,7 +373,7 @@ export function openTeams(env: TeamEnv, o: OpenTo = {}): void {
   close(); begin(env); PICK = !!o.pick;
   BACK = document.activeElement;
   BOX = box(E.c.ov + ' ytm'); document.body.appendChild(BOX);
-  if (o.view) { N++; V = o.view; ERR = ''; draw(); } else if (o.team) show('team', o.team); else show('list');
+  if (o.view) { N++; V = o.view; ERR = ''; if (o.view === 'new') ivStart(); draw(); } else if (o.team) show('team', o.team); else show('list');
 }
 /** ページとして出す（ホーム）。描き直しのたびに呼んでよい：すでに出していれば、そのまま host に入れ直す */
 export function mountTeams(env: TeamEnv, host: HTMLElement): void {
@@ -348,7 +383,7 @@ export function mountTeams(env: TeamEnv, host: HTMLElement): void {
   show('list');
 }
 function begin(env: TeamEnv): void {
-  E = env; L = null; T = null; INV = []; IV = []; MATES = null;
+  E = env; L = null; T = null; INV = []; IV = []; SV = []; MATES = null;
   if (!document.getElementById('ytmCss')) { const s = document.createElement('style'); s.id = 'ytmCss'; s.textContent = css; document.head.appendChild(s); }
   addEventListener('keydown', key, true);
 }

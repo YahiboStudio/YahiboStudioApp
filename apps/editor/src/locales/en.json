@@ -2718,5 +2718,20 @@
  "チームを作成しましたが、招待できなかった人がいます": "Team created, but some people could not be invited",
  "招待する人のユーザー ID を入力してください": "Enter the user ID of the person to invite",
  "{0} 人を招待しました": "Invited {0} people",
- "ユーザー ID を入力してください": "Enter a user ID"
+ "ユーザー ID を入力してください": "Enter a user ID",
+ "あとで決める": "Decide later",
+ "残り {0}（全体 {1}）": "{0} left of {1}",
+ "接続が切れています。接続し直してください。": "Disconnected. Please reconnect.",
+ "接続が切れています。ブラウザ版で接続し直してください。": "Disconnected. Please reconnect in the browser version.",
+ "接続が切れています。管理者に、接続し直すように伝えてください。": "Disconnected. Ask an administrator to reconnect.",
+ "接続し直す": "Reconnect",
+ "接続を解除…": "Disconnect…",
+ "接続すると、動画のプロジェクトと素材をチームで共有できます。ファイルは、接続した人の Google ドライブに保存されます。": "Connect to share video projects and media with the team. Files are stored in the Google Drive of the person who connects.",
+ "接続すると、動画のプロジェクトと素材をチームで共有できます。ファイルは、接続した人の Google ドライブに保存されます。新しい接続は、ブラウザ版で行えます。": "Connect to share video projects and media with the team. Files are stored in the Google Drive of the person who connects. New connections are made in the browser version.",
+ "管理者が接続すると、動画のプロジェクトと素材をチームで共有できます。": "Once an administrator connects storage, the team can share video projects and media.",
+ "チームの保存先の接続を解除しますか？": "Disconnect team storage?",
+ "保存先にある動画のプロジェクトと素材を、チームで開けなくなります。Google ドライブのファイルは削除されません。同じ Google ドライブを接続し直すと、また使えます。": "The team will no longer be able to open video projects and media in this storage. Files in Google Drive are not deleted. Reconnect the same Google Drive to use them again.",
+ "チームの保存先の接続を解除しました": "Team storage disconnected",
+ "チームを作成しましたが、保存先に接続できませんでした：{0}": "Team created, but storage could not be connected: {0}",
+ "解除できませんでした：{0}": "Could not disconnect: {0}"
 }

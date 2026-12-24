@@ -7,6 +7,7 @@
    - ブラウザ版（Yahibo Studio のサイトの /editor/）と、デスクトップ版（ログインは yahibo.acct、API はサイト）
    ================================================================ */
 import { pjLabel } from '../team/panel';
+import { googleCode } from '../team/gconnect';
 import { driveCore } from './gdrive';
 import { GA, gaInit } from '../core/gauth';
 import { SITE } from '../core/site';
@@ -101,30 +102,14 @@ function at(pj) {
 /** 管理者：チームの保存先に Google ドライブをつなぐ（押した操作の中で呼ぶ） */
 export function tmConnect(pj) {
   if (!GA.id || !GA.code) return Promise.reject(new Error('サーバーの設定がありません'));
-  var w = window.open('', 'matsuko-tm', 'width=520,height=680');
-  if (!w) return Promise.reject(new Error('popup'));
-  var st = 'tm' + rnd(20), ver = rnd(64);
-  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)).then(function (d) {
-    var p = new URLSearchParams({ client_id: GA.id, redirect_uri: GA.redir(), scope: 'openid email https://www.googleapis.com/auth/drive.file', state: st, response_type: 'code', access_type: 'offline', prompt: 'consent select_account', code_challenge: b64u(d), code_challenge_method: 'S256' });
-    w.location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p.toString();
-    return new Promise(function (ok, ng) {
-      var t = setInterval(function () {
-        if (w.closed) { clearInterval(t); ng(new Error('cancel')); return; }
-        var href = ''; try { href = w.location.href; } catch (e) { return; }
-        if (!href || href.indexOf(location.origin) !== 0) return;
-        var u = new URL(href), hs = null;
-        [u.search.replace(/^\?/, ''), u.hash.replace(/^#/, '')].forEach(function (s) { var q = new URLSearchParams(s); if (q.get('state') === st) hs = q; });
-        if (!hs) return;
-        clearInterval(t); try { w.close(); } catch (e) { }
-        if (hs.get('error')) ng(new Error(hs.get('error_description') || hs.get('error'))); else ok(hs.get('code'));
-      }, 100);
-    });
-  }).then(function (code) { return api('p/' + encodeURIComponent(pj) + '/tstore', { code: code, verifier: ver }); }).then(function (j) {
+  return googleCode(GA.id).then(function (c) { return api('p/' + encodeURIComponent(pj) + '/tstore', c); }).then(function (j) {
     var p = cp(pj); if (p) p.store = 'gd'; core(pj).reset(); delete HDIR[pj];
     TEAM.list = (LIST || []).filter(function (x) { return x.store; });
     return j.store;
   });
 }
+/** ほかの画面で保存先を変えたとき：覚えているフォルダーを忘れる */
+export function tmForget(pj) { core(pj).reset(); delete HDIR[pj]; }
 /** 管理者：つなぐのをやめる（Google ドライブのファイルは消さない） */
 export function tmDisconnect(pj) { return api('p/' + encodeURIComponent(pj) + '/tstore', { op: 'off' }).then(function () { var p = cp(pj); if (p) p.store = ''; }); }
 /** 状態（つないだ Google アカウントのメールなど） */
@@ -178,7 +163,6 @@ export function tmHist(pj) {
 }
 
 function rnd(n) { var c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); for (var i = 0; i < n; i++) s += c[a[i] % c.length]; return s; }
-function b64u(buf) { var s = '', b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 
 function inv(c, a) { return (window as any).__TAURI_INTERNALS__.invoke(c, a).catch(function (e) { throw new Error(String(e && e.message || e)); }); }
 function deskSend(a) { var t = who(); return inv('gd_upload', Object.assign({ at: t && t.tok, pid: t && t.pid, tm: CUR.pj }, a)).then(function (j) { return { id: j.id, name: j.name, eTag: j.version }; }); }
