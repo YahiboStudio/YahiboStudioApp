@@ -35,11 +35,11 @@ export function parseModel(L, buf, name, pick) {
     /* 中に入っているカメラとライトは使わない */
     var off = []; s.traverse(function (o) { if (o.isLight || o.isCamera) off.push(o); }); off.forEach(function (o) { if (o.parent) o.parent.remove(o); });
     s.updateMatrixWorld(true); var b = new L.Box3().setFromObject(s, true); if (b.isEmpty()) throw new Error('形が入っていません');
-    var sz = b.getSize(new L.Vector3()), ct = b.getCenter(new L.Vector3()), tri = 0, box = new L.Group(); s.position.sub(ct); box.add(s);
+    var sz = b.getSize(new L.Vector3()), ct = b.getCenter(new L.Vector3()), tri = 0, box = new L.Group(); s.position.sub(ct); box.add(s); if (r.rig && r.rig.j.hips) { var ho = r.rig.j.hips.off; r.rig.j.hips.off = [ho[0] - ct.x, ho[1] - ct.y, ho[2] - ct.z]; }
     s.traverse(function (o) { if (!o.isMesh) return; var g = o.geometry; tri += Math.floor((g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3) * (o.isInstancedMesh ? o.count : 1); });
     if (r.fin) r.fin();
     var clips = (r.animations || []).filter(function (a) { return a.duration > 0; });
-    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
+    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, rig: r.rig || null, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
   });
 }
 export function remember(id, r) { FILES[id] = { st: 'ok', r: r, wait: Promise.resolve(r) }; }
@@ -55,6 +55,9 @@ export function modelReady(L, m) { return file(L, m).wait.then(function (r) { re
 
 /** 素材のモデルの材質の一覧（まだ読み込んでいなければ null） */
 export function modelParts(L, m) { var f = file(L, m); return f.st === 'ok' ? partsOf(L, f.r) : null; }
+
+/** キャラクターの骨組み（まだ読み込んでいなければ null。読み終えたら done） */
+export function modelRig(L, m, done) { var f = file(L, m); if (f.st === 'load' && done) f.wait.then(done, function () {}); return f.st === 'ok' && f.r.rig && f.r.rig.j.hips ? f.r.rig : null; }
 
 /* ---------- 物 ---------- */
 function prim(L, c, s) {

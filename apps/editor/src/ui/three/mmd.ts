@@ -3,6 +3,7 @@
    MMD のモデル（PMX・PMD）。読み込みと骨の計算（IK・付与）は @moeru/three-mmd、揺れは剛体の情報から作った「揺れる骨」で計算する。
    計算役は素材ごとに 1 体だけで、クリップごとの写しへ移す（VRM と同じ。揺れの刻みと控えは vrm.ts の sway を使う）
    ================================================================ */
+import { I, add, axisQ, between, boneOf, hipsOf, isFinger, legsFree, parentIn, poseKeys, qi, qm, rot, sub } from '../../core/pose3';
 import { blinkAt, exKey, vr, vrNum } from '../../core/vrm3';
 import { blinkOf, decodeJa, finder, isMmdFile, isReadme, limitsOf, morphList, baseOf, zipFiles } from '../../core/mmd3';
 import { worldMat } from '../../core/scene3';
@@ -108,7 +109,7 @@ function finish(L, d, p, name, miss, txt) {
     h.jointHelpers.concat(h.colliderHelpers).forEach(function (x) { if (x.dispose) x.dispose(); });
     if (jo.length) { var sm = new L.VRMSpringBoneManager(); jo.forEach(function (j) { sm.addJoint(j); }); mm.phys = sm; d.physics = { affectsIK: true, update: function () {} }; }
   }
-  put(mm, false); d.afterPhysics(); mesh.updateMatrixWorld(true);
+  mm.rig = rigMmd(L, mm, bi, p); put(mm, {}); d.afterPhysics(); mesh.updateMatrixWorld(true);
 
   /* 輪郭線（材質ごとの色と太さ、頂点ごとの倍率） */
   var line = p.materials.map(function (m, i) { var o = mats[i].userData.outlineParameters; return lineMat(L, { c: o.color, a: o.visible ? o.alpha : 0, w: o.thickness * 300 * 0.032, sdef: mats[i].defines.MMD_USE_SDEF, toon: mats[i] }); }), scene = new L.Group(); scene.add(mesh);
@@ -120,15 +121,40 @@ function finish(L, d, p, name, miss, txt) {
   var v = /\.pmd$/i.test(name) ? 'pmd' : 'pmx', bl = blinkOf(li.ex);
   /* 使い終わった大きな表を手放す */
   p.vertices = []; p.indices = []; ms.forEach(function (m) { if (m.type === T.v) { m.positions = null; m.indices = []; } });
-  return { scene: scene, animations: [], fin: fin, mm: mm, vx: Object.assign({ v: v, f: name, ex: li.ex, eg: li.eg, look: eyes.length ? 1 : 0, sp: mm.phys ? mm.phys.joints.size : 0, lic: lic, tx: txt }, bl ? { bl: bl } : {}, miss.length ? { miss: miss.filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 20) } : {}) };
+  return { scene: scene, animations: [], fin: fin, mm: mm, rig: mm.rig, vx: Object.assign({ v: v, f: name, ex: li.ex, eg: li.eg, look: eyes.length ? 1 : 0, sp: mm.phys ? mm.phys.joints.size : 0, lic: lic, tx: txt }, bl ? { bl: bl } : {}, miss.length ? { miss: miss.filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 20) } : {}) };
 }
 
 /* ---------- 姿勢 ---------- */
 /* もとの形に戻してから、腕・ボーンのモーフ・視線を入れ、IK と付与を計算する（揺れる骨は、あとから入れる） */
 var Q0, Q1;
-function put(mm, raw, look) {
+/* 骨の名前（MMD → 人型）。指は 0・1・2 か 1・2・3 */
+var MB = { spine: '上半身', chest: '上半身2', upperChest: '上半身3', neck: '首', head: '頭', lowerBody: '下半身' }, MS = { Shoulder: '肩', UpperArm: '腕', LowerArm: 'ひじ', Hand: '手首', UpperLeg: '足', LowerLeg: 'ひざ', Foot: '足首', Toes: 'つま先', ThumbMetacarpal: '親指0', ThumbProximal: '親指1', ThumbDistal: '親指2' };
+[['Index', '人指'], ['Middle', '中指'], ['Ring', '薬指'], ['Little', '小指']].forEach(function (f) { ['Proximal', 'Intermediate', 'Distal'].forEach(function (p, i) { MS[f[0] + p] = f[1] + (i + 1); }); });
+/* 骨組み。MMD の腕は斜めに下がった形で作られているので、T ポーズにそろえる回転 z を持つ：もとの骨の回転 = 親の z の逆 × ポーズ × 自分の z */
+function rigMmd(L, mm, bi, p) {
+  var no = {}, at = {}, r = { H: 1, j: {}, z: {}, std: {}, raw: {}, no: no }, P = mm.B.map(function (b) { return b.getWorldPosition(new L.Vector3()).toArray(); });
+  Object.keys(MB).forEach(function (n) { if (bi[MB[n]] != null) no[n] = bi[MB[n]]; }); [['left', '左'], ['right', '右']].forEach(function (s) { Object.keys(MS).forEach(function (n) { if (bi[s[1] + MS[n]] != null) no[s[0] + n] = bi[s[1] + MS[n]]; }); });
+  var ct = bi['センター'], lg = [no.leftUpperLeg, no.rightUpperLeg]; if (ct == null || lg[0] == null || lg[1] == null) return null;
+  /* 腰は、足の付け根のまん中。回すのは「センター」なので、ずれる分は位置で合わせる */
+  no.hips = ct; r.pv = sub(add(P[lg[0]], sub(P[lg[1]], P[lg[0]]), 0.5), P[ct]); Object.keys(no).forEach(function (n) { at[n] = P[no[n]]; }); at.hips = add(P[ct], r.pv); r.H = Math.max(1e-3, at.hips[1]);
+  [['left', 1], ['right', -1]].forEach(function (s) { var A = at[s[0] + 'UpperArm'], M = at[s[0] + 'LowerArm'], E = at[s[0] + 'Hand'], X = [s[1], 0, 0]; if (!A || !M) return; r.z[s[0] + 'UpperArm'] = between(sub(M, A), X); var f = E ? between(sub(E, M), X) : r.z[s[0] + 'UpperArm']; Object.keys(no).forEach(function (n) { if (n.indexOf(s[0]) === 0 && (/LowerArm|Hand/.test(n) || isFinger(n))) r.z[n] = f; }); });
+  var has = function (x) { return !!at[x]; }, un = {}; Object.keys(at).forEach(function (n) { var q = parentIn(has, n), o = q ? sub(at[n], at[q]) : at[n]; r.j[n] = { par: q, off: q && r.z[q] ? rot(r.z[q], o) : o }; });
+  mm.arm.forEach(function (a) { un[mm.B.indexOf(a[0])] = axisQ([0, 0, 1], a[1]); });
+  Object.keys(at).forEach(function (n) { r.raw[n] = toCan(r, n, I); r.std[n] = toCan(r, n, un[no[n]] || I); });
+  mm.ik = p.bones.map(function (b, i) { return b.ik && /(足|つま先)IK/.test(b.name.normalize('NFKC')) ? i : -1; }).filter(function (i) { return i >= 0; }); return r;
+}
+function zOf(r, n) { return r.z[n] || I; }
+function toCan(r, n, q) { return qm(qm(zOf(r, r.j[n].par), q), qi(zOf(r, n))); }
+function posed(mm, c) {
+  var r = mm.rig; if (!r) return; var free = legsFree(c); if (mm.free !== free) { mm.free = free; mm.ik.forEach(function (i) { if (mm.d.ikSolver.isEnabled(i) === free) mm.d.ikSolver.setEnabled(i, !free); }); }
+  poseKeys(c).forEach(function (k) { var n = k.slice(3), b = r.j[n] && k !== 'bp_hips' && mm.B[r.no[n]]; if (b) b.quaternion.fromArray(qm(qm(qi(zOf(r, r.j[n].par)), boneOf(c, r, n)), zOf(r, n))); });
+  if (c.bq_hips || c.bp_hips) { var o = mm.B[r.no.hips], h = hipsOf(c), m = sub(r.pv, rot(boneOf(c, r, 'hips'), r.pv)); o.position.x += h[0] * r.H + m[0]; o.position.y += h[1] * r.H + m[1]; o.position.z += h[2] * r.H + m[2]; }
+}
+function put(mm, c, look) {
+  var raw = vr(c, 'vrP') === 't';
   var d = mm.d; d.beforeUpdate(); mm.B.forEach(function (b, i) { b.position.copy(mm.rest[i]); b.quaternion.set(0, 0, 0, 1); });
   if (!raw) mm.arm.forEach(function (a) { a[0].rotation.z = a[1]; });
+  posed(mm, c);
   if (!Q0) { Q0 = mm.B[0].quaternion.clone(); Q1 = Q0.clone(); }
   if (look !== undefined) mm.bm.forEach(function (x) { var w = mm.W[x[0]] * x[1]; if (!w) return; var m = x[2]; m.indices.forEach(function (b, n) { var o = mm.B[b]; if (!o) return; o.position.x += m.positions[n * 3] * w; o.position.y += m.positions[n * 3 + 1] * w; o.position.z -= m.positions[n * 3 + 2] * w; Q1.set(-m.rotations[n * 4], -m.rotations[n * 4 + 1], m.rotations[n * 4 + 2], m.rotations[n * 4 + 3]); o.quaternion.multiply(Q0.identity().slerp(Q1, w)); }); });
   if (look) mm.eyes.forEach(function (e) { e.rotation.set(look[0], look[1], 0, 'YXZ'); });
@@ -144,9 +170,9 @@ function master(L, r) {
 var VEC = ['textureMultiplicativeColor', 'textureAdditiveColor', 'sphereTextureMultiplicativeColor', 'sphereTextureAdditiveColor', 'toonTextureMultiplicativeColor', 'toonTextureAdditiveColor'];
 /** driveVrm と同じ役目（MMD のモデル用） */
 export function driveMmd(L, q, r, c0, c, T, o) {
-  var ms = master(L, r), mm = r.mm, raw = vr(c, 'vrP') === 't', W = mm.W, s = T - (c0.start || 0) + (c0.in || 0), x = r.vx, sv = null;
+  var ms = master(L, r), mm = r.mm, W = mm.W, s = T - (c0.start || 0) + (c0.in || 0), x = r.vx, sv = null;
   W.fill(0);
-  if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, raw); sway(L, ms, c0, o.k, o.asp, T, o.exact); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
+  if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, c); sway(L, ms, c0, o.k, o.asp, T, o.exact); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
   /* 表情 */
   x.ex.forEach(function (n) { var v = +c[exKey(n)]; if (v > 0 && mm.at[n] != null) W[mm.at[n]] = Math.min(1, v / 100); });
   if (x.bl && vr(c, 'vrB') !== 'off') W[mm.at[x.bl]] = Math.max(W[mm.at[x.bl]], blinkAt(String(c0.id || ''), s));
@@ -158,7 +184,7 @@ export function driveMmd(L, q, r, c0, c, T, o) {
       var v = ms.q.set(o.cam.pos[0] / o.k, -o.cam.pos[1] / o.k, -o.cam.pos[2] / o.k).sub(e).applyQuaternion((mm.head || mm.mesh).getWorldQuaternion(ms.t).invert()); yaw = Math.atan2(v.x, v.z) * 180 / Math.PI; up = Math.atan2(v.y, Math.hypot(v.x, v.z)) * 180 / Math.PI; }
     look = [-Math.max(-7.5, Math.min(7.5, up * 0.3)) * Math.PI / 180, Math.max(-12, Math.min(12, yaw * 0.35)) * Math.PI / 180];
   }
-  put(mm, raw, look);
+  put(mm, c, look);
   if (sv) ms.J.forEach(function (j, i) { j.bone.quaternion.copy(sv[i]); });
   mm.d.afterPhysics();
   if (!q.pairs) { q.pairs = []; var i = 0; q.obj.traverse(function (y) { if (y.userData.pre) return; q.pairs.push([ms.all[i++], y]); y.matrixAutoUpdate = true; }); }

@@ -6,17 +6,27 @@
 import { C } from '../project';
 import { blinkAt, exKey, exList, licOf, vr, vrNum, windAt } from '../../core/vrm3';
 import { worldMat } from '../../core/scene3';
+import { BONES, STAND, boneOf, hipsOf, parentIn, poseSig, sub } from '../../core/pose3';
 
 /** glTF の JSON が VRM か */
 export function hasVrm(js) { var e = js.extensions || {}; return !!(e.VRMC_vrm || e.VRM); }
 
-/* 姿勢：腕を体の横に下ろす（人型の骨は、どのモデルも T ポーズを 0 とする） */
-function stand(v, off) {
-  var h = v.humanoid; if (!h) return; h.resetNormalizedPose(); if (off) return tie(v);
-  var s = v.meta && v.meta.metaVersion === '0' ? 1 : -1, r = function (n, x, y, z) { var b = h.getNormalizedBoneNode(n); if (b) b.rotation.set(x, y, z); };
-  r('leftUpperArm', 0, 0, 1.24 * s); r('rightUpperArm', 0, 0, -1.24 * s); r('leftLowerArm', 0, 0.16 * s, 0.06 * s); r('rightLowerArm', 0, -0.16 * s, -0.06 * s);
-  ['Index', 'Middle', 'Ring', 'Little'].forEach(function (f, i) { ['Proximal', 'Intermediate', 'Distal'].forEach(function (p) { r('left' + f + p, 0, 0, (0.16 + i * 0.04) * s); r('right' + f + p, 0, 0, -(0.16 + i * 0.04) * s); }); });
+/* 姿勢：もとの姿勢（自然に立つ・T ポーズ）に、クリップのポーズ（core/pose3.ts）を重ねる。VRM 0.x の骨は後ろ向きに作られているので、X・Z を裏返す */
+function stand(v, rig, c) {
+  var h = v.humanoid; if (!h) return; h.resetNormalizedPose(); var s = v.meta && v.meta.metaVersion === '0' ? -1 : 1;
+  Object.keys(rig.j).forEach(function (n) { var b = h.getNormalizedBoneNode(n), q = boneOf(c, rig, n); b.quaternion.set(q[0] * s, q[1], q[2] * s, q[3]); });
+  var p = hipsOf(c), b = h.getNormalizedBoneNode('hips'); if (b) { b.position.x += p[0] * rig.H * s; b.position.y += p[1] * rig.H; b.position.z += p[2] * rig.H * s; }
   tie(v);
+}
+/* 骨組み：T ポーズのときの、骨どうしの位置 */
+function rigVrm(L, v) {
+  var h = v.humanoid, at = {}, r = { H: 1, j: {}, z: {}, std: {}, raw: {} }; if (!h) return r; h.resetNormalizedPose(); v.scene.updateMatrixWorld(true);
+  BONES.forEach(function (b) { var o = h.getNormalizedBoneNode(b[0]); if (o) at[b[0]] = o.getWorldPosition(new L.Vector3()).toArray(); });
+  return rigFrom(at, r);
+}
+/** 骨の位置（T ポーズ）から骨組みを作る */
+export function rigFrom(at, r) {
+  Object.keys(at).forEach(function (n) { var p = parentIn(function (x) { return !!at[x]; }, n); r.j[n] = { par: p, off: p ? sub(at[n], at[p]) : at[n] }; if (STAND[n] && !r.std[n]) r.std[n] = STAND[n]; }); return r;
 }
 /* 人型の骨をもとの骨へ移し、骨どうしの連動（袖・ひねりなど）も合わせる。揺れはこの形をもとに計算する */
 function tie(v) { v.humanoid.update(); v.scene.updateMatrixWorld(true); if (v.nodeConstraintManager) v.nodeConstraintManager.update(); }
@@ -24,7 +34,7 @@ function tie(v) { v.humanoid.update(); v.scene.updateMatrixWorld(true); if (v.no
 export function prepVrm(L, gltf) {
   var v = gltf.userData.vrm; if (!v) throw new Error('VRM の情報を読めませんでした');
   L.VRMUtils.rotateVRM0(v); L.VRMUtils.removeUnnecessaryVertices(v.scene); L.VRMUtils.combineSkeletons(v.scene);
-  if (v.lookAt) v.lookAt.autoUpdate = false; stand(v); v.scene.updateMatrixWorld(true);
+  if (v.lookAt) v.lookAt.autoUpdate = false; gltf.rig = rigVrm(L, v); if (v.humanoid) { gltf.rig.H = Math.max(1e-3, gltf.rig.j.hips ? gltf.rig.j.hips.off[1] : 1); } stand(v, gltf.rig, {}); v.scene.updateMatrixWorld(true);
   var ex = v.expressionManager, sb = v.springBoneManager;
   return { v: v.meta && v.meta.metaVersion === '0' ? '0' : '1', ex: exList(ex ? ex.expressions.map(function (e) { return e.expressionName; }) : []), look: v.lookAt ? 1 : 0, sp: sb ? sb.joints.size : 0, lic: licOf(v.meta) };
 }
@@ -49,7 +59,7 @@ function save(ms) { var o = new Float64Array(ms.J.length * 10); ms.J.forEach(fun
 function load(ms, a) { ms.J.forEach(function (j, i) { var p = i * 10; j._currentTail.fromArray(a, p); j._prevTail.fromArray(a, p + 3); j.bone.quaternion.fromArray(a, p + 6); j.bone.updateMatrix(); }); }
 var SIG = ['id', 'start', 'in', 'out', 'x', 'y', 'z', 'rot', 'rx', 'ry', 'scale', 'sxp', 'syp', 'apx', 'apy', 'apz', 'par', 'pari', 'kfRep', 'mdS', 'vrP', 'vrK', 'vrW', 'vrD', 'spd'];
 function sigOf(c, k) {
-  var s = [k], n = 0; for (var q = c; q && n < 20; q = q.par ? C(q.par) : null, n++) { SIG.forEach(function (x) { s.push(q[x]); }); if (q.kf) Object.keys(q.kf).forEach(function (x) { if (SIG.indexOf(x) >= 0 || n) s.push(x, q.kf[x]); }); } return JSON.stringify(s);
+  var s = [k, poseSig(c)], n = 0; for (var q = c; q && n < 20; q = q.par ? C(q.par) : null, n++) { SIG.forEach(function (x) { s.push(q[x]); }); if (q.kf) Object.keys(q.kf).forEach(function (x) { if (SIG.indexOf(x) >= 0 || n) s.push(x, q.kf[x]); }); } return JSON.stringify(s);
 }
 /* 刻みの時刻。分割した後ろのクリップは、切った所より前から計算して、揺れをつなげる */
 function tOf(c, n) { return c.start + Math.max(-(c.in || 0), n * DT); }
@@ -77,8 +87,8 @@ export function sway(L, ms, c, k, asp, T, exact) {
 /** 時刻 T の姿勢・視線・表情・揺れを計算し、写し q（model.ts の node）へ移す。
     c0：クリップ、c：その時刻の値、o：{ mat 置き方, cam カメラ, k 1 の長さ（px）, asp, exact 書き出し } */
 export function driveVrm(L, q, r, c0, c, T, o) {
-  var ms = master(L, r), v = ms.v, p = vr(c, 'vrP'), s = T - (c0.start || 0) + (c0.in || 0);
-  if (ms.pose !== p) { stand(v, p === 't'); ms.pose = p; }
+  var ms = master(L, r), v = ms.v, p = vr(c, 'vrP') + poseSig(c), s = T - (c0.start || 0) + (c0.in || 0);
+  if (ms.pose !== p) { stand(v, r.rig, c); ms.pose = p; }
   if (vr(c, 'vrS') !== 'off' && c0.id) sway(L, ms, c0, o.k, o.asp, T, o.exact); else if (ms.J.length) { ms.out.matrix.identity(); v.springBoneManager.reset(); }
   var ex = v.expressionManager;
   if (ex) { ex.resetValues(); r.vx.ex.forEach(function (n) { var x = +c[exKey(n)]; if (x > 0) ex.setValue(n, Math.min(1, x / 100)); });

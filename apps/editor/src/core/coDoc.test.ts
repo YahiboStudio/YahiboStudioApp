@@ -38,6 +38,12 @@ describe('coDoc', () => {
     [a, b].forEach((d) => expect(readProject(d).media[0]).toMatchObject({ mt0: { mtC: '#112233' }, mt3: { mtH: 1 } }));
     edit(a, (p) => { delete (p.media[0] as any).mt3; }); sync(); expect('mt3' in readProject(b).media[0]).toBe(false);
   });
+  it('同じキャラクターの、別のボーンの変更は合わさり、元に戻すと消える', () => {
+    const { a, b, sync } = pair(base());
+    edit(a, (p) => { (p.clips[0] as any).bq_head = [0, 0.1, 0, 0.995]; }); edit(b, (p) => { (p.clips[0] as any).bq_leftHand = [0.1, 0, 0, 0.995]; }); sync();
+    [a, b].forEach((d) => expect(readProject(d).clips[0]).toMatchObject({ bq_head: [0, 0.1, 0, 0.995], bq_leftHand: [0.1, 0, 0, 0.995] }));
+    edit(a, (p) => { delete (p.clips[0] as any).bq_head; }); sync(); expect('bq_head' in readProject(b).clips[0]).toBe(false);
+  });
   it('ない並び・空の並びを、そのまま保つ', () => {
     const d = new Y.Doc(), p = base(); delete p.tgroups;
     writeProject(d, p);

@@ -8,6 +8,8 @@ import { E } from '../engine';
 import { three, threeReady } from './load';
 import { render3 } from './render';
 import { modelItems } from './model';
+import { poseById } from '../poseUi';
+import { hipsOf, putPose } from '../../core/pose3';
 import { BASE_H, camDist, layerMat, mul } from '../../core/scene3';
 import { lightAt, newLight } from '../../core/light3';
 
@@ -39,6 +41,9 @@ function paint(L, id, a, t, redraw) {
   if (id.slice(0, 2) === 'g:') {
     var m = M(id.slice(2)); if (!m || !m.glb) return null; var c = { id: 'pic', type: 'media', md: 'glb', m: m.id, mdS: 820, start: 0, in: 0, out: 9e5 };
     its = modelItems(L, c, t, W, H, { c: c, t: t, cam: CAM, lit: null, key: 'pic/g', redraw: redraw }); if (!its.length) return null; tilt = -10; y0 = 30;
+  } else if (id.slice(0, 3) === 'pz:') {
+    var z = id.split(':'), zm = M(z.slice(2).join(':')), d = poseById(z[1]); if (!zm || !zm.glb || !d) return null; var zc = { id: 'pic', type: 'media', md: 'glb', m: zm.id, mdS: 900, start: 0, in: 0, out: 9e5, vrB: 'off', vrS: 'off' }; putPose(zc, d); zc.y = hipsOf(zc)[1] * 42; /* しゃがんだ分だけ上げて、枠に収める */
+    its = modelItems(L, zc, 0, W, H, { c: zc, t: 0, cam: CAM, lit: null, key: 'pic/g', redraw: redraw }); if (!its.length) return null; tilt = -6; y0 = 22;
   } else { its = shapes(L, id); LT = lightsOf(id); if (LT) y0 = 0; }
   var spin = layerMat({ x: 0, y: 0, scale: 100, rot: 0, rx: tilt, ry: 0 }, 0, ASP), turn = layerMat({ x: 0, y: 0, scale: 100, rot: 0, rx: 0, ry: y0 + a }, 0, ASP), S = mul(spin, turn);
   its.forEach(function (it) { it.mat = mul(S, it.mat); });
@@ -58,7 +63,7 @@ export function pic3(id) {
 function fill(L) {
   document.querySelectorAll('[data-p3]').forEach(function (e) {
     var id = e.dataset.p3; if (id.slice(0, 2) === 'g:') return;
-    if (!PIC[id]) { var cv = paint(L, id, 0, 0); if (!cv) return; PIC[id] = copy(cv).toDataURL('image/png'); }
+    if (!PIC[id]) { var cv = paint(L, id, 0, 0, function () { fill(L); }); if (!cv) return; PIC[id] = copy(cv).toDataURL('image/png'); }
     if (!e.querySelector('img')) e.innerHTML = '<img alt="" src="' + PIC[id] + '">';
   });
 }

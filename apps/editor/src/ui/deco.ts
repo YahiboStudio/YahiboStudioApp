@@ -9,6 +9,7 @@
    値はクリップに平らに持つ（数値の欄・キーフレームと同じ形）
    ================================================================ */
 
+import { boneHost } from './poseUi';
 import { MD_DEF } from '../core/model3';
 import { EX_DEF } from '../core/solid';
 import { shapePath } from './shapes';
@@ -34,7 +35,7 @@ export function paramsOf(c, key) { return key.indexOf('~') < 0 ? c : (c.fxx && c
 /** モデルの材質（'mt:素材:番号'）の値を持つもの。モデルの編集画面（modelEdit.ts）が入れる */
 export var MATHOST = { get: function () { return null; } };
 export function hostById(cid) {
-  cid = String(cid); if (cid.slice(0, 3) === 'mt:') return MATHOST.get(cid); var i = cid.indexOf('::');
+  cid = String(cid); if (cid.slice(0, 3) === 'mt:') return MATHOST.get(cid); if (cid.slice(0, 3) === 'bn:') return boneHost(cid); var i = cid.indexOf('::');
   if (i < 0) return C(cid);
   var c = C(cid.slice(0, i)); return c && c.fxx ? c.fxx[cid.slice(i + 2)] || null : null;
 }

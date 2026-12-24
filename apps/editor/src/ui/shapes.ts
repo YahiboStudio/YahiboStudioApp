@@ -5,10 +5,12 @@
    値（大きさなどは 1080p の画面での px）：spK 形、spW・spH 幅・高さ、spR 角丸、spSW 線の太さ、spFill・spStroke 色、spFillOn 塗る、
    spN 星の先の数・多角形の頂点の数、spIn 星の内側の大きさ（%）
    ================================================================ */
+import { S } from './state';
+import { isChara, poseGallery } from './poseUi';
 import { pic3 } from './three/pics';
 import { canDir } from './glb';
 import { A, h } from './util';
-import { M, P } from './project';
+import { C, M, P } from './project';
 import { imgFor } from './engine';
 
 export var SHAPES = [
@@ -153,11 +155,13 @@ export function shapeGallery() {
 }
 /** 3D のタブ：カメラ・ヌル・ライト・基本の形・読み込んだ 3D モデル */
 export function threeGallery() {
-  return [['カメラ', AUX3.slice(0, 2)], ['ライト', AUX3.slice(2)], ['基本の形', PRIM3]].map(function (g) {
+  /* キャラクターを選んでいるときは、ポーズを上に出す */
+  var ch = S.sel.map(C).some(isChara), pz = poseGallery();
+  return (ch ? pz : '') + [['カメラ', AUX3.slice(0, 2)], ['ライト', AUX3.slice(2)], ['基本の形', PRIM3]].map(function (g) {
     return '<h4 class="tsh">' + h(g[0]) + '</h4><div class="tsg" role="list">' + g[1].map(function (x) {
       return '<button class="tsl" role="listitem" title="' + h(x[1]) + 'を追加" aria-label="' + h(x[1]) + 'を追加"' + A('shapeAdd', x[0]) + '><span class="tsb p3" data-p3="' + x[0] + '">' + (pic3(x[0]) ? '<img alt="" src="' + pic3(x[0]) + '">' : '') + '</span><span class="tsn">' + h(x[1]) + '</span></button>';
     }).join('') + '</div>';
-  }).join('') + modelList();
+  }).join('') + modelList() + (ch ? '' : pz);
 }
 function modelList() {
   var L = P.media.filter(function (m) { return m.glb; });

@@ -28,6 +28,7 @@ import { VIEWS, anglesOf, axesOf, fitTo, hitPlane, moveBy, norm, onAxis, onPlane
 import { hasAt, hasPos, isLight, lightAt } from '../core/light3';
 import { camClip, flat3, scene3 } from './three/scene';
 import { three } from './three/load';
+import { drawPose, poseBtn, poseDrag, poseOn, posePart } from './poseUi';
 
 var AXC = ['#ff5a4f', '#5fd35f', '#4c9dff'], POS = ['x', 'y', 'z'], CPOS = ['cx', 'cy', 'cz'], TPOS = ['tx', 'ty', 'tz'];
 var CAMT = { orbit: 1, pan: 1, dolly: 1 };
@@ -57,7 +58,7 @@ function b3(k, lb, act, v, on, key) { var n = lb + (key && keyOf(key) ? '（' + 
 export function bar3() {
   if (!has3()) return '';
   var s = v3s(), tb = function (k, lb, key) { return b3(k, lb, 'v3tool', k, s.tool === k, key); }, sp = '<span class="vsep"></span>';
-  return '<div class="v3bar" role="toolbar" aria-label="3D の操作">' + tb('move', '位置を動かす', 'v3Move') + tb('rot', '回転する', 'v3Rot') + tb('scale', '拡大・縮小する', 'v3Scl') +
+  return '<div class="v3bar" role="toolbar" aria-label="3D の操作">' + poseBtn() + tb('move', '位置を動かす', 'v3Move') + tb('rot', '回転する', 'v3Rot') + tb('scale', '拡大・縮小する', 'v3Scl') +
     '<select class="inp" data-in="v3ax" aria-label="つまみの向き" title="つまみの向き">' + [['local', 'クリップの向き'], ['world', '空間の向き'], ['view', '画面の向き']].map(function (x) { return '<option value="' + x[0] + '"' + (s.ax === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' + sp +
     tb('orbit', 'カメラを回り込ませる', 'v3Cam') + tb('pan', 'カメラを上下左右に動かす', 'v3Cam') + tb('dolly', 'カメラを前後に動かす', 'v3Cam') + (P.clips.some(isCam) ? '' : '<button class="b s"' + A('shapeAdd', 'cam3') + '>カメラを追加</button>') + sp +
     '<select class="inp" data-in="v3view" aria-label="視点" title="視点">' + VIEWS.map(function (x) { return '<option value="' + x[0] + '"' + (s.view === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
@@ -101,10 +102,10 @@ function sel3() { var c = C(S.sel[0]); return c && (is3d(c) || isAux(c)) && !(is
 function is2(c) { return !is3d(c) && !isAux(c); }
 function sel2() { if (S.page !== 'edit' && S.page !== 'fx') return null; var c = C(S.sel[0]); return c && is2(c) && (c.type === 'media' || c.type === 'title' && c.st !== 'credit') && live(c) && !locked(c) && picked() && pathOf(c).length > 1 ? c : null; }
 function pane2(cv) { var p = camPane(cv); p.cam = shotCam(null, S.t.edit, aspect(), C); return p; }
-function wm(c, t, cam) { return worldMat(c, t == null ? S.t.edit : t, aspect(), C, cam ? camAxes(cam) : null); }
+export function wm(c, t, cam) { return worldMat(c, t == null ? S.t.edit : t, aspect(), C, cam ? camAxes(cam) : null); }
 /** 回転の中心（つまみを出す所）。カメラは、カメラの位置 */
 function pivot(c, t) { t = t == null ? S.t.edit : t; if (is2(c)) return [num3(c, 'x', t) / 100 * BASE_H * aspect(), num3(c, 'y', t) / 100 * BASE_H, 0]; if (hasPos(c)) return worldCam(c, t, aspect(), C).pos; return apply(wm(c, t), [num3(c, 'apx', t), num3(c, 'apy', t), num3(c, 'apz', t)]); }
-function sizeOf(c) { return modelSize(c, S.t.edit, c.m && (M(c.m) || {}).glb); }
+export function sizeOf(c) { return modelSize(c, S.t.edit, c.m && (M(c.m) || {}).glb); }
 /* 3D の物の、箱の角 8 つ */
 function box8(c, cam) { var s = sizeOf(c), m = wm(c, null, cam), o = []; [-1, 1].forEach(function (z) { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (p) { o.push(apply(m, [p[0] * s[0] / 2, p[1] * s[1] / 2, z * s[2] / 2])); }); }); return o; }
 /** クリップの絵の四隅（空間の座標） */
@@ -229,6 +230,7 @@ function drawGizmo(x, o, p, c) {
   o.dot(g.O, 6, HOT === 'gc' ? '#ffd21f' : '#fff', 1);
 }
 function drawSel3(x, o, p, c) {
+  if (poseOn(c)) return drawPose(x, o, p, c, HOT);
   if (!hasPos(c)) { var L = corners(c, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 4, '#fff', 0, '#2f6f73'); }); } }
   drawPath(o, c); drawGizmo(x, o, p, c);
 }
@@ -292,6 +294,7 @@ function toSeg(q, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0
 /** つまみ・経路の点・目標点など。{ k 種類, … } か null */
 function partAt(p, pt, slack) {
   var c = sel3(); if (!c) return null; var tol = (slack || 8) / p.k, near = function (v, r) { var q = project(p.cam, v); return q && Math.hypot(q[0] - pt[0], q[1] - pt[1]) <= tol * (r || 1); };
+  if (poseOn(c)) return E.playing ? null : posePart(p, pt, slack || 8, c);
   var cam = hasPos(c);
   /* 再生中と、映しているカメラそのもの（カメラの映像の上）では、通り道の点だけ */
   if (E.playing || isCam(c) && !p.work && camClip(S.t.edit) === c) return (E.playing ? null : handleAt3(c, near)) || keyAt(p, c, near);
@@ -344,11 +347,12 @@ function drag(p, e, cur, mv, o) {
   addEventListener('pointermove', m); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 }
 /** 画面に平行な面の上で動かす */
-function dragPlane(p, e, O, fn, cur, o) {
+export function dragPlane(p, e, O, fn, cur, o) {
   var n = camAxes(p.cam)[2], h0 = onPlane(rayAt(p.cam, ptOf(p, e)[0], ptOf(p, e)[1]), O, n, p.cam.ortho); if (!h0) return;
   drag(p, e, cur || 'move', function (q, ev, px) { var a = q; if (ev.shiftKey) a = Math.abs(px[0]) > Math.abs(px[1]) ? [q[0], q[1] - px[1] / p.k] : [q[0] - px[0] / p.k, q[1]]; var h1 = onPlane(rayAt(p.cam, a[0], a[1]), O, n, p.cam.ortho); if (h1) fn(sub(h1, h0), ev); }, o);
 }
 function dragPart(p, e, a) {
+  if (a.pose) return poseDrag(p, e, a);
   var c = a.c, g = a.g, pt = ptOf(p, e), T0 = S.t.edit, ray = function (q) { return rayAt(p.cam, q[0], q[1]); };
   if (a.k === 'at') { var L0 = starts([c]); return dragPlane(p, e, worldCam(c, T0, aspect(), C).at, function (d) { shift(L0, d, 'at'); }); }
   if (a.k === 'h') {
@@ -380,13 +384,18 @@ function dragPart(p, e, a) {
     return drag(p, e, 'nwse-resize', function (q, ev) { var u = onAxis(ray(q), g.O, x2); if (u == null) return; var v = Math.max(0, Math.min(400, b0 * u / w0)); put(c, key, ev.shiftKey ? Math.round(v / 5) * 5 : v); });
   }
   /* 回転：輪の面の上での角度。輪をほとんど真横から見ているときは、輪に沿った動きの長さから */
-  var axis = g.ax[a.i], M0 = wm(c), eye = p.cam.ortho ? camAxes(p.cam)[2] : norm(sub(g.O, p.cam.pos)), flat = Math.abs(dot(eye, axis)) < 0.2, was = [num3(c, 'rx', T0), num3(c, 'ry', T0), num3(c, 'rot', T0)], deg = 0, v1 = null, dir = null;
+  var M0 = wm(c), was = [num3(c, 'rx', T0), num3(c, 'ry', T0), num3(c, 'rot', T0)];
+  spin(p, e, g.O, g.ax[a.i], g.R, function (d2) { var r = anglesOf(c, S.t.edit, aspect(), C, turned(M0, g.O, g.ax[a.i], d2), was); was = r; put(c, 'rx', r[0]); put(c, 'ry', r[1]); put(c, 'rot', r[2]); });
+}
+/** 輪をドラッグして回す。fn(始めからの角度)。輪の半径は、画面で 74 px 前後 */
+export function spin(p, e, O, axis, R, fn) {
+  var pt = ptOf(p, e), g = { O: O, R: R }, ray = function (q) { return rayAt(p.cam, q[0], q[1]); }, eye = p.cam.ortho ? camAxes(p.cam)[2] : norm(sub(O, p.cam.pos)), flat = Math.abs(dot(eye, axis)) < 0.2, deg = 0, v1 = null, dir = null;
   if (flat) { var tn = cross(axis, eye.map(function (v) { return -v; })), a0 = project(p.cam, g.O), a1 = project(p.cam, add(g.O, norm(tn), g.R)); dir = [a1[0] - a0[0], a1[1] - a0[1]]; var dl = Math.hypot(dir[0], dir[1]) || 1; dir = [dir[0] / dl, dir[1] / dl]; }
   else { var s1 = onPlane(ray(pt), g.O, axis, true); if (!s1) return; v1 = norm(sub(s1, g.O)); }
   drag(p, e, 'grabbing', function (q, ev, px) {
     if (flat) deg = (px[0] * dir[0] + px[1] * dir[1]) / 74 * 180 / Math.PI;
     else { var s2 = onPlane(ray(q), g.O, axis, true); if (!s2) return; var v2 = norm(sub(s2, g.O)); deg += Math.atan2(dot(axis, cross(v1, v2)), dot(v1, v2)) * 180 / Math.PI; v1 = v2; }
-    var d2 = ev.shiftKey ? Math.round(deg / 15) * 15 : deg, r = anglesOf(c, S.t.edit, aspect(), C, turned(M0, g.O, axis, d2), was); was = r; put(c, 'rx', r[0]); put(c, 'ry', r[1]); put(c, 'rot', r[2]);
+    fn(ev.shiftKey ? Math.round(deg / 15) * 15 : deg);
   });
 }
 
@@ -432,13 +441,13 @@ export function down3(e) {
 /** クリップの本体をつかんで動かす（選んでいなければ選ぶ） */
 export function body3(c, e) {
   pick3(); var wk = e.target.hasAttribute('data-v3b'); if (S.sel.indexOf(c.id) < 0 || e.altKey && S.sel.length > 1) { S.sel = selIds(c.id, e.altKey); draw(); } else if (S.sel[0] !== c.id) { S.sel = [c.id].concat(S.sel.filter(function (x) { return x !== c.id; })); draw(); }
-  var cv = document.querySelector(wk ? 'canvas[data-v3b]' : 'canvas[data-prog]'), p = cv && paneAt(cv); if (!p) return;
+  var cv = document.querySelector(wk ? 'canvas[data-v3b]' : 'canvas[data-prog]'), p = cv && paneAt(cv); if (!p || poseOn(c)) return; /* ポーズを付けている間は、体をつかんでも場所を動かさない */
   var L = starts(group(c)); dragPlane(p, e, pivot(c), function (d) { shift(L, d); });
 }
 /** 上に乗ったとき（canvasEdit.ts から）。つまみの上ならカーソルを返す */
 export function move3(e) {
   var k2 = S.trSel || S.selDraw ? null : part2(e), p = k2 ? k2.p : paneAt(e.target), a = k2 && k2.a, cur = k2 ? 'move' : null; if (!p || S.trSel || S.selDraw) { hot(null); return null; }
-  if (k2) ; else if (CAMT[v3s().tool]) cur = 'grab'; else { a = partAt(p, ptOf(p, e)); if (a) cur = a.k === 'cn' ? 'nwse-resize' : a.k[0] === 'g' && a.g.tool === 'rot' ? 'grab' : 'move'; else if (iconAt(p, ptOf(p, e))) cur = 'move'; else if (p.work) cur = nearest(p.cam, ptOf(p, e), clips3()) ? 'move' : 'grab'; }
+  if (k2) ; else if (CAMT[v3s().tool]) cur = 'grab'; else { a = partAt(p, ptOf(p, e)); if (a) cur = a.pose ? a.cur || 'grab' : a.k === 'cn' ? 'nwse-resize' : a.k[0] === 'g' && a.g.tool === 'rot' ? 'grab' : 'move'; else if (iconAt(p, ptOf(p, e))) cur = 'move'; else if (p.work) cur = nearest(p.cam, ptOf(p, e), clips3()) ? 'move' : 'grab'; }
   hot(a ? a.k + (a.k === 'h' ? a.t + a.s : a.k === 'kf' ? a.t : '') : null); return cur;
 }
 function hot(k) { if (k !== HOT) { HOT = k; if (!E.playing) redrawProg(); } }

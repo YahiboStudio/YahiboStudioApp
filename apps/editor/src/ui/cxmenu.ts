@@ -120,6 +120,7 @@ function itemsFor(t) {
   el = q('[data-a="tLook"]');
   if (el) return [['選んでいるテロップに適用', 'tLook@' + el.dataset.v, '', '', !S.sel.some(function (id) { var c = C(id); return c && c.type === 'title'; })], ['この形でテロップを追加', 'cxTitle@' + el.dataset.v]];
   el = q('[data-a="tMine"]');
+  var pz = q('[data-pz]'); if (pz) return [['使う', 'posePut@' + pz.dataset.pz], '-', ['名前を変更…', 'poseRen@' + pz.dataset.pz], ['削除', 'poseDel@' + pz.dataset.pz]];
   if (el) return [['使う', 'tMine@' + el.dataset.v], '-', ['名前を変更…', 'tplRen@' + el.dataset.v], ['削除', 'tplDel@' + el.dataset.v]];
   el = q('[data-a="shapeAdd"]');
   if (el) return [['再生ヘッドの位置に追加', 'shapeAdd@' + el.dataset.v]];

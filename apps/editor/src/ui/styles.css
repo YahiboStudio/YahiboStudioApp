@@ -1920,6 +1920,7 @@ html.phone .tmm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}html.phone .tm
 
 /* インスペクタの中の小見出し（立体化など） */
 .fsub{padding:10px 0 2px;color:var(--tx2);font-size:11px;border-top:1px solid var(--dv);margin-top:8px}
+.fsub.first{border-top:0;margin-top:0;padding-top:0}
 
 /* 3D の操作（view3.ts） */
 .v3bar{height:30px;flex:none;display:flex;align-items:center;gap:2px;padding:0 8px;background:var(--bg1);border-bottom:1px solid var(--dv);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap}
