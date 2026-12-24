@@ -1,4 +1,4 @@
-import { keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal, uidRow } from './teamBox';
+import { type Invite, invNote, keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal, uidRow } from './teamBox';
 import { miniToast, type TeamEnv } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
 import { DESK_SRC_KEY, parseDesk } from '../core/deskSrc';
@@ -63,7 +63,7 @@ const st = {
   busy: false,
   acct: null as Account | null,
   /* サーバーの Scenario Writer のプロジェクト（ログインしているとき） */
-  team: [] as WebProject[],
+  team: [] as WebProject[], inv: [] as Invite[],
   teamLoading: false,
   pdlg: '' as '' | 'new' | 'join',
   wl: '' as WStep | '',
@@ -173,9 +173,9 @@ function wlClose(): void { st.wl = ''; wlKeep('done'); render(); }
 
 /* ---- サーバーの Scenario Writer のプロジェクト。開くのはブラウザー（同じアカウントでログインしているとき） ---- */
 async function loadTeam(): Promise<void> {
-  if (!me() || st.srv !== 'ok') { st.team = []; return; }
+  if (!me() || st.srv !== 'ok') { st.team = []; st.inv = []; return; }
   st.teamLoading = true;
-  try { st.team = sortProjects((await api<{ projects: WebProject[] }>('projects')).projects || []); } catch { /* そのまま */ }
+  try { const j = await api<{ projects: WebProject[]; invites?: Invite[] }>('projects'); st.team = sortProjects(j.projects || []); st.inv = j.invites || []; } catch { /* そのまま */ }
   try { { const j = await api<{ shares: EdShare[]; tfiles?: TeamFile[] }>('edshares'); st.esh = mergeShares(j.shares || [], j.tfiles); } } catch { /* 古いサーバー：出さない */ }
   st.teamLoading = false;
   render(); loadThumbs();
@@ -503,7 +503,7 @@ function seg(): string {
 }
 
 function home(): string {
-  return '<h1>ホーム</h1>' +
+  return '<h1>ホーム</h1>' + invNote(st.inv) +
     appSection('アプリ', 'デスクトップ版', DESK, updNote()) +
     appSection('Web 版', 'ブラウザで開く', WEB) +
     '<div class="sec"><h2>最近のプロジェクト</h2>' + seg() + '<button class="lk" data-go="projects">すべて表示</button></div>' + files(10) + team(8) + shareSec(10) + cloud(10) + pvSec(10);
@@ -560,7 +560,7 @@ function render(): void {
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + 'Yahibo Studio</div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc"><span>バージョン ' + h(st.ver) + '</span>' + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me() && st.srv === 'ok' ? teamNav(st.page === 'team') : '') + nav('update', '更新') + nav('account', 'アカウント') + nav('settings', '設定') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me() && st.srv === 'ok' ? teamNav(st.page === 'team', st.inv.length) : '') + nav('update', '更新') + nav('account', 'アカウント') + nav('settings', '設定') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
@@ -693,7 +693,7 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'logout') {
     st.um = false;
-    api('logout', {}).catch(() => null).then(() => { setMe(null); st.acct = null; st.team = []; if (st.page === 'account') st.page = 'home'; render(); });
+    api('logout', {}).catch(() => null).then(() => { setMe(null); st.acct = null; st.team = []; st.inv = []; if (st.page === 'account') st.page = 'home'; render(); });
     return;
   }
   if (a === 'check') check();

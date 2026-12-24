@@ -116,3 +116,4 @@ h1{font-size:22px;font-weight:700;margin-bottom:22px}
 .top .acc .b{height:36px;padding:0 16px;font-size:14px}
 .top .wl-help,.top .uav{width:34px;height:34px;font-size:15px}
 .uid{letter-spacing:.06em;user-select:all}
+.invn{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 20px;padding:12px 14px;border:1px solid var(--ln)}

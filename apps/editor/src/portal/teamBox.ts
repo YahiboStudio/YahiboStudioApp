@@ -4,7 +4,10 @@ import { canMake, close, copyText, groupTeams, miniToast, mountTeams, type TeamE
 import type { WebProject } from './webdata';
 
 const IC = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7.5" cy="7" r="2.7"/><path d="M2.5 16c.4-3 2.4-4.4 5-4.4s4.6 1.4 5 4.4"/><path d="M12.8 4.6a2.5 2.5 0 0 1 0 4.8M14.2 11.9c1.9.5 3 1.9 3.3 4.1"/></svg>';
-export const teamNav = (on: boolean) => '<button class="ni' + (on ? ' on" aria-current="page' : '') + '" data-go="team">' + IC + '<span>チーム</span></button>';
+export const teamNav = (on: boolean, n = 0) => '<button class="ni' + (on ? ' on" aria-current="page' : '') + '" data-go="team">' + IC + '<span>チーム</span>' + (n ? '<span class="n" aria-label="届いている招待 ' + n + ' 件">' + n + '</span>' : '') + '</button>';
+export interface Invite { team: string; name: string; by: string }
+/** ホームの上に出す、届いている招待の知らせ */
+export const invNote = (xs: Invite[]) => (xs.length ? '<div class="invn" role="status"><span class="grow">' + (xs[0].by ? h(xs[0].by) + 'さんから' : '') + '「' + h(xs[0].name) + '」への招待が届いています' + (xs.length > 1 ? '（ほか ' + (xs.length - 1) + ' 件）' : '') + '</span><button class="b pri" data-go="team">確認</button></div>' : '');
 /** 「チーム」のページの入れ物 */
 export const teamPage = () => '<div id="teamPg"></div>';
 let SHOWN = false;

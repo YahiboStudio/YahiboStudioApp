@@ -1,4 +1,4 @@
-import { keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal, uidRow } from './teamBox';
+import { type Invite, invNote, keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal, uidRow } from './teamBox';
 import { miniToast, type TeamEnv } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
 import '../ui/imeGuard';
@@ -46,7 +46,7 @@ const st = {
   q: '',
   srv: 'checking' as 'checking' | 'none' | 'ok',
   cfg: {} as Cfg,
-  list: [] as WebProject[],
+  list: [] as WebProject[], inv: [] as Invite[],
   /* サーバーに置いたクラウドのプロジェクトのサムネイル（POST /api/edthumbs）：鍵 → data URL */
   sth: {} as Record<string, string>,
   loading: false,
@@ -294,8 +294,8 @@ async function loadCloudProjects(): Promise<void> {
 }
 
 function home(): string {
-  if (PHQ.matches) return phHome();
-  return '<h1>ホーム</h1>' + appSection('アプリ', 'Web 版', WEB) +
+  if (PHQ.matches) return invNote(st.inv) + phHome();
+  return '<h1>ホーム</h1>' + invNote(st.inv) + appSection('アプリ', 'Web 版', WEB) +
     '<div class="sec"><h2>プロジェクト</h2><span class="cat">Scenario Writer</span>' + projActs() + (st.list.length > 8 ? '<button class="lk" data-go="projects">すべて表示</button>' : '') + '</div>' + files(8) + edFiles(8) + shareFiles(8) + cloudFiles(8) +
     appSection('デスクトップ版', 'ダウンロード', DESK);
 }
@@ -487,7 +487,7 @@ function render(): void {
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio</span></div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="hib" data-a="install" title="インストール" aria-label="インストール"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 8.5l4 4 4-4M4 15.5h12"/></svg></button>' : '') + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? teamNav(st.page === 'team') : '') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? teamNav(st.page === 'team', st.inv.length) : '') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
   back(); backT();
@@ -498,8 +498,8 @@ function render(): void {
 async function load(): Promise<void> {
   st.loading = true;
   try {
-    const j = await api<{ projects: WebProject[] }>('projects');
-    st.list = sortProjects(j.projects || []);
+    const j = await api<{ projects: WebProject[]; invites?: Invite[] }>('projects');
+    st.list = sortProjects(j.projects || []); st.inv = j.invites || [];
   } catch { /* そのまま */ }
   try { { const j = await api<{ shares: EdShare[]; tfiles?: TeamFile[] }>('edshares'); st.esh = mergeShares(j.shares || [], j.tfiles); } } catch { /* 古いサーバー：出さない */ }
   st.loading = false;
@@ -617,7 +617,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'logout') {
     api('logout', {}).catch(() => null).then(() => {
       try { localStorage.setItem('ysw.team', JSON.stringify({ pid: 'u' + rnd(15), tok: rnd(32), name: '' })); } catch { /* 保存できない */ }
-      st.list = []; st.acct = null; if (st.page === 'account') st.page = 'home'; render(); load();
+      st.list = []; st.inv = []; st.acct = null; if (st.page === 'account') st.page = 'home'; render(); load();
     });
   }
 });
