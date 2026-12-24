@@ -45,7 +45,7 @@ function sendPaths(pv, L) {
     if (i >= L.length) return done();
     var x = L[i++], kd = kdOf(x.name, curKd(pv) || (x.d > 0 && x.d < 20 ? 's' : ''));
     return window.__TAURI_INTERNALS__.invoke('gd_upload', { at: t.tok, pid: t.pid, tm: pv.slice(3), path: x.path, id: null, parent: dir, name: x.name })
-      .then(function (j) { return tmMarkFile(pv, j.id, kd, x.meta); }).then(function () { ok++; return next(dir); });
+      .then(function (j) { if (x.each) x.each(j.id); return tmMarkFile(pv, j.id, kd, x.meta); }).then(function () { ok++; return next(dir); });
   }).catch(function (e) { done(); toast('追加できませんでした：' + err(e)); });
 }
 export function dropPaths(pv, paths) {
@@ -62,8 +62,10 @@ function addTo(pv, id) {
   var m = M(id); if (!m) return;
   var n = m.f || m.n, x = { name: n, size: m.size || 0, path: m.path, d: m.d, meta: metaOf(m) };
   if (x.size && !fresh(pv, [x]).length) return toast('すでにチームの素材にあります');
+  /* 次の保存から、写しを作らずにチームの素材を参照する */
+  x.each = function (fid) { if (x.size) { m.tmf = { pv: pv, id: fid, size: x.size }; } };
   if (HOST) return sendPaths(pv, [x]);
-  fetch(m.url).then(function (r) { return r.blob(); }).then(function (b) { libUp(pv, [new File([b], n, { type: b.type })], x.meta); }, function (e) { toast('追加できませんでした：' + err(e)); });
+  fetch(m.url).then(function (r) { return r.blob(); }).then(function (b) { x.size = b.size; libUp(pv, [new File([b], n, { type: b.type })], x.meta, x.each); }, function (e) { toast('追加できませんでした：' + err(e)); });
 }
 /** 右クリックの項目。追加できるチームがないときは出さない */
 export function teamItems(m) {
@@ -96,7 +98,7 @@ export function init() {
     },
     tmDel: function (key) {
       var x = libItem(key); if (!x) return;
-      dlg('チームの素材から削除しますか？', '<p>「' + h(x.name) + '」を、Google ドライブのごみ箱に移します。メンバー全員が、この素材を新しく使えなくなります。すでにプロジェクトに読み込んだ素材には影響しません。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('削除', 'tmDelGo', key, 'pri'), 460);
+      dlg('チームの素材から削除しますか？', '<p>「' + h(x.name) + '」を' + (x.used ? '、チームの素材の一覧から削除します。プロジェクトで使用中のため、ファイルは Google ドライブに残ります。' : '、Google ドライブのごみ箱に移します。') + 'メンバー全員が、この素材を新しく使えなくなります。すでにプロジェクトに読み込んだ素材には影響しません。</p>', btn('キャンセル', 'dlgNo', '', 'sec') + btn('削除', 'tmDelGo', key, 'pri'), 460);
     },
     tmDelGo: function (key) {
       closeDlg(); var x = libItem(key); if (!x) return;

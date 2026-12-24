@@ -117,7 +117,7 @@ export function onJob(e){var m=M(e.id),j=JOBS[e.id]=JOBS[e.id]||{};if(!m){delete
 export function relink(m){HOST.media.pick(false).then(function(p){if(!p||!p.length)return;return HOST.media.probe(p).then(function(r){var x=r[0],i=x&&x.info;if(!i)return toast('このファイルは読み込めません'+(x&&x.error?'：'+x.error:''));
     if(i.kind!==m.k)return toast('種類が違うファイルです（'+m.k+'の素材に'+i.kind+'は付け替えられません）');
     var warn=m.d&&i.duration&&Math.abs(i.duration-m.d)>0.5;
-    m.path=x.path;m.f=x.file;m.size=x.size;m.res=i.res;m.np=i.needsProxy?1:0;m.pl=i.playable?1:0;delete m.missing;delete m.proxyPath;m.px=m.np?0:-1;m.url=mediaUrl(m);
+    m.path=x.path;m.f=x.file;m.size=x.size;m.res=i.res;m.np=i.needsProxy?1:0;m.pl=i.playable?1:0;delete m.tmf;delete m.missing;delete m.proxyPath;m.px=m.np?0:-1;m.url=mediaUrl(m);
     Object.keys(E.els).forEach(function(id){var c=C(id);if(c&&c.m===m.id)dropEl(id);});delete E.imgs[m.id];
     saveP();draw();queueJobs(m,true);toast(warn?'再リンクしました。長さが元の素材と異なるため、タイムラインのクリップを確認してください':'再リンクしました');});}).catch(function(e){toast(String(e));});}
 /* 新規プロジェクト：名前と場所を決める */

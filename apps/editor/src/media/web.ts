@@ -693,7 +693,7 @@ function dlg() {
   }
   if (st.dlg === 'cdel') {
     const x = mats().find((m) => m.key === st.cdel);
-    return sheet('素材を削除', '<p>「' + h(x ? x.name : '') + '」を' + h(x ? (tmX(x) ? 'Google ドライブ' : cloudName(x.cloud.pv)) : '') + 'のごみ箱に移します。' + (x && tmX(x) ? 'メンバー全員が使えなくなります。' : '') + '</p>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
+    return sheet('素材を削除', '<p>「' + h(x ? x.name : '') + '」を' + (x && tmX(x) && x.cloud.used ? 'チームの素材の一覧から削除します。プロジェクトで使用中のため、ファイルは Google ドライブに残ります。' : h(x ? (tmX(x) ? 'Google ドライブ' : cloudName(x.cloud.pv)) : '') + 'のごみ箱に移します。') + (x && tmX(x) ? 'メンバー全員が使えなくなります。' : '') + '</p>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
       btn('close', null, 'キャンセル') + '<button class="btn dngp" data-a="cDelOk"' + (st.busy ? ' disabled' : '') + '>削除する</button>');
   }
   if (st.dlg === 'menu') {

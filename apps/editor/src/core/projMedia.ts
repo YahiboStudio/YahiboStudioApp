@@ -138,7 +138,7 @@ export function applyOps(p: Project, ops: PmOp[]): PmResult {
       const m = by(o.id) as (Media & Record<string, unknown>) | undefined; if (!m) return;
       if (o.path) m.path = o.path;
       m.f = o.f; m.size = o.size;
-      delete m.missing; delete m.rel; delete m.cm;
+      delete m.missing; delete m.rel; delete m.cm; delete m.tmf;
       r.linked.push(m.id);
     } else if (o.t === 'swap') {
       const to = by(o.to); if (to && by(o.from) && o.to !== o.from) { r.clips += swapClips(p.clips, o.from, to); mapOthers(p, (L) => { r.clips += swapClips(L, o.from, to); return L; }); }

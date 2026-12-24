@@ -225,7 +225,7 @@ async function gRoot(pv, make) {
 }
 function setRoot(id) { G.gd = id; try { localStorage.setItem(rootKey(), id); } catch (e) { } return id; }
 /* チームの素材の印（appProperties）：ytm チームの ID・yby 追加した人・ynm その表示名・ykd 種類（v 動画・m 音楽・s 効果音・i 画像） */
-const tmInfoOf = (x) => { const a = x.appProperties || {}; return x.createdTime ? { by: a.ynm || '', byId: a.yby || '', kd: a.ykd || '', added: Date.parse(x.createdTime) || 0 } : {}; };
+const tmInfoOf = (x) => { const a = x.appProperties || {}; return x.createdTime ? { by: a.ynm || '', byId: a.yby || '', kd: a.ykd || '', used: !!a.yus, added: Date.parse(x.createdTime) || 0 } : {}; };
 /* appProperties は、名前と値を合わせて 124 バイトまで */
 const cut = (s, n) => { let o = ''; for (const c of String(s || '')) { if (new TextEncoder().encode(o + c).length > n) break; o += c; } return o; };
 export const KDS = [['v', '動画'], ['m', '音楽'], ['s', '効果音'], ['i', '画像']];
@@ -248,6 +248,18 @@ export const tmMarkFile = (pv, id, kd, meta) => gPatch(pv, id, Object.assign({ a
 export const tmFolder = (pv, folder) => gSub(pv, folder, true);
 /** 削除・種類の変更ができるか：追加した人と管理者（サーバーでも確かめる。前からある素材は、だれが追加したかの記録がない） */
 export const tmCanDel = (pv, x) => { if (!isTm(pv)) return true; const p = tmOf(pv), t = TEAM.who(); return cloudWrite(pv) && (!!p.admin || !x.byId || !!t && x.byId === t.pid); };
+/** 同じチームの場所か（チームの素材の場所は 1 つ。プロジェクトは複数ある） */
+export const tmSame = (a, b) => { const x = tmOf(a), y = tmOf(b); return a === b || !!x && !!y && (x.team || x.id) === (y.team || y.id); };
+/** プロジェクトから参照する素材に、使用中の印を付ける（サーバー）。使えるものの ID を返す */
+const USED = new Set(); // この画面で確かめたもの（印の付いた素材は、アプリからは消えない）
+export async function tmUse(pv, ids) {
+  const t = TEAM.who(), L = ids.filter((x) => !USED.has(x)); if (!t) return ids.filter((x) => USED.has(x));
+  for (let i = 0; i < L.length; i += 20) {
+    const j = await okJson(await fetch(TEAM.api + 'p/' + encodeURIComponent(pv.slice(3)) + '/tuse', { method: 'POST', headers: { 'content-type': 'application/json', 'x-pid': t.pid, 'x-tok': t.tok }, body: JSON.stringify({ ids: L.slice(i, i + 20) }) }));
+    (j.ok || []).forEach((x) => USED.add(x));
+  }
+  return ids.filter((x) => USED.has(x));
+}
 /** ダウンロードする前に再生するための URL */
 export async function tmPlayUrl(pv, id) {
   const t = TEAM.who(); if (!t) throw new Error('Yahibo Studio にログインしてください');
@@ -398,7 +410,7 @@ export async function cloudLibSave(pv, lib) {
   return m;
 }
 /** アップロード：「Yahibo Media/<フォルダー>/<名前>」と、横にダウンロード元の記録 */
-export async function cloudUpload(pv, folder, file, meta, onp, kd) {
+export async function cloudUpload(pv, folder, file, meta, onp, kd, each) {
   let name = file.name;
   if (pv === 'od') {
     const j = await odPut(folder + '/' + file.name, file, onp);
@@ -407,7 +419,7 @@ export async function cloudUpload(pv, folder, file, meta, onp, kd) {
     return name;
   }
   const dir = await gSub(pv, folder, true);
-  if (isTm(pv)) { const m = { name, parents: [dir], appProperties: tmMark(pv, kd || await guessKd(file)) }; if (meta) m.description = JSON.stringify(meta); const j = await gPut(pv, m, file, '', onp); return (j && j.name) || name; }
+  if (isTm(pv)) { const m = { name, parents: [dir], appProperties: tmMark(pv, kd || await guessKd(file)) }; if (meta) m.description = JSON.stringify(meta); const j = await gPut(pv, m, file, '', onp); if (each && j && j.id) each(j.id); return (j && j.name) || name; }
   const j = await gPut(pv, { name, parents: [dir] }, file, '', onp);
   name = j && j.name ? j.name : name;
   if (meta) await gPut(pv, { name: name + '.ymeta.json', parents: [dir], mimeType: 'application/json' }, new Blob([JSON.stringify(Object.assign({}, meta, { name }), null, 2)], { type: 'application/json' }), '', null);
