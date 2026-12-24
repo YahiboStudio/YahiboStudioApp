@@ -11,9 +11,10 @@ import { place3 } from './scene';
 import { picture } from './solid';
 import { castMat, softShadows } from './lit';
 import { driveVrm, hasVrm, prepVrm } from './vrm';
-import { driveMmd, lineMat, parseMmd, preMat } from './mmd';
+import { driveMmd, idMat, lineMat, parseMmd, preMat } from './mmd';
+import { applyParts, idDress, partPics, partsOf } from './parts';
 
-var FILES = {}, GEO = {}, NODE = new Map();
+var FILES = {}, GEO = {}, NODE = new Map(), HID = null;
 
 /* ---------- 読み込み ---------- */
 function extOf(n) { return (/\.([a-z0-9]+)$/i.exec(n || '') || ['', ''])[1].toLowerCase(); }
@@ -38,7 +39,7 @@ export function parseModel(L, buf, name, pick) {
     s.traverse(function (o) { if (!o.isMesh) return; var g = o.geometry; tri += Math.floor((g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3) * (o.isInstancedMesh ? o.count : 1); });
     if (r.fin) r.fin();
     var clips = (r.animations || []).filter(function (a) { return a.duration > 0; });
-    return { root: box, clips: clips, vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
+    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
   });
 }
 export function remember(id, r) { FILES[id] = { st: 'ok', r: r, wait: Promise.resolve(r) }; }
@@ -50,7 +51,10 @@ function file(L, m) {
   q.wait.catch(function () {}); return q;
 }
 /** 書き出しの前に、モデルを読み終えるのを待つ */
-export function modelReady(L, m) { return file(L, m).wait.catch(function (e) { throw new Error('3D モデル「' + m.n + '」を読み込めませんでした：' + (e && e.message || e)); }); }
+export function modelReady(L, m) { return file(L, m).wait.then(function (r) { return partPics(m).then(function () { return r; }); }).catch(function (e) { throw new Error('3D モデル「' + m.n + '」を読み込めませんでした：' + (e && e.message || e)); }); }
+
+/** 素材のモデルの材質の一覧（まだ読み込んでいなければ null） */
+export function modelParts(L, m) { var f = file(L, m); return f.st === 'ok' ? partsOf(L, f.r) : null; }
 
 /* ---------- 物 ---------- */
 function prim(L, c, s) {
@@ -71,17 +75,17 @@ function node(L, id, src, r) {
     var many = Array.isArray(o.material), L0 = many ? o.material : [o.material], own = L0.map(function (m) { var n = m.mline ? lineMat(L, m.mline) : soft(m.clone()); n.userData = { o: m.opacity, glass: m.transparent || m.transmission > 0 || m.opacity < 0.995, dw: m.depthWrite }; return n; });
     /* 薄くしたとき、自分の奥の面が透けて重ならないように、先に奥行きだけを描く */
     var ln = own[0].isOutline && !!own[0].mline, d = o.isInstancedMesh || ln ? null : o.clone(false); if (d) { d.position.set(0, 0, 0); d.quaternion.set(0, 0, 0, 1); d.scale.set(1, 1, 1); d.updateMatrix(); d.matrixAutoUpdate = true; d.userData = { ord: 0, pre: 1 }; d.name = ''; d.material = own[0].isMMDToonMaterial ? preMat(L, own[0]) : new L.MeshBasicMaterial({ colorWrite: false, transparent: true, side: own[0].side }); if (o.morphTargetInfluences) d.morphTargetInfluences = o.morphTargetInfluences; d.visible = false; d.frustumCulled = false; o.add(d); }
-    q.list.push({ o: o, pre: d, src: L0, own: own, many: many, ln: ln, over: null, flat: null });
+    q.list.push({ o: o, pre: d, src: L0, own: own, many: many, ln: ln, over: null, flat: null, pm: d && d.material });
   });
   NODE.set(id, q); while (NODE.size > 40) { var k0 = NODE.keys().next().value; dropNode(NODE.get(k0)); NODE.delete(k0); } return q;
 }
-function dropNode(q) { if (q.mix) q.mix.stopAllAction(); q.list.forEach(function (x) { x.own.concat(x.over || [], x.flat || [], x.cast || [], x.pre ? x.pre.material : []).forEach(function (m) { m.dispose(); }); }); }
+function dropNode(q) { if (q.mix) q.mix.stopAllAction(); q.list.forEach(function (x) { x.own.concat(x.over || [], x.flat || [], x.cast || [], x.pm || [], x.ids || []).forEach(function (m) { m.dispose(); }); }); }
 
 /** 見た目。own はファイルの質感のまま、col・img は 1 つの質感で塗る。光を受けないときは、色だけで描く */
 function dress(L, q, c, op, lt) {
   var mode = mv(c, 'mdM'), pic = mode === 'img' ? picture(L, mv(c, 'mdI'), true) : null, a = Math.max(0, Math.min(1, +mv(c, 'mdO') / 100)) * op, dark = !!(lt && !lt.lit);
   q.list.forEach(function (x) {
-    var use = x.own; if (x.ln) x.o.visible = mode === 'own' && !dark;
+    var use = x.own; if (x.ln) x.o.visible = mode === 'own' && !dark && x.own.some(function (m) { return m.visible; }); else x.o.visible = true;
     if (mode !== 'own') {
       var m = x.over || (x.over = soft(new L.MeshStandardMaterial({ side: isPrim(c) && c.md !== 'pln' ? 0 : L.DoubleSide }))), map = pic ? pic.tex : null; if (m.map !== map) { m.map = map; m.needsUpdate = true; }
       m.color.set(pic ? '#ffffff' : mv(c, 'mdC')); m.roughness = Math.max(0.04, +mv(c, 'mdR') / 100); m.metalness = +mv(c, 'mdT') / 100;
@@ -89,7 +93,9 @@ function dress(L, q, c, op, lt) {
     }
     if (dark) use = use.map(function (m, i) { var f = (x.flat = x.flat || [])[i] || (x.flat[i] = new L.MeshBasicMaterial()); f.color.copy(m.color); if (f.map !== (m.map || null)) { f.map = m.map || null; f.needsUpdate = true; } f.side = m.side; f.alphaTest = m.alphaTest || 0; f.vertexColors = !!m.vertexColors; f.visible = !m.isOutline && m.visible; f.userData = Object.assign({}, m.userData); return f; });
     var glass = false; use.forEach(function (m) { var u = m.userData, t = u.glass || a < 0.999; m.opacity = u.o * a; m.depthWrite = u.glass ? !!(m.isMToonMaterial || m.isMMDToonMaterial) && u.dw && a > 0.999 : true; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } if (m.isMToonMaterial) m._uploadUniformsWorkaround(); if (u.glass) glass = true; });
-    if (x.pre) { x.pre.visible = !glass && a < 0.999; x.pre.geometry = x.o.geometry; }
+    if (x.pre) { x.pre.visible = !glass && a < 0.999; x.pre.geometry = x.o.geometry; if (x.pm) { x.pm.side = use.some(function (m) { return m.side === L.DoubleSide; }) ? L.DoubleSide : use[0].side;
+      /* 隠している材質の奥行きは描かない */
+      x.pre.material = x.many && mode === 'own' ? use.map(function (m) { return m.visible && !m.isOutline ? x.pm : HID || (HID = new L.MeshBasicMaterial({ visible: false })); }) : x.pm; } }
     x.o.material = x.many && mode === 'own' ? use : use[0]; x.o.userData.glass = glass;
     /* 薄くしたものの影も薄くする（動く形は、three.js の影の描き方のまま） */
     if (!x.o.isSkinnedMesh && !x.o.isInstancedMesh && !(x.o.geometry && x.o.geometry.morphAttributes && Object.keys(x.o.geometry.morphAttributes).length) && a < 0.999) { x.cast = x.cast || castMat(L); x.cast.uniforms.op2.value = a; x.o.customDepthMaterial = x.o.customDistanceMaterial = x.cast; } else { x.o.customDepthMaterial = x.o.customDistanceMaterial = undefined; }
@@ -109,7 +115,8 @@ export function modelItems(L, c0, t, W, H, o) {
   var s = modelSize(c, o.t, g), q = node(L, o.key, p ? c.md : m.id, r);
   if (p) { q.list[0].o.geometry = prim(L, c, s); if (c.md === 'tor') q.in.scale.set(s[0], s[1], Math.min(s[0], s[1])); else q.in.scale.set(s[0], s[1], s[2] || 1); }
   else { var k = s[0] / g.x || s[1] / g.y || s[2] / g.z || 1; q.in.scale.setScalar(k); if (r.vrm || r.mm) (r.mm ? driveMmd : driveVrm)(L, q, r, c0, c, o.t, { mat: it.mat, cam: o.cam, k: k, asp: W / H, exact: o.key[0] === 'x' || o.exact }); else pose(q, r, c, g, o.t); }
-  dress(L, q, c, op, o.lit);
+  if (!p) applyParts(L, q, r, m, o.solo);
+  if (o.ids != null && !p) idDress(L, q, r, o.ids, function (n) { return idMat(L, n); }); else dress(L, q, c, op, o.lit);
   /* 影を写す範囲には、動きで広がる分の余裕を持たせる */
   var pad = q.now || r && (r.vrm || r.mm) ? 1.6 : 1;
   return [Object.assign({ node: q.root, mat: it.mat, op: op, box: [s[0] * pad, s[1] * pad, -s[2] / 2 * pad, s[2] / 2 * pad] }, o.lit)];

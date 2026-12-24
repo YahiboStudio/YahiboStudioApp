@@ -31,8 +31,10 @@ export function baseOf(key) { return String(key).split('~')[0]; }
 /** そのエフェクトの値を持つもの（1 つ目はクリップ、2 つ目からは c.fxx の中） */
 export function paramsOf(c, key) { return key.indexOf('~') < 0 ? c : (c.fxx && c.fxx[key]) || null; }
 /** '::' 付きの id から、値を持つものを探す（数値の欄・色の欄が使う） */
+/** モデルの材質（'mt:素材:番号'）の値を持つもの。モデルの編集画面（modelEdit.ts）が入れる */
+export var MATHOST = { get: function () { return null; } };
 export function hostById(cid) {
-  cid = String(cid); var i = cid.indexOf('::');
+  cid = String(cid); if (cid.slice(0, 3) === 'mt:') return MATHOST.get(cid); var i = cid.indexOf('::');
   if (i < 0) return C(cid);
   var c = C(cid.slice(0, i)); return c && c.fxx ? c.fxx[cid.slice(i + 2)] || null : null;
 }

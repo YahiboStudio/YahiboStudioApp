@@ -35,9 +35,14 @@ function sdefV(toon, vs) { var s = { uniforms: {}, vertexShader: vs, fragmentSha
 /** 輪郭線の質感（面を裏返し、少しふくらませて描く） */
 export function lineMat(L, d) {
   var m = new L.MeshBasicMaterial({ color: new L.Color().setRGB(d.c[0], d.c[1], d.c[2], L.SRGBColorSpace), opacity: d.a, transparent: d.a < 0.995, side: L.BackSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 });
-  m.isOutline = true; m.mline = d; m.visible = d.a > 0; m.defines = { MMD_USE_SDEF: d.sdef };
-  m.onBeforeCompile = function (s) { s.uniforms.lineW = { value: d.w }; s.vertexShader = sdefV(d.toon, s.vertexShader).replace('#include <common>', '#include <common>\nuniform float lineW;attribute float lineE;').replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\ntransformed+=normal*(lineW*lineE);'); };
+  m.isOutline = true; m.mline = d; m.lineW = { value: d.w }; m.visible = d.a > 0; m.defines = { MMD_USE_SDEF: d.sdef };
+  m.onBeforeCompile = function (s) { s.uniforms.lineW = m.lineW; s.vertexShader = sdefV(d.toon, s.vertexShader).replace('#include <common>', '#include <common>\nuniform float lineW;attribute float lineE;').replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\ntransformed+=normal*(lineW*lineE);'); };
   m.customProgramCacheKey = function () { return 'mmdline'; }; return m;
+}
+/** 材質の番号を描く質感（モデルの編集で、選ぶときに使う）。透けている所は選ばない */
+export function idMat(L, m) {
+  var a = m.isMMDToonMaterial ? preMat(L, m) : new L.MeshBasicMaterial(), v = m.isMMDToonMaterial ? a.onBeforeCompile : null; a.colorWrite = true; a.transparent = false;
+  a.onBeforeCompile = function (s) { if (v) v.call(a, s); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor.a*=texture2D(map,vMapUv).a;\n#endif'); }; a.customProgramCacheKey = function () { return 'mdlid' + (v ? 'm' : ''); }; return a;
 }
 /** 奥行きだけを描く質感（薄くしたとき） */
 export function preMat(L, m) { var a = new L.MeshBasicMaterial({ colorWrite: false, transparent: true, side: m.side }); a.defines = { MMD_USE_SDEF: m.defines.MMD_USE_SDEF }; a.onBeforeCompile = function (s) { s.vertexShader = sdefV(m, s.vertexShader); }; a.customProgramCacheKey = function () { return 'mmdpre'; }; return a; }
@@ -108,7 +113,7 @@ function finish(L, d, p, name, miss, txt) {
   /* 輪郭線（材質ごとの色と太さ、頂点ごとの倍率） */
   var line = p.materials.map(function (m, i) { var o = mats[i].userData.outlineParameters; return lineMat(L, { c: o.color, a: o.visible ? o.alpha : 0, w: o.thickness * 300 * 0.032, sdef: mats[i].defines.MMD_USE_SDEF, toon: mats[i] }); }), scene = new L.Group(); scene.add(mesh);
   g.setAttribute('lineE', new L.BufferAttribute(Float32Array.from(p.vertices, function (v) { return v.edgeScale == null ? 1 : v.edgeScale; }), 1));
-  var fin = function () { if (!line.some(function (m) { return m.visible; })) return; var o = new L.SkinnedMesh(g, line); o.name = 'line'; o.morphTargetInfluences = mesh.morphTargetInfluences; o.bind(mesh.skeleton, mesh.bindMatrix); o.frustumCulled = false; scene.add(o); };
+  var fin = function () { var o = new L.SkinnedMesh(g, line); o.name = 'line'; o.morphTargetInfluences = mesh.morphTargetInfluences; o.bind(mesh.skeleton, mesh.bindMatrix); o.frustumCulled = false; scene.add(o); };
 
   var note = [p.header.comment || p.header.englishComment || ''].join('').replace(/\r\n?/g, '\n').trim(); if (note) txt.push({ n: 'モデルの説明', t: note.slice(0, 3000) });
   var lim = limitsOf(txt.map(function (x) { return x.t; }).join('。\n')), lic = [['モデル名', String(p.header.modelName || baseOf(name)).slice(0, 200)]]; if (lim.length) lic.push(['制限の記載', lim.join('、'), 1]);

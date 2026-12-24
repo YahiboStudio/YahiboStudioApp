@@ -487,7 +487,7 @@ function buriedTitle(t,tt){var top={};tt.forEach(function(c){top[c.id]=1;});retu
 /* 値を続けて変えるとき（スライダー・つまみのドラッグ）は、プレビューの描き直しを 1 コマに 1 回にまとめる */
 var RS=0;
 export function redrawSoon(){if(E.playing){return;}if(RS)return;RS=requestAnimationFrame(function(){RS=0;redrawProg();});}
-export function redrawProg(){if(X&&X.run&&!X.desk){clearTops();return;}var t=S.t.edit,tt=topTitles(t),skip={};tt.forEach(function(c){skip[c.id]=1;});
+export function redrawProg(){if(X&&X.run&&!X.desk){clearTops();return;}if(S.mde){/* モデルの編集中は、隠れているプレビューを描かない */AFTER.forEach(function(f){try{f();}catch(e){}});return;}var t=S.t.edit,tt=topTitles(t),skip={};tt.forEach(function(c){skip[c.id]=1;});
   if(!E.playing&&buriedTitle(t,tt)){[].forEach.call(document.querySelectorAll('canvas[data-prog]'),function(c){var o=topCanvas(c,2560),x=o.getContext('2d');x.setTransform(1,0,0,1,0,0);drawFrame(x,o.width,o.height,t,null);});
     AFTER.forEach(function(f){try{f();}catch(e){}});return;}
   [].forEach.call(document.querySelectorAll('canvas[data-prog]'),function(c){drawFrame(c.getContext('2d'),c.width,c.height,t,skip);

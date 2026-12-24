@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { pickModel, pickModelDir, placeModel } from './glb';
+import { MDE_ACT } from './modelEdit';
 import { addPrim } from './editOps';
 import { setShapeKind } from './shapes';
 import { mbFonts } from './mediaLink';
@@ -266,5 +267,5 @@ ACT={
   psOpen:function(){openProjectSettings();},psTab:function(v){S.pstab=v;renderProjectSettings();},psSet:function(v){var i=v.indexOf('|');setPs(v.slice(0,i),v.slice(i+1));},psProxy:function(){rebuildProxies();},
   todo:function(){toast('この機能は現在利用できません');}
 };
-Object.assign(ACT,PKG_ACT);
+Object.assign(ACT,PKG_ACT);Object.assign(ACT,MDE_ACT);
 }
