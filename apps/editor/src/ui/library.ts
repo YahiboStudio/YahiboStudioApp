@@ -87,11 +87,13 @@ var KI = { 映像: 'film', 音声: 'audioF', 画像: 'image' };
 
 export function libPanel(ic) {
   var tab = S.libTab || (HOST ? 'dl' : 'cloud');
-  if (!HOST && (tab === 'dl' || tab === 'team' && !tmPvs().length)) tab = 'cloud';
+  if (!HOST && tab === 'dl') tab = 'cloud';
+  /* チームの保存先の素材は「プロジェクト」に出す（assetPanel.ts）。ここの「チーム」は、デスクトップ版の共有フォルダーだけ */
+  if (tab === 'team' && !S.libPv && !LIB.team.length) tab = 'cloud';
   libLoad(false);
   if (tab !== 'dl') libAuto(false);
   /* ダウンロードは場所の切り替え（assetPanel.ts）で選ぶ。クラウドの中は、クラウド・チーム・素材サイトのチップ */
-  var seg = tab === 'dl' || S.libPv ? '' : '<div class="apchips" role="tablist" aria-label="クラウド">' + (HOST ? [['cloud', 'クラウド'], ['team', 'チーム'], ['sites', '素材サイト']] : [['cloud', 'クラウド']].concat(tmPvs().length ? [['team', 'チーム']] : [], [['sites', '素材サイト']])).map(function (t) {
+  var seg = tab === 'dl' || S.libPv ? '' : '<div class="apchips" role="tablist" aria-label="クラウド">' + [['cloud', 'クラウド']].concat(LIB.team.length ? [['team', 'チーム']] : [], [['sites', '素材サイト']]).map(function (t) {
     return '<button role="tab" class="apchip' + (tab === t[0] ? ' on' : '') + '" aria-selected="' + (tab === t[0]) + '" data-a="libTab" data-v="' + t[0] + '">' + t[1] + '</button>';
   }).join('') + '</div>';
   var head = '<div class="lbh">' + seg + '<div class="row" style="gap:6px"><input class="inp grow" type="search" placeholder="素材を検索" aria-label="素材を検索" data-in="libq" value="' + h(S.libq || '') + '" style="height:28px">' +

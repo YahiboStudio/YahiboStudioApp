@@ -47,7 +47,7 @@ R.cut=function(){
       '<div data-head="cut" style="position:absolute;left:'+(S.t.cut/tot*100)+'%;top:28px;height:72px;width:1px;background:var(--tx);pointer-events:none"></div></div></div>'+
     '<div class="row" style="height:48px;flex:none;gap:8px;padding:0 16px;border-bottom:1px solid var(--dv)">'+btn('イン点','setIn','','','イン点（I キー）')+btn('アウト点','setOut','','','アウト点（O キー）')+'<span class="vsep"></span>'+btn('不要部分を削除','delAll')+btn('無音を検出','detect')+'<span class="grow"></span>'+btn('仮編集へ追加（挿入）','cutIns','','on')+btn('上書き','cutOvr')+'</div>'+
     ph('仮編集（ラフカット）＝ V1','<span class="x">合計 '+mmss(v1Clips().reduce(function(a,c){return a+cLen(c);},0))+'　'+v1Clips().length+'カット</span>'+(onV1?btn('選択したカットを削除','rdel','','s'):''))+
-    '<div style="flex:1;min-height:0;padding:14px;background:var(--bg0);overflow:auto">'+roughStrip()+
+    '<div data-cutdz style="flex:1;min-height:0;padding:14px;background:var(--bg0);overflow:auto">'+roughStrip()+
     '</div>';}
   var right='';
   if(m){var isM=m.id==='v03'&&m.sample,rate=m.rate||'未確認',stars=isM?4:(rate==='採用'?3:rate==='保留'?2:0),C3=D.clip;

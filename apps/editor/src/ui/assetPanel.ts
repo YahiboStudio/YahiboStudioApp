@@ -18,6 +18,9 @@ import { changed, mark, saveP } from './store';
 import { openCx, closeMenu, toast } from './menus';
 import { addToTimeline, freeAudio, placeMedia } from './editOps';
 import { ACT } from './actions';
+import { panelTeams } from './teamMedia';
+import { cloudWrite } from '../media/cloud';
+import { cloudDz, projDz } from './dropZone';
 
 /* タブのアイコン（線で描く） */
 var SV = function (d) { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
@@ -54,13 +57,13 @@ function pool() { return P.media.filter(function (m) { return KINDS.indexOf(m.k)
 function smartOk(m) { var f = S.eflt || 'all'; return f === 'all' || inBin(m, f); }
 function query(m) { var q = (S.eq || '').trim().toLowerCase(); if (!q) return true; return (m.n + ' ' + (m.c || '') + ' ' + (m.src || '')).toLowerCase().indexOf(q) >= 0; }
 
-function chips(all) {
-  var cur = S.ebin || 'all', cnt = function (sel) { return all.filter(function (m) { return inBin(m, sel); }).length; };
+function chips(all, team) {
+  var cur = S.ebin || 'all', cnt = function (sel) { return all.filter(function (m) { return inBin(m, sel); }).length + team.filter(function (x) { return sel === 'all' || x.kind === sel; }).length; };
   var L = [['all', 'すべて']].concat(KINDS.filter(function (k) { return cnt(k) > 0; }).map(function (k) { return [k, kindName(k)]; }), bins().map(function (b) { return ['b:' + b.id, b.name]; }));
   if (L.every(function (x) { return x[0] !== cur; })) cur = 'all';
   return '<div class="apchips">' + L.map(function (x) {
     var on = x[0] === cur;
-    return '<button class="apchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '"' + A('apBin', x[0]) + '>' + h(x[1]) + '<span>' + cnt(x[0]) + '</span></button>';
+    return '<button class="apchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '"' + (x[0].indexOf('b:') === 0 ? ' data-dz="bin:' + x[0].slice(2) + '"' : '') + A('apBin', x[0]) + '>' + h(x[1]) + '<span>' + cnt(x[0]) + '</span></button>';
   }).join('') + '<button class="apchip add" aria-label="ビンを追加" title="ビンを追加"' + A('apBinAdd') + '>＋ ビン</button></div>';
 }
 
@@ -91,8 +94,20 @@ function row(m) {
     '<span class="mu apcd">' + h(code(m)) + '</span><span class="mu apdu">' + dur(m) + '</span></div>';
 }
 
+/* チームの素材（まだ読み込んでいないもの）。ドラッグ・＋・ダブルクリックで、読み込んでからタイムラインに追加する */
+function tCard(x, av, cols) {
+  var on = S.asel === x.key, au = x.kind === '音声', kd = x.kd === 's' ? '効果音' : x.kd === 'm' ? '音楽' : '', v = h(x.name), day = x.at ? new Date(x.at) : null, by = [x.by, day ? day.getMonth() + 1 + '/' + day.getDate() : ''].filter(Boolean).join('・');
+  var st = 'background:' + (au ? '#2f6b45' : x.kind === '画像' ? '#6b5a2f' : '#2f4a6b'), pic = x.thumb ? '<img class="aptm" src="' + h(x.thumb) + '" alt="" referrerpolicy="no-referrer">' : '<span class="aptm">' + ic(au ? 'audioF' : x.kind === '画像' ? 'image' : 'film', 18) + '</span>';
+  var at = ' data-lib="' + h(x.key) + '"' + A('tmSel', h(x.key));
+  if (av === 'list') return '<div class="apr tm' + (on ? ' on' : '') + '"' + at + '><span class="apth" style="' + st + '">' + pic + '</span><span class="aprn"><b data-noi18n>' + v + '</b><span class="mu" data-noi18n>' + h(by) + '</span></span><span class="mu apcd" style="width:auto">' + kd + '</span></div>';
+  return '<div class="apc tm' + (on ? ' on' : '') + '"' + at + ' title="' + v + (by ? '（' + h(by) + '）' : '') + '"><div class="apth" style="' + st + '">' + pic +
+    (kd ? '<span class="apb br">' + kd + '</span>' : '') +
+    (x.kind !== '画像' ? '<button class="apadd pl" aria-label="「' + v + '」を再生" title="再生"' + A('tmPlay', h(x.key)) + '>' + ic('play', 12) + '</button>' : '') +
+    '<button class="apadd" aria-label="「' + v + '」をタイムラインに追加" title="タイムラインに追加"' + A('tmAddTl', h(x.key)) + '>' + ic('plus', 14) + '</button></div><div class="apn"><span data-noi18n>' + v + '</span></div></div>';
+}
+
 function projBody() {
-  var all = pool(), cur = S.ebin || 'all';
+  var all = pool(), cur = S.ebin || 'all', TM = panelTeams(), tall = TM.reduce(function (a, t) { return a.concat(t.items); }, []);
   if (cur !== 'all' && cur.indexOf('b:') !== 0 && KINDS.indexOf(cur) < 0) cur = 'all';
   if (cur.indexOf('b:') === 0 && !binById(cur.slice(2))) cur = 'all';
   var L = all.filter(function (m) { return inBin(m, cur) && smartOk(m) && query(m); }), av = S.aview === 'list' || S.aview === 'large' ? S.aview : 'grid', cols = av === 'large' ? 1 : 2;
@@ -100,9 +115,20 @@ function projBody() {
   var head = '<div class="aphd">' + srcSwitch() + '<div class="apsr"><span class="apq">' + SV('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>').replace('width="16" height="16"', 'width="13" height="13"') +
     '<input type="search" placeholder="素材を検索" aria-label="素材を検索" data-in="eq" value="' + h(S.eq || '') + '"></span>' +
     '<button class="apib' + (fon ? ' on' : '') + '" aria-label="絞り込み" title="絞り込み" aria-pressed="' + fon + '"' + A('apFilt') + '>' + FILT + '</button>' +
-    '<button class="apib pri" aria-label="読み込む" title="読み込む"' + A('imp') + '>' + ic('plus', 15) + '</button></div>' + chips(all) + '</div>';
+    '<button class="apib pri" aria-label="読み込む" title="読み込む"' + A('imp') + '>' + ic('plus', 15) + '</button></div>' + chips(all, tall) + '</div>';
+  /* チームの素材：種類と検索で絞る。ビン・使用中などの絞り込みは、プロジェクトの素材だけのもの */
+  var tq = (S.eq || '').trim().toLowerCase(), tn = 0;
+  var tms = cur.indexOf('b:') === 0 || cur === 'テイク' || fon ? '' : TM.map(function (t) {
+    var T = t.items.filter(function (x) { return (cur === 'all' || x.kind === cur) && (!tq || (x.name + ' ' + (x.src || '')).toLowerCase().indexOf(tq) >= 0); }), g = 'tm:' + t.pv, c = !!(S.agClosed || {})[g]; tn += T.length;
+    if (!T.length && (tq || cur !== 'all')) return '';
+    return '<div' + (cloudWrite(t.pv) ? ' data-dz="cloud:' + h(t.pv) + '"' : '') + '><div class="apgt"><button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', g) + '>' + ic(c ? 'chevR' : 'chevD', 12) + '<span>チームの素材</span><span class="apgn" data-noi18n>' + h(t.name) + '</span><span class="mu">' + T.length + '</span></button>' +
+      '<button class="b s ico" aria-label="チームの素材を読み込み直す" title="読み込み直す"' + A('libReload') + '>' + ic('reload', 13) + '</button>' +
+      (cloudWrite(t.pv) ? '<button class="b s ico" aria-label="チームの素材に追加…" title="チームの素材に追加…"' + A('tmUp', t.pv) + '>' + ic('plus', 13) + '</button>' : '') + '</div>' +
+      (c || !T.length ? '' : av === 'list' ? '<div class="aplst">' + T.slice(0, 200).map(function (x) { return tCard(x, av); }).join('') + '</div>' : '<div class="apgrid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + T.slice(0, 200).map(function (x) { return tCard(x, av, cols); }).join('') + '</div>') + '</div>';
+  }).join('');
   var body;
-  if (!L.length) {
+  if (!L.length && tn) body = '';
+  else if (!L.length) {
     var q = (S.eq || '').trim();
     body = '<div class="apemp"><span>' + (q ? '「' + h(q) + '」の素材はありません' : all.length ? '該当する素材はありません' : '素材がありません') + '</span><span class="row" style="gap:6px;justify-content:center">' +
       '<button class="b s"' + A('mbSites') + '>素材サイトで探す</button><button class="b s"' + A('imp') + '>読み込む</button></span></div>';
@@ -115,17 +141,17 @@ function projBody() {
         (c ? '' : av === 'list' ? '<div class="aplst">' + g[1].map(row).join('') + '</div>' : '<div class="apgrid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + g[1].map(function (m) { return card(m, cols); }).join('') + '</div>');
     }).join('');
   }
-  var foot = '<div class="apft"><span class="mu">' + L.length + ' 素材</span><span class="grow"></span>' +
+  var foot = '<div class="apft"><span class="mu">' + (L.length + tn) + ' 素材</span><span class="grow"></span>' +
     '<span class="seg">' + [['list', 'リスト', 'list'], ['grid', 'グリッド', 'grid'], ['large', '大きいグリッド', 'gridL']].map(function (x) {
       return '<button class="b s ico' + (av === x[0] ? ' on' : '') + '" aria-label="' + x[1] + '" title="' + x[1] + '" aria-pressed="' + (av === x[0]) + '"' + A('aview', x[0]) + '>' + ic(x[2], 14) + '</button>';
     }).join('') + '</span></div>';
-  return head + '<div class="scroll apbody">' + body + '</div>' + foot;
+  return '<div class="apdz" data-dz="' + projDz(cur.indexOf('b:') === 0 ? cur.slice(2) : '') + '">' + head + '<div class="scroll apbody">' + body + tms + '</div>' + foot + '</div>';
 }
 
 /** 素材タブの中身 */
 export function assetBody() {
   if (where() === 'proj') return projBody();
-  return '<div class="aphd">' + srcSwitch() + '</div>' + libPanel(ic);
+  return '<div class="apdz" data-dz="' + h(cloudDz()) + '"><div class="aphd">' + srcSwitch() + '</div>' + libPanel(ic) + '</div>';
 }
 
 /* ---- 覚えておく（このブラウザ） ---- */

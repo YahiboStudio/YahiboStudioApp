@@ -32,7 +32,7 @@ import { draw } from './render';
 import { kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
 import { curKd, fresh } from './teamMedia';
-import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmSame, tmUse, token as mcToken } from '../media/cloud';
+import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmFolder, tmSame, tmUse, token as mcToken } from '../media/cloud';
 import { IDB, flushWeb, syncUnsaved } from './store';
 import { coJoining, coKept, coLack, coLead, coLive, coSaved, coTeam } from './collab';
 import { E } from './engine';
@@ -1186,10 +1186,11 @@ function odMedia() {
 var AUTO = { at: 0, busy: 0, tm: 0 };
 function clOk(pv) { if (!OD.cfg) return false; CL.cfg = { od: OD.cfg.clientId || '', gd: OD.cfg.googleId || '' }; return pv === 'gd' ? gdOn() && !!GD.user() : odOn() && !!odUser(); }
 /** つないだクラウドの素材を一覧に出す（force：すぐに読み直す） */
-export function libAuto(force) {
-  if (AUTO.busy || (!force && Date.now() - AUTO.at < 60000)) return;
-  var pvs = ['od', 'gd'].filter(clOk);
-  AUTO.at = Date.now(); if (!pvs.length && !TM_ON()) return;
+/** only：チームの素材だけ（編集のページ。10 分に 1 度） */
+export function libAuto(force, only) {
+  if (AUTO.busy || (!force && Date.now() - (only ? AUTO.tm : AUTO.at) < (only ? 600000 : 60000)) || (only && !TM_ON())) return;
+  var pvs = only ? [] : ['od', 'gd'].filter(clOk);
+  if (!only) AUTO.at = Date.now(); if (!pvs.length && !TM_ON()) return;
   AUTO.busy = 1; draw();
   /* チームの保存先（管理者がつないだ Google ドライブ）の素材も並べる */
   /* 中継の回数を増やさないよう、10 分に 1 度だけ */
@@ -1225,6 +1226,22 @@ export function libUpPick(v) {
     dlg('保存先を選ぶ', '<p class="mu">' + L.length + ' 件</p>', btn('キャンセル', 'dlgNo', '', 'sec') + pvs.map(function (pv, i) { return btn(cloudName(pv), 'libUpTo', pv, i === pvs.length - 1 ? 'pri' : 'sec'); }).join(''), 420);
   };
   inp.click();
+}
+/** デスクトップ版：PC のファイルを、画面のメモリーに読まずに Rust から送る */
+export function libUpPaths(pv, paths) {
+  if (!clOk(pv)) { libConnect(pv); return; }
+  var L = paths.filter(function (p) { return !!kdOf(p); }), i = 0, ok = 0, dup = 0, nm = cloudName(pv);
+  if (!L.length) { toast('動画・音声・画像のファイルを追加できます'); return; }
+  progressShow(nm + 'に追加しています');
+  var end = function () { progressHide(); if (ok || dup) toast(ok ? ok + '件を' + nm + 'に追加しました' : 'すでに「' + nm + '」にあります'); if (ok) libAuto(true); };
+  (function next() {
+    if (i >= L.length) { end(); return; }
+    var p = L[i++], n = p.split(/[\\/]/).pop();
+    progressSet(null, n + '（' + i + '/' + L.length + '）');
+    (pv === 'od' ? odDeskUpload('/me/drive/root:/' + ['Yahibo Media', 'Matsuko Editor', n].map(encodeURIComponent).join('/') + ':', p, null, false)
+      : tmFolder(pv, 'Matsuko Editor').then(function (d) { return mcToken('gd').then(function (at) { return window.__TAURI_INTERNALS__.invoke('gd_upload', { at: at, path: p, id: null, parent: d, name: n }); }); }))
+      .then(function () { ok++; next(); }, function (e) { var m = String(e && e.message || e); if (m === 'EXISTS') { dup++; next(); return; } progressHide(); if (m === 'LOGIN') relogin(pv, function () { libUpPaths(pv, L.slice(i - 1)); }); else toast('追加できませんでした：' + m); });
+  })();
 }
 export function libUpTo(pv) { var L = UPF; UPF = null; close(); if (L) libUp(pv, L); }
 /** 「クラウドに接続」：つなげるクラウドが 2 つなら選ぶ */
