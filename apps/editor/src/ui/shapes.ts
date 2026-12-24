@@ -162,7 +162,7 @@ function modelList() {
   var L = P.media.filter(function (m) { return m.glb; });
   return '<h4 class="tsh">3D モデル</h4>' + (L.length ? '<div class="tsg" role="list">' + L.map(function (m) {
     return '<button class="tsl" role="listitem" data-am="' + m.id + '" title="' + h(m.n) + '" aria-label="' + h(m.n) + 'を追加"' + A('mdPut', m.id) + '><span class="tsb p3" data-p3="g:' + m.id + '">' + (m.thumb ? '<img src="' + h(m.thumb) + '" alt="" style="object-fit:cover">' : '') + '</span><span class="tsn" data-noi18n>' + h(m.n) + '</span></button>';
-  }).join('') + '</div>' : '') + '<button class="b" style="width:100%;margin-top:8px"' + A('mdPick') + '>3D モデルを読み込み</button><p class="mu" style="margin:8px 0 0">GLB・glTF・OBJ・STL に対応しています。</p>';
+  }).join('') + '</div>' : '') + '<button class="b" style="width:100%;margin-top:8px"' + A('mdPick') + '>3D モデルを読み込み</button><p class="mu" style="margin:8px 0 0">GLB・glTF・VRM・OBJ・STL に対応しています。</p>';
 }
 function oneGallery(L) {
   return '<div class="tsg" role="list">' + L.map(function (x) {

@@ -17,6 +17,7 @@ import { solidItems } from './solid';
 import { isSolid } from '../../core/solid';
 import { modelItems } from './model';
 import { isModel, modelMoves } from '../../core/model3';
+import { vrmMoves } from './vrm';
 import { isLight, lightAt, litOf } from '../../core/light3';
 
 var MOVE = ['x', 'y', 'scale', 'rot', 'op'];
@@ -51,7 +52,7 @@ export function place3(c, t, W, H, tex, key, cam) { return { key: key || c.id, t
 function plain2(c) { if (isModel(c)) return c; var o = Object.assign({}, c); D3_KEYS.concat(['bbd', 'd3s', 'par', 'pari', 'ch3']).forEach(function (k) { delete o[k]; }); return o; }
 
 /* モーションブラーの枚数（mbCount と同じ決め方に、奥行き・回転・親・カメラの動きを足したもの） */
-function subs(c) { return c && +c.mb > 0 && (hasMotionFx(c) || moves3(c, C) || charMoves(c) || modelMoves(c, c.m && (M(c.m) || {}).glb)) ? Math.max(1, Math.min(MB_SUB, Math.round(MB_SUB * Math.min(360, +c.mb) / 360))) : 1; }
+function subs(c) { return c && +c.mb > 0 && (hasMotionFx(c) || moves3(c, C) || charMoves(c) || modelMoves(c, c.m && (M(c.m) || {}).glb) || isModel(c) && vrmMoves(c, c.m && (M(c.m) || {}).glb)) ? Math.max(1, Math.min(MB_SUB, Math.round(MB_SUB * Math.min(360, +c.mb) / 360))) : 1; }
 function modelFail(m, e) { toast('3D モデル「' + m.n + '」を読み込めませんでした：' + (e && e.message || e)); }
 var ACC = null, POOLC = [];
 /**

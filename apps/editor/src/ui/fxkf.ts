@@ -8,6 +8,7 @@
 import { KF_PROPS, valueAt } from '../core/keyframes';
 import { C } from './project';
 import { FXN_KF } from './fxNew';
+import { VR_KF } from '../core/vrm3';
 
 /** キーフレームを付けられる値と、その名前 */
 export var FX_KF = {
@@ -25,7 +26,7 @@ export var FX_KF = {
   bvW: '凸エッジの幅', bvL: '凸エッジの光の強さ',
   spW: '図形の幅', spH: '図形の高さ', spR: '図形の角丸', spSW: '図形のストローク', spIn: '星の内側の大きさ', spStAng: 'ストロークの角度',
 };
-Object.assign(FX_KF, FXN_KF);
+Object.assign(FX_KF, FXN_KF, VR_KF);
 /* 3D の位置・回転と、立体化（core/solid.ts） */
 Object.assign(FX_KF, { z: '位置 Z', rx: '回転 X', ry: '回転 Y', sxp: '横の拡大', syp: '縦の拡大', apx: '回転の中心 X', apy: '回転の中心 Y', apz: '回転の中心 Z',
   cx: '位置 X', cy: '位置 Y', cz: '位置 Z', tx: '目標点 X', ty: '目標点 Y', tz: '目標点 Z', ca: '上下の向き', cb: '左右の向き', cr: 'カメラの傾き', fl: '焦点距離', exD: '立体化の厚さ', exS: '立体化の縦横の拡大', exW: '立体化の角の幅', exH: '立体化の角の深さ',

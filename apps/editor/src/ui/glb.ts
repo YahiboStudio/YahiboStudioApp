@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* ================================================================
-   3D モデル（GLB・glTF・OBJ・STL）の読み込み。素材のファイルは元のまま持つので、クラウド・共有・同時編集は、ほかの素材と同じに動く。
+   3D モデル（GLB・glTF・VRM・OBJ・STL）の読み込み。素材のファイルは元のまま持つので、クラウド・共有・同時編集は、ほかの素材と同じに動く。
    素材の種類は「画像」のままで、m.glb に大きさと動きの一覧を入れる（core/model3.ts）
    ================================================================ */
 import { P, uid } from './project';
@@ -18,6 +18,7 @@ import { render3 } from './three/render';
 import { BASE_H, camDist } from '../core/scene3';
 import { TRI_WARN, isModelFile } from '../core/model3';
 
+var LIC = [];
 export function isGlb(m) { return !!(m && m.glb); }
 export function triText(n) { return n >= 10000 ? (Math.round(n / 1000) / 10) + ' 万' : String(n); }
 
@@ -34,8 +35,10 @@ function make(L, buf, name, file, path) {
   return parseModel(L, buf, name).then(function (r) {
     var g = r.meta, m = { id: uid('m'), n: name.replace(/\.[^.]+$/, ''), k: '画像', d: 0, c: nextCode('画像'), r: 'wn', sr: '—', f: name, size: buf.byteLength, res: '3D・三角形 ' + triText(g.tri), px: -1, ho: '—', src: '読み込んだファイル', pm: '未入力', ex: '—', line: '—', rate: '未確認', file: 1,
       col: ['#3a3d42', '#2a2d31'], thumb: picOf(L, r), added: hm(), glb: g };
+    var au = g.vrm && g.vrm.lic.filter(function (x) { return x[0] === '作者'; })[0]; if (au) m.ho = au[1];
     if (path) { m.path = path; m.pl = 1; m.np = 0; m.url = mediaUrl(m); } else { m.url = URL.createObjectURL(file); IDB.put('files', m.id, file); }
     remember(m.id, r);
+    if (g.vrm && g.vrm.lic.some(function (x) { return x[2]; })) LIC.push(m.n);
     if (g.tri > TRI_WARN) toast('「' + m.n + '」は三角形が ' + triText(g.tri) + ' 個あります。プレビューや書き出しに時間がかかることがあります');
     return m;
   });
@@ -51,6 +54,8 @@ function run(list, read, each, done) {
   }).then(function () {
     if (added.length) { S.media = added[0].id; S.bin = 'all'; if (!added.some(function (m) { return m.glb.tri > TRI_WARN; })) toast(added.length + ' 件の 3D モデルを読み込みました'); saveP(); }
     draw(); if (done) done(added);
+    /* 使い方に条件があるときは、読み込みの知らせの代わりに出す */
+    if (LIC.length) { toast('「' + LIC[0] + '」' + (LIC.length > 1 ? 'など ' + LIC.length + ' 件' : '') + 'の利用条件を、素材の詳細で確認してください'); LIC = []; }
   }, function (e) { toast(String(e && e.message || e)); });
 }
 function nameOf(x) { return (typeof x === 'string' ? x : x.name).split(/[\\/]/).pop(); }
@@ -76,6 +81,6 @@ export function placeModel(m, t, tid) {
 /** 3D のタブの「読み込み」：選んだモデルを読み込んで、再生ヘッドの位置に置く */
 export function pickModel() {
   var put = function (L) { var t = S.t.edit; (L || []).forEach(function (m) { if (m.glb) placeModel(m, t); }); };
-  if (HOST) return HOST.media.pick(true).then(function (L) { L = (L || []).filter(isModelFile); if (L.length) modelPaths(L, null, put); else toast('GLB・glTF・OBJ・STL のファイルを選んでください'); });
-  var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.glb,.gltf,.obj,.stl,model/gltf-binary,model/gltf+json,model/obj,model/stl'; i.onchange = function () { if (i.files && i.files.length) { var bad = modelFiles([].slice.call(i.files), null, put); if (bad.length) toast('GLB・glTF・OBJ・STL のファイルを選んでください'); } }; i.click();
+  if (HOST) return HOST.media.pick(true).then(function (L) { L = (L || []).filter(isModelFile); if (L.length) modelPaths(L, null, put); else toast('GLB・glTF・VRM・OBJ・STL のファイルを選んでください'); });
+  var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.glb,.gltf,.vrm,.obj,.stl,model/gltf-binary,model/gltf+json,model/obj,model/stl'; i.onchange = function () { if (i.files && i.files.length) { var bad = modelFiles([].slice.call(i.files), null, put); if (bad.length) toast('GLB・glTF・VRM・OBJ・STL のファイルを選んでください'); } }; i.click();
 }

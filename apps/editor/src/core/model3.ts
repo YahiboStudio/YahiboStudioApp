@@ -1,15 +1,15 @@
 // 3D の物：基本の形と、読み込んだ 3D モデル（クリップに足す値）。描くのは ui/three/model.ts、読み込みは ui/glb.ts。
 //   md … 形の種類。基本の形は図形のテロップ（type:'title', st:'shape'）に、モデルは素材（type:'media'）のクリップに付ける。
 //        md を知らない版（0.57.0 まで）では、図形・画像として扱われる
-//   モデルの素材は k:'画像' のままで、m.glb = { x, y, z もとの大きさ, tri 三角形の数, an: [{ n 名前, d 秒 }] } を持つ。ファイルは元のまま
+//   モデルの素材は k:'画像' のままで、m.glb = { x, y, z もとの大きさ, tri 三角形の数, an: [{ n 名前, d 秒 }], vrm キャラクターの情報（core/vrm3.ts） } を持つ。ファイルは元のまま
 //   mdW・mdH・mdD 幅・高さ・奥行き（基本の形、px）／mdK 太さ（ドーナツ形、px）／mdS いちばん長い辺（モデル、px）
 //   質感：mdM 種類（own もとのまま・col 単色・img 画像）・mdC 色・mdI 画像・mdR 粗さ・mdT 金属感・mdE 発光・mdO 不透明度
 //   動き：mdA 番号（-1 はなし）・mdL 終わったあと（loop 繰り返す・once 止まる）・mdV 速さ・mdF 始まり（秒）
 import { num3 } from './scene3';
 
 export const MODELS: [string, string][] = [['box', '立方体'], ['sph', '球'], ['cyl', '円柱'], ['cone', '円すい'], ['tor', 'ドーナツ形'], ['pln', '平面']];
-export const MD_EXT = ['glb', 'gltf', 'obj', 'stl'];
-export const isModelFile = (n: string): boolean => /\.(glb|gltf|obj|stl)$/i.test(String(n || ''));
+export const MD_EXT = ['glb', 'gltf', 'vrm', 'obj', 'stl'];
+export const isModelFile = (n: string): boolean => /\.(glb|gltf|vrm|obj|stl)$/i.test(String(n || ''));
 /** これより三角形が多いモデルは、重くなることを知らせる */
 export const TRI_WARN = 300000;
 

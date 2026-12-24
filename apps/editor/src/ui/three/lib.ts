@@ -15,4 +15,5 @@ export {
 export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 export { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 export { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+export { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 export { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';

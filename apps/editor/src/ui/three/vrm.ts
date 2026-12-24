@@ -1,0 +1,100 @@
+// @ts-nocheck
+/* ================================================================
+   VRM のキャラクター。計算役（master）は素材ごとに 1 体だけ。姿勢・視線・表情・揺れを計算し、クリップごとの写し（model.ts の node）へ移す。
+   揺れは、クリップの頭から 1/60 秒の刻みで計算し、途中の状態を控える。同じ時刻なら、シークしても書き出しでも同じ形になる
+   ================================================================ */
+import { C } from '../project';
+import { blinkAt, exKey, exList, licOf, vr, vrNum, windAt } from '../../core/vrm3';
+import { worldMat } from '../../core/scene3';
+
+/** glTF の JSON が VRM か */
+export function hasVrm(js) { var e = js.extensions || {}; return !!(e.VRMC_vrm || e.VRM); }
+
+/* 姿勢：腕を体の横に下ろす（人型の骨は、どのモデルも T ポーズを 0 とする） */
+function stand(v, off) {
+  var h = v.humanoid; if (!h) return; h.resetNormalizedPose(); if (off) return tie(v);
+  var s = v.meta && v.meta.metaVersion === '0' ? 1 : -1, r = function (n, x, y, z) { var b = h.getNormalizedBoneNode(n); if (b) b.rotation.set(x, y, z); };
+  r('leftUpperArm', 0, 0, 1.24 * s); r('rightUpperArm', 0, 0, -1.24 * s); r('leftLowerArm', 0, 0.16 * s, 0.06 * s); r('rightLowerArm', 0, -0.16 * s, -0.06 * s);
+  ['Index', 'Middle', 'Ring', 'Little'].forEach(function (f, i) { ['Proximal', 'Intermediate', 'Distal'].forEach(function (p) { r('left' + f + p, 0, 0, (0.16 + i * 0.04) * s); r('right' + f + p, 0, 0, -(0.16 + i * 0.04) * s); }); });
+  tie(v);
+}
+/* 人型の骨をもとの骨へ移し、骨どうしの連動（袖・ひねりなど）も合わせる。揺れはこの形をもとに計算する */
+function tie(v) { v.humanoid.update(); v.scene.updateMatrixWorld(true); if (v.nodeConstraintManager) v.nodeConstraintManager.update(); }
+/** 読み込んだあとの用意。大きさを測る前に呼ぶ。返す値は m.glb.vrm */
+export function prepVrm(L, gltf) {
+  var v = gltf.userData.vrm; if (!v) throw new Error('VRM の情報を読めませんでした');
+  L.VRMUtils.rotateVRM0(v); L.VRMUtils.removeUnnecessaryVertices(v.scene); L.VRMUtils.combineSkeletons(v.scene);
+  if (v.lookAt) v.lookAt.autoUpdate = false; stand(v); v.scene.updateMatrixWorld(true);
+  var ex = v.expressionManager, sb = v.springBoneManager;
+  return { v: v.meta && v.meta.metaVersion === '0' ? '0' : '1', ex: exList(ex ? ex.expressions.map(function (e) { return e.expressionName; }) : []), look: v.lookAt ? 1 : 0, sp: sb ? sb.joints.size : 0, lic: licOf(v.meta) };
+}
+/** 計算役を作る（model.ts の root の外側に、空間での置き方を持つ箱を付ける） */
+function master(L, r) {
+  if (r.ms) return r.ms; var v = r.vrm, out = new L.Group(), J = v.springBoneManager ? Array.from(v.springBoneManager.joints) : [], all = [];
+  out.matrixAutoUpdate = false; out.add(r.root); r.root.traverse(function (o) { all.push(o); });
+  /* 当たり判定の球と、その親（刻みごとに置き場所を合わせる。合わせないと、刻みのまとめ方で揺れが変わる） */
+  var hit = new Set(); if (v.springBoneManager) v.springBoneManager.colliders.forEach(function (o) { for (; o && o !== out; o = o.parent) hit.add(o); });
+  return (r.ms = { v: v, out: out, J: J, all: all, hit: all.filter(function (o) { return hit.has(o); }), set: J.map(function (j) { var s = j.settings; return { k: s.stiffness, g: s.gravityDir.clone().multiplyScalar(s.gravityPower) }; }), sim: {}, pose: null, q: new L.Vector3(), M: new L.Matrix4() });
+}
+/* 空間での置き方：向きと、モデルの大きさを 1 としたときの位置（拡大・縮小は入れない。揺れの計算は m が基準） */
+function setOut(L, ms, m, k) {
+  var n = function (i) { return Math.hypot(m[i], m[i + 4], m[i + 8]) || 1; }, a = n(0), b = n(1), c = n(2);
+  /* 計算の座標（Y は下、Z は奥）から three.js の座標へ（両側から Y・Z を裏返す） */
+  ms.out.matrix.set(m[0] / a, -m[1] / b, -m[2] / c, m[3] / k, -m[4] / a, m[5] / b, m[6] / c, -m[7] / k, -m[8] / a, m[9] / b, m[10] / c, -m[11] / k, 0, 0, 0, 1);
+}
+
+/* ---------- 揺れ ---------- */
+var DT = 1 / 60, SETTLE = 60, CP = 30, NEAR = 180;
+function save(ms) { var o = new Float64Array(ms.J.length * 10); ms.J.forEach(function (j, i) { var p = i * 10; j._currentTail.toArray(o, p); j._prevTail.toArray(o, p + 3); j.bone.quaternion.toArray(o, p + 6); }); return o; }
+function load(ms, a) { ms.J.forEach(function (j, i) { var p = i * 10; j._currentTail.fromArray(a, p); j._prevTail.fromArray(a, p + 3); j.bone.quaternion.fromArray(a, p + 6); j.bone.updateMatrix(); }); }
+var SIG = ['id', 'start', 'in', 'out', 'x', 'y', 'z', 'rot', 'rx', 'ry', 'scale', 'sxp', 'syp', 'apx', 'apy', 'apz', 'par', 'pari', 'kfRep', 'mdS', 'vrP', 'vrK', 'vrW', 'vrD', 'spd'];
+function sigOf(c, k) {
+  var s = [k], n = 0; for (var q = c; q && n < 20; q = q.par ? C(q.par) : null, n++) { SIG.forEach(function (x) { s.push(q[x]); }); if (q.kf) Object.keys(q.kf).forEach(function (x) { if (SIG.indexOf(x) >= 0 || n) s.push(x, q.kf[x]); }); } return JSON.stringify(s);
+}
+/* 刻みの時刻。分割した後ろのクリップは、切った所より前から計算して、揺れをつなげる */
+function tOf(c, n) { return c.start + Math.max(-(c.in || 0), n * DT); }
+/* n 番目の刻みまで進める。k：モデルの 1 の長さ（px） */
+function step(L, ms, c, k, asp, n) {
+  var T = tOf(c, n), w = windAt(c, T), kk = Math.max(0, vrNum(c, 'vrK', T)) / 100;
+  setOut(L, ms, worldMat(c, T, asp, C, null), k);
+  ms.J.forEach(function (j, i) { var b = ms.set[i], g = ms.q.copy(b.g); if (w) { g.x += w[0]; g.y += w[1]; g.z += w[2]; } var l = g.length(); j.settings.stiffness = b.k * kk; j.settings.gravityPower = l; if (l > 0) j.settings.gravityDir.copy(g).divideScalar(l); });
+  ms.out.matrixWorld.copy(ms.out.matrix); ms.hit.forEach(function (o) { o.updateWorldMatrix(false, false); });
+  ms.v.springBoneManager.update(DT);
+}
+function sway(L, ms, c, k, asp, T, exact) {
+  if (!ms.J.length) return; var n = Math.max(0, Math.floor((T - c.start) / DT + 1e-3)), s = ms.sim[c.id], sig = sigOf(c, k);
+  if (!s || s.sig !== sig || exact && s.rough) { s = ms.sim[c.id] = { sig: sig, cp: {}, n: -1e9, a: null, rough: false }; var ids = Object.keys(ms.sim); if (ids.length > 24) delete ms.sim[ids[0]]; }
+  var from = null, at = -1e9, first = -SETTLE - Math.round(Math.min(3, c.in || 0) * 60); if (s.a && s.n <= n) { from = s.a; at = s.n; }
+  for (var i = Math.floor(n / CP) * CP; i > at && i >= 0; i -= CP) if (s.cp[i]) { from = s.cp[i]; at = i; break; }
+  /* プレビューで遠くへシークしたときは、少し手前から始める（揺れは数秒で落ち着くので、見た目はほとんど変わらない） */
+  if (!exact && n - Math.max(at, first) > NEAR * 2) { from = null; at = n - NEAR; s.rough = true; s.cp = {}; } else if (!from) at = first;
+  setOut(L, ms, worldMat(c, tOf(c, at), asp, C, null), k);
+  if (from) load(ms, from); ms.out.updateMatrixWorld(true); if (!from) { ms.v.springBoneManager.reset(); ms.out.updateMatrixWorld(true); }
+  for (var m = at + 1; m <= n; m++) { step(L, ms, c, k, asp, m); if (m >= 0 && m % CP === 0 && !s.cp[m]) s.cp[m] = save(ms); }
+  if (at < n || !s.a) { s.n = n; s.a = save(ms); }
+}
+
+/** 時刻 T の姿勢・視線・表情・揺れを計算し、写し q（model.ts の node）へ移す。
+    c0：クリップ、c：その時刻の値、o：{ mat 置き方, cam カメラ, k 1 の長さ（px）, asp, exact 書き出し } */
+export function driveVrm(L, q, r, c0, c, T, o) {
+  var ms = master(L, r), v = ms.v, p = vr(c, 'vrP'), s = T - (c0.start || 0) + (c0.in || 0);
+  if (ms.pose !== p) { stand(v, p === 't'); ms.pose = p; }
+  if (vr(c, 'vrS') !== 'off' && c0.id) sway(L, ms, c0, o.k, o.asp, T, o.exact); else if (ms.J.length) { ms.out.matrix.identity(); v.springBoneManager.reset(); }
+  var ex = v.expressionManager;
+  if (ex) { ex.resetValues(); r.vx.ex.forEach(function (n) { var x = +c[exKey(n)]; if (x > 0) ex.setValue(n, Math.min(1, x / 100)); });
+    if (vr(c, 'vrB') !== 'off' && ex.getExpression('blink')) ex.setValue('blink', Math.max(ex.getValue('blink') || 0, blinkAt(String(c0.id || ''), s))); }
+  if (v.lookAt) { var l = vr(c, 'vrL'), la = v.lookAt;
+    if (l === 'cam' && o.cam) { setOut(L, ms, o.mat, o.k); ms.out.updateMatrixWorld(true); la.lookAt(ms.q.set(o.cam.pos[0] / o.k, -o.cam.pos[1] / o.k, -o.cam.pos[2] / o.k)); }
+    else { la.yaw = l === 'man' ? vrNum(c, 'vrX', T) : 0; la.pitch = l === 'man' ? -vrNum(c, 'vrY', T) : 0; }
+    la.update(0); }
+  /* 視線は人型の骨に入るので、もとの骨へ移してから、骨どうしの連動を計算する */
+  if (v.humanoid) v.humanoid.update(); if (ex) ex.update(); if (v.nodeConstraintManager) v.nodeConstraintManager.update();
+  if (!q.pairs) { q.pairs = []; var i = 0; q.obj.traverse(function (x) { if (x.userData.pre) return; q.pairs.push([ms.all[i++], x]); x.matrixAutoUpdate = true; }); }
+  q.pairs.forEach(function (x) { var a = x[0], b = x[1]; b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); if (a.morphTargetInfluences) for (var j = 0; j < a.morphTargetInfluences.length; j++) b.morphTargetInfluences[j] = a.morphTargetInfluences[j]; });
+  /* 表情で変わる色と、時間で流れる絵 */
+  q.list.forEach(function (x) { x.own.forEach(function (m, j) { var a = x.src[j];
+    if (m.isMToonMaterial) { Object.keys(a.uniforms).forEach(function (u) { var y = a.uniforms[u].value; if (y && y.isColor) m.uniforms[u].value.copy(y); }); m.uniforms.uvAnimationScrollXOffset.value = s * m.uvAnimationScrollXSpeedFactor; m.uniforms.uvAnimationScrollYOffset.value = s * m.uvAnimationScrollYSpeedFactor; m.uniforms.uvAnimationRotationPhase.value = s * m.uvAnimationRotationSpeedFactor; }
+    else { if (a.color) m.color.copy(a.color); if (a.emissive) m.emissive.copy(a.emissive); } }); });
+}
+/** 動いて見えるか（モーションブラーを掛けるか） */
+export function vrmMoves(c, g) { return !!(g && g.vrm && g.vrm.sp && vr(c, 'vrS') !== 'off' && (+vr(c, 'vrW') > 0 || c.kf)); }

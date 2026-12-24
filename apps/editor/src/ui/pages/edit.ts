@@ -44,6 +44,7 @@ import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
 import { SHAPES, isShape, isLine, shapeGallery, threeGallery, sv } from '../shapes';
 import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
+import { EX_NAMES, exKey, exLabel, vr } from '../../core/vrm3';
 import { CAM_MOVES, CHAR_KEYS, CHAR_MOVES, CHAR_ORD, camFxKeys, curved, isChar3 } from '../../core/cam3';
 import { pathKeys, pathOf } from '../view3';
 import { aux3Keys, canParent, is3d, isAux, isCam, isNull3, loops, num3 } from '../../core/scene3';
@@ -339,6 +340,17 @@ export function modelForm(c){var p=isPrim(c),m=p?null:M(c.m),g=m&&m.glb,md=mv(c,
   if(an.length)r+=sub3('モデルの動き')+sel('動き','mdA',[[-1,'なし']].concat(an.map(function(a,i){return [i,a.n+'（'+a.d.toFixed(1)+' 秒）'];})))+(+mv(c,'mdA')>=0?sel('終わったあと','mdL',[['loop','繰り返す'],['once','最後の姿勢で止める']])+numRow('速さ',c,'mdV')+numRow('始まり',c,'mdF'):'');
   return r;}
 /* 3D の配置（core/scene3.ts）：3D にする・奥行きと向き・回転の中心・親子付け */
+/* 表情の名前はファイルごとに違うので、見つけたときに足す */
+export function exReg(x){x.ex.forEach(function(n){var k=exKey(n);if(PROPS[k])return;PROPS[k]={min:0,max:100,step:1,unit:'%',def:0,dec:0};FX_KF[k]='表情：'+exLabel(n);});}
+/* VRM のキャラクター（core/vrm3.ts）：姿勢・表情・視線・揺れ */
+export function vrmForm(c,x){exReg(x);var sel=function(label,key,list){var v=String(vr(c,key));return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(q){return '<option value="'+q[0]+'"'+(q[0]===v?' selected':'')+'>'+q[1]+'</option>';}).join('')+'</select></div>';},lk=vr(c,'vrL');
+  var r=sel('姿勢','vrP',[['','自然に立つ'],['t','T ポーズ']]);
+  r+=sub3('表情')+(x.ex.indexOf('blink')>=0?sel('まばたき','vrB',[['','自動'],['off','しない']]):'')+(x.ex.length?x.ex.map(function(n){return numRow(h(n==='blink'?'目を閉じる':exLabel(n)),c,exKey(n));}).join(''):'<p class="mu" style="margin:0">このモデルには、表情が入っていません。</p>');
+  if(x.look)r+=sub3('視線')+sel('見る所','vrL',[['','正面'],['cam','カメラ'],['man','向きを決める']])+(lk==='man'?numRow('左右',c,'vrX')+numRow('上下',c,'vrY'):'');
+  if(x.sp)r+=sub3('髪と服の揺れ')+sel('揺れ','vrS',[['','あり'],['off','なし']])+(vr(c,'vrS')==='off'?'':numRow('硬さ',c,'vrK')+numRow('風の強さ',c,'vrW')+(hasKf(c,'vrW')||+vr(c,'vrW')>0?numRow('風の向き',c,'vrD'):''));
+  return r;}
+/** 利用条件（注意するものに色を付ける） */
+export function licRows(x){return x.lic&&x.lic.length?x.lic.map(function(q){return kv(q[0],'<span'+(/^(だれでも|作者だけ|許可|禁止|個人の|法人も可|不要$|必要$|再配布禁止|そのほか（下)/.test(q[1])?'':' data-noi18n')+' style="word-break:break-word"'+(q[2]?' class="t-wn"':'')+'>'+(/^https?:\/\//.test(q[1])?'<a href="'+h(q[1])+'" target="_blank" rel="noopener">'+h(q[1])+'</a>':h(q[1]))+'</span>');}).join(''):'<p class="mu" style="margin:0 12px">ファイルに利用条件が書かれていません。配布元で確認してください。</p>';}
 function sub3(t){return '<div class="fsub">'+t+'</div>';}
 function parRow(c){var L=P.clips.filter(function(x){return x.id!==c.id&&canParent(x)&&T(x.tr)&&T(x.tr).kind==='v'&&!loops(x,c.id,C);});
   var nm=function(x){var m=x.m&&M(x.m);return (x.type==='title'?String(x.label||'テロップ').split('\n')[0]:x.label||(m?m.n:''))||'クリップ';};
@@ -422,7 +434,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
   if(v&&v.type==='media'&&m&&m.psd)h2+=fsec('tachie','立ち絵',null,tachieForm(v),1);
-  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1);
+  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1)+(m&&m.glb&&m.glb.vrm?fsec('vrm3','キャラクター',null,vrmForm(v,m.glb.vrm),1)+fsec('vrml','利用条件',null,licRows(m.glb.vrm)):'');
   if(v&&v.type==='media'&&m&&(m.k==='映像'||m.k==='画像'))h2+=fsec('place3','3D',null,place3Form(v),1);
   if(v&&isCam(v))h2+=fsec('cam3','カメラ',null,camForm(v),1)+fsec('camdf','被写界深度',null,dofForm(v),1)+fsec('camsk','手ぶれ',null,shakeForm(v),1);
   if(v&&isNull3(v))h2+=fsec('null3','ヌル',null,nullForm(v),1);
@@ -476,6 +488,8 @@ PROPS={bgO:{min:0,max:100,step:1,unit:'%',def:60,dec:0},bgP:{min:0,max:200,step:
   grOp:{min:0,max:100,step:1,unit:'%',def:0,dec:0},grAng:{min:0,max:360,step:1,unit:'°',def:90,dec:0},bvW:{min:0,max:60,step:0.5,unit:'px',def:0,dec:1},bvL:{min:0,max:100,step:1,unit:'%',def:60,dec:0},maskH:{min:2,max:100,step:1,unit:'%',def:100,dec:0},
   spW:{min:4,max:3840,step:2,unit:'px',def:420,dec:0},spH:{min:4,max:2160,step:2,unit:'px',def:420,dec:0},spR:{min:0,max:500,step:1,unit:'px',def:0,dec:0},mkR:{min:0,max:100,step:1,unit:'%',def:0,dec:0},mkN:{min:3,max:64,step:1,unit:'',def:5,dec:0},mkIn:{min:5,max:95,step:1,unit:'%',def:45,dec:0},spSW:{min:0,max:540,step:0.5,unit:'px',def:0,dec:1},spSz:{min:4,max:3840,step:2,unit:'px',def:420,dec:0},mb:{min:0,max:360,step:1,unit:'°',def:180,dec:0},bdAng:{min:0,max:360,step:1,unit:'°',def:90,dec:0},spStAng:{min:0,max:360,step:1,unit:'°',def:90,dec:0},bw1:{min:0,max:40,step:0.5,unit:'px',def:0,dec:1},bw2:{min:0,max:40,step:0.5,unit:'px',def:0,dec:1},rbA:{min:0,max:100,step:1,unit:'%',def:0,dec:0},rbX:{min:-50,max:50,step:0.5,unit:'%',def:0,dec:1},rbY:{min:-50,max:50,step:0.5,unit:'%',def:0,dec:1},lbR:{min:0,max:100,step:0.5,unit:'px',def:0,dec:1},rsW:{min:1,max:400,step:1,unit:'%',def:100,dec:0},rsH:{min:1,max:400,step:1,unit:'%',def:100,dec:0},lpX:{min:-200,max:200,step:0.5,unit:'%',def:0,dec:1},lpY:{min:-200,max:200,step:0.5,unit:'%',def:0,dec:1},lpN:{min:1,max:5,step:1,unit:'',def:2,dec:0},ckT:{min:0,max:100,step:1,unit:'%',def:30,dec:0},ckB:{min:0,max:100,step:1,unit:'%',def:10,dec:0},ckSp:{min:0,max:100,step:1,unit:'%',def:50,dec:0},glS:{min:0,max:300,step:1,unit:'%',def:60,dec:0},rpA:{min:0,max:100,step:0.5,unit:'px',def:12,dec:1},rpL:{min:10,max:400,step:1,unit:'px',def:80,dec:0},rpS:{min:-5,max:5,step:0.1,unit:'',def:1,dec:1},rpX:{min:-50,max:50,step:0.5,unit:'%',def:0,dec:1},rpY:{min:-50,max:50,step:0.5,unit:'%',def:0,dec:1},caA:{min:0,max:100,step:0.5,unit:'px',def:8,dec:1},caD:{min:-180,max:180,step:1,unit:'°',def:0,dec:0},glR:{min:1,max:200,step:1,unit:'px',def:20,dec:0},flA:{min:0,max:100,step:1,unit:'%',def:60,dec:0},dcA:{min:-180,max:180,step:1,unit:'°',def:30,dec:0},dcP:{min:-1500,max:1500,step:1,unit:'px',def:0,dec:0},dcF:{min:0,max:500,step:1,unit:'px',def:0,dec:0},srA:{min:0,max:300,step:1,unit:'%',def:80,dec:0},sgA:{min:0,max:100,step:1,unit:'',def:20,dec:0},fcA:{min:2,max:100,step:1,unit:'px',def:24,dec:0},moS:{min:0,max:100,step:1,unit:'%',def:100,dec:0},icO:{min:0,max:100,step:1,unit:'%',def:100,dec:0},fdI:{min:0,max:30,step:0.1,unit:'s',def:1,dec:1},fdO:{min:0,max:30,step:0.1,unit:'s',def:1,dec:1},grX:{min:-100,max:100,step:0.5,unit:'%',def:0,dec:1},grY:{min:-100,max:100,step:0.5,unit:'%',def:0,dec:1},grS:{min:5,max:400,step:1,unit:'%',def:100,dec:0},grAo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},grBo:{min:0,max:100,step:1,unit:'%',def:100,dec:0},spN:{min:3,max:64,step:1,unit:'',def:5,dec:0},spIn:{min:5,max:95,step:1,unit:'%',def:45,dec:0}};
 Object.assign(PROPS,FXN_PROPS);
+Object.assign(PROPS,{vrX:{min:-45,max:45,step:1,unit:'°',def:0,dec:0},vrY:{min:-45,max:45,step:1,unit:'°',def:0,dec:0},vrK:{min:0,max:400,step:5,unit:'%',def:100,dec:0},vrW:{min:0,max:100,step:1,unit:'%',def:0,dec:0},vrD:{min:-180,max:180,step:5,unit:'°',def:0,dec:0}});
+exReg({ex:Object.keys(EX_NAMES)});
 R.edit=function(){
   var left;
   if(S.etab!=='text'&&S.etab!=='trans'&&S.etab!=='shape'&&S.etab!=='three')left=assetBody();
