@@ -74,7 +74,7 @@ export function pickScriptFile() {
   i.click();
 }
 /* deflate（ヘッダーなし）を戻す：ブラウザの DecompressionStream */
-function inflateRaw(d) {
+export function inflateRaw(d) {
   if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('このブラウザでは .swdx を読めません'));
   return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
 }

@@ -21,6 +21,7 @@ import { C, M, P, T, cEnd } from './project';
 import { S } from './state';
 import { HIST, changed, mark, saveP } from './store';
 import { importFiles } from './importWeb';
+import { dirZips } from './glb';
 import { dropAt, overAt, overOff, zoneAt } from './dropZone';
 import { HOST } from './desktop';
 import { redrawProg } from './engine';
@@ -138,8 +139,11 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&PD&&PD.on){
 document.addEventListener('dragover',function(e){if(dtHas(e,'Files')){e.preventDefault();if(!HOST)overAt(e.clientX,e.clientY);}});
 document.addEventListener('dragleave',function(e){if(!e.relatedTarget)overOff();});
 document.addEventListener('drop',function(e){if(!dtHas(e,'Files'))return;e.preventDefault();if(HOST){document.getElementById('drop').hidden=true;return;}
-  var z=zoneAt(e.clientX,e.clientY),fl=e.dataTransfer.files;if(z.k==='tl'&&!document.querySelector('[data-ghost][hidden]')&&S.dropT!=null)z.t=S.dropT;overOff();
-  if(fl&&fl.length)dropAt(z,{files:[].slice.call(fl)},e.ctrlKey||e.metaKey);});
+  var z=zoneAt(e.clientX,e.clientY),fl=e.dataTransfer.files,dirs=[].map.call(e.dataTransfer.items||[],function(x){return x.webkitGetAsEntry&&x.webkitGetAsEntry();}),isD=dirs.map(function(x){return !!(x&&x.isDirectory);});if(z.k==='tl'&&!document.querySelector('[data-ghost][hidden]')&&S.dropT!=null)z.t=S.dropT;overOff();
+  var ins=e.ctrlKey||e.metaKey,fs=[].slice.call(fl||[]);
+  /* フォルダー：MMD のモデルとして 1 つにまとめてから、落とした所へ入れる */
+  if(isD.some(Boolean)){fs=fs.length===isD.length?fs.filter(function(x,i){return !isD[i];}):[];toast('フォルダーを読み込んでいます');dirZips(dirs.filter(function(x,i){return isD[i];})).then(function(L){fs=fs.concat(L);if(fs.length)dropAt(z,{files:fs},ins);});return;}
+  if(fs.length)dropAt(z,{files:fs},ins);});
 document.addEventListener('click',function(e){
   var m=e.target.closest('[data-menu]');if(m){mbOpen===m.dataset.menu?closeMenu():openMenu(m);return;}
   var it=e.target.closest('.it');if(it){if(!it.disabled)menuAct(it.dataset.m);return;}

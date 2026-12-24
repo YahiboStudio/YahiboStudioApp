@@ -6,6 +6,7 @@
    spN 星の先の数・多角形の頂点の数、spIn 星の内側の大きさ（%）
    ================================================================ */
 import { pic3 } from './three/pics';
+import { canDir } from './glb';
 import { A, h } from './util';
 import { M, P } from './project';
 import { imgFor } from './engine';
@@ -162,7 +163,7 @@ function modelList() {
   var L = P.media.filter(function (m) { return m.glb; });
   return '<h4 class="tsh">3D モデル</h4>' + (L.length ? '<div class="tsg" role="list">' + L.map(function (m) {
     return '<button class="tsl" role="listitem" data-am="' + m.id + '" title="' + h(m.n) + '" aria-label="' + h(m.n) + 'を追加"' + A('mdPut', m.id) + '><span class="tsb p3" data-p3="g:' + m.id + '">' + (m.thumb ? '<img src="' + h(m.thumb) + '" alt="" style="object-fit:cover">' : '') + '</span><span class="tsn" data-noi18n>' + h(m.n) + '</span></button>';
-  }).join('') + '</div>' : '') + '<button class="b" style="width:100%;margin-top:8px"' + A('mdPick') + '>3D モデルを読み込み</button><p class="mu" style="margin:8px 0 0">GLB・glTF・VRM・OBJ・STL に対応しています。</p>';
+  }).join('') + '</div>' : '') + '<button class="b" style="width:100%;margin-top:8px"' + A('mdPick') + '>3D モデルを読み込み</button>' + (canDir() ? '<button class="b" style="width:100%;margin-top:6px"' + A('mdDir') + '>フォルダーを読み込み</button>' : '') + '<p class="mu" style="margin:8px 0 0">GLB・glTF・VRM・PMX・PMD・OBJ・STL に対応しています。MMD のモデル（PMX・PMD）は、画像が入ったフォルダーか ZIP のまま読み込んでください。</p>';
 }
 function oneGallery(L) {
   return '<div class="tsg" role="list">' + L.map(function (x) {

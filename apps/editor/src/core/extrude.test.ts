@@ -1,4 +1,3 @@
-// @ts-expect-error three.js には型の定義が付いていない
 import { ShapeUtils } from 'three';
 import { describe, expect, it } from 'vitest';
 import { area, buildSolid, contours, field, profile, regions, type Bevel, type Part } from './extrude';

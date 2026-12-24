@@ -48,6 +48,7 @@ mod player;
 mod plug;
 mod project;
 mod projmedia;
+mod mmd;
 mod psd;
 mod rec;
 mod script;
@@ -364,6 +365,8 @@ pub fn run() {
             audio::audio_spec,
             audio::audio_peaks,
             audio::audio_analyze,
+            mmd::model_pack,
+            mmd::model_dir,
             psd::psd_put,
             webdrop::web_drop_take,
             psd::co_media_part,

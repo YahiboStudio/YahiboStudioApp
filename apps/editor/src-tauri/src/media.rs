@@ -29,7 +29,7 @@ const AUDIO_EXT: &[&str] = &[
 ];
 const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff"];
 /// 選べるが、調べる（probe）ことはせず、画面で読むもの（PSD・3D モデル）
-const PICK_ONLY_EXT: &[&str] = &["psd", "glb", "gltf", "vrm", "obj", "stl"];
+const PICK_ONLY_EXT: &[&str] = &["psd", "glb", "gltf", "vrm", "pmx", "pmd", "zip", "obj", "stl"];
 
 /// 素材を選ぶダイアログ。`multiple` が false なら1つだけ（リンクし直すとき）
 #[tauri::command]
@@ -83,6 +83,10 @@ pub fn on_drop(app: &AppHandle, paths: &[PathBuf], x: f64, y: f64) {
         if p.is_file() {
             st.allow(app, p);
             list.push(p.to_string_lossy().into_owned());
+        } else if p.is_dir() && crate::mmd::has_model(p) {
+            // MMD のモデルのフォルダー：終わりに「/」を付けて知らせる（ui/glb.ts がまとめる）
+            st.allow(app, p);
+            list.push(format!("{}/", p.to_string_lossy()));
         }
     }
     log::info!("ドロップされたファイル：{} 件", list.len());

@@ -32,6 +32,8 @@
 | @fontsource/zen-maru-gothic | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/zen-old-mincho | 5.3.2 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @jitsi/rnnoise-wasm | 0.2.1 | Apache-2.0 | https://github.com/jitsi/rnnoise-wasm |
+| @moeru/three-mmd | 0.2.0-beta.4 | MIT | https://github.com/moeru-ai/three-mmd |
+| @moeru/three-mmd-physics-springbone | 0.2.0-beta.4 | MIT | https://github.com/moeru-ai/three-mmd |
 | @pixiv/three-vrm | 3.7.0 | MIT | https://github.com/pixiv/three-vrm |
 | @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | 98.css | 0.1.21 | MIT | https://github.com/jdan/98.css |

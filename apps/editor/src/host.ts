@@ -133,6 +133,10 @@ export interface Host {
     url(path: string): string;
     /** PSD から作った PNG を、プロジェクトの「PSD」フォルダーに書いてパスを返す */
     psdPut(name: string, png: Blob): Promise<string>;
+    /** MMD のモデル（ファイルか、終わりが「/」のフォルダー）を、画像と Readme といっしょに 1 つの ZIP にまとめてパスを返す */
+    modelPack(path: string, refs: string[]): Promise<string>;
+    /** MMD のモデルのフォルダーを選ぶ（終わりが「/」。やめたら null） */
+    modelDir(): Promise<string | null>;
     /** 同時編集：ほかの人から届いた素材を書き足す。最後まで届いたらパス（途中は ''） */
     coPart(id: string, name: string, at: number, size: number, b: Uint8Array): Promise<string>;
   };
@@ -414,6 +418,8 @@ const host: Host = {
     onJob: (fn) => listen<JobEvent>('media-job', (e) => fn(e.payload)),
     url: (path) => (mediaBase ? mediaBase + encodeURIComponent(path) : convertFileSrc(path)),
     psdPut: async (name, png) => invoke<string>('psd_put', new Uint8Array(await png.arrayBuffer()), { headers: { 'x-name': encodeURIComponent(name) } }),
+    modelPack: (path, refs) => invoke<string>('model_pack', { path, refs }),
+    modelDir: () => invoke<string | null>('model_dir'),
     coPart: (id, name, at, size, b) => invoke<string>('co_media_part', b, { headers: { 'x-id': id, 'x-name': encodeURIComponent(name), 'x-at': String(at), 'x-size': String(size) } }),
   },
   history: {

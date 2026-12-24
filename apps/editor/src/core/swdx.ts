@@ -97,6 +97,11 @@ export interface ZipEntry {
   name: string;
   method: number;
   data: Uint8Array;
+  /** 名前のもとのバイト列と、UTF-8 の印（印がない日本語の名前は、読む側で文字コードを決める） */
+  raw: Uint8Array;
+  utf8: boolean;
+  /** パスワード付き */
+  enc: boolean;
 }
 
 /** ZIP の中身の一覧（セントラルディレクトリから）。ZIP でなければ投げる */
@@ -121,10 +126,12 @@ export function readZip(b: Uint8Array): ZipEntry[] {
       el = dv.getUint16(p + 30, true),
       cl = dv.getUint16(p + 32, true),
       lo = dv.getUint32(p + 42, true);
-    const name = dec.decode(b.subarray(p + 46, p + 46 + nl));
+    const raw = b.subarray(p + 46, p + 46 + nl),
+      flag = dv.getUint16(p + 8, true),
+      name = dec.decode(raw);
     if (dv.getUint32(lo, true) !== 0x04034b50) throw new Error('ZIP が壊れています');
     const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
-    out.push({ name, method, data: b.subarray(start, start + size) });
+    out.push({ name, method, data: b.subarray(start, start + size), raw, utf8: !!(flag & 0x800), enc: !!(flag & 1) });
     p += 46 + nl + el + cl;
   }
   return out;

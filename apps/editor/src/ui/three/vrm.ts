@@ -37,7 +37,7 @@ function master(L, r) {
   return (r.ms = { v: v, out: out, J: J, all: all, hit: all.filter(function (o) { return hit.has(o); }), set: J.map(function (j) { var s = j.settings; return { k: s.stiffness, g: s.gravityDir.clone().multiplyScalar(s.gravityPower) }; }), sim: {}, pose: null, q: new L.Vector3(), M: new L.Matrix4() });
 }
 /* 空間での置き方：向きと、モデルの大きさを 1 としたときの位置（拡大・縮小は入れない。揺れの計算は m が基準） */
-function setOut(L, ms, m, k) {
+export function setOut(L, ms, m, k) {
   var n = function (i) { return Math.hypot(m[i], m[i + 4], m[i + 8]) || 1; }, a = n(0), b = n(1), c = n(2);
   /* 計算の座標（Y は下、Z は奥）から three.js の座標へ（両側から Y・Z を裏返す） */
   ms.out.matrix.set(m[0] / a, -m[1] / b, -m[2] / c, m[3] / k, -m[4] / a, m[5] / b, m[6] / c, -m[7] / k, -m[8] / a, m[9] / b, m[10] / c, -m[11] / k, 0, 0, 0, 1);
@@ -57,11 +57,11 @@ function tOf(c, n) { return c.start + Math.max(-(c.in || 0), n * DT); }
 function step(L, ms, c, k, asp, n) {
   var T = tOf(c, n), w = windAt(c, T), kk = Math.max(0, vrNum(c, 'vrK', T)) / 100;
   setOut(L, ms, worldMat(c, T, asp, C, null), k);
-  ms.J.forEach(function (j, i) { var b = ms.set[i], g = ms.q.copy(b.g); if (w) { g.x += w[0]; g.y += w[1]; g.z += w[2]; } var l = g.length(); j.settings.stiffness = b.k * kk; j.settings.gravityPower = l; if (l > 0) j.settings.gravityDir.copy(g).divideScalar(l); });
+  ms.J.forEach(function (j, i) { var b = ms.set[i], g = ms.q.copy(b.g); if (w) { var wk = ms.wk || 1; g.x += w[0] * wk; g.y += w[1] * wk; g.z += w[2] * wk; } var l = g.length(); j.settings.stiffness = b.k * kk + (ms.k2 ? ms.k2 * Math.max(0, kk - 1) : 0); j.settings.gravityPower = l; if (l > 0) j.settings.gravityDir.copy(g).divideScalar(l); });
   ms.out.matrixWorld.copy(ms.out.matrix); ms.hit.forEach(function (o) { o.updateWorldMatrix(false, false); });
   ms.v.springBoneManager.update(DT);
 }
-function sway(L, ms, c, k, asp, T, exact) {
+export function sway(L, ms, c, k, asp, T, exact) {
   if (!ms.J.length) return; var n = Math.max(0, Math.floor((T - c.start) / DT + 1e-3)), s = ms.sim[c.id], sig = sigOf(c, k);
   if (!s || s.sig !== sig || exact && s.rough) { s = ms.sim[c.id] = { sig: sig, cp: {}, n: -1e9, a: null, rough: false }; var ids = Object.keys(ms.sim); if (ids.length > 24) delete ms.sim[ids[0]]; }
   var from = null, at = -1e9, first = -SETTLE - Math.round(Math.min(3, c.in || 0) * 60); if (s.a && s.n <= n) { from = s.a; at = s.n; }

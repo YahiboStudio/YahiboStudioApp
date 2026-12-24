@@ -2877,5 +2877,22 @@
  "許可（改変したものの再配布は禁止）": "Allowed (no redistribution of modified versions)",
  "許可（改変したものの再配布も可）": "Allowed (including redistribution of modified versions)",
  "再配布禁止": "No redistribution",
- "そのほか（下の URL）": "Other (see URL below)"
+ "そのほか（下の URL）": "Other (see URL below)",
+ "GLB・glTF・VRM・PMX・PMD・OBJ・STL か、MMD のモデルが入った ZIP を選んでください": "Choose a GLB, glTF, VRM, PMX, PMD, OBJ or STL file, or a ZIP containing an MMD model",
+ "GLB・glTF・VRM・PMX・PMD・OBJ・STL に対応しています。MMD のモデル（PMX・PMD）は、画像が入ったフォルダーか ZIP のまま読み込んでください。": "Supports GLB, glTF, VRM, PMX, PMD, OBJ and STL. Import MMD models (PMX, PMD) as the folder or ZIP that contains their images.",
+ "フォルダーを読み込み": "Import Folder",
+ "フォルダーを読み込んでいます": "Importing the folder",
+ "モデルの選択": "Select Model",
+ "ZIP の中に PMX・PMD が見つかりません": "No PMX or PMD found in the ZIP",
+ "フォルダーの中に PMX・PMD が見つかりません": "No PMX or PMD found in the folder",
+ "フォルダーが大きすぎます。モデルのフォルダーだけを選んでください": "The folder is too large. Choose only the model's folder",
+ "モデルのまま": "As in Model",
+ "下の「表情」の欄で調整できます。": "Adjust them in the Expression sections below.",
+ "モデルの説明": "Model Description",
+ "制限の記載": "Restrictions Mentioned",
+ "Readme が見つかりません。配布元で利用条件を確認してください。": "No Readme found. Check the terms of use where the model is distributed.",
+ "表情（目）": "Expression (Eyes)",
+ "表情（口）": "Expression (Mouth)",
+ "表情（眉）": "Expression (Brows)",
+ "表情（そのほか）": "Expression (Other)"
 }

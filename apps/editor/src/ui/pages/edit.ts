@@ -344,13 +344,18 @@ export function modelForm(c){var p=isPrim(c),m=p?null:M(c.m),g=m&&m.glb,md=mv(c,
 export function exReg(x){x.ex.forEach(function(n){var k=exKey(n);if(PROPS[k])return;PROPS[k]={min:0,max:100,step:1,unit:'%',def:0,dec:0};FX_KF[k]='表情：'+exLabel(n);});}
 /* VRM のキャラクター（core/vrm3.ts）：姿勢・表情・視線・揺れ */
 export function vrmForm(c,x){exReg(x);var sel=function(label,key,list){var v=String(vr(c,key));return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(q){return '<option value="'+q[0]+'"'+(q[0]===v?' selected':'')+'>'+q[1]+'</option>';}).join('')+'</select></div>';},lk=vr(c,'vrL');
-  var r=sel('姿勢','vrP',[['','自然に立つ'],['t','T ポーズ']]);
-  r+=sub3('表情')+(x.ex.indexOf('blink')>=0?sel('まばたき','vrB',[['','自動'],['off','しない']]):'')+(x.ex.length?x.ex.map(function(n){return numRow(h(n==='blink'?'目を閉じる':exLabel(n)),c,exKey(n));}).join(''):'<p class="mu" style="margin:0">このモデルには、表情が入っていません。</p>');
+  var r=sel('姿勢','vrP',[['','自然に立つ'],['t',x.v.indexOf('pm')?'T ポーズ':'モデルのまま']]);
+  r+=sub3('表情')+(x.bl||x.ex.indexOf('blink')>=0?sel('まばたき','vrB',[['','自動'],['off','しない']]):'')+(x.eg?(x.ex.length?'<p class="mu" style="margin:0">下の「表情」の欄で調整できます。</p>':noEx):x.ex.length?x.ex.map(function(n){return numRow(h(n==='blink'?'目を閉じる':exLabel(n)),c,exKey(n));}).join(''):noEx);
   if(x.look)r+=sub3('視線')+sel('見る所','vrL',[['','正面'],['cam','カメラ'],['man','向きを決める']])+(lk==='man'?numRow('左右',c,'vrX')+numRow('上下',c,'vrY'):'');
   if(x.sp)r+=sub3('髪と服の揺れ')+sel('揺れ','vrS',[['','あり'],['off','なし']])+(vr(c,'vrS')==='off'?'':numRow('硬さ',c,'vrK')+numRow('風の強さ',c,'vrW')+(hasKf(c,'vrW')||+vr(c,'vrW')>0?numRow('風の向き',c,'vrD'):''));
   return r;}
-/** 利用条件（注意するものに色を付ける） */
-export function licRows(x){return x.lic&&x.lic.length?x.lic.map(function(q){return kv(q[0],'<span'+(/^(だれでも|作者だけ|許可|禁止|個人の|法人も可|不要$|必要$|再配布禁止|そのほか（下)/.test(q[1])?'':' data-noi18n')+' style="word-break:break-word"'+(q[2]?' class="t-wn"':'')+'>'+(/^https?:\/\//.test(q[1])?'<a href="'+h(q[1])+'" target="_blank" rel="noopener">'+h(q[1])+'</a>':h(q[1]))+'</span>');}).join(''):'<p class="mu" style="margin:0 12px">ファイルに利用条件が書かれていません。配布元で確認してください。</p>';}
+var noEx='<p class="mu" style="margin:0">このモデルには、表情が入っていません。</p>';
+/** MMD のモデルの表情（数が多いので、目・口・眉などに分け、最初は「目」だけ開く） */
+function exSecs(c,x){if(!x.eg)return '';var i=0;return x.eg.map(function(g,n){var k='vrE'+n,L=x.ex.slice(i,i+=g[1]);if(S.open[k]===undefined&&n)S.open[k]=0;
+  return fsec(k,'表情（'+g[0]+'）',null,L.map(function(q){return numRow(h(q),c,exKey(q));}).join(''),1);}).join('');}
+/** 利用条件（注意するものに色を付ける）。Readme などの本文は、そのまま見せる */
+export function licRows(x){return licList(x)+(x.tx?x.tx.map(function(q){return '<div style="margin:8px 12px 0"><b'+(q.n==='モデルの説明'?'':' data-noi18n')+'>'+h(q.n)+'</b><pre data-noi18n style="margin:4px 0 0;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:inherit;user-select:text;padding:8px;border:1px solid var(--dv)">'+h(q.t)+'</pre></div>';}).join('')+(x.tx.some(function(q){return q.n!=='モデルの説明';})?'':'<p class="mu" style="margin:8px 12px 0">Readme が見つかりません。配布元で利用条件を確認してください。</p>'):'');}
+function licList(x){return x.lic&&x.lic.length?x.lic.map(function(q){return kv(q[0],'<span'+(/^(だれでも|作者だけ|許可|禁止|個人の|法人も可|不要$|必要$|再配布禁止|そのほか（下)/.test(q[1])?'':' data-noi18n')+' style="word-break:break-word"'+(q[2]?' class="t-wn"':'')+'>'+(/^https?:\/\//.test(q[1])?'<a href="'+h(q[1])+'" target="_blank" rel="noopener">'+h(q[1])+'</a>':h(q[1]))+'</span>');}).join(''):'<p class="mu" style="margin:0 12px">ファイルに利用条件が書かれていません。配布元で確認してください。</p>';}
 function sub3(t){return '<div class="fsub">'+t+'</div>';}
 function parRow(c){var L=P.clips.filter(function(x){return x.id!==c.id&&canParent(x)&&T(x.tr)&&T(x.tr).kind==='v'&&!loops(x,c.id,C);});
   var nm=function(x){var m=x.m&&M(x.m);return (x.type==='title'?String(x.label||'テロップ').split('\n')[0]:x.label||(m?m.n:''))||'クリップ';};
@@ -434,7 +439,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
   if(v&&v.type==='media'&&m&&m.psd)h2+=fsec('tachie','立ち絵',null,tachieForm(v),1);
-  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1)+(m&&m.glb&&m.glb.vrm?fsec('vrm3','キャラクター',null,vrmForm(v,m.glb.vrm),1)+fsec('vrml','利用条件',null,licRows(m.glb.vrm)):'');
+  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1)+(m&&m.glb&&m.glb.vrm?fsec('vrm3','キャラクター',null,vrmForm(v,m.glb.vrm),1)+exSecs(v,m.glb.vrm)+fsec('vrml','利用条件',null,licRows(m.glb.vrm)):'');
   if(v&&v.type==='media'&&m&&(m.k==='映像'||m.k==='画像'))h2+=fsec('place3','3D',null,place3Form(v),1);
   if(v&&isCam(v))h2+=fsec('cam3','カメラ',null,camForm(v),1)+fsec('camdf','被写界深度',null,dofForm(v),1)+fsec('camsk','手ぶれ',null,shakeForm(v),1);
   if(v&&isNull3(v))h2+=fsec('null3','ヌル',null,nullForm(v),1);

@@ -15,6 +15,8 @@ Yahibo Studio（Matsuko Editor・Scenario Writer・Yahibo Media Browser）のソ
 | 98.css（テーマ「レトロ」） | MIT（Copyright 2020 Jordan Scales） | [jdan/98.css](https://github.com/jdan/98.css)。全文：`98.css-LICENSE.txt` |
 | three.js（3D の表示） | MIT（Copyright © 2010-2026 three.js authors） | [mrdoob/three.js](https://github.com/mrdoob/three.js)。全文：`three-LICENSE.txt` |
 | three-vrm（VRM のキャラクターの表示） | MIT（Copyright © 2019-2026 pixiv Inc.） | [pixiv/three-vrm](https://github.com/pixiv/three-vrm)。全文：`three-vrm-LICENSE.txt` |
+| three-mmd（MMD のキャラクターの表示） | MIT（Copyright © 2010-2024 three.js authors、Copyright © 2025 Moeru AI） | [moeru-ai/three-mmd](https://github.com/moeru-ai/three-mmd)。全文：`three-mmd-LICENSE.txt` |
+| babylon-mmd（PMX・PMD の読み取り。three-mmd に含まれる） | MIT（Copyright © 2024 noname） | [noname0310/babylon-mmd](https://github.com/noname0310/babylon-mmd)。全文：`babylon-mmd-LICENSE.txt` |
 | RNNoise（ブラウザ版のノイズ除去） | BSD 3-Clause（Copyright (c) 2017 Mozilla、2007-2017 Jean-Marc Valin、2005-2017 Xiph.Org Foundation、2003-2004 Mark Borgerding） | [xiph/rnnoise](https://github.com/xiph/rnnoise) を [@jitsi/rnnoise-wasm](https://github.com/jitsi/rnnoise-wasm)（Apache 2.0）が WebAssembly にしたもの（`rnnoise.wasm`）。全文：`rnnoise-COPYING.txt` |
 | Adobe Spectrum のデザイントークン（テーマ「モダン」） | Apache 2.0（Copyright 2026 Adobe） | [@adobe/spectrum-tokens](https://github.com/adobe/spectrum-design-data)。全文：`spectrum-tokens-LICENSE.txt` |
 

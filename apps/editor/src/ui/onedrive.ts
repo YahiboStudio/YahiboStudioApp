@@ -10,6 +10,7 @@
    - ログインの鍵はこのブラウザ（localStorage の matsuko.od）にだけ置く。「ログインの解除」で消す
    - Google ドライブも同じ画面で使う（docs/account-plan.md の段階 5-1。中身は gdrive.ts）。PV が今使うクラウド
    ================================================================ */
+import { shareNote } from './glb';
 import { pjLabel } from '../team/panel';
 import { putThumbNow, thumbSoon } from './projThumb';
 import { S } from './state';
@@ -996,6 +997,7 @@ function cmPrep(pv, onp) {
   return projMediaList(pv).then(function (have) {
     var L = P.media.filter(function (m) { return m.file && (!HOST || (m.path && !m.missing)); });
     var out = {}, tm = isTm(pv), slim = 0, ids = {}, use = {};
+    if (tm) shareNote(true, L); /* 再配布に条件のある 3D モデル（glb.ts） */
     Object.keys(have).forEach(function (k) { ids[have[k].id] = 1; });
     /* チームの素材（m.tmf）：写しを送らず、その素材を参照する。確かめられないとき・削除されたときは、今までどおり送る */
     var ref = function (m) { return tm && m.tmf && m.tmf.id && isTm(m.tmf.pv) && tmSame(m.tmf.pv, pv) ? m.tmf.id : ''; };
