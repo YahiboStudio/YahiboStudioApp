@@ -376,6 +376,7 @@ function withToggle(html, c, key, title) {
 }
 /** アニメーションの欄（登場・退場のどちらかがあるときだけ、チェックボックスを出す） */
 export function tanimSec(c) {
+  if (c.md) return ''; /* 3D の形には効かない */
   var off = isOff(c, 'tanim'), html = fsec('tanim', 'アニメーション', null, titleAnimForm(off ? fxShown(c, 'tanim') : c), 2);
   return off || animOn(c) ? withToggle(html, c, 'tanim', 'アニメーション') : html;
 }
