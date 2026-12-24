@@ -1,6 +1,6 @@
 // ホームの「チーム」：左のメニューのボタンと、新規プロジェクトのチームの選択（Web 版・デスクトップ版で共通）。画面は team/panel.ts
 import { h } from './view';
-import { canMake, close, groupTeams, mountTeams, type TeamEnv } from '../team/panel';
+import { canMake, close, copyText, groupTeams, miniToast, mountTeams, type TeamEnv } from '../team/panel';
 import type { WebProject } from './webdata';
 
 const IC = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7.5" cy="7" r="2.7"/><path d="M2.5 16c.4-3 2.4-4.4 5-4.4s4.6 1.4 5 4.4"/><path d="M12.8 4.6a2.5 2.5 0 0 1 0 4.8M14.2 11.9c1.9.5 3 1.9 3.3 4.1"/></svg>';
@@ -19,6 +19,12 @@ export function keepTeams(env: () => TeamEnv): () => void {
     SHOWN = true; mountTeams(env(), host); if (f?.isConnected) f.focus({ preventScroll: true });
   };
 }
+/** 「アカウント」のページの、ユーザー ID の行（前のサーバーの返事にはない） */
+export const uidRow = (uid?: string) => (uid ? '<div class="sec"><h2>ユーザー ID</h2></div><div class="acard"><div class="arow"><b class="uid" data-noi18n>' + h(uid) + '</b><span class="grow"></span><button type="button" class="b" data-uid="' + h(uid) + '">コピー</button></div><p class="mu">アカウントごとに割り当てられる ID です。変更はできません。</p></div>' : '');
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest?.('[data-uid]') as HTMLElement | null;
+  if (b) copyText(b.dataset.uid!).then(() => miniToast('ユーザー ID をコピーしました'), () => miniToast('コピーできませんでした'));
+});
 /** 新規プロジェクト：どのチームに作るか（作れるチームがあるときだけ） */
 export function teamSel(list: WebProject[]): string {
   const ts = groupTeams(list).filter(canMake);

@@ -124,12 +124,29 @@ function pjRow(p: TeamPj): string {
     (E.link && !on ? btn('紐づける', 'link', p.id, PICK ? '' : 's') : '') +
     (PICK ? '' : href ? '<a class="' + E.c.b + ' ' + E.c.s + ' ytm-s" href="' + h(href) + '">台本を開く</a>' : E.open ? btn('台本を開く', 'open', p.id, 's') : '') + '</div>';
 }
+/** 自分のユーザー ID（TM2）。変わらない値なので、1 度読んだら端末に置いて、通信を増やさない */
+const UK = 'ys.uid';
+let UB = '';
+function myUid(): string {
+  const pid = E.me().pid; if (!/^(ms|ya)_/.test(pid)) return '';
+  try { const o = JSON.parse(localStorage.getItem(UK) || 'null'); if (o && o.pid === pid && o.uid) return o.uid; } catch { /* 読めない */ }
+  if (UB !== pid) {
+    UB = pid;
+    E.api('account').then((j) => {
+      const uid = j?.account?.uid; if (!uid) return;
+      try { localStorage.setItem(UK, JSON.stringify({ pid, uid })); } catch { /* 保存できない */ }
+      if (V === 'list' && BOX && !PICK) draw();
+    }, () => { UB = ''; });
+  }
+  return '';
+}
+const uidRow = () => { const u = PICK ? '' : myUid(); return u ? '<div class="ytm-u"><span class="ytm-mu">自分のユーザー ID</span><b data-noi18n>' + h(u) + '</b>' + btn('コピー', 'uid', u, 's') + '</div>' : ''; };
 function list(): void {
   const xs = L || [];
   const body = !xs.length ? '<p class="ytm-mu">チームはまだありません。チームを作成するか、招待コードで参加してください。</p>'
     : PICK ? xs.map((t) => '<div class="ytm-h">' + h(t.name) + '</div><div class="ytm-l">' + t.pjs.map(pjRow).join('') + '</div>').join('')
       : '<div class="ytm-l">' + xs.map((t) => '<div class="ytm-r"><div class="ytm-n"><b data-noi18n title="' + h(t.name) + '">' + h(t.name) + '</b><span class="ytm-mu">' + h(t.roles.join('・')) + '　メンバー ' + t.members + ' 人　プロジェクト ' + t.pjs.length + ' 件</span></div>' + btn('開く', 'team', t.id) + '</div>').join('') + '</div>';
-  frame(PICK ? 'プロジェクトを選ぶ' : 'チームの管理', body, btn('招待コードで参加…', 'join') + btn('チームを作成…', 'new', '', PG || !xs.length ? 'pri' : '') + (PG ? '' : btn('閉じる', 'close', '', xs.length ? 'pri' : '')));
+  frame(PICK ? 'プロジェクトを選ぶ' : 'チームの管理', body + uidRow(), btn('招待コードで参加…', 'join') + btn('チームを作成…', 'new', '', PG || !xs.length ? 'pri' : '') + (PG ? '' : btn('閉じる', 'close', '', xs.length ? 'pri' : '')));
 }
 function team(): void {
   if (!T) return;
@@ -213,6 +230,7 @@ function act(a: string, v: string): void {
   if (a === 'new' || a === 'join' || a === 'pj' || a === 'me' || a === 'code') { N++; V = a; ERR = ''; draw(); return; }
   if (a === 'go') { go(); return; }
   if (a === 'yes') { const f = Q?.go; Q = null; V = 'team'; draw(); f?.(); return; }
+  if (a === 'uid') { copyText(v).then(() => E.toast('ユーザー ID をコピーしました'), () => E.toast('コピーできませんでした')); return; }
   if (a === 'open') { E.open?.(v); return; }
   if (a === 'link') { const p = (L || []).flatMap((t) => t.pjs).find((x) => x.id === v); if (!p) return; E.link?.set(p); E.toast('台本に紐づけました'); if (PICK) close(); else draw(); return; }
   if (!T) return;

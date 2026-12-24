@@ -1,4 +1,4 @@
-import { keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal } from './teamBox';
+import { keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal, uidRow } from './teamBox';
 import { miniToast, type TeamEnv } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
 import { DESK_SRC_KEY, parseDesk } from '../core/deskSrc';
@@ -74,7 +74,7 @@ const SITE = SITE0 + '/';
 const API = SITE + 'api/';
 const AKEY = 'yahibo.acct';
 interface Id { pid: string; tok: string; name?: string; email?: string; prov?: string }
-interface Account { pid: string; name: string; email: string; idents: { prov: string; email: string }[]; cloud: Record<string, { email: string }> }
+interface Account { uid?: string; pid: string; name: string; email: string; idents: { prov: string; email: string }[]; cloud: Record<string, { email: string }> }
 const CLOUD_NAME: Record<string, string> = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', dropbox: 'Dropbox' };
 function me(): Id | null {
   try { const v = JSON.parse(localStorage.getItem(AKEY) || 'null') as Id | null; return v && v.pid && v.tok ? v : null; } catch { return null; }
@@ -308,7 +308,7 @@ function accountPage(): string {
   return '<h1>アカウント</h1>' + (st.msg ? '<p class="amsg" role="status">' + h(st.msg) + '</p>' : '') +
     '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
     '<div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form>' +
-    '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
+    uidRow(a.uid) + '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
     '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + (cl.length ? cl.map((k) => '<div class="arow"><b>' + CLOUD_NAME[k] + '</b><span class="grow mu">' + h(a.cloud[k].email || '') + '</span><button class="b" data-a="uncloud" data-v="' + k + '">解除</button></div>').join('') : '<div class="arow"><span class="grow mu">接続されていません</span><button class="b pri" data-a="link">クラウドを接続</button></div>') + '</div>' +
     saveSec() + '<div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
 }

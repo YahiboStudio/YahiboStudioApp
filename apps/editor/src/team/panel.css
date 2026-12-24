@@ -26,3 +26,4 @@
 .ytm .ytm-n0{animation:none!important}
 .ytm-pg{color:var(--tx);line-height:1.6;max-width:960px}.ytm-pg .ytm-top input{font-size:15px}.ytm-pg .ytm-l{margin-bottom:22px}.ytm-pg .ytm-r{padding:10px 14px}.ytm-pg .ytm-i{margin-bottom:22px;padding:12px 14px}
 .ytm-pg .phacts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.ytm-u{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:16px}.ytm-u b{letter-spacing:.06em;user-select:all}

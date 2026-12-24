@@ -2692,5 +2692,7 @@
  "チームの名前を変更しました": "Team name changed",
  "「{0}」さんは、このチームのプロジェクトをすべて開けなくなります。": "“{0}” will lose access to every project in this team.",
  "チームの保存先に Google ドライブを接続しました": "Google Drive connected as team storage",
- "ポップアップを許可してください": "Allow pop-ups to continue"
+ "ポップアップを許可してください": "Allow pop-ups to continue",
+ "自分のユーザー ID": "Your user ID",
+ "ユーザー ID をコピーしました": "User ID copied"
 }

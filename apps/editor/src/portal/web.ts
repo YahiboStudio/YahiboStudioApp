@@ -1,4 +1,4 @@
-import { keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal } from './teamBox';
+import { keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal, uidRow } from './teamBox';
 import { miniToast, type TeamEnv } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
 import '../ui/imeGuard';
@@ -27,7 +27,7 @@ type Page = 'home' | 'team' | 'apps' | 'projects' | 'account' | 'settings';
 interface Id { pid: string; tok: string; name?: string; email?: string; ms?: boolean; prov?: string }
 interface Cfg { ok?: boolean; clientId?: string; googleId?: string; ws?: boolean }
 /* Yahibo アカウント（サーバーの /api/account） */
-interface Account { pid: string; name: string; email: string; created: number; idents: { prov: string; email: string }[]; cloud: Record<string, { email: string; at?: number }> }
+interface Account { uid?: string; pid: string; name: string; email: string; created: number; idents: { prov: string; email: string }[]; cloud: Record<string, { email: string; at?: number }> }
 /* team.js がログインのあとに置く、アカウントの作成を待っているログイン */
 interface Signup { prov: Prov; id_token: string; nonce: string; name: string; email: string; ret: string }
 const CLOUD_NAME: Record<string, string> = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', dropbox: 'Dropbox' };
@@ -337,7 +337,7 @@ function accountPage(): string {
   return '<h1>アカウント</h1>' + (st.msg ? '<p class="amsg" role="status">' + h(st.msg) + '</p>' : '') +
     '<div class="sec"><h2>Yahibo アカウント</h2></div><form class="acard" data-f="name"><label class="fl">表示名<input id="an" required maxlength="80" value="' + h(a.name || id.name || '') + '"></label>' +
     '<div class="arow"><span class="grow mu">' + h(a.email) + '</span><button class="b pri"' + (st.busy ? ' disabled' : '') + '>保存</button></div></form>' +
-    '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
+    uidRow(a.uid) + '<div class="sec"><h2>ログインの方法</h2></div><div class="acard">' + ids + (add.length ? '<div class="aadd">' + provBtns(add, 'link', ' を追加') + '</div>' : '') + '</div>' +
     '<div class="sec"><h2>クラウド</h2></div><div class="acard">' + cloudRows(a, cl) + '</div>' +
     '<div class="sec"><span class="acts"><button class="b" data-a="logout">ログアウト</button></span></div>';
 }
