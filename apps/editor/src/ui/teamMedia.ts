@@ -5,14 +5,15 @@
    - ここは、追加（プロジェクトの素材・ドロップ）・ダウンロード前の再生・種類の変更・削除
    ================================================================ */
 import { S } from './state';
-import { M } from './project';
+import { M, P } from './project';
+import { addToTimeline } from './editOps';
 import { ACT } from './actions';
 import { toast } from './menus';
 import { close as closeDlg, dlg } from './mediaLink';
 import { btn, h } from './util';
 import { draw } from './render';
 import { HOST } from './desktop';
-import { LIB, libItem } from './library';
+import { LIB, libImport, libItem } from './library';
 import { libAuto, libUp } from './onedrive';
 import { openPlayer } from './mediaPlayer';
 import { progressHide, progressShow } from './progressDlg';
@@ -67,6 +68,19 @@ function addTo(pv, id) {
   if (HOST) return sendPaths(pv, [x]);
   fetch(m.url).then(function (r) { return r.blob(); }).then(function (b) { x.size = b.size; libUp(pv, [new File([b], n, { type: b.type })], x.meta, x.each); }, function (e) { toast('追加できませんでした：' + err(e)); });
 }
+/** 編集のページの「プロジェクト」に並べるチームの素材。もう読み込んだものは、プロジェクトの素材として出るので除く。[{ pv, name, items }] */
+export function panelTeams() {
+  setTimeout(function () { libAuto(false, true); }, 0);
+  var ids = {}, nm = {}; P.media.forEach(function (m) { if (m.tmf && m.tmf.id) ids[m.tmf.id] = 1; if (m.f && m.size) nm[m.f + '|' + m.size] = 1; });
+  return tmPvs().map(function (pv) { return { pv: pv, name: name(pv), items: LIB.web.filter(function (x) { return x.tm === pv && !ids[x.fid] && !nm[x.name + '|' + x.size]; }).sort(function (a, b) { return b.at - a.at; }) }; });
+}
+var ADD = {}, CLK = { id: '', t: 0 };
+/** 読み込んで、タイムラインに追加する */
+function addTl(key) {
+  if (ADD[key]) return; ADD[key] = 1; setTimeout(function () { delete ADD[key]; }, 5000);
+  var p = P;
+  libImport(key, function (m) { (function go() { if (P !== p || !m || P.media.indexOf(m) < 0) return; if (m.loading) { setTimeout(go, 200); return; } delete ADD[key]; addToTimeline(m); })(); });
+}
 /** 右クリックの項目。追加できるチームがないときは出さない */
 export function teamItems(m) {
   var L = tmPvs().filter(cloudWrite); if (!L.length || !isMedia(m.f || '')) return [];
@@ -74,7 +88,8 @@ export function teamItems(m) {
 }
 export function libCx(key) {
   var x = libItem(key); if (!x) return null;
-  var o = [['メディアに読み込む', 'libAdd@' + key]];
+  var o = [['プロジェクトに読み込む', 'libAdd@' + key]];
+  if (S.page === 'edit') o.unshift(['タイムラインに追加', 'tmAddTl@' + key]);
   if (!x.tm) return o;
   if (x.kind === '映像' || x.kind === '音声') o.unshift(['再生', 'tmPlay@' + key], '-');
   if (tmCanDel(x.tm, x)) { if (x.kind === '音声') o.push('-', [x.kd === 's' ? '音楽に変更' : '効果音に変更', 'tmKd@' + key]); o.push('-', ['チームの素材から削除…', 'tmDel@' + key]); }
@@ -82,6 +97,10 @@ export function libCx(key) {
 }
 export function init() {
   Object.assign(ACT, {
+    /* 同じ素材を続けて 2 回押したら、タイムラインに追加（assetPanel.ts の asel と同じ） */
+    tmSel: function (v) { var t = Date.now(); if (CLK.id === v && t - CLK.t < 450) { CLK.id = ''; addTl(v); return; } CLK = { id: v, t: t }; S.asel = v; draw(); },
+    tmAddTl: function (v) { addTl(v); },
+    tmUp: function (pv) { libUp(pv); },
     libKd: function (v) { S.libKd = v; draw(); },
     toTeam: function (id) {
       var L = tmPvs().filter(cloudWrite); if (L.length === 1) return addTo(L[0], id);

@@ -1186,10 +1186,11 @@ function odMedia() {
 var AUTO = { at: 0, busy: 0, tm: 0 };
 function clOk(pv) { if (!OD.cfg) return false; CL.cfg = { od: OD.cfg.clientId || '', gd: OD.cfg.googleId || '' }; return pv === 'gd' ? gdOn() && !!GD.user() : odOn() && !!odUser(); }
 /** つないだクラウドの素材を一覧に出す（force：すぐに読み直す） */
-export function libAuto(force) {
-  if (AUTO.busy || (!force && Date.now() - AUTO.at < 60000)) return;
-  var pvs = ['od', 'gd'].filter(clOk);
-  AUTO.at = Date.now(); if (!pvs.length && !TM_ON()) return;
+/** only：チームの素材だけ（編集のページ。10 分に 1 度） */
+export function libAuto(force, only) {
+  if (AUTO.busy || (!force && Date.now() - (only ? AUTO.tm : AUTO.at) < (only ? 600000 : 60000)) || (only && !TM_ON())) return;
+  var pvs = only ? [] : ['od', 'gd'].filter(clOk);
+  if (!only) AUTO.at = Date.now(); if (!pvs.length && !TM_ON()) return;
   AUTO.busy = 1; draw();
   /* チームの保存先（管理者がつないだ Google ドライブ）の素材も並べる */
   /* 中継の回数を増やさないよう、10 分に 1 度だけ */
