@@ -12,6 +12,7 @@ import { picture } from './solid';
 import { castMat, softShadows } from './lit';
 import { driveVrm, hasVrm, prepVrm } from './vrm';
 import { driveMmd, idMat, lineMat, parseMmd, preMat } from './mmd';
+import { driveBones, prepBones, rigBones } from './bones';
 import { applyParts, idDress, partPics, partsOf } from './parts';
 
 var FILES = {}, GEO = {}, NODE = new Map(), HID = null;
@@ -38,8 +39,9 @@ export function parseModel(L, buf, name, pick) {
     var sz = b.getSize(new L.Vector3()), ct = b.getCenter(new L.Vector3()), tri = 0, box = new L.Group(); s.position.sub(ct); box.add(s); if (r.rig && r.rig.j.hips) { var ho = r.rig.j.hips.off; r.rig.j.hips.off = [ho[0] - ct.x, ho[1] - ct.y, ho[2] - ct.z]; }
     s.traverse(function (o) { if (!o.isMesh) return; var g = o.geometry; tri += Math.floor((g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3) * (o.isInstancedMesh ? o.count : 1); });
     if (r.fin) r.fin();
+    var gb = r.vx ? null : prepBones(L, { root: box });
     var clips = (r.animations || []).filter(function (a) { return a.duration > 0; });
-    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, rig: r.rig || null, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
+    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, rig: r.rig || null, gb: gb, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
   });
 }
 export function remember(id, r) { FILES[id] = { st: 'ok', r: r, wait: Promise.resolve(r) }; }
@@ -57,7 +59,9 @@ export function modelReady(L, m) { return file(L, m).wait.then(function (r) { re
 export function modelParts(L, m) { var f = file(L, m); return f.st === 'ok' ? partsOf(L, f.r) : null; }
 
 /** キャラクターの骨組み（まだ読み込んでいなければ null。読み終えたら done） */
-export function modelRig(L, m, done) { var f = file(L, m); if (f.st === 'load' && done) f.wait.then(done, function () {}); return f.st === 'ok' && f.r.rig && f.r.rig.j.hips ? f.r.rig : null; }
+/** 人型でないモデルに骨があるか（読み終えるまでは false） */
+export function hasBones(m) { var f = m && FILES[m.id]; return !!(f && f.st === 'ok' && f.r.gb); }
+export function modelRig(L, m, done, c, T) { var f = file(L, m); if (f.st === 'load' && done) f.wait.then(done, function () {}); if (f.st === 'ok' && f.r.gb) return rigBones(L, f.r, c, T, animOf(c, m.glb)); return f.st === 'ok' && f.r.rig && f.r.rig.j.hips ? f.r.rig : null; }
 
 /* ---------- 物 ---------- */
 function prim(L, c, s) {
@@ -117,10 +121,10 @@ export function modelItems(L, c0, t, W, H, o) {
   var it = place3(o.c, o.t, W, H, null, o.key, o.cam), op = it.op * fadeOp(c0, t - c0.start, c0.out - c0.in); if (op <= 0) return [];
   var s = modelSize(c, o.t, g), q = node(L, o.key, p ? c.md : m.id, r);
   if (p) { q.list[0].o.geometry = prim(L, c, s); if (c.md === 'tor') q.in.scale.set(s[0], s[1], Math.min(s[0], s[1])); else q.in.scale.set(s[0], s[1], s[2] || 1); }
-  else { var k = s[0] / g.x || s[1] / g.y || s[2] / g.z || 1; q.in.scale.setScalar(k); if (r.vrm || r.mm) (r.mm ? driveMmd : driveVrm)(L, q, r, c0, c, o.t, { mat: it.mat, cam: o.cam, k: k, asp: W / H, exact: o.key[0] === 'x' || o.exact }); else pose(q, r, c, g, o.t); }
+  else { var k = s[0] / g.x || s[1] / g.y || s[2] / g.z || 1; q.in.scale.setScalar(k); if (r.vrm || r.mm) (r.mm ? driveMmd : driveVrm)(L, q, r, c0, c, o.t, { mat: it.mat, cam: o.cam, k: k, asp: W / H, exact: o.key[0] === 'x' || o.exact }); else driveBones(q, r, c, function () { pose(q, r, c, g, o.t); }); }
   if (!p) applyParts(L, q, r, m, o.solo);
   if (o.ids != null && !p) idDress(L, q, r, o.ids, function (n) { return idMat(L, n); }); else dress(L, q, c, op, o.lit);
   /* 影を写す範囲には、動きで広がる分の余裕を持たせる */
-  var pad = q.now || r && (r.vrm || r.mm) ? 1.6 : 1;
+  var pad = q.now || r && (r.vrm || r.mm || r.gb) ? 1.6 : 1;
   return [Object.assign({ node: q.root, mat: it.mat, op: op, box: [s[0] * pad, s[1] * pad, -s[2] / 2 * pad, s[2] / 2 * pad] }, o.lit)];
 }

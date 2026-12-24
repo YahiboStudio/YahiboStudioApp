@@ -28,6 +28,7 @@ import { fxEval, fxKfKeys } from './fxkf';
 import { activeOrder, decoImages, fxMoves, needsOrder } from './deco';
 import { bakeMotion } from './fxMotion';
 import { addNewFx, matteReq, smoothKey } from './fxExport';
+import { isPk } from '../core/pose3';
 import { colorOf } from '../core/color';
 import { D3_KEYS, is3d } from '../core/scene3';
 import { bake3, uses3 } from './three/export3';
@@ -152,7 +153,7 @@ export function titleImages(from,to,W,H,fps,clips){var out=[];setNoPh(true);setN
    分ける数は最大 150（それより細かく変わるときは、何フレームかごとに値を変える） */
 export function splitFxClips(clips,fps){var f=fpsNum(fps),out=[];
   /* 追跡のキーフレーム（trX など）は絵を変えないので、区切らない */
-  clips.forEach(function(c){var keys=c.type==='media'?fxKfKeys(c).filter(function(k){return !/^tr[XYSR]$/.test(k)&&k!=='spd'&&!smoothKey(k)&&!(c.d3&&D3_KEYS.indexOf(k)>=0);}):[];if(!keys.length){out.push(c);return;}
+  clips.forEach(function(c){var keys=c.type==='media'?fxKfKeys(c).filter(function(k){return !/^tr[XYSR]$/.test(k)&&k!=='spd'&&!isPk(k)&&!smoothKey(k)&&!(c.d3&&D3_KEYS.indexOf(k)>=0);}):[];if(!keys.length){out.push(c);return;}
     var a0=Math.round(c.start*f),a1=Math.max(a0+1,Math.round(cEnd(c)*f)),n=a1-a0,step=Math.max(1,Math.ceil(n/150)),segs=[];
     for(var q=a0;q<a1;q+=step){var T=(q+step/2)/f,e=fxEval(c,Math.min(T,cEnd(c)-1e-6)),v=keys.map(function(k){var i=k.indexOf('/'),x=i<0?e[k]:(e.fxx&&e.fxx[k.slice(0,i)]||{})[k.slice(i+1)];return +(+x).toFixed(2);}),sig=v.join(',');
       var last=segs[segs.length-1];if(last&&last.sig===sig)last.b=Math.min(a1,q+step);else segs.push({a:q,b:Math.min(a1,q+step),sig:sig,v:v});}

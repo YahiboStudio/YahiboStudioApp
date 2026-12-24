@@ -47,7 +47,8 @@ import { FX_KF, kfTarget } from '../fxkf';
 import { EX_NAMES, exKey, exLabel, vr } from '../../core/vrm3';
 import { CAM_MOVES, CHAR_KEYS, CHAR_MOVES, CHAR_ORD, camFxKeys, curved, isChar3 } from '../../core/cam3';
 import { pathKeys, pathOf } from '../view3';
-import { poseForm } from '../poseUi';
+import { poseSec } from '../poseUi';
+import { isPk } from '../../core/pose3';
 import { aux3Keys, canParent, is3d, isAux, isCam, isNull3, loops, num3 } from '../../core/scene3';
 import { AMB_DEF, FALLS, LIGHTS, isLight, lightKeys } from '../../core/light3';
 import { R } from './media';
@@ -174,7 +175,7 @@ export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
   /* ◇：モーション（位置・拡大率・回転・不透明度）は、再生ヘッドの位置にキーフレームを置く・消す。キーフレームがあれば色を付ける */
   /* ◇：動きのほか、エフェクトや文字サイズの値にも付けられる（fxkf.ts。重ねた 2 つ目からのエフェクトの値は除く） */
   /* 重ねた 2 つ目からのエフェクトは、クリップに「重ねた鍵/値の鍵」で持つ（kfTarget） */
-  var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&(isAux(tc0)?(isLight(tc0)?lightKeys(tc0):aux3Keys(tc0).concat(camFxKeys(tc0))).indexOf(key)>=0:(KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit'))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
+  var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&(isPk(tg.k)||(isAux(tc0)?(isLight(tc0)?lightKeys(tc0):aux3Keys(tc0).concat(camFxKeys(tc0))).indexOf(key)>=0:(KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit')))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
   return '<div class="pr">'+(kp?'<button class="kf'+(any?' has':'')+'" aria-label="'+label+'のキーフレームを追加／削除" title="キーフレームを追加／削除" aria-pressed="'+at+'"'+A('kfTog',(tc0?tc0.id:id)+'|'+tg.k)+'>'+(at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>')+'</button>':'<span class="kf" aria-hidden="true"></span>')+'<span class="t2">'+label+'</span>'+
     '<input type="range" class="rg" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="--p:'+propPct(key,v)+'%" data-in="cp" data-k="'+key+'" data-cid="'+id+'" aria-label="'+label+'">'+
     '<span class="stp"><button aria-label="'+label+'を減らす"'+A('cstep',id+'|'+key+'|-1')+'>'+TRI.l+'</button><button aria-label="'+label+'を増やす"'+A('cstep',id+'|'+key+'|1')+'>'+TRI.r+'</button></span>'+
@@ -439,7 +440,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
   if(v&&v.type==='media'&&m&&m.psd)h2+=fsec('tachie','立ち絵',null,tachieForm(v),1);
-  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1)+(m&&m.glb&&m.glb.vrm?fsec('pose3','ポーズ',null,poseForm(v),1)+fsec('vrm3','キャラクター',null,vrmForm(v,m.glb.vrm),1)+exSecs(v,m.glb.vrm)+fsec('vrml','利用条件',null,licRows(m.glb.vrm)):'');
+  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1)+(m&&m.glb&&m.glb.vrm?poseSec(v,fsec)+fsec('vrm3','キャラクター',null,vrmForm(v,m.glb.vrm),1)+exSecs(v,m.glb.vrm)+fsec('vrml','利用条件',null,licRows(m.glb.vrm)):m&&m.glb?poseSec(v,fsec):'');
   if(v&&v.type==='media'&&m&&(m.k==='映像'||m.k==='画像'))h2+=fsec('place3','3D',null,place3Form(v),1);
   if(v&&isCam(v))h2+=fsec('cam3','カメラ',null,camForm(v),1)+fsec('camdf','被写界深度',null,dofForm(v),1)+fsec('camsk','手ぶれ',null,shakeForm(v),1);
   if(v&&isNull3(v))h2+=fsec('null3','ヌル',null,nullForm(v),1);

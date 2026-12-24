@@ -8,7 +8,7 @@
    ================================================================ */
 import { S } from './state';
 import { C, M, P } from './project';
-import { redrawProg } from './engine';
+import { E, redrawProg } from './engine';
 import { changed, mark } from './store';
 import { draw } from './render';
 import { ask, toast } from './menus';
@@ -18,21 +18,35 @@ import { locked } from './editOps';
 import { nameDlg } from './myTemplates';
 import { PROPS, numRow, propPct, propTxt } from './pages/edit';
 import { dragPlane, v3s, wm, sizeOf, spin } from './view3';
-import { modelRig } from './three/model';
+import { hasBones, modelRig } from './three/model';
+import { clearKf, delKf, kfList, setKf, srcTime } from '../core/keyframes';
+import { GROUPS, POSE_ALL, boneKeys, commitPose, evalPose, groupKeys, groupOf, groupTimes, isGroup, keysAt, restore, snap } from '../core/boneKf';
+import { TRI, diamond } from './util';
+import { setProg } from './engine';
+import { cEnd } from './project';
 import { pic3 } from './three/pics';
 import { three } from './three/load';
 import { apply, inv, project } from '../core/scene3';
 import { isModel } from '../core/model3';
 import { segment, unitAt } from '../core/view3d';
-import { BONES, LIMB, POSES, aimBone, boneLabel, boneOf, flipPose, fromAngles, hasPose, hipsOf, isFinger, isLimb, moveHips, poseKey, pull, putPose, qi, qm, axisQ, rot, setBone, setHips, setWorld, solve, takePose, toAngles } from '../core/pose3';
+import { LIMB, POSES, aimBone, boneLabel, boneOf, flipPose, fromAngles, hasPose, hipsOf, isFinger, isLimb, isPk, listOf, poseKeys, moveHips, poseKey, pull, putPose, qi, qm, axisQ, rot, setBone, setHips, setWorld, solve, takePose, toAngles } from '../core/pose3';
 
 /** ポーズを付けられるクリップか（ファイルの中に人の骨があるもの） */
 export function isChara(c) { return !!(c && c.type === 'media' && isModel(c) && ((M(c.m) || {}).glb || {}).vrm); }
-function rig(c, done) { var L = three(done); return L && isChara(c) ? modelRig(L, M(c.m), done) : null; }
+/** 骨のあるモデルか（キャラクターのほかに、骨の入った GLB。GLB は、読み終えるまでは分からない） */
+export function canPose(c) { return isChara(c) || !!(c && c.type === 'media' && isModel(c) && hasBones(M(c.m))); }
+function rig(c, done) { var L = three(done); return L && canPose(c) ? modelRig(L, M(c.m), done, c, now(c)) : null; }
+/* ポーズを付ける時刻：再生ヘッド（クリップの外にあるときは、クリップの端） */
+function now(c) { return Math.max(c.start, Math.min(cEnd(c) - 1e-3, S.t.edit)); }
+/* その時刻の姿勢 */
+function at0(c) { return evalPose(c, now(c)); }
+function baseOf(c, r) { return function (k) { return k === 'bp_hips' ? [0, 0, 0] : (r && (c.vrP === 't' ? r.raw : r.std)[k.slice(3)]) || [0, 0, 0, 1]; }; }
+/* 今の時刻の姿勢を f で変える。キーフレームがあれば、その時刻に置く */
+function edit(c, r, f) { var was = at0(c), w = Object.assign({}, was); f(w); commitPose(c, was, w, now(c), baseOf(c, r)); if (w.vrP !== c.vrP && !boneKeys(c).length) { if (w.vrP) c.vrP = w.vrP; else delete c.vrP; } }
 /** そのクリップにポーズを付けている最中か */
-export function poseOn(c) { return !!v3s().pose && isChara(c); }
+export function poseOn(c) { return !!v3s().pose && canPose(c); }
 function bone(r) { var n = v3s().bone; return r && r.j[n] ? n : ''; }
-function shown(r) { var b = bone(r), s = b && (/Hand/.test(b) || isFinger(b)) ? b.replace(/^(left|right).*/, '$1') : ''; return BONES.map(function (x) { return x[0]; }).filter(function (n) { return r.j[n] && (!isFinger(n) || s && n.indexOf(s) === 0); }); }
+function shown(r) { var b = bone(r), s = b && (/Hand/.test(b) || isFinger(b)) ? b.replace(/^(left|right).*/, '$1') : ''; return listOf(r).map(function (x) { return x[0]; }).filter(function (n) { return r.j[n] && (!isFinger(n) || s && n.indexOf(s) === 0); }); }
 
 /* モデルの中の座標と、空間の座標を行き来する */
 function space(c, cam) {
@@ -49,7 +63,7 @@ function ring(g, i) { var a = g.ax[(i + 1) % 3], b = g.ax[(i + 2) % 3], L = []; 
 var COL = ['#ff5a4f', '#5fd35f', '#4c9dff'], ON = '#ffb02e';
 /** 骨・関節・回転の輪を描く（view3.ts の drawSel3 から） */
 export function drawPose(x, o, p, c, hot) {
-  var r = rig(c, function () { redrawProg(); }); if (!r) return; var B = solve(c, r), sp = space(c, p.cam), L = shown(r), at = {}, b = bone(r); L.forEach(function (n) { at[n] = sp.to(B[n].p); });
+  var r = rig(c, function () { redrawProg(); }); if (!r) return; var B = solve(at0(c), r), sp = space(c, p.cam), L = shown(r), at = {}, b = bone(r); if (!E.playing) around(o, c, r, sp, L, b); L.forEach(function (n) { at[n] = sp.to(B[n].p); });
   var seg = function (n, col, w) { var q = r.j[n].par; if (q && at[q]) o.seg(at[q], at[n], col, w); };
   L.forEach(function (n) { seg(n, 'rgba(0,0,0,.5)', isFinger(n) ? 3 : 5); }); L.forEach(function (n) { seg(n, r.j[n].par === b ? ON : '#bfe3ff', isFinger(n) ? 1.25 : 2.25); });
   L.slice().sort(function (m, n) { return (m === b) - (n === b); }).forEach(function (n) { var hi = hot === 'pb:' + n, z = isFinger(n) ? 3 : n === 'hips' || LIMB[n] ? 5.5 : 4; o.dot(at[n], hi ? z + 1.5 : z, n === b ? ON : hi ? '#ffd21f' : '#fff', LIMB[n] || n === 'hips'); });
@@ -59,22 +73,22 @@ export function drawPose(x, o, p, c, hot) {
 function near(pt, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(pt[0] - a[0] - dx * u, pt[1] - a[1] - dy * u); }
 /** 押した所の、関節・輪・骨（view3.ts の partAt から） */
 export function posePart(p, pt, slack, c) {
-  var r = rig(c); if (!r) return null; var B = solve(c, r), sp = space(c, p.cam), tol = slack / p.k, L = shown(r), best = null, d = tol * 1.1, at = {};
+  var r = rig(c); if (!r) return null; var B = solve(at0(c), r), sp = space(c, p.cam), tol = slack / p.k, L = shown(r), best = null, d = tol * 1.1, at = {};
   L.forEach(function (n) { at[n] = project(p.cam, sp.to(B[n].p)); }); L.forEach(function (n) { if (!at[n]) return; var e = Math.hypot(at[n][0] - pt[0], at[n][1] - pt[1]); if (e < d) { d = e; best = n; } });
   if (best) return { k: 'pb:' + best, n: best, c: c, pose: 1 };
   var g = gizmo(p, c, r, B, sp), i0 = -1; d = tol; if (g) { [0, 1, 2].forEach(function (i) { var q = ring(g, i).map(function (v) { return project(p.cam, v); }); q.forEach(function (a, j) { var b = q[(j + 1) % 48]; if (!a || !b) return; var e = near(pt, a, b) + (a[2] > g.scr[2] ? tol * 0.4 : 0); if (e < d) { d = e; i0 = i; } }); }); if (i0 >= 0) return { k: 'pr:' + i0, i: i0, n: g.n, g: g, c: c, pose: 1, cur: 'grab' }; }
   d = tol * 0.8; L.forEach(function (n) { var q = r.j[n].par; if (!q || !at[q] || !at[n]) return; var e = near(pt, at[q], at[n]); if (e < d) { d = e; best = q; } });
   return best ? { k: 'pb:' + best, n: best, c: c, pose: 1, sel: 1, cur: 'pointer' } : null;
 }
-function pick(n) { v3s().bone = n; draw(); }
+function pick(n, c) { v3s().bone = n; if (c && boneKeys(c).length) { var k = poseKey(n); S.kfProp = kfList(c, k) && (S.kfG || {})[groupOf(k)] ? k : groupKeys(c, groupOf(k)).length ? groupOf(k) : POSE_ALL; } draw(); }
 /** 押したあとの動き（view3.ts の dragPart から） */
 export function poseDrag(p, e, a) {
-  var c = a.c, r = rig(c); if (!r) return; var sp = space(c, p.cam), was = takePose(c), n = a.n, sel = function () { pick(n); }, back = function () { putPose(c, was); };
+  var c = a.c, r = rig(c); if (!r) return; var sp = space(c, p.cam), was = snap(c), n = a.n, w0 = at0(c), sel = function () { pick(n, c); }, move = function (f) { restore(c, was); edit(c, r, f); sync(c); };
   if (a.sel) return sel();
-  if (a.g) { var G = solve(c, r)[n].q, ax = [0, 0, 0]; ax[a.i] = 1; ax = rot(G, ax); return spin(p, e, a.g.O, a.g.ax[a.i], a.g.R, function (deg) { back(); setWorld(c, r, n, qm(axisQ(ax, deg * Math.PI / 180), G)); sync(c); }); }
-  var ik = v3s().ik !== false, B = solve(c, r), O = sp.to(B[n].p); v3s().bone = n; redrawProg();
+  if (a.g) { var G = solve(w0, r)[n].q, ax = [0, 0, 0]; ax[a.i] = 1; ax = rot(G, ax); return spin(p, e, a.g.O, a.g.ax[a.i], a.g.R, function (deg) { move(function (w) { setWorld(w, r, n, qm(axisQ(ax, deg * Math.PI / 180), G)); }); }); }
+  var ik = v3s().ik !== false, B = solve(w0, r), O = sp.to(B[n].p); v3s().bone = n; redrawProg();
   dragPlane(p, e, O, function (d) {
-    back(); var to = sp.from(plus(O, d)); if (n === 'hips') moveHips(c, r, to, ik); else if (ik && isLimb(r, n)) pull(c, r, n, to, /Foot/.test(n) ? B[n].q : null); else if (!/UpperLeg|lowerBody|spine/.test(n)) aimBone(c, r, n, to); sync(c);
+    var to = sp.from(plus(O, d)); move(function (w) { if (n === 'hips') moveHips(w, r, to, ik); else if (ik && isLimb(r, n)) pull(w, r, n, to, /Foot/.test(n) ? B[n].q : null); else if (!/UpperLeg|lowerBody|spine/.test(n)) aimBone(w, r, n, to); });
   }, 'grabbing', { click: sel });
 }
 
@@ -83,11 +97,11 @@ export function poseDrag(p, e, a) {
 export function boneHost(id) { var a = String(id).split(':'), n = a[a.length - 1], c = C(a.slice(1, -1).join(':')), r = c && rig(c); return r && r.j[n] ? host(c, r, n) : null; }
 var KS = ['bnB', 'bnT', 'bnO'], HS = ['bnX', 'bnY', 'bnZ'], ANG = { id: '' };
 /* 角度は、直前に決めた 3 つの値を覚えておく（真横まで曲げたときに、別の組み合わせの数へ飛ばないように） */
-function angles(c, r, n) { var q = boneOf(c, r, n), s = c.id + '|' + n + '|' + q.map(function (v) { return v.toFixed(4); }).join(); return ANG.id === s ? ANG.a : toAngles(n, q); }
+function angles(c, r, n) { var q = boneOf(at0(c), r, n), s = c.id + '|' + n + '|' + q.map(function (v) { return v.toFixed(4); }).join(); return ANG.id === s ? ANG.a : toAngles(n, q); }
 function host(c, r, n) {
   return new Proxy({}, {
-    get: function (_, k) { if (k === 'id') return 'bn:' + c.id + ':' + n; var i = KS.indexOf(k), j = HS.indexOf(k); return i >= 0 ? +angles(c, r, n)[i].toFixed(1) : j >= 0 ? +(hipsOf(c)[j] * 100).toFixed(1) : undefined; },
-    set: function (_, k, v) { var i = KS.indexOf(k), j = HS.indexOf(k); if (i >= 0) { var a = angles(c, r, n).slice(); a[i] = +v; setBone(c, n, fromAngles(n, a)); ANG = { id: c.id + '|' + n + '|' + boneOf(c, r, n).map(function (w) { return w.toFixed(4); }).join(), a: a }; } if (j >= 0) { var w = hipsOf(c).slice(); w[j] = +v / 100; setHips(c, w); } return true; },
+    get: function (_, k) { if (k === 'id') return 'bn:' + c.id + ':' + n; var i = KS.indexOf(k), j = HS.indexOf(k); return i >= 0 ? +angles(c, r, n)[i].toFixed(1) : j >= 0 ? +(hipsOf(at0(c))[j] * 100).toFixed(1) : undefined; },
+    set: function (_, k, v) { var i = KS.indexOf(k), j = HS.indexOf(k); if (i >= 0) { var a = angles(c, r, n).slice(); a[i] = +v; edit(c, r, function (w) { setBone(w, n, fromAngles(n, a)); }); ANG = { id: c.id + '|' + n + '|' + boneOf(at0(c), r, n).map(function (w) { return w.toFixed(4); }).join(), a: a }; } if (j >= 0) edit(c, r, function (w) { var u = hipsOf(w).slice(); u[j] = +v / 100; setHips(w, u); if (!w.bp_hips) w.bp_hips = [0, 0, 0]; }); return true; },
   });
 }
 /* ドラッグの間も、欄の数を合わせる */
@@ -95,13 +109,16 @@ function sync(c) { var r = rig(c); document.querySelectorAll('[data-cid^="bn:' +
 
 /** インスペクタの「ポーズ」 */
 export function poseForm(c) {
-  var on = poseOn(c), r = rig(c, function () { draw(); }), base = '<div class="fg"><span>もとの姿勢</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="vrP" aria-label="もとの姿勢"><option value="">自然に立つ</option><option value="t"' + (c.vrP === 't' ? ' selected' : '') + '>' + (String(((M(c.m).glb || {}).vrm || {}).v).indexOf('pm') ? 'T ポーズ' : 'モデルのまま') + '</option></select></div>';
+  var man = isChara(c), on = poseOn(c), r = rig(c, function () { draw(); }), base = !man ? '' : '<div class="fg"><span>もとの姿勢</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="vrP" aria-label="もとの姿勢"><option value="">自然に立つ</option><option value="t"' + (c.vrP === 't' ? ' selected' : '') + '>' + (String(((M(c.m).glb || {}).vrm || {}).v).indexOf('pm') ? 'T ポーズ' : 'モデルのまま') + '</option></select></div>';
   if (!r) return base + '<p class="mu" style="margin:0">ポーズは、モデルの読み込みが終わると付けられます。</p>';
-  var n = bone(r), L = BONES.filter(function (b) { return r.j[b[0]]; }), out = base + '<div class="fg"><span>プレビュー</span><button class="b s"' + A('poseOn') + ' aria-pressed="' + on + '" style="justify-self:start">' + (on ? '編集を終了' : 'ポーズを編集') + '</button></div>' +
+  var n = bone(r), L = listOf(r).filter(function (b) { return r.j[b[0]]; }), kf = boneKeys(c), T = groupTimes(c, POSE_ALL), s = srcTime(c, now(c)), out = base + '<div class="fg"><span>プレビュー</span><button class="b s"' + A('poseOn') + ' aria-pressed="' + on + '" style="justify-self:start">' + (on ? '編集を終了' : 'ポーズを編集') + '</button></div>' +
     '<div class="fg"><span>ボーン</span><select class="inp" data-in="poseBone" aria-label="ボーン"><option value="">選んでいません</option>' + L.map(function (b) { return '<option value="' + b[0] + '"' + (b[0] === n ? ' selected' : '') + '>' + b[1] + '</option>'; }).join('') + '</select></div>';
   if (n) { var q = host(c, r, n), side = /^(left|right)/.test(n); out += numRow('曲げ', q, 'bnB') + numRow('ひねり', q, 'bnT') + numRow(side ? '開き' : '傾き', q, 'bnO') + (n === 'hips' ? numRow('左右', q, 'bnX') + numRow('上下', q, 'bnY') + numRow('前後', q, 'bnZ') : ''); }
-  out += '<div class="fg"><span>IK</span><label class="row" style="gap:6px"><input type="checkbox" data-in="poseIk"' + (v3s().ik !== false ? ' checked' : '') + '>手足を引っぱって動かす</label></div>';
-  return out + '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px">' + btn('左右を反転', 'poseFlip', c.id, 's') + btn('コピー', 'poseCopy', c.id, 's') + (KEEP ? btn('貼り付け', 'posePaste', c.id, 's') : '') + (n && (c[poseKey(n)] || n === 'hips' && c.bp_hips) ? btn('このボーンを元に戻す', 'poseBack', c.id + '|' + n, 's') : '') + (hasPose(c) ? btn('すべて元に戻す', 'poseBack', c.id, 's') : '') + '</div>';
+  var nav = function (d, l, i, off) { return '<button class="b s" aria-label="' + l + '" title="' + l + '"' + A('poseKfGo', c.id + '|' + d) + (off ? ' disabled' : '') + '>' + i + '</button>'; }, has = groupAt(c, POSE_ALL), kl = '今の姿勢にキーフレームを追加／削除';
+  out += '<div class="fg"><span>キーフレーム</span><span class="row" style="gap:4px">' + nav(-1, '前のキーフレーム', TRI.l, !T.some(function (t) { return t < s - 0.004; })) + '<button class="b s" aria-label="' + kl + '" title="' + kl + '" aria-pressed="' + has + '"' + A('poseKf', c.id) + '>' + diamond(has) + '</button>' + nav(1, '次のキーフレーム', TRI.r, !T.some(function (t) { return t > s + 0.004; })) + '</span></div>';
+  if (T.length > 1) out += '<div class="fg"><span>前後の姿勢</span><label class="row" style="gap:6px"><input type="checkbox" data-in="poseGhost"' + (v3s().ghost ? ' checked' : '') + '>プレビューに表示</label></div>';
+  if (man) out += '<div class="fg"><span>IK</span><label class="row" style="gap:6px"><input type="checkbox" data-in="poseIk"' + (v3s().ik !== false ? ' checked' : '') + '>手足を引っぱって動かす</label></div>';
+  return out + '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px">' + (man ? btn('左右を反転', 'poseFlip', c.id, 's') : '') + btn('コピー', 'poseCopy', c.id, 's') + (KEEP ? btn('貼り付け', 'posePaste', c.id, 's') : '') + (n && (c[poseKey(n)] || kf.indexOf(poseKey(n)) >= 0 || n === 'hips' && (c.bp_hips || kf.indexOf('bp_hips') >= 0)) ? btn('このボーンを元に戻す', 'poseBack', c.id + '|' + n, 's') : '') + (hasPose(c) || kf.length ? btn('すべて元に戻す', 'poseBack', c.id, 's') : '') + '</div>';
 }
 var KEEP = null;
 
@@ -117,17 +134,61 @@ export function poseGallery() {
   return '<div class="tsh row" style="justify-content:space-between"><span>ポーズ</span>' + btn('今のポーズを保存', 'poseSave', '', 's') + '</div><div class="tsg" role="list">' + POSES.map(function (x) { return one(x.k, x.n); }).join('') + mine().map(function (x) { return one(x.id, x.name, 1); }).join('') + '</div>';
 }
 
+/* 見本・コピーしたポーズを、今の時刻に入れる（そのモデルにない骨は除く）。
+   アニメーションのあるクリップでは「もとの姿勢」は変えず、そのポーズに出てこない骨も、もとの姿勢に合わせて置く */
+function putOn(c, d) {
+  var r = rig(c), kf = boneKeys(c).length; edit(c, r, function (w) { var p = w.vrP; putPose(w, d); poseKeys(w).forEach(function (k) { var n = k === 'bp_hips' ? 'hips' : k.slice(3); if (r && !r.j[n]) delete w[k]; }); if (kf) { if (p) w.vrP = p; else delete w.vrP; } });
+}
+
+/* ---------- キーフレーム ---------- */
+/** まとまり（または 1 つの骨）の、キーフレームのある骨すべてが、今の時刻にキーフレームを持つか */
+export function groupAt(c, p) { var n = keysAt(c, p, srcTime(c, now(c))).length; return n > 0 && n === groupKeys(c, p).length; }
+/** 今の時刻のキーフレームを置く・消す。p：骨の鍵か、体の部分のまとまり */
+export function poseKfTog(c, p) {
+  var T = now(c), L = keysAt(c, p, srcTime(c, T)), r = rig(c); if (groupAt(c, p)) return L.forEach(function (x) { delKf(c, x[0], T); });
+  var w = at0(c), b = baseOf(c, r), K = !isGroup(p) ? [p] : p === POSE_ALL ? boneKeys(c).concat(poseKeys(c)) : groupKeys(c, p); if (!K.length) K = [r && r.j.spine ? 'bq_spine' : r && r.list ? 'bq_' + r.list[0][0] : 'bq_hips'];
+  K.filter(function (k, i) { return K.indexOf(k) === i; }).forEach(function (k) { setKf(c, k, T, w[k] || b(k)); delete c[k]; });
+}
+/** エフェクトページのキーフレーム欄に並べる行（ポーズ全体・体の部分・開いている部分の骨） */
+export function boneRows(c) {
+  var K = boneKeys(c); if (!K.length && !canPose(c)) return []; var g = S.kfG || {}, O = LIST(c).map(function (b) { return 'bq_' + b[0]; }), ix = function (k) { return k === 'bp_hips' ? -1 : O.indexOf(k); };
+  return [POSE_ALL].concat(GROUPS.reduce(function (o, x) { var L = groupKeys(c, x[0]); return L.length ? o.concat([x[0]], g[x[0]] ? L.sort(function (a, b) { return ix(a) - ix(b); }) : []) : o; }, []));
+}
+function LIST(c) { var r = c && rig(c); return r ? listOf(r) : []; }
+/** 行の名前 */
+export function boneRowName(p, c) { if (p === POSE_ALL) return 'ポーズ全体'; if (p === 'bp_hips') return '腰の移動'; var g = GROUPS.filter(function (x) { return x[0] === p; })[0]; if (g) return g[1]; var n = p.slice(3), b = LIST(c).filter(function (x) { return x[0] === n; })[0]; return b ? b[1] : boneLabel(n) || n; }
+
+/* 選んだ骨の通り道と、前後のキーフレームの姿勢（骨の線だけ） */
+var PTH = { k: '' };
+function around(o, c, r, sp, L, b) {
+  var ts = groupTimes(c, POSE_ALL), T = now(c), s = srcTime(c, T); if (ts.length < 2) return; var tl = function (t) { return c.start + (t - c.in); };
+  if (v3s().ghost) [[ts.filter(function (t) { return t < s - 0.004; }).pop(), '#7fb2ff'], [ts.filter(function (t) { return t > s + 0.004; })[0], '#ffa36b']].forEach(function (g) { if (g[0] == null) return; var B = solve(evalPose(c, tl(g[0])), r); L.forEach(function (n) { var q = r.j[n].par; if (q && B[q]) o.seg(sp.to(B[q].p), sp.to(B[n].p), g[1], 1.5); }); });
+  if (!b) return; var a = Math.max(ts[0], c.in), z = Math.min(ts[ts.length - 1], c.out), key = JSON.stringify([c.id, b, a, z, r.g ? T : 0, c.vrP, poseKeys(c).map(function (k) { return c[k]; }), boneKeys(c).map(function (k) { return [k, c.kf[k]]; })]);
+  if (PTH.k !== key) { var n = Math.min(120, ts.length * 16), P0 = []; if (z > a) for (var i = 0; i <= n; i++) P0.push(solve(evalPose(c, tl(a + (z - a) * i / n)), r)[b].p); PTH = { k: key, l: P0, d: ts.filter(function (t) { return t >= a - 1e-6 && t <= z + 1e-6; }).map(function (t) { return solve(evalPose(c, tl(t)), r)[b].p; }) }; }
+  var f = PTH.l[0]; if (!f || !PTH.l.some(function (q) { return Math.hypot(q[0] - f[0], q[1] - f[1], q[2] - f[2]) > 1e-3 * (r.H || 1); })) return;
+  PTH.l.forEach(function (q, i) { if (i) o.seg(sp.to(PTH.l[i - 1]), sp.to(q), '#ffd21f', 1.25); }); PTH.d.forEach(function (q) { o.dot(sp.to(q), 2.5, '#ffd21f'); });
+}
+/** インスペクタの「ポーズ」の欄（キャラクターと、骨のある GLB） */
+var ASK = {};
+export function poseSec(c, sec) {
+  if (canPose(c)) return sec('pose3', 'ポーズ', null, poseForm(c), 1); var m = M(c.m); if (!m || ASK[m.id]) return '';
+  var L = three(function () { draw(); }); if (L) { ASK[m.id] = 1; modelRig(L, m, function () { if (hasBones(m)) draw(); }, c, now(c)); } return '';
+}
+
 export var POSE_ACT = {
-  poseOn: function () { var s = v3s(); s.pose = !s.pose; if (s.pose) { if (!S.sel.map(C).some(isChara)) toast('キャラクターのクリップを選ぶと、ボーンが表示されます'); if (s.tool !== 'move' && s.tool !== 'rot' && s.tool !== 'scale') s.tool = 'move'; } draw(); },
-  poseFlip: function (v) { var c = C(v); if (!c || locked(c)) return; mark(); flipPose(c); changed(); },
-  poseCopy: function (v) { var c = C(v); if (!c) return; KEEP = takePose(c); draw(); toast('ポーズをコピーしました'); },
-  posePaste: function (v) { var c = C(v); if (!c || !KEEP || locked(c)) return; mark(); putPose(c, KEEP); changed(); },
-  poseBack: function (v) { var a = String(v).split('|'), c = C(a[0]); if (!c || locked(c)) return; mark(); if (a[1]) { delete c[poseKey(a[1])]; if (a[1] === 'hips') delete c.bp_hips; } else putPose(c, { p: c.vrP, b: {} }); changed(); },
-  posePut: function (k) { var d = poseById(k), L = target(); if (!d) return; if (!L.length) return toast('キャラクターのクリップを選んでください'); mark(); L.forEach(function (c) { putPose(c, d); }); changed(); },
-  poseSave: function () { var c = S.sel.map(C).filter(isChara)[0]; if (!c) return toast('キャラクターのクリップを選んでください'); nameDlg('今のポーズを保存', 'ポーズ ' + (mine().length + 1), '保存', function (n) { var L = mine(); L.push({ id: 'pz' + Date.now().toString(36), name: n, d: takePose(c) }); if (store(L)) { draw(); toast('「' + n + '」を保存しました'); } }); },
+  poseOn: function () { var s = v3s(); s.pose = !s.pose; if (s.pose) { if (!S.sel.map(C).some(canPose)) toast('キャラクターのクリップを選ぶと、ボーンが表示されます'); if (s.tool !== 'move' && s.tool !== 'rot' && s.tool !== 'scale') s.tool = 'move'; } draw(); },
+  poseFlip: function (v) { var c = C(v); if (!c || locked(c)) return; mark(); edit(c, rig(c), flipPose); changed(); },
+  poseCopy: function (v) { var c = C(v); if (!c) return; KEEP = takePose(at0(c)); draw(); toast('ポーズをコピーしました'); },
+  posePaste: function (v) { var c = C(v); if (!c || !KEEP || locked(c)) return; mark(); putOn(c, KEEP); changed(); },
+  poseBack: function (v) { var a = String(v).split('|'), c = C(a[0]); if (!c || locked(c)) return; mark(); (a[1] ? [poseKey(a[1])].concat(a[1] === 'hips' ? ['bp_hips'] : []) : poseKeys(c).concat(boneKeys(c))).forEach(function (k) { clearKf(c, k); delete c[k]; }); changed(); },
+  poseKf: function (v) { var c = C(v); if (!c || locked(c)) return; mark(); poseKfTog(c, POSE_ALL); changed(); },
+  poseKfGo: function (v) { var a = String(v).split('|'), c = C(a[0]), d = +a[1]; if (!c) return; var s = srcTime(c, now(c)), L = groupTimes(c, POSE_ALL).filter(function (t) { return d < 0 ? t < s - 0.004 : t > s + 0.004; }); if (L.length) { setProg(c.start + ((d < 0 ? L[L.length - 1] : L[0]) - c.in)); draw(); } },
+  kfGrp: function (g) { S.kfG = S.kfG || {}; S.kfG[g] = !S.kfG[g]; draw(); },
+  posePut: function (k) { var d = poseById(k), L = target(); if (!d) return; if (!L.length) return toast('キャラクターのクリップを選んでください'); mark(); L.forEach(function (c) { putOn(c, d); }); changed(); },
+  poseSave: function () { var c = S.sel.map(C).filter(isChara)[0]; if (!c) return toast('キャラクターのクリップを選んでください'); nameDlg('今のポーズを保存', 'ポーズ ' + (mine().length + 1), '保存', function (n) { var L = mine(); L.push({ id: 'pz' + Date.now().toString(36), name: n, d: takePose(at0(c)) }); if (store(L)) { draw(); toast('「' + n + '」を保存しました'); } }); },
   poseRen: function (id) { var q = mine().filter(function (x) { return x.id === id; })[0]; if (q) nameDlg('名前を変更', q.name, '変更', function (n) { var L = mine(); L.forEach(function (x) { if (x.id === id) x.name = n; }); if (store(L)) draw(); }); },
   poseDel: function (id) { var q = mine().filter(function (x) { return x.id === id; })[0]; if (q) ask('ポーズを削除', '「' + q.name + '」を削除します。使っているクリップは変わりません。', '削除', function () { store(mine().filter(function (x) { return x.id !== id; })); draw(); }); },
 };
-document.addEventListener('change', function (e) { var k = e.target.dataset && e.target.dataset.in; if (k === 'poseBone') { v3s().bone = e.target.value; if (e.target.value) v3s().pose = true; draw(); } else if (k === 'poseIk') { v3s().ik = e.target.checked; } });
+document.addEventListener('change', function (e) { var k = e.target.dataset && e.target.dataset.in; if (k === 'poseBone') { v3s().bone = e.target.value; if (e.target.value) v3s().pose = true; draw(); } else if (k === 'poseIk') { v3s().ik = e.target.checked; } else if (k === 'poseGhost') { v3s().ghost = e.target.checked; redrawProg(); } });
 /** プレビューの帯に出すボタン（キャラクターを選んでいるときだけ） */
-export function poseBtn() { return S.sel.map(C).some(isChara) ? '<button class="b s' + (v3s().pose ? ' pri' : '') + '" aria-pressed="' + !!v3s().pose + '" title="' + h(tr('ボーンを動かして、ポーズを付ける')) + '"' + A('poseOn') + '>ポーズ</button><span class="vsep"></span>' : ''; }
+export function poseBtn() { return S.sel.map(C).some(canPose) ? '<button class="b s' + (v3s().pose ? ' pri' : '') + '" aria-pressed="' + !!v3s().pose + '" title="' + h(tr('ボーンを動かして、ポーズを付ける')) + '"' + A('poseOn') + '>ポーズ</button><span class="vsep"></span>' : ''; }

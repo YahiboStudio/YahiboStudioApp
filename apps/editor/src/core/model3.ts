@@ -48,5 +48,5 @@ export function animOf(c: any, g: any): { i: number; d: number } | null {
 /** 映っている間に、形や姿勢が変わるか（モーションブラーを掛けるか） */
 export function modelMoves(c: any, g: any): boolean {
   if (!isModel(c)) return false;
-  return !!(animOf(c, g) && +mv(c, 'mdV')) || ['mdW', 'mdH', 'mdD', 'mdK', 'mdS'].some((k) => c.kf && c.kf[k] && c.kf[k].length > 1);
+  return !!(animOf(c, g) && +mv(c, 'mdV')) || ['mdW', 'mdH', 'mdD', 'mdK', 'mdS'].some((k) => c.kf && c.kf[k] && c.kf[k].length > 1) || !!c.kf && Object.keys(c.kf).some((k) => /^b[qp]_/.test(k) && c.kf[k].length > 1);
 }

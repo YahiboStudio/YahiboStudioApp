@@ -52,6 +52,8 @@ export function fxEval(c, T) {
 /** 数値の行の持ち主（クリップ、または重ねたエフェクトの写し 'クリップ::重ねた鍵'）と値の鍵から、キーフレームを持つクリップと鍵 */
 export function kfTarget(host, key) {
   var id = String(host && host.id || ''), i = id.indexOf('::');
+  /* ボーンの欄（poseUi.ts の boneHost）：'bn:クリップ:骨'。曲げ・ひねり・開きは 1 つの回転、左右・上下・前後は腰の移動 */
+  if (id.slice(0, 3) === 'bn:') { var j = id.lastIndexOf(':'); return { clip: C(id.slice(3, j)), k: /^bn[XYZ]$/.test(key) ? 'bp_hips' : 'bq_' + id.slice(j + 1) }; }
   if (i < 0) return { clip: host, k: key };
   return { clip: C(id.slice(0, i)), k: id.slice(i + 2) + '/' + key };
 }

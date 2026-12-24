@@ -6,7 +6,10 @@ export type Q = [number, number, number, number];
 export type V = [number, number, number];
 /** rig：モデルごとの骨組み。off は親の骨からの位置（T ポーズ。腰だけは、モデルの原点から）、z は T ポーズにそろえるための回転（MMD の腕） */
 export interface Joint { par: string; off: V; }
-export interface Rig { H: number; j: Record<string, Joint>; z: Record<string, Q>; std: Record<string, Q>; raw: Record<string, Q>; }
+export interface Rig { H: number; j: Record<string, Joint>; z: Record<string, Q>; std: Record<string, Q>; raw: Record<string, Q>;
+  /** 人型でないモデル（GLB）の骨：[名前, 表示名, 親]。親が先 */
+  list?: [string, string, string][]; }
+export const listOf = (r: Rig): [string, string, string][] => r.list || BONES;
 
 const FG: [string, string][] = [['Thumb', '親指'], ['Index', '人差し指'], ['Middle', '中指'], ['Ring', '薬指'], ['Little', '小指']];
 const seg = (f: string) => (f === 'Thumb' ? ['Metacarpal', 'Proximal', 'Distal'] : ['Proximal', 'Intermediate', 'Distal']);
@@ -80,7 +83,7 @@ for (const s of ['left', 'right']) {
 
 /* ---------- クリップの値 ---------- */
 export const poseKey = (n: string): string => 'bq_' + n;
-const isPk = (k: string) => k.slice(0, 3) === 'bq_' || k === 'bp_hips';
+export const isPk = (k: string): boolean => k.slice(0, 3) === 'bq_' || k === 'bp_hips';
 const okQ = (v: any): v is Q => Array.isArray(v) && v.length === 4 && v.every((x) => Number.isFinite(x)) && Math.hypot(...v) > 1e-6;
 export const poseKeys = (c: any): string[] => Object.keys(c || {}).filter(isPk).sort();
 export const hasPose = (c: any): boolean => !!c && poseKeys(c).length > 0;
@@ -109,7 +112,7 @@ export type Body = Record<string, { p: V; q: Q }>;
 /** すべての骨の、モデルの中での位置と向き */
 export function solve(c: any, r: Rig): Body {
   const o: Body = {};
-  BONES.forEach(([n]) => { const j = r.j[n]; if (!j) return; const q = boneOf(c, r, n), P = j.par && o[j.par]; if (!P) o[n] = { p: add(j.off, hipsOf(c), n === 'hips' ? r.H : 0), q }; else o[n] = { p: add(P.p, rot(P.q, j.off)), q: qm(P.q, q) }; });
+  listOf(r).forEach(([n]) => { const j = r.j[n]; if (!j) return; const q = boneOf(c, r, n), P = j.par && o[j.par]; if (!P) o[n] = { p: add(j.off, hipsOf(c), n === 'hips' ? r.H : 0), q }; else o[n] = { p: add(P.p, rot(P.q, j.off)), q: qm(P.q, q) }; });
   return o;
 }
 /** モデルの中での向き g に合わせて、骨の回転を決める */

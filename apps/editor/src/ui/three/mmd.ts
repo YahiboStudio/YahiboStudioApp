@@ -172,7 +172,7 @@ var VEC = ['textureMultiplicativeColor', 'textureAdditiveColor', 'sphereTextureM
 export function driveMmd(L, q, r, c0, c, T, o) {
   var ms = master(L, r), mm = r.mm, W = mm.W, s = T - (c0.start || 0) + (c0.in || 0), x = r.vx, sv = null;
   W.fill(0);
-  if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, c); sway(L, ms, c0, o.k, o.asp, T, o.exact); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
+  if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, c); sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w) { put(mm, w); }); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
   /* 表情 */
   x.ex.forEach(function (n) { var v = +c[exKey(n)]; if (v > 0 && mm.at[n] != null) W[mm.at[n]] = Math.min(1, v / 100); });
   if (x.bl && vr(c, 'vrB') !== 'off') W[mm.at[x.bl]] = Math.max(W[mm.at[x.bl]], blinkAt(String(c0.id || ''), s));

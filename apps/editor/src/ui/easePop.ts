@@ -8,6 +8,7 @@ import { changed, mark } from './store';
 import { toast } from './menus';
 import { speedKfPrep } from './speedOps';
 import { curProp, fxClip, KF_LABEL } from './pages/fx';
+import { isGroup, keysAt } from '../core/boneKf';
 import { EASE_KINDS, EASE_MAX, EASE_SHAPES, bzEase, ease, easeBz, easeNum, easeNumName, kfIndex, kfList, parseBz, setEase, srcTime, type Ease } from '../core/keyframes';
 
 /* 動きの説明（弾性・戻り・跳ね返りは形ごとに、ほかは形だけで書く） */
@@ -60,8 +61,12 @@ function targets(): Target | null {
   const c = fxClip();
   if (!c) return null;
   if (S.kfSelC === c.id && (S.kfSel || []).length) return { c, list: S.kfSel.slice() };
-  const p = curProp(c),
-    i = kfIndex(c, p, srcTime(c, S.t.edit));
+  const p = curProp(c);
+  if (isGroup(p)) {
+    const l = keysAt(c, p, srcTime(c, S.t.edit));
+    return l.length ? { c, list: l } : null;
+  }
+  const i = kfIndex(c, p, srcTime(c, S.t.edit));
   return i >= 0 ? { c, list: [[p, kfList(c, p)![i].t]] } : null;
 }
 function curEase(g: Target | null): string | undefined {

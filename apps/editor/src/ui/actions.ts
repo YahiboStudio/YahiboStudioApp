@@ -1,7 +1,9 @@
 // @ts-nocheck
 import { pickModel, pickModelDir, placeModel } from './glb';
 import { MDE_ACT } from './modelEdit';
-import { POSE_ACT } from './poseUi';
+import { POSE_ACT, poseKfTog } from './poseUi';
+import { groupKeys, groupTimes, isGroup } from '../core/boneKf';
+import { isPk } from '../core/pose3';
 import { addPrim } from './editOps';
 import { setShapeKind } from './shapes';
 import { mbFonts } from './mediaLink';
@@ -73,6 +75,8 @@ function fxCut(d){var c=fxClip();if(!c)return;var L=P.clips.filter(function(x){r
 export var TRACK_H=[24,240];
 function trackH(d){var p=primary(),L=p?[T(p.tr)]:P.tracks;L.forEach(function(t){if(t)t.h=Math.max(TRACK_H[0],Math.min(TRACK_H[1],(t.h||44)+d));});saveP();drawTL();}
 /* ---------- 操作 ---------- */
+/* 選んでいる行のキーフレームの時刻（タイムラインの秒）。ボーンの行は、まとまりごと */
+function kfTl(c){var p=curProp(c);return isPk(p)||isGroup(p)?groupTimes(c,p).map(function(t){return c.start+(t-c.in);}):kfTimes(c,p);}
 export var ACT;
 /* 前・次の編集点（クリップの端） */
 export function jump(dir){var pts=[0,progDur()];P.clips.forEach(function(c){pts.push(c.start,cEnd(c));});pts.sort(function(a,b){return a-b;});var t=S.t.edit,n=dir<0?pts.filter(function(c){return c<t-0.02;}).pop():pts.filter(function(c){return c>t+0.02;})[0];if(n!=null){if(E.playing)progStop();setProg(n);(S.page==='audio'?(heads(false),atlReveal(S.t.edit)):heads(true));}}
@@ -150,12 +154,12 @@ ACT={
   cstep:function(v){var a=String(v).split('|'),c=hostById(a[0]),k=a[1];if(!c||!PROPS[k])return;mark();setProp(a[0],k,propVal(c,k)+(+a[2])*PROPS[k].step);drawTL();},
   /* キーフレーム（エフェクトページ・インスペクタの◇）。時刻は再生ヘッドの位置 */
   spdReset:function(v){var c=C(v);if(!c)return;mark();if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);changed();},
-  kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;mark();if(KF_PROPS.indexOf(a[1])<0&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}speedKfPrep(c,a[1]);toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
-  kfToggle:function(){var c=fxClip();if(!c)return;mark();var cp0=curProp(c);if(KF_PROPS.indexOf(cp0)<0&&c[cp0]==null)c[cp0]=propVal(c,cp0);speedKfPrep(c,cp0);toggleKf(c,cp0,S.t.edit);changed();},
+  kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;if(isPk(a[1])||isGroup(a[1])){if(locked(c))return;mark();poseKfTog(c,a[1]);S.kfProp=a[1];changed();return;}mark();if(KF_PROPS.indexOf(a[1])<0&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}speedKfPrep(c,a[1]);toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
+  kfToggle:function(){var c=fxClip();if(!c)return;var cp0=curProp(c);if(isPk(cp0)||isGroup(cp0)){ACT.kfTog(c.id+'|'+cp0);return;}mark();if(KF_PROPS.indexOf(cp0)<0&&c[cp0]==null)c[cp0]=propVal(c,cp0);speedKfPrep(c,cp0);toggleKf(c,cp0,S.t.edit);changed();},
   kfEase:function(v){var c=fxClip();if(!c)return;mark();speedKfPrep(c,curProp(c));if(!setEase(c,curProp(c),S.t.edit,v))return toast('再生ヘッドの位置にキーフレームがありません');changed();},
-  kfClear:function(){var c=fxClip(),p=curProp(c);if(!c||!(c.kf&&c.kf[p]))return;mark();speedKfPrep(c,p);clearKf(c,p,S.t.edit);changed();},
-  kfPrev:function(){var c=fxClip();if(!c)return;var L=kfTimes(c,curProp(c)).filter(function(t){return t<S.t.edit-0.004;});if(!L.length)return;setProg(L[L.length-1]);draw();},
-  kfNext:function(){var c=fxClip();if(!c)return;var L=kfTimes(c,curProp(c)).filter(function(t){return t>S.t.edit+0.004;});if(!L.length)return;setProg(L[0]);draw();},
+  kfClear:function(){var c=fxClip(),p=curProp(c);if(c&&(isPk(p)||isGroup(p))){var gk=groupKeys(c,p);if(!gk.length||locked(c))return;mark();gk.forEach(function(k){clearKf(c,k,S.t.edit);});changed();return;}if(!c||!(c.kf&&c.kf[p]))return;mark();speedKfPrep(c,p);clearKf(c,p,S.t.edit);changed();},
+  kfPrev:function(){var c=fxClip();if(!c)return;var L=kfTl(c).filter(function(t){return t<S.t.edit-0.004;});if(!L.length)return;setProg(L[L.length-1]);draw();},
+  kfNext:function(){var c=fxClip();if(!c)return;var L=kfTl(c).filter(function(t){return t>S.t.edit+0.004;});if(!L.length)return;setProg(L[0]);draw();},
   kfProp:function(v){S.kfProp=v;draw();},
   selPath:function(v){var cc=hostById(v);if(!cc)return;if(Array.isArray(cc.slP)&&cc.slP.length>=3){mark();cc.slS='path';changed();return;}selPathStart(v);},
   selRedraw:function(v){selPathStart(v);},

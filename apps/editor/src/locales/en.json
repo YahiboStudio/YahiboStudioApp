@@ -3022,5 +3022,18 @@
  "右小指 1": "Right little 1",
  "右小指 2": "Right little 2",
  "右小指 3": "Right little 3",
- "前後": "Fwd/back"
+ "前後": "Fwd/back",
+ "前後の姿勢": "Adjacent poses",
+ "プレビューに表示": "Show in preview",
+ "今の姿勢にキーフレームを追加／削除": "Add/remove a keyframe for the current pose",
+ "ポーズ全体": "Whole pose",
+ "体・頭": "Body",
+ "左腕全体": "L arm",
+ "右腕全体": "R arm",
+ "左手の指": "L fingers",
+ "右手の指": "R fingers",
+ "左足全体": "L leg",
+ "右足全体": "R leg",
+ "腰の移動": "Hip move",
+ "{0}のボーンを表示": "Show bones in {0}"
 }

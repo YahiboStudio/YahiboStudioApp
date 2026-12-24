@@ -4,6 +4,7 @@
    それ以外（素材・シーン・仮編集・エフェクト・キーフレーム・録音・テイク・台本の行・書き出しキュー・プレビュー・文字の欄・ページの空いた所）をここで出す。
    ブラウザや WebView の標準のメニュー（再読み込みなど）は出さない
    ================================================================ */
+import { keysAt } from '../core/boneKf';
 import { easeNow, easeRecent } from './easePop';
 import { easeNumName } from '../core/keyframes';
 import { ACT } from './actions';
@@ -141,6 +142,9 @@ function itemsFor(t) {
     }
     return kfItems();
   }
+  /* ボーンのまとまりの◇：同じ時刻の、その部分のキーフレームをすべて選ぶ */
+  el = q('[data-kfg]');
+  if (el) { var gc = fxClip(), ga = el.dataset.kfg.split('|'), gl = gc ? keysAt(gc, ga[0], +ga[1]) : []; if (gl.length) { if (!gl.every(function (x) { return S.kfSelC === gc.id && (S.kfSel || []).some(function (y) { return y[0] === x[0] && Math.abs(y[1] - x[1]) < 1e-4; }); })) { S.kfSel = gl; S.kfSelC = gc.id; setProg(gc.start + (+ga[1] - gc.in)); } S.kfProp = ga[0]; draw(); } return kfItems(); }
   if (q('[data-kfarea]')) { var ka = q('[data-kfarea]'); if (ka.dataset.kfarea && S.kfProp !== ka.dataset.kfarea) { S.kfProp = ka.dataset.kfarea; draw(); } return kfItems(); }
   /* 録音・テイク */
   el = q('[data-a="recRow"]');

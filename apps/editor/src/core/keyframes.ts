@@ -19,6 +19,8 @@ export interface Kf {
   /** 動きの通り道を曲線にする手：次へ出る側（o）・前から入る側（i）。値との差。なければ直線 */
   o?: number;
   i?: number;
+  /** ボーンの回転 [x, y, z, w]・腰の移動 [x, y, z]（鍵が bq_〜・bp_hips のとき。v は 0 にしておく）。値の意味は core/pose3.ts */
+  q?: number[];
 }
 export type KfMap = Partial<Record<KfProp, Kf[]>>;
 
@@ -174,6 +176,29 @@ export function interp(list: Kf[], s: number): number {
   return r * r * r * a.v + 3 * r * r * w * p + 3 * r * w * w * q + w * w * w * b.v;
 }
 
+/** 数の並び（ボーンの回転・腰の移動）を混ぜる。w は 0〜1 の外でもよい（行き過ぎるイージング）。回転は、近いほうへ回す */
+export function mixQ(a: number[], b: number[], w: number): number[] {
+  if (a.length !== 4) return a.map((v, i) => v + ((b[i] || 0) - v) * w);
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  const s = d < 0 ? -1 : 1;
+  d = Math.min(1, Math.abs(d));
+  const th = Math.acos(d), sn = Math.sin(th), k = sn > 1e-5 ? Math.sin((1 - w) * th) / sn : 1 - w, m = (sn > 1e-5 ? Math.sin(w * th) / sn : w) * s;
+  const q = a.map((v, i) => v * k + b[i] * m), l = Math.hypot(...q) || 1;
+  return q.map((v) => v / l);
+}
+/** ボーンのキーフレームの列から、素材の秒 s のときの値 */
+export function interpQ(list: Kf[], s: number): number[] {
+  const last = list[list.length - 1], at = (k: Kf) => k.q || [0, 0, 0, 1];
+  if (s <= list[0].t) return at(list[0]).slice();
+  if (s >= last.t) return at(last).slice();
+  let i = 0;
+  while (i < list.length - 2 && s >= list[i + 1].t) i++;
+  const a = list[i], b = list[i + 1], span = b.t - a.t;
+  return mixQ(at(a), at(b), ease(a.e, span > 0 ? (s - a.t) / span : 1));
+}
+/** キーフレームの値（ボーンは数の並び） */
+export const kfVal = (k: Kf): any => (k.q ? k.q.slice() : k.v);
+
 export function kfList(c: KfClip, p: KfProp): Kf[] | null {
   const l = c.kf && c.kf[p];
   return l && l.length ? l : null;
@@ -195,6 +220,7 @@ export function repTime(c: KfClip, l: Kf[], s: number): number {
 /** タイムラインの時刻 T のときの値（キーフレームがなければ、クリップの値） */
 export function valueAt(c: KfClip, p: KfProp, T: number): number {
   const l = kfList(c, p);
+  if (l && l[0].q) return interpQ(l, repTime(c, l, srcTime(c, T))) as any; // ボーン：数の並びを返す
   if (l) return interp(l, repTime(c, l, srcTime(c, T)));
   const v = c[p];
   return v == null ? KF_DEF[p] : v;
@@ -235,17 +261,18 @@ function splitCurve(l: Kf[], k: Kf): void {
   k.o = f(k1 - at);
 }
 /** キーフレームを置く（同じ時刻にあれば値を変える）。e を渡さなければ、前の変わり方を引き継ぐ */
-export function setKf(c: KfClip, p: KfProp, T: number, v: number, e?: Ease): void {
+export function setKf(c: KfClip, p: KfProp, T: number, val: number | number[], e?: Ease): void {
+  const q = Array.isArray(val) ? val.map((x) => +x.toFixed(5)) : null, v = q ? 0 : (val as number);
   const s = +srcTime(c, T).toFixed(4),
     l = (kfList(c, p) || []).slice(),
     i = l.findIndex((k) => Math.abs(k.t - s) < KF_EPS);
-  if (i >= 0) l[i] = { ...l[i], v, ...(e ? { e } : {}) };
+  if (i >= 0) l[i] = { ...l[i], v, ...(q ? { q } : {}), ...(e ? { e } : {}) };
   else {
     const prev = l.filter((k) => k.t < s).pop();
-    const k: Kf = { t: s, v };
+    const k: Kf = q ? { t: s, v, q } : { t: s, v };
     const ee = e || prev?.e;
     if (ee && ee !== 'linear') k.e = ee;
-    splitCurve(l, k);
+    if (!q) splitCurve(l, k);
     l.push(k);
   }
   put(c, p, l);
@@ -258,7 +285,7 @@ export function delKf(c: KfClip, p: KfProp, T: number): void {
   const keep = l.filter((k) => Math.abs(k.t - s) >= KF_EPS);
   if (keep.length === l.length) return;
   if (!keep.length) {
-    c[p] = l[0].v;
+    c[p] = kfVal(l[0]);
     clearKf(c, p);
   } else put(c, p, keep);
 }

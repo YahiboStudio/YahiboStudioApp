@@ -6,7 +6,8 @@
 import { C } from '../project';
 import { blinkAt, exKey, exList, licOf, vr, vrNum, windAt } from '../../core/vrm3';
 import { worldMat } from '../../core/scene3';
-import { BONES, STAND, boneOf, hipsOf, parentIn, poseSig, sub } from '../../core/pose3';
+import { BONES, STAND, boneOf, hipsOf, isPk, parentIn, poseSig, sub } from '../../core/pose3';
+import { boneKeys, evalPose } from '../../core/boneKf';
 
 /** glTF の JSON が VRM か */
 export function hasVrm(js) { var e = js.extensions || {}; return !!(e.VRMC_vrm || e.VRM); }
@@ -59,26 +60,28 @@ function save(ms) { var o = new Float64Array(ms.J.length * 10); ms.J.forEach(fun
 function load(ms, a) { ms.J.forEach(function (j, i) { var p = i * 10; j._currentTail.fromArray(a, p); j._prevTail.fromArray(a, p + 3); j.bone.quaternion.fromArray(a, p + 6); j.bone.updateMatrix(); }); }
 var SIG = ['id', 'start', 'in', 'out', 'x', 'y', 'z', 'rot', 'rx', 'ry', 'scale', 'sxp', 'syp', 'apx', 'apy', 'apz', 'par', 'pari', 'kfRep', 'mdS', 'vrP', 'vrK', 'vrW', 'vrD', 'spd'];
 function sigOf(c, k) {
-  var s = [k, poseSig(c)], n = 0; for (var q = c; q && n < 20; q = q.par ? C(q.par) : null, n++) { SIG.forEach(function (x) { s.push(q[x]); }); if (q.kf) Object.keys(q.kf).forEach(function (x) { if (SIG.indexOf(x) >= 0 || n) s.push(x, q.kf[x]); }); } return JSON.stringify(s);
+  var s = [k, poseSig(c)], n = 0; for (var q = c; q && n < 20; q = q.par ? C(q.par) : null, n++) { SIG.forEach(function (x) { s.push(q[x]); }); if (q.kf) Object.keys(q.kf).forEach(function (x) { if (SIG.indexOf(x) >= 0 || n || isPk(x)) s.push(x, q.kf[x]); }); } return JSON.stringify(s);
 }
 /* 刻みの時刻。分割した後ろのクリップは、切った所より前から計算して、揺れをつなげる */
 function tOf(c, n) { return c.start + Math.max(-(c.in || 0), n * DT); }
 /* n 番目の刻みまで進める。k：モデルの 1 の長さ（px） */
 function step(L, ms, c, k, asp, n) {
-  var T = tOf(c, n), w = windAt(c, T), kk = Math.max(0, vrNum(c, 'vrK', T)) / 100;
+  var T = tOf(c, n); if (ms.bk) ms.bk(T); var w = windAt(c, T), kk = Math.max(0, vrNum(c, 'vrK', T)) / 100;
   setOut(L, ms, worldMat(c, T, asp, C, null), k);
   ms.J.forEach(function (j, i) { var b = ms.set[i], g = ms.q.copy(b.g); if (w) { var wk = ms.wk || 1; g.x += w[0] * wk; g.y += w[1] * wk; g.z += w[2] * wk; } var l = g.length(); j.settings.stiffness = b.k * kk + (ms.k2 ? ms.k2 * Math.max(0, kk - 1) : 0); j.settings.gravityPower = l; if (l > 0) j.settings.gravityDir.copy(g).divideScalar(l); });
   ms.out.matrixWorld.copy(ms.out.matrix); ms.hit.forEach(function (o) { o.updateWorldMatrix(false, false); });
   ms.v.springBoneManager.update(DT);
 }
-export function sway(L, ms, c, k, asp, T, exact) {
+/* ボーンのアニメーションがあるときは、刻みごとにその時刻の姿勢にする（髪や服が、体の動きに付いてくる） */
+export function sway(L, ms, c, k, asp, T, exact, put) {
+  ms.bk = put && boneKeys(c).length ? function (t) { put(evalPose(c, t)); } : null;
   if (!ms.J.length) return; var n = Math.max(0, Math.floor((T - c.start) / DT + 1e-3)), s = ms.sim[c.id], sig = sigOf(c, k);
   if (!s || s.sig !== sig || exact && s.rough) { s = ms.sim[c.id] = { sig: sig, cp: {}, n: -1e9, a: null, rough: false }; var ids = Object.keys(ms.sim); if (ids.length > 24) delete ms.sim[ids[0]]; }
   var from = null, at = -1e9, first = -SETTLE - Math.round(Math.min(3, c.in || 0) * 60); if (s.a && s.n <= n) { from = s.a; at = s.n; }
   for (var i = Math.floor(n / CP) * CP; i > at && i >= 0; i -= CP) if (s.cp[i]) { from = s.cp[i]; at = i; break; }
   /* プレビューで遠くへシークしたときは、少し手前から始める（揺れは数秒で落ち着くので、見た目はほとんど変わらない） */
   if (!exact && n - Math.max(at, first) > NEAR * 2) { from = null; at = n - NEAR; s.rough = true; s.cp = {}; } else if (!from) at = first;
-  setOut(L, ms, worldMat(c, tOf(c, at), asp, C, null), k);
+  if (ms.bk) ms.bk(tOf(c, at)); setOut(L, ms, worldMat(c, tOf(c, at), asp, C, null), k);
   if (from) load(ms, from); ms.out.updateMatrixWorld(true); if (!from) { ms.v.springBoneManager.reset(); ms.out.updateMatrixWorld(true); }
   for (var m = at + 1; m <= n; m++) { step(L, ms, c, k, asp, m); if (m >= 0 && m % CP === 0 && !s.cp[m]) s.cp[m] = save(ms); }
   if (at < n || !s.a) { s.n = n; s.a = save(ms); }
@@ -89,7 +92,7 @@ export function sway(L, ms, c, k, asp, T, exact) {
 export function driveVrm(L, q, r, c0, c, T, o) {
   var ms = master(L, r), v = ms.v, p = vr(c, 'vrP') + poseSig(c), s = T - (c0.start || 0) + (c0.in || 0);
   if (ms.pose !== p) { stand(v, r.rig, c); ms.pose = p; }
-  if (vr(c, 'vrS') !== 'off' && c0.id) sway(L, ms, c0, o.k, o.asp, T, o.exact); else if (ms.J.length) { ms.out.matrix.identity(); v.springBoneManager.reset(); }
+  if (vr(c, 'vrS') !== 'off' && c0.id) { sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w) { stand(v, r.rig, w); }); if (ms.bk) stand(v, r.rig, c); } else if (ms.J.length) { ms.out.matrix.identity(); v.springBoneManager.reset(); }
   var ex = v.expressionManager;
   if (ex) { ex.resetValues(); r.vx.ex.forEach(function (n) { var x = +c[exKey(n)]; if (x > 0) ex.setValue(n, Math.min(1, x / 100)); });
     if (vr(c, 'vrB') !== 'off' && ex.getExpression('blink')) ex.setValue('blink', Math.max(ex.getValue('blink') || 0, blinkAt(String(c0.id || ''), s))); }
@@ -107,4 +110,4 @@ export function driveVrm(L, q, r, c0, c, T, o) {
     else { if (a.color) m.color.copy(a.color); if (a.emissive) m.emissive.copy(a.emissive); } }); });
 }
 /** 動いて見えるか（モーションブラーを掛けるか） */
-export function vrmMoves(c, g) { return !!(g && g.vrm && g.vrm.sp && vr(c, 'vrS') !== 'off' && (+vr(c, 'vrW') > 0 || c.kf)); }
+export function vrmMoves(c, g) { return !!(g && g.vrm && boneKeys(c).length) || !!(g && g.vrm && g.vrm.sp && vr(c, 'vrS') !== 'off' && (+vr(c, 'vrW') > 0 || c.kf)); }
