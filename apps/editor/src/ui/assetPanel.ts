@@ -20,6 +20,7 @@ import { addToTimeline, freeAudio, placeMedia } from './editOps';
 import { ACT } from './actions';
 import { panelTeams } from './teamMedia';
 import { cloudWrite } from '../media/cloud';
+import { cloudDz, projDz } from './dropZone';
 
 /* タブのアイコン（線で描く） */
 var SV = function (d) { return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
@@ -62,7 +63,7 @@ function chips(all, team) {
   if (L.every(function (x) { return x[0] !== cur; })) cur = 'all';
   return '<div class="apchips">' + L.map(function (x) {
     var on = x[0] === cur;
-    return '<button class="apchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '"' + A('apBin', x[0]) + '>' + h(x[1]) + '<span>' + cnt(x[0]) + '</span></button>';
+    return '<button class="apchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '"' + (x[0].indexOf('b:') === 0 ? ' data-dz="bin:' + x[0].slice(2) + '"' : '') + A('apBin', x[0]) + '>' + h(x[1]) + '<span>' + cnt(x[0]) + '</span></button>';
   }).join('') + '<button class="apchip add" aria-label="ビンを追加" title="ビンを追加"' + A('apBinAdd') + '>＋ ビン</button></div>';
 }
 
@@ -120,10 +121,10 @@ function projBody() {
   var tms = cur.indexOf('b:') === 0 || cur === 'テイク' || fon ? '' : TM.map(function (t) {
     var T = t.items.filter(function (x) { return (cur === 'all' || x.kind === cur) && (!tq || (x.name + ' ' + (x.src || '')).toLowerCase().indexOf(tq) >= 0); }), g = 'tm:' + t.pv, c = !!(S.agClosed || {})[g]; tn += T.length;
     if (!T.length && (tq || cur !== 'all')) return '';
-    return '<div class="apgt"><button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', g) + '>' + ic(c ? 'chevR' : 'chevD', 12) + '<span>チームの素材</span><span class="apgn" data-noi18n>' + h(t.name) + '</span><span class="mu">' + T.length + '</span></button>' +
+    return '<div' + (cloudWrite(t.pv) ? ' data-dz="cloud:' + h(t.pv) + '"' : '') + '><div class="apgt"><button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', g) + '>' + ic(c ? 'chevR' : 'chevD', 12) + '<span>チームの素材</span><span class="apgn" data-noi18n>' + h(t.name) + '</span><span class="mu">' + T.length + '</span></button>' +
       '<button class="b s ico" aria-label="チームの素材を読み込み直す" title="読み込み直す"' + A('libReload') + '>' + ic('reload', 13) + '</button>' +
       (cloudWrite(t.pv) ? '<button class="b s ico" aria-label="チームの素材に追加…" title="チームの素材に追加…"' + A('tmUp', t.pv) + '>' + ic('plus', 13) + '</button>' : '') + '</div>' +
-      (c || !T.length ? '' : av === 'list' ? '<div class="aplst">' + T.slice(0, 200).map(function (x) { return tCard(x, av); }).join('') + '</div>' : '<div class="apgrid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + T.slice(0, 200).map(function (x) { return tCard(x, av, cols); }).join('') + '</div>');
+      (c || !T.length ? '' : av === 'list' ? '<div class="aplst">' + T.slice(0, 200).map(function (x) { return tCard(x, av); }).join('') + '</div>' : '<div class="apgrid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + T.slice(0, 200).map(function (x) { return tCard(x, av, cols); }).join('') + '</div>') + '</div>';
   }).join('');
   var body;
   if (!L.length && tn) body = '';
@@ -144,13 +145,13 @@ function projBody() {
     '<span class="seg">' + [['list', 'リスト', 'list'], ['grid', 'グリッド', 'grid'], ['large', '大きいグリッド', 'gridL']].map(function (x) {
       return '<button class="b s ico' + (av === x[0] ? ' on' : '') + '" aria-label="' + x[1] + '" title="' + x[1] + '" aria-pressed="' + (av === x[0]) + '"' + A('aview', x[0]) + '>' + ic(x[2], 14) + '</button>';
     }).join('') + '</span></div>';
-  return head + '<div class="scroll apbody">' + body + tms + '</div>' + foot;
+  return '<div class="apdz" data-dz="' + projDz(cur.indexOf('b:') === 0 ? cur.slice(2) : '') + '">' + head + '<div class="scroll apbody">' + body + tms + '</div>' + foot + '</div>';
 }
 
 /** 素材タブの中身 */
 export function assetBody() {
   if (where() === 'proj') return projBody();
-  return '<div class="aphd">' + srcSwitch() + '</div>' + libPanel(ic);
+  return '<div class="apdz" data-dz="' + h(cloudDz()) + '"><div class="aphd">' + srcSwitch() + '</div>' + libPanel(ic) + '</div>';
 }
 
 /* ---- 覚えておく（このブラウザ） ---- */

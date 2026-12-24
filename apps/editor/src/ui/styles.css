@@ -266,6 +266,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ac);width:14px;height:
 .dlg h2{margin:0 0 10px;font-size:16px}.dlg p{margin:0 0 18px;line-height:1.7;color:var(--tx2)}
 .dz{padding:40px 56px;border:2px solid #fff;border-radius:12px;color:#fff;font-size:18px;font-weight:500;pointer-events:none}
 #drop{pointer-events:none}
+/* 行き先だけを囲む（dropZone.ts） */
+#drop.part{background:color-mix(in srgb,var(--ac) 30%,rgba(0,0,0,.45));outline:2px solid #fff;outline-offset:-2px}#drop.part .dz{border:0;padding:12px;font-size:14px;text-align:center}
+#drop.small .dz{display:none}
+.apdz{flex:1;min-height:0;display:flex;flex-direction:column}
 .tl .rng{position:absolute;top:0;height:32px;background:color-mix(in srgb,var(--ac) 28%,transparent);border-left:2px solid var(--ac);border-right:2px solid var(--ac);pointer-events:none}
 .ci.title .trim{width:5px}
 

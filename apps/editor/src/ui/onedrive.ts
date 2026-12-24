@@ -32,7 +32,7 @@ import { draw } from './render';
 import { kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
 import { curKd, fresh } from './teamMedia';
-import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmSame, tmUse, token as mcToken } from '../media/cloud';
+import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmFolder, tmSame, tmUse, token as mcToken } from '../media/cloud';
 import { IDB, flushWeb, syncUnsaved } from './store';
 import { coJoining, coKept, coLack, coLead, coLive, coSaved, coTeam } from './collab';
 import { E } from './engine';
@@ -1226,6 +1226,22 @@ export function libUpPick(v) {
     dlg('保存先を選ぶ', '<p class="mu">' + L.length + ' 件</p>', btn('キャンセル', 'dlgNo', '', 'sec') + pvs.map(function (pv, i) { return btn(cloudName(pv), 'libUpTo', pv, i === pvs.length - 1 ? 'pri' : 'sec'); }).join(''), 420);
   };
   inp.click();
+}
+/** デスクトップ版：PC のファイルを、画面のメモリーに読まずに Rust から送る */
+export function libUpPaths(pv, paths) {
+  if (!clOk(pv)) { libConnect(pv); return; }
+  var L = paths.filter(function (p) { return !!kdOf(p); }), i = 0, ok = 0, dup = 0, nm = cloudName(pv);
+  if (!L.length) { toast('動画・音声・画像のファイルを追加できます'); return; }
+  progressShow(nm + 'に追加しています');
+  var end = function () { progressHide(); if (ok || dup) toast(ok ? ok + '件を' + nm + 'に追加しました' : 'すでに「' + nm + '」にあります'); if (ok) libAuto(true); };
+  (function next() {
+    if (i >= L.length) { end(); return; }
+    var p = L[i++], n = p.split(/[\\/]/).pop();
+    progressSet(null, n + '（' + i + '/' + L.length + '）');
+    (pv === 'od' ? odDeskUpload('/me/drive/root:/' + ['Yahibo Media', 'Matsuko Editor', n].map(encodeURIComponent).join('/') + ':', p, null, false)
+      : tmFolder(pv, 'Matsuko Editor').then(function (d) { return mcToken('gd').then(function (at) { return window.__TAURI_INTERNALS__.invoke('gd_upload', { at: at, path: p, id: null, parent: d, name: n }); }); }))
+      .then(function () { ok++; next(); }, function (e) { var m = String(e && e.message || e); if (m === 'EXISTS') { dup++; next(); return; } progressHide(); if (m === 'LOGIN') relogin(pv, function () { libUpPaths(pv, L.slice(i - 1)); }); else toast('追加できませんでした：' + m); });
+  })();
 }
 export function libUpTo(pv) { var L = UPF; UPF = null; close(); if (L) libUp(pv, L); }
 /** 「クラウドに接続」：つなげるクラウドが 2 つなら選ぶ */

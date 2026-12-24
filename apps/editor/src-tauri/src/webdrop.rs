@@ -73,19 +73,23 @@ pub fn install(w: &tauri::Webview) {
         let n = win::install(
             h.0 as _,
             std::rc::Rc::new(move |e| match e {
-                // 上を動いている間の知らせは、0.2 秒に 1 回まで
-                Event::Over => {
+                // 上を動いている間の知らせは、0.05 秒に 1 回まで
+                Event::Over(x, y) => {
                     if last
                         .get()
-                        .is_none_or(|t| t.elapsed() > Duration::from_millis(200))
+                        .is_none_or(|t| t.elapsed() > Duration::from_millis(50))
                     {
                         last.set(Some(std::time::Instant::now()));
-                        let _ = app.emit_to("main", "web-drag", true);
+                        let _ = app.emit_to(
+                            "main",
+                            "web-drag",
+                            serde_json::json!({"x": x as f64 / scale, "y": y as f64 / scale}),
+                        );
                     }
                 }
                 Event::Leave => {
                     last.set(None);
-                    let _ = app.emit_to("main", "web-drag", false);
+                    let _ = app.emit_to("main", "web-drag", ());
                 }
                 Event::Paths(p, x, y) => {
                     let app = app.clone();

@@ -30,7 +30,8 @@ use crate::{html_image, image_name, url_name, usable, Web, MAX};
 
 /// ドラッグの知らせ。位置は窓の中の px
 pub enum Event {
-    Over,
+    /// 上を動いている（窓の中の位置。物理 px）
+    Over(i32, i32),
     Leave,
     Paths(Vec<PathBuf>, i32, i32),
     Web(Web),
@@ -43,6 +44,15 @@ struct Target {
     hwnd: HWND,
     ok: Cell<bool>,
     f: Handler,
+}
+
+impl Target {
+    /// 画面の位置を、窓の中の位置にする
+    fn at(&self, p: &POINTL) -> POINT {
+        let mut q = POINT { x: p.x, y: p.y };
+        let _ = unsafe { ScreenToClient(self.hwnd, &mut q) };
+        q
+    }
 }
 
 /// root の中のすべての窓に、受け口を付ける（前の受け口は置き換える）。付けた数を返す。窓のスレッドで呼ぶ
@@ -232,7 +242,7 @@ impl IDropTarget_Impl for Target_Impl {
         &self,
         d: Ref<'_, IDataObject>,
         _k: MODIFIERKEYS_FLAGS,
-        _p: &POINTL,
+        p: &POINTL,
         e: *mut DROPEFFECT,
     ) -> Result<()> {
         let ok = d
@@ -240,14 +250,16 @@ impl IDropTarget_Impl for Target_Impl {
             .is_some_and(|d| unsafe { !paths(d).is_empty() || !web(d, false).is_empty() });
         self.ok.set(ok);
         if ok {
-            (self.f)(Event::Over);
+            let q = self.at(p);
+            (self.f)(Event::Over(q.x, q.y));
         }
         self.effect(e);
         Ok(())
     }
-    fn DragOver(&self, _k: MODIFIERKEYS_FLAGS, _p: &POINTL, e: *mut DROPEFFECT) -> Result<()> {
+    fn DragOver(&self, _k: MODIFIERKEYS_FLAGS, p: &POINTL, e: *mut DROPEFFECT) -> Result<()> {
         if self.ok.get() {
-            (self.f)(Event::Over);
+            let q = self.at(p);
+            (self.f)(Event::Over(q.x, q.y));
         }
         self.effect(e);
         Ok(())
@@ -275,8 +287,7 @@ impl IDropTarget_Impl for Target_Impl {
         if v.is_empty() {
             (self.f)(Event::Web(unsafe { web(d, true) }));
         } else {
-            let mut q = POINT { x: p.x, y: p.y };
-            let _ = unsafe { ScreenToClient(self.hwnd, &mut q) };
+            let q = self.at(p);
             (self.f)(Event::Paths(v, q.x, q.y));
         }
         Ok(())

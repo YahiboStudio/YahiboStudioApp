@@ -75,6 +75,15 @@ pub fn plug_scan_child(path: &std::ffi::OsStr, out: &std::ffi::OsStr) {
 }
 
 /// ドロップされたファイルを受ける（Matsuko Editor の窓だけ。再生ウィンドウなどへのドロップは受けない）
+/// ドロップの位置を画面の px にする。Mac・Linux の wry は、はじめから画面の px を渡す（Windows だけ物理 px）
+fn logical(p: &tauri::PhysicalPosition<f64>, scale: f64) -> tauri::LogicalPosition<f64> {
+    if cfg!(windows) {
+        p.to_logical(scale)
+    } else {
+        tauri::LogicalPosition::new(p.x, p.y)
+    }
+}
+
 fn on_drop(
     app: &tauri::AppHandle,
     label: &str,
@@ -199,23 +208,13 @@ pub fn run() {
         .on_window_event(|w, e| {
             if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, position }) = e {
                 let scale = w.scale_factor().unwrap_or(1.0);
-                on_drop(
-                    w.app_handle(),
-                    w.label(),
-                    paths,
-                    position.to_logical::<f64>(scale),
-                );
+                on_drop(w.app_handle(), w.label(), paths, logical(position, scale));
             }
         })
         .on_webview_event(|v, e| {
             if let WebviewEvent::DragDrop(DragDropEvent::Drop { paths, position }) = e {
                 let scale = v.window().scale_factor().unwrap_or(1.0);
-                on_drop(
-                    v.app_handle(),
-                    v.label(),
-                    paths,
-                    position.to_logical::<f64>(scale),
-                );
+                on_drop(v.app_handle(), v.label(), paths, logical(position, scale));
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -238,6 +237,7 @@ pub fn run() {
             mediabrowser::mb_copy_retry,
             mediabrowser::mb_library,
             mediabrowser::mb_library_add,
+            mediabrowser::mb_dest_put,
             mediabrowser::mb_keep,
             projmedia::pm_projects,
             projmedia::pm_read,

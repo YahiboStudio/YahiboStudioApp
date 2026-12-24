@@ -22,8 +22,6 @@ import { cloudDelete, cloudWrite, isTm, matName, tmCanDel, tmFolder, tmMarkFile,
 
 var err = function (e) { return String(e && e.message || e); };
 var name = function (pv) { return matName(pv).replace(/^チーム：/, ''); };
-/** 今開いているチームの素材（追加できるときだけ）。メディアのページでは、ここへのドロップをチームへの追加にする */
-export function dropPv() { return S.page === 'media' && S.asrc === 'lib' && isTm(S.libPv) && cloudWrite(S.libPv) ? S.libPv : ''; }
 /** 今見ている種類が音楽・効果音なら、追加する音声もその種類にする */
 export function curKd(pv) { return S.libPv === pv && /^[ms]$/.test(S.libKd || '') ? S.libKd : ''; }
 var isMedia = function (n) { return !!kdOf(n); };

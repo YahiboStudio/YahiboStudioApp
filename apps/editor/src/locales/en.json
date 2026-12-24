@@ -2760,5 +2760,10 @@
  "チームの素材はありません": "No team media",
  "読み込めませんでした：{0}": "Could not load: {0}",
  "「{0}」を、チームの素材の一覧から削除します。プロジェクトで使用中のため、ファイルは Google ドライブに残ります。メンバー全員が、この素材を新しく使えなくなります。すでにプロジェクトに読み込んだ素材には影響しません。": "\"{0}\" will be removed from the team media list. Because it is used in a project, the file stays in Google Drive. No member will be able to use it in new work. Media already imported into projects is not affected.",
- "プロジェクトに読み込む": "Import into project"
+ "プロジェクトに読み込む": "Import into project",
+ "ここにドロップしてクラウドに追加": "Drop here to add to the cloud",
+ "ここにドロップしてカットに追加": "Drop here to add to the cut",
+ "この場所には追加できません": "You can't add here",
+ "クラウドに接続してから追加してください": "Connect to a cloud before adding",
+ "チームの素材を読み込み直す": "Reload team media"
 }

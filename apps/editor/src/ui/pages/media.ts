@@ -12,6 +12,7 @@ import { bins as userBins, inBin } from '../bins';
 import { ymd } from '../../core/credits';
 import { where as libWhere } from '../assetPanel';
 import { libPanel, cloudPlaces } from '../library';
+import { cloudDz, projDz } from '../dropZone';
 import { credCandOf, termsCheck, allowCheck } from '../mediaLink';
 import { issueChips, issuesOf, orgOf, orgTags, orgLoad, dupSet } from '../mediaState';
 
@@ -53,7 +54,7 @@ R.media=function(){
   var ub=userBins(),bins=D.bins.map(binRow).join('')+
     '<div class="row" style="padding:12px 8px 6px 16px"><span class="mu grow">ビン</span><button class="ib" aria-label="ビンを作る" title="ビンを作る"'+A('binAdd')+'>'+ic('plus',14)+'</button></div>'+
     ub.map(function(b){var id='b:'+b.id;if(S.binEdit===b.id)return '<div class="bin selr"><input class="inp grow" data-in="binname" data-bid="'+b.id+'" value="'+h(b.name)+'" aria-label="ビンの名前" style="height:24px"></div>';
-      return '<div class="bin li'+(S.bin===id&&W==='proj'?' selr':'')+'" role="button" tabindex="0" data-binid="'+b.id+'"'+A('bin',id)+'><span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+h(b.name)+'</span><span class="mu">'+binCount(id)+'</span></div>';}).join('')+
+      return '<div class="bin li'+(S.bin===id&&W==='proj'?' selr':'')+'" role="button" tabindex="0" data-binid="'+b.id+'" data-dz="bin:'+b.id+'"'+A('bin',id)+'><span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+h(b.name)+'</span><span class="mu">'+binCount(id)+'</span></div>';}).join('')+
     '<div style="padding:12px 16px 6px" class="mu">スマートビン</div>'+D.smart.map(binRow).join('')+
     (orgTags().length?'<div style="padding:12px 16px 6px" class="mu">Media Browser のタグ</div>'+orgTags().map(function(t){return binRow(['t:'+t[0],t[0]]);}).join(''):'');
   var PI={cloud:'<path d="M6 15.5h8.5a3 3 0 0 0 .3-6A4.5 4.5 0 0 0 6.2 8.6 3.5 3.5 0 0 0 6 15.5z"/>',team:'<circle cx="7.5" cy="7" r="2.5"/><circle cx="13.5" cy="8" r="2"/><path d="M3 16c.5-2.8 2.3-4 4.5-4s4 1.2 4.5 4M12 12.2c2 0 3.5 1 4 3.3"/>',down:'<path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12"/>'};
@@ -86,7 +87,7 @@ R.media=function(){
     ph('ダウンロード元',m.cred?'<span style="font-weight:400" class="mu">'+h(m.cred.name)+'</span>':'')+'<div style="padding:6px 0;border-bottom:1px solid var(--dv)">'+(m.cred?kv('素材サイト',m.cred.su?'<a href="'+h(m.cred.su)+'" target="_blank" rel="noopener">'+h(m.cred.name)+'</a>':h(m.cred.name))+(m.cred.page?kv('ページ','<a href="'+h(m.cred.page)+'" target="_blank" rel="noopener" title="'+h(m.cred.page)+'" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">'+h(m.cred.page)+'</a>'):'')+kv('クレジット',h(m.cred.credit||'—'))+kv('取得',m.cred.at?h(ymd(m.cred.at)):'—')+kv('規約の写し',m.cred.tat?h(ymd(m.cred.tat)):'—'):'')+(!m.cred&&credCandOf(m.id)?kv('候補',h(credCandOf(m.id).name)):'')+'<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">'+(!m.cred&&credCandOf(m.id)?btn('「'+h(credCandOf(m.id).name)+'」にする','credCand',m.id,'pri'):'')+btn(m.cred?'変更…':credCandOf(m.id)?'ほかを選ぶ…':'素材サイトを選ぶ…','credPick',m.id)+(m.cred?btn('解除','credOff',m.id):'')+(m.k!=='台本'&&m.k!=='テイク'?btn('似た素材を探す','mbFind',m.id):'')+'</div></div>'+
     orgBox(m)+ph('関連')+'<div style="padding:6px 0">'+kv('台本行',h(m.line))+kv('タイムライン',h(tlText(m)))+'</div></div>';}
   return '<div class="pn l" style="width:240px">'+ph('ビン')+'<div class="scroll">'+bins+'</div></div>'+
-  '<div class="pc'+(libWhere()!=='proj'?' mlibon':'')+'" data-drop><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)">'+
+  '<div class="pc'+(libWhere()!=='proj'?' mlibon':'')+'" data-dz="'+h(libWhere()!=='proj'?cloudDz():projDz(String(S.bin||'').indexOf('b:')===0?S.bin.slice(2):''))+'"><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)">'+
     '<input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="'+h(S.mq)+'" data-in="mq" style="width:150px">'+
     '<select class="inp" aria-label="種別で絞り込み" data-in="mtype">'+[['','すべての種別'],['映像','映像'],['音声','音声'],['テイク','テイク'],['画像','画像'],['台本','台本']].map(function(o){return '<option value="'+o[0]+'"'+(S.mtype===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
     '<select class="inp" aria-label="並び順" data-in="msort">'+[['name','名前順'],['len','長い順'],['code','記号順']].map(function(o){return '<option value="'+o[0]+'"'+(S.msort===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+

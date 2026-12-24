@@ -990,6 +990,53 @@ pub fn mb_library_add(app: AppHandle, items: Vec<Rec>) -> Result<usize, String> 
     Ok(n)
 }
 
+/// PC のファイルを、保存先の「Matsuko Editor」フォルダーに写す（同じ名前と大きさのものがあれば写さない）。写した数を返す
+#[tauri::command]
+pub async fn mb_dest_put(
+    app: AppHandle,
+    dest: String,
+    paths: Vec<String>,
+) -> Result<usize, String> {
+    let d = read_conf(&app)
+        .dests
+        .into_iter()
+        .find(|d| d.id == dest)
+        .ok_or("保存先が見つかりません")?;
+    for p in &paths {
+        crate::state::state(&app).check(Path::new(p))?;
+    }
+    if !Path::new(&d.path).is_dir() {
+        return Err("保存先のフォルダーが見つかりません".into());
+    }
+    let dir = dest_root(&d).join("Matsuko Editor");
+    tauri::async_runtime::spawn_blocking(move || put_files(&dir, &paths))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// 書きかけのファイルが同期されないよう、別の名前で写してから名前を変える
+fn put_files(dir: &Path, paths: &[String]) -> Result<usize, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("フォルダーを作れませんでした：{e}"))?;
+    let mut n = 0;
+    for p in paths.iter().map(Path::new) {
+        let Some(name) = p.file_name().map(|s| s.to_string_lossy().to_string()) else {
+            continue;
+        };
+        let size = std::fs::metadata(p).map_err(|e| e.to_string())?.len();
+        if std::fs::metadata(dir.join(&name)).is_ok_and(|m| m.len() == size) {
+            continue;
+        }
+        let tmp = dir.join(format!(".{}-{n}.tmp", now_ms()));
+        let r = std::fs::copy(p, &tmp).and_then(|_| std::fs::rename(&tmp, unique(dir, &name)));
+        if let Err(e) = r {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("写せませんでした：{e}"));
+        }
+        n += 1;
+    }
+    Ok(n)
+}
+
 /// 保存の場所・記録のファイル・規約の画面の画像だけを開いてよい
 fn allowed(app: &AppHandle, p: &Path) -> bool {
     let Ok(p) = p.canonicalize() else {
@@ -1519,6 +1566,23 @@ mod tests {
         assert_eq!(auto_name("", "x", t, 0), "x_20261212");
         assert_eq!(civil(0), (1970, 1, 1));
         assert_eq!(civil(19_723), (2024, 1, 1));
+    }
+
+    #[test]
+    fn puts_files() {
+        let d = std::env::temp_dir().join(format!("mb-put-{}", now_ms()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (a, to) = (d.join("a.wav"), d.join("dest/Matsuko Editor"));
+        std::fs::write(&a, b"abc").unwrap();
+        let l = [a.to_string_lossy().to_string()];
+        assert_eq!(put_files(&to, &l), Ok(1));
+        assert_eq!(put_files(&to, &l), Ok(0));
+        std::fs::write(&a, b"abcd").unwrap();
+        assert_eq!(put_files(&to, &l), Ok(1));
+        assert_eq!(std::fs::read(to.join("a.wav")).unwrap(), b"abc");
+        assert_eq!(std::fs::read(to.join("a (2).wav")).unwrap(), b"abcd");
+        assert_eq!(std::fs::read_dir(&to).unwrap().count(), 2);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

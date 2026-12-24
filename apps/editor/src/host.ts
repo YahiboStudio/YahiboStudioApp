@@ -358,6 +358,8 @@ export interface Host {
   onFileDrag(fn: (e: { type: 'over' | 'leave' | 'drop' | 'web'; paths?: string[]; x?: number; y?: number }) => void): Promise<void>;
   /** ドロップされたウェブの画像をプロジェクトに書いて、そのパスを返す（onFileDrag の 'web' のあとに 1 回） */
   webDropTake(): Promise<string[]>;
+  /** PC のファイルを、保存先（同期フォルダー・共有フォルダー）の「Matsuko Editor」に写す。写した数を返す */
+  mbDestPut(dest: string, paths: string[]): Promise<number>;
 }
 
 /** Linux では内蔵サーバーの URL の頭（WebKitGTK は asset: の動画を再生できないため）。ほかの OS では null */
@@ -576,10 +578,11 @@ const host: Host = {
     return true;
   },
   webDropTake: () => invoke<string[]>('web_drop_take'),
+  mbDestPut: (dest, paths) => invoke<number>('mb_dest_put', { dest, paths }),
   async onFileDrag(fn) {
     // ブラウザなどの画像（webdrop.rs）。web-drag は、Windows で上を動いている間の知らせ
     await listen('web-dropped', () => fn({ type: 'web' }));
-    await listen<boolean>('web-drag', (e) => fn({ type: e.payload ? 'over' : 'leave' }));
+    await listen<{ x: number; y: number } | null>('web-drag', (e) => fn(e.payload ? { type: 'over', ...e.payload } : { type: 'leave' }));
     // 落としたファイルは Rust が受けて "files-dropped" で知らせる（使ってよいファイルとして覚えてから）
     await listen<{ paths: string[]; x: number; y: number }>('files-dropped', (e) => fn({ type: 'drop', ...e.payload }));
     await getCurrentWebview().onDragDropEvent((e) => {
