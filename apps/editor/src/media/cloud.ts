@@ -26,7 +26,12 @@ export const NAMES = { od: 'OneDrive', gd: 'Google ドライブ' };
 export const TEAM = { api: '', who: () => null, list: [] };
 export const isTm = (pv) => typeof pv === 'string' && pv.startsWith('tm:');
 const tmOf = (pv) => (isTm(pv) && TEAM.who() ? TEAM.list.find((p) => p.id === pv.slice(3)) || null : null);
-export const tmPvs = () => (TEAM.who() ? TEAM.list.map((p) => 'tm:' + p.id) : []);
+/** チームの素材の場所（チームに 1 つ。チームのもとになるプロジェクトのフォルダー） */
+export const tmPvs = () => (TEAM.who() ? TEAM.list.filter((p) => !p.team || p.team === p.id).map((p) => 'tm:' + p.id) : []);
+/** プロジェクトファイルの場所（プロジェクトごと） */
+export const tmPjs = () => (TEAM.who() ? TEAM.list.map((p) => 'tm:' + p.id) : []);
+/** 素材の場所としての名前 */
+export const matName = (pv) => { const p = tmOf(pv); return p ? 'チーム：' + (p.teamName || p.name) : cloudName(pv); };
 /** 変えられるか（閲覧者は見るだけ。サーバーでも確かめる） */
 export const cloudWrite = (pv) => { if (!isTm(pv)) return true; const p = tmOf(pv); return !!p && !p.viewer; };
 export const cloudName = (pv) => { if (!isTm(pv)) return NAMES[pv] || ''; const p = tmOf(pv); return 'チーム：' + ((p && p.name) || '保存先'); };

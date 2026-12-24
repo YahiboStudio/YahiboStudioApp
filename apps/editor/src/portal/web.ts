@@ -1,3 +1,5 @@
+import { teamNav, teamOfCard, teamSel, teamVal } from './teamBox';
+import { miniToast, openTeams } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
 import '../ui/imeGuard';
 // Yahibo Studio の Web 版
@@ -138,7 +140,7 @@ function teamCard(p: WebProject): string {
     const fb = (f ? '<a class="fbtn" href="' + h(f) + '" target="_blank" rel="noopener noreferrer" title="' + h(folderService(f)) + ' を開く" aria-label="' + h(folderService(f)) + ' を開く">' + ICON.folder + '</a>' : '') +
       (admin ? '<button class="fbtn" data-folder="' + h(p.id) + '" title="共有フォルダーのリンク" aria-label="共有フォルダーのリンク">' + ICON.link + '</button>' : '');
     return '<div class="fw"><a class="file" href="' + h(SW + '?p=' + encodeURIComponent(p.id)) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'editor'))) + '"><span class="lg sw">S</span>' +
-      '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></a>' +
+      '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + teamOfCard(p) + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></a>' +
       '<span class="fbs">' + fb + '<button class="fbtn" data-more="team:' + h(p.id) + '" title="その他の操作" aria-label="' + h(p.name + ' のその他の操作') + '" aria-haspopup="menu">' + DOTS + '</button></span></div>';
 }
 
@@ -433,7 +435,7 @@ function dialog(): string {
   const id = me(), isNew = st.dlg === 'new';
   return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="' + st.dlg + '"><b id="dlgT">' + (isNew ? '新規プロジェクト' : 'プロジェクトに参加') + '</b>' +
     (isNew ? '<label class="fl">プロジェクト名<input id="f1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="f1" required autocomplete="off" autocapitalize="characters"></label>') +
-    '<label class="fl">表示名<input id="f2" required maxlength="80" value="' + h(id.name || '') + '"></label>' +
+    (isNew ? teamSel(st.list) : '') + '<label class="fl">表示名<input id="f2" required maxlength="80" value="' + h(id.name || '') + '"></label>' +
     '<p class="er" role="alert">' + h(st.err) + '</p>' +
     '<div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>' + (isNew ? '作成' : '参加する') + '</button></div></form></div>';
 }
@@ -483,7 +485,7 @@ function render(): void {
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + '<span class="tt">Yahibo Studio</span></div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc">' + (INST ? '<button class="hib" data-a="install" title="インストール" aria-label="インストール"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6 8.5l4 4 4-4M4 15.5h12"/></svg></button>' : '') + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? teamNav() : '') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
   back();
@@ -571,7 +573,8 @@ document.addEventListener('click', (e) => {
   if (a === 'umenu') { st.um = !st.um; render(); return; }
   if (settingsAction(a, v)) { render(); return; }
   if (a === 'phkind') { phKind = v as typeof phKind; render(); return; }
-  if (a === 'new' || a === 'join') openDlg(a);
+  if (a === 'teams') openTeams({ api, me: () => ({ pid: me().pid, name: me().name || '' }), site: location.origin, c: { ov: 'ov', dlg: 'dlg', b: 'b', pri: 'pri', s: '' }, toast: miniToast, href: (id) => SW + '?p=' + encodeURIComponent(id), changed: () => load() });
+  else if (a === 'new' || a === 'join') openDlg(a);
   else if (a === 'gdesk-go' && st.gdesk) {
     const g = st.gdesk;
     st.busy = true; st.err = ''; render();
@@ -653,10 +656,11 @@ document.addEventListener('submit', (e) => {
   const v1 = (document.getElementById('f1') as HTMLInputElement).value.trim();
   const v2 = (document.getElementById('f2') as HTMLInputElement).value.trim();
   if (!v1 || !v2) return;
+  const tm = f.dataset.f === 'new' ? teamVal() : '';
   st.busy = true; st.err = ''; render();
   // 新しいプロジェクトは、空の内容で、付けた名前を番組名にして始める（Scenario Writer の new=1・t=）
-  const go = (id: string) => { location.href = SW + '?p=' + encodeURIComponent(id) + (f.dataset.f === 'new' ? '&new=1&t=' + encodeURIComponent(v1) : ''); };
-  const p = f.dataset.f === 'new' ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1, name: v2 });
+  const go = (id: string) => { location.href = SW + '?p=' + encodeURIComponent(id) + (f.dataset.f === 'new' && !tm ? '&new=1&t=' + encodeURIComponent(v1) : ''); };
+  const p = tm ? api<{ id: string }>('projects', { name: v1, team: tm, init: true }) : f.dataset.f === 'new' ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1, name: v2 });
   p.then((j) => go(j.id), (x: Error) => { st.busy = false; st.err = x.message; render(); });
 });
 document.addEventListener('input', (e) => {

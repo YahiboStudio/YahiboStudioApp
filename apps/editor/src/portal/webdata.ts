@@ -1,6 +1,6 @@
 // Yahibo Studio の Web 版：サーバーの Scenario Writer のプロジェクト（/api/projects）を並べる・絞り込む
 
-export interface WebProject { id: string; name: string; created: number; roles: string[]; members: number; thumb?: string; edited?: number; folder?: string }
+export interface WebProject { id: string; name: string; created: number; roles: string[]; members: number; thumb?: string; edited?: number; folder?: string; team?: string; teamName?: string; store?: string }
 
 /** 一覧のサムネイルの背景（Scenario Writer が送った画像。なければ名前から作った色） */
 export function thumbBg(p: WebProject, fallback: string): string {

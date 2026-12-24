@@ -6,6 +6,7 @@
    - 読み書きの処理は gdrive.ts の driveCore と同じ。フォルダーは、プロジェクトごとに 1 つ（appProperties の yteam で見分ける）
    - ブラウザ版（Yahibo Studio のサイトの /editor/）と、デスクトップ版（ログインは yahibo.acct、API はサイト）
    ================================================================ */
+import { pjLabel } from '../team/panel';
 import { driveCore } from './gdrive';
 import { GA, gaInit } from '../core/gauth';
 import { SITE } from '../core/site';
@@ -32,7 +33,7 @@ export function tmList(force) {
   return LGO = api('projects').then(function (j) {
     LIST = (j.projects || []).filter(function (p) { return p && p.id; }).map(function (p) {
       var r = p.roles || [];
-      return { id: p.id, name: p.name || '無題のプロジェクト', store: p.store || '', admin: r.indexOf('管理者') >= 0, viewer: !r.some(function (x) { return x !== '閲覧者'; }) };
+      return { id: p.id, team: p.team || p.id, teamName: p.teamName || p.name || '', name: pjLabel(p) || '無題のプロジェクト', store: p.store || '', admin: r.indexOf('管理者') >= 0, viewer: !r.some(function (x) { return x !== '閲覧者'; }) };
     }).filter(function (p) { return p.store || p.admin; });
     LAT = Date.now();
     /* 素材（media/cloud.ts）でも、保存先のあるチームを使えるようにする */

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { groupTeams, openTeams, pjLabel } from '../team/panel';
 import '../ui/imeGuard';
 // Yahibo Media Browser の Web 版（docs/media-browser-plan.md の MB1）。サイトの /media/ に置く。
 // - 素材サイトの登録・編集・削除、おすすめからの追加、種類での絞り込み
@@ -16,7 +17,7 @@ import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel,
 import { diffCount, diffLines, foldSame, sideBySide, splitLines } from '../core/mediaTerms';
 import { kindOfName, dayLabel, dupKey, findDups, sameAs, expState, termsOld, parseTags } from '../core/library';
 import { parseLib, mergeLib, setLibMeta, hasMeta, relOf, folderName } from '../core/cloudLib';
-import { odSet, CL, TEAM, isTm, tmPvs, cloudName, cloudWrite, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
+import { odSet, CL, TEAM, isTm, tmPvs, cloudName, matName, cloudWrite, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { playerCtlHtml, bindPlayerCtl } from '../ui/playerCtl';
 import { typed } from '../core/mime';
@@ -113,8 +114,10 @@ const tmW = () => tmPvs().filter(cloudWrite);
 async function loadProjects() {
   if (!logged()) { st.projects = []; TEAM.list = []; return; }
   const j = await api('projects');
-  st.projects = (j.projects || []).filter((p) => p && p.id);
-  TEAM.list = st.projects.filter((p) => p.store).map((p) => ({ id: p.id, name: p.name || '無題のプロジェクト', viewer: !(p.roles || []).some((r) => r !== '閲覧者') }));
+  const L = (j.projects || []).filter((p) => p && p.id);
+  /* サイトの一覧・使ってよい素材は、チームに 1 つ */
+  st.projects = groupTeams(L);
+  TEAM.list = L.filter((p) => p.store).map((p) => ({ id: p.id, team: p.team, teamName: p.teamName, name: pjLabel(p) || '無題のプロジェクト', viewer: !(p.roles || []).some((r) => r !== '閲覧者') }));
 }
 async function loadTeam(id) {
   const j = await api('p/' + encodeURIComponent(id) + '/sync?since=0');
@@ -255,7 +258,7 @@ function termsCell(s) {
   return l ? '<span class="mu">' + fmtDay(l.at) + '</span>' : '';
 }
 /** チームの保存先（管理者がつないだ Google ドライブ） */
-const tmNav = (n) => tmPvs().map((pv) => n('cloud:' + pv, 'team', cloudName(pv), st.cloud[pv] ? st.cloud[pv].length || '' : '')).join('');
+const tmNav = (n) => tmPvs().map((pv) => n('cloud:' + pv, 'team', matName(pv), st.cloud[pv] ? st.cloud[pv].length || '' : '')).join('');
 function nav() {
   const n = (v, icon, label, c, cls) => '<button class="nv' + (st.view === v ? ' on' : '') + (cls ? ' ' + cls : '') + '" data-a="view" data-v="' + h(v) + '">' + svg(icon) + '<span class="nl">' + h(label) + '</span>' + (c ? '<span class="c">' + c + '</span>' : '') + '</button>';
   const hd = (t, extra) => '<div class="nvh"><span>' + h(t) + '</span>' + (extra || '') + '</div>';
@@ -270,7 +273,7 @@ function nav() {
       '<button class="nva" data-a="view" data-v="dl">' + svg('plus') + '保存先を追加</button>';
   }
   if (!HASMAT()) s += n('fonts', 'font', 'フォント', fontsCount() || '');
-  s += projNav(n, hd) + (logged() ? st.projects.map((p) => n(p.id, 'team', p.name || '無題のプロジェクト', st.team[p.id] ? st.team[p.id].length : '')).join('') : '');
+  s += projNav(n, hd) + (logged() ? '<button class="nv" data-a="teams">' + svg('team') + '<span class="nl">チームの管理…</span></button>' : '') + (logged() ? st.projects.map((p) => n(p.id, 'team', p.name || '無題のプロジェクト', st.team[p.id] ? st.team[p.id].length : '')).join('') : '');
   s += hd('素材サイト') + n('mine', 'star', '登録したサイト', st.mine.length || '') + (logged() ? n('terms', 'doc', '規約の写し') : '');
   return '<nav class="nav" aria-label="一覧">' + s + '</nav>';
 }
@@ -328,7 +331,7 @@ function cloudMats() {
   const L = [];
   (DESK ? [] : ['od', 'gd']).concat(tmPvs()).forEach((pv) => (st.cloud[pv] || []).forEach((c) => {
     const m = c.meta || {};
-    L.push({ key: 'c:' + pv + ':' + c.id, name: c.name, path: 'c:' + pv + ':' + c.rel, at: m.at || c.mt, size: c.size, ctx: m.site || {}, page: m.page || '', url: m.url || '', where: [cloudName(pv)], copies: [], cloud: Object.assign({ pv }, c), thumb: c.thumb || '', mk: { lib: pv, rel: c.rel } });
+    L.push({ key: 'c:' + pv + ':' + c.id, name: c.name, path: 'c:' + pv + ':' + c.rel, at: m.at || c.mt, size: c.size, ctx: m.site || {}, page: m.page || '', url: m.url || '', where: [matName(pv)], copies: [], cloud: Object.assign({ pv }, c), thumb: c.thumb || '', mk: { lib: pv, rel: c.rel } });
   }));
   return L;
 }
@@ -414,7 +417,7 @@ function matView() {
 }
 /** Web 版：OneDrive・Google ドライブの「Yahibo Media」 */
 function cloudView(pv) {
-  const nm = cloudName(pv) || '';
+  const nm = matName(pv) || '';
   if (!cloudOn(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1></div><div class="empty">使えません</div></main>';
   if (!cloudUser(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1></div><div class="empty"><b>' + h(nm) + 'の「Yahibo Media」</b><div class="row">' + btn('cLogin', pv, h(nm) + 'にログイン', 'pri') + '</div></div></main>';
   const L = matQ(mats().filter((x) => x.cloud && x.cloud.pv === pv)), u = cloudUser(pv);
@@ -1048,6 +1051,10 @@ async function run(fn) {
   st.busy = false; draw();
 }
 const ACT = {
+  teams: () => openTeams({
+    api, me: () => ({ pid: (me() || {}).pid || '', name: (st.acct && st.acct.name) || (me() || {}).name || '' }), site: SITE, c: { ov: '', dlg: 'sheet', b: 'btn', pri: 'pri', s: 'sm' }, toast,
+    open: (id) => { const u = SITE + 'scenario/?p=' + encodeURIComponent(id); if (DESK) call('app_open_scenario', { url: u }).catch((e) => toast(String(e && e.message || e))); else window.open(u, '_blank', 'noopener'); }, changed: () => { loadProjects().then(() => Promise.all(st.projects.map((p) => loadTeam(p.id).catch(() => { })))).then(draw, () => { }); },
+  }),
   ...FONT_ACT,
   ...PROJ_ACT,
   credOpen: (v) => {
@@ -1205,7 +1212,7 @@ projInit({
   latest: (sc, id) => (st.latest[sc] || {})[id] || null,
   changed: (sc, id) => !!st.chg[tkey(sc, id)],
   sites: () => st.mine.map((s) => ({ sc: 'me', s, label: '' })).concat(st.projects.reduce((L, p) => L.concat((st.team[p.id] || []).map((s) => ({ sc: p.id, s, label: p.name || '' }))), [])),
-  tms: () => tmW().map((pv) => ({ pv, name: cloudName(pv).replace(/^チーム：/, '') })), loadTm: () => loadTm(), keep: keepTm, srcOf,
+  tms: () => tmW().map((pv) => ({ pv, name: matName(pv).replace(/^チーム：/, '') })), loadTm: () => loadTm(), keep: keepTm, srcOf,
   tmHas: async (pv) => { if (!st.cloud[pv]) await loadCloud(pv); return new Set((st.cloud[pv] || []).map((c) => dupKey(c.name, c.size))); }, tmReload: (pv) => loadCloud(pv),
   pv: () => ['od', 'gd'].find((pv) => cloudOn(pv) && cloudUser(pv)) || '',
   upload: (name, blob, m, to) => { const pv = to || ['od', 'gd'].find((x) => cloudOn(x) && cloudUser(x)); return cloudUpload(pv, folderName((m && m.site && m.site.name) || ''), new File([blob], name, { type: blob.type }), m ? { v: 1, app: 'Yahibo Media Browser', name, url: m.url, page: m.page, at: Date.now(), size: blob.size, site: m.site } : null, null); },

@@ -7,6 +7,7 @@
    - 素材の詳細の「ダウンロード元」：登録した素材サイトから選んで、素材に記録する（cred）
    - 出力のページの「クレジット一覧」：使った素材のクレジットを、説明欄に貼る文と CSV で出す
    素材サイトの一覧は、Media Browser と同じ場所から読む（ログインしていればサイトの API、していなければこのブラウザの ymb.sites） */
+import { groupTeams } from '../team/panel';
 import { S } from './state';
 import { SITE } from '../core/site';
 import { P, M, isUsedHere } from './project';
@@ -54,7 +55,8 @@ function loadGroups() {
   }
   return Promise.all([api('media/sites'), api('projects').catch(function () { return { projects: [] }; })]).then(function (r) {
     var mine = (r[0].sites || []).map(function (x) { return clean(x.data, x.id); }).filter(Boolean);
-    var ps = (r[1].projects || []).filter(function (p) { return p && p.id; });
+    /* 素材サイトの一覧は、チームに 1 つ（チームのもとになるプロジェクトに入っている） */
+    var ps = groupTeams(r[1].projects || []);
     return Promise.all([latestOf('me')].concat(ps.map(function (p) {
       return Promise.all([api('p/' + encodeURIComponent(p.id) + '/sync?since=0').catch(function () { return { docs: [] }; }), latestOf(p.id)]);
     }))).then(function (all) {
@@ -352,7 +354,8 @@ export function allowCheck(force) {
   if (!team || !base() || !who()) { ALLOW.list = []; ALLOW.miss = []; ALLOW.team = ''; return; }
   if (ALLOW.busy || (!force && ALLOW.team === team && Date.now() - ALLOW.at < 60000)) { allowMiss(); return; }
   ALLOW.busy = true;
-  api('p/' + encodeURIComponent(team) + '/sync?since=0').then(function (j) {
+  /* 「使ってよい素材」は、チームに 1 つ */
+  api('projects').then(function (l) { var t = groupTeams(l.projects || []).filter(function (g) { return g.pjs.some(function (p) { return p.id === team; }); })[0]; return api('p/' + encodeURIComponent(t ? t.id : team) + '/sync?since=0'); }).then(function (j) {
     ALLOW.list = (j.docs || []).map(function (d) { return /^media\/allow\/[A-Za-z0-9_-]+$/.test(d.path || '') && d.data && typeof d.data.name === 'string' ? d.data : null; }).filter(Boolean);
     ALLOW.team = team;
   }).catch(function () { }).then(function () { ALLOW.busy = false; ALLOW.at = Date.now(); allowMiss(); if (S.page === 'export') draw(); });

@@ -10,6 +10,7 @@
    - ログインの鍵はこのブラウザ（localStorage の matsuko.od）にだけ置く。「ログインの解除」で消す
    - Google ドライブも同じ画面で使う（docs/account-plan.md の段階 5-1。中身は gdrive.ts）。PV が今使うクラウド
    ================================================================ */
+import { pjLabel } from '../team/panel';
 import { putThumbNow, thumbSoon } from './projThumb';
 import { S } from './state';
 import { SITE as SITE0 } from '../core/site';
@@ -695,7 +696,7 @@ function shareStart() {
   var c = cur();
   if (!shareOk()) return toast(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください');
   if (c && c.sh && !c.sh.mine) return toast('ほかのメンバーのファイルは共有できません');
-  if (c && c.pv === 'tm') { dlg('チームに共有', '<p>「' + h(TM.titleOf(c.tm)) + '」のチームで共有しています。</p>', btn('閉じる', 'dlgNo', '', 'pri'), 460); return; }
+  if (c && c.pv === 'tm') { dlg('チームに共有', '<p>「' + h(TM.titleOf(c.tm)) + '」のチームで共有しています。</p>', btn('招待コード…', 'teamMng', c.tm, 'sec') + btn('閉じる', 'dlgNo', '', 'pri'), 460); return; }
   if (c) PV = c.pv;
   dlg('チームに共有', '<p class="mu">読み込んでいます…</p>', btn('閉じる', 'dlgNo', '', 'sec'), 520);
   tapi('projects').then(function (j) {
@@ -703,9 +704,9 @@ function shareStart() {
     var def = (c && c.sh && c.sh.pj) || ((P.settings && P.settings.script) || {}).team;
     dlg('チームに共有', '<p class="mu">' + (c ? J(NM()) + '› ' + h(DIR) + ' › ' + h(c.name) : h(projName() || '無題のプロジェクト')) + '</p>' + (SHL.length ? '<div class="odl">' + SHL.map(function (p, i) {
       var on = c && c.sh && c.sh.pj === p.id;
-      return '<div class="odr"><div class="odn"><b title="' + h(p.name || p.id) + '">' + h(p.name || '無題のプロジェクト') + '</b><span class="mu">' + h((p.roles || []).join('・')) + '・' + (p.members || 1) + '人' + (on ? '・共有中' : p.store ? '・チームの保存先に保存' : '') + '</span></div>' +
+      return '<div class="odr"><div class="odn"><b title="' + h(pjLabel(p)) + '">' + h(pjLabel(p) || '無題のプロジェクト') + '</b><span class="mu">' + h((p.roles || []).join('・')) + '・' + (p.members || 1) + '人' + (on ? '・共有中' : p.store ? '・チームの保存先に保存' : '') + '</span></div>' +
         (on ? btn('共有をやめる', 'shareStop', String(i), 's') : '') + btn(on ? 'もう一度共有' : '共有', 'shareTo', String(i), p.id === def ? 'pri' : 'sec') + '</div>';
-    }).join('') + '</div>' : '<p class="mu">チームのプロジェクトがありません</p>'), btn('閉じる', 'dlgNo', '', SHL.length ? 'sec' : 'pri'), 520);
+    }).join('') + '</div>' : '<p class="mu">チームのプロジェクトがありません</p>'), btn('チームの管理…', 'teamMng', '', 'sec') + btn('閉じる', 'dlgNo', '', SHL.length ? 'sec' : 'pri'), 520);
   }).catch(function (e) { dlg('チームに共有', '<p class="t-er">' + h(e.message) + '</p>', btn('閉じる', 'dlgNo', '', 'pri'), 480); });
 }
 /** チームの保存先に保存して共有する */

@@ -17,6 +17,7 @@ export function keepForm(root: ParentNode): () => void {
   const a = document.activeElement as HTMLInputElement | null;
   const old = forms(root).map((f) => ({
     f: f.dataset.f,
+    s: [...f.querySelectorAll<HTMLSelectElement>('select[id]')].map((i) => [i.id, i.value] as const),
     v: [...f.querySelectorAll<HTMLInputElement>('input[id]')].filter((i) => i.value !== i.defaultValue).map((i) => [i.id, i.value] as const),
     at: a && f.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null,
   }));
@@ -25,6 +26,7 @@ export function keepForm(root: ParentNode): () => void {
       const o = old.find((x) => x.f === f.dataset.f);
       if (!o) continue;
       for (const [id, v] of o.v) { const i = f.querySelector<HTMLInputElement>('#' + id); if (i) i.value = v; }
+      for (const [id, v] of o.s) { const i = f.querySelector<HTMLSelectElement>('#' + id); if (i && [...i.options].some((x) => x.value === v)) i.value = v; }
       if (o.at) { const i = f.querySelector<HTMLInputElement>('#' + o.at.id); if (i) { i.focus(); try { i.setSelectionRange(o.at.s, o.at.e); } catch { /* 種類によっては使えない */ } } }
     }
   };

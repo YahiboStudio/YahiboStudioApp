@@ -7,7 +7,7 @@
 import { applyOps, pkgJsonAt } from '../core/projMedia';
 import { parseLib } from '../core/webLib';
 import { slimForSnapshot, summarize } from '../core/history';
-import { CL, cloudExpired, TEAM, cloudName, cloudOn, cloudProjects, cloudRange, cloudUser, isTm, tmPvs } from './cloud';
+import { CL, cloudExpired, TEAM, cloudName, cloudOn, cloudProjects, cloudRange, cloudUser, isTm, tmPjs } from './cloud';
 
 const T = window.__TAURI_INTERNALS__, DESK = !!T;
 const call = (c, a) => T.invoke(c, a || {});
@@ -34,7 +34,7 @@ const norm = (p) => { ['media', 'clips', 'tracks'].forEach((k) => { if (!Array.i
 /** つながっているクラウドの .matsuko。中身（project）は開いたときに読む */
 export async function cloudList() {
   const out = [], errs = [];
-  await Promise.all(['od', 'gd'].filter((pv) => CL.cfg && cloudOn(pv) && cloudUser(pv) && !cloudExpired(pv)).concat(tmPvs()).map(async (pv) => {
+  await Promise.all(['od', 'gd'].filter((pv) => CL.cfg && cloudOn(pv) && cloudUser(pv) && !cloudExpired(pv)).concat(tmPjs()).map(async (pv) => {
     try { (await cloudProjects(pv)).forEach((x) => out.push({ key: 'c:' + pv + ':' + x.id, cloud: pv, id: x.id, file: x.name, name: x.name.replace(/\.matsuko$/i, ''), at: x.mt, bytes: x.size, thumb: '', place: cloudName(pv), project: null })); }
     catch (e) { errs.push([pv, e]); }
   }));

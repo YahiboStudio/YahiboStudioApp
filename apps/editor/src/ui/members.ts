@@ -12,6 +12,8 @@ import { ACT } from './actions';
 import { toast } from './menus';
 import { teamApi, teamWho } from './onedrive';
 import { dlg } from './mediaLink';
+import { SITE } from '../core/site';
+import { copyText, inviteText } from '../team/panel';
 
 var COLORS = ['#e5484d', '#3e9b4f', '#0090ff', '#f76b15', '#8e4ec6', '#12a594', '#d6409f', '#ad7f58'];
 var M = null; /* { c, L, admin } */
@@ -34,6 +36,7 @@ function show(body) {
 function draw() {
   var c = M.c;
   show('<p class="mu">「' + h(c.name.replace(/\.matsuko$/i, '')) + '」を編集できるメンバーを' + (M.admin ? '設定します。変更はすぐに反映されます。' : '表示しています。変更できるのは管理者です。') + '</p>' + rows() +
+    (M.code ? '<div class="tmi" style="margin-top:14px"><div><span class="mu">招待コード</span><b>' + h(M.code) + '</b></div>' + btn('コードをコピー', 'mbCode', 'code', 's') + btn('招待文をコピー', 'mbCode', 'text', 's') + '</div>' : '') +
     (c.pv === 'tm' ? '' : '<p class="mu" style="margin-top:10px">' + (c.pv === 'gd' ? 'Google ドライブ' : 'OneDrive ') + 'の共有設定は変わりません。</p>') + '<div style="height:14px"></div>');
 }
 export function openMembers() {
@@ -43,11 +46,14 @@ export function openMembers() {
   var w = where(c);
   teamApi('p/' + encodeURIComponent(w.pj) + '/edperm?prov=' + w.prov + '&fid=' + encodeURIComponent(w.fid)).then(function (j) {
     if (S.od !== c || document.getElementById('dlg').hidden) return;
-    M = { c: c, L: j.members, admin: j.admin }; draw();
+    var m = M = { c: c, L: j.members, admin: j.admin, code: '' }; draw();
+    /* 招待コード（前のサーバーでは出さない） */
+    teamApi('teams/' + encodeURIComponent(w.pj)).then(function (t) { m.code = t.code || ''; m.team = t.name || ''; if (M === m && !document.getElementById('dlg').hidden && document.querySelector('#dlg .mrow')) draw(); }).catch(function () { });
   }).catch(function (e) { if (S.od === c) show('<p class="t-wn">メンバーを読み込めませんでした：' + h(String(e && e.message || e)) + '</p>'); });
 }
 export function init() {
   ACT.members = openMembers;
+  ACT.mbCode = function (v) { if (!M || !M.code) return; copyText(v === 'code' ? M.code : inviteText(M.team || 'チーム', M.code, SITE)).then(function () { toast(v === 'code' ? '招待コードをコピーしました' : '招待文をコピーしました'); }, function () { toast('コピーできませんでした'); }); };
   document.addEventListener('change', function (e) {
     var t = e.target, pid = t && t.dataset && t.dataset.mperm; if (!pid || !M) return;
     var m = M, w = where(m.c), who = m.L.filter(function (x) { return x.pid === pid; })[0]; t.disabled = true;

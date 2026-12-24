@@ -1,3 +1,5 @@
+import { teamNav, teamOfCard, teamSel, teamVal } from './teamBox';
+import { miniToast, openTeams } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
 import { DESK_SRC_KEY, parseDesk } from '../core/deskSrc';
 import '../ui/imeGuard';
@@ -186,7 +188,7 @@ function team(max: number): string {
   if (!xs.length) return head + '<div class="empty">' + (st.q ? '見つかりません' : 'まだありません') + '</div>';
   return head + '<div class="files">' + xs.slice(0, max).map((p) => withMore(
     '<button class="file" data-tp="' + h(p.id) + '" title="' + h(p.name) + '"><div class="th" style="background:' + h(thumbBg(p, thumb(p.name, 'scenario'))) + '"><span class="lg sw">S</span>' +
-    '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></button>', 'team:' + p.id, p.name)).join('') + '</div>';
+    '<span class="mem" aria-label="メンバー ' + p.members + ' 人">' + p.members + ' 人</span></div><div class="nm">' + h(p.name) + '</div><div class="mt">' + teamOfCard(p) + h(p.roles.join('・') || '—') + '・' + when(p.edited || p.created) + '</div></button>', 'team:' + p.id, p.name)).join('') + '</div>';
 }
 const openTeam = (id: string, extra = '') => invoke('app_open_scenario', { url: SITE + 'scenario/?p=' + encodeURIComponent(id) + extra }).catch((x) => alert(String(x)));
 function projDlg(): string {
@@ -194,7 +196,7 @@ function projDlg(): string {
   const id = me(), isNew = st.pdlg === 'new';
   return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="pdT" data-f="pj"><b id="pdT">' + (isNew ? '新規プロジェクト' : 'プロジェクトに参加') + '</b>' +
     (isNew ? '<label class="fl">プロジェクト名<input id="p1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="p1" required autocomplete="off" autocapitalize="characters"></label>') +
-    '<label class="fl">表示名<input id="p2" required maxlength="80" value="' + h(id?.name || '') + '"></label>' +
+    (isNew ? teamSel(st.team) : '') + '<label class="fl">表示名<input id="p2" required maxlength="80" value="' + h(id?.name || '') + '"></label>' +
     '<p class="er" role="alert">' + h(st.err) + '</p>' +
     '<div class="r"><button type="button" class="b" data-a="pcancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>' + (isNew ? '作成' : '参加する') + '</button></div></form></div>';
 }
@@ -556,7 +558,7 @@ function render(): void {
   app.innerHTML =
     '<header class="top"><div class="hd">' + logo() + 'Yahibo Studio</div><label class="srch">' + ICON.search +
     '<input id="q" type="search" placeholder="アプリ・プロジェクトを検索" aria-label="アプリ・プロジェクトを検索" value="' + h(st.q) + '"></label><div class="ver acc"><span>バージョン ' + h(st.ver) + '</span>' + account() + HELP_BTN + '</div></header>' +
-    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + nav('update', '更新') + nav('account', 'アカウント') + nav('settings', '設定') +
+    '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me() && st.srv === 'ok' ? teamNav() : '') + nav('update', '更新') + nav('account', 'アカウント') + nav('settings', '設定') +
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
@@ -665,6 +667,7 @@ document.addEventListener('click', (e) => {
   if ((a === 'wl-next' || a === 'wl-back') && st.wl) { const n = wlMove(wlStepsNow(), st.wl, a === 'wl-next' ? 1 : -1); if (n) { st.wl = n; render(); } else wlClose(); return; }
   if (a === 'wl-cloud') { if (v === 'gd:' && gaState() !== 'ok') gdConnect(); else if (v === 'od:' && !cloudUser('od')) odConnect(); else setRoot(v); return; }
   if (a === 'wl-login') { wlClose(); desktopLogin((v || provs()[0]) as Prov); return; }
+  if (a === 'teams') { openTeams({ api, me: () => ({ pid: me()?.pid || '', name: me()?.name || '' }), site: SITE, c: { ov: 'ov', dlg: 'dlg', b: 'b', pri: 'pri', s: '' }, toast: miniToast, open: (id) => openTeam(id), changed: () => loadTeam() }); return; }
   if (a === 'pnew' || a === 'pjoin') { st.pdlg = a === 'pnew' ? 'new' : 'join'; st.err = ''; st.busy = false; render(); (document.getElementById('p1') as HTMLInputElement | null)?.focus(); return; }
   if (a === 'pcancel') { st.pdlg = ''; render(); return; }
   if (a === 'login') { st.dlg = 'login'; st.err = ''; render(); return; }
@@ -705,11 +708,11 @@ document.addEventListener('submit', (e) => {
     e.preventDefault();
     const v1 = (document.getElementById('p1') as HTMLInputElement).value.trim(), v2 = (document.getElementById('p2') as HTMLInputElement).value.trim();
     if (!v1 || !v2) return;
-    const isNew = st.pdlg === 'new';
+    const isNew = st.pdlg === 'new', tm = isNew ? teamVal() : '';
     st.busy = true; st.err = ''; render();
-    (isNew ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1, name: v2 })).then((j) => {
+    (tm ? api<{ id: string }>('projects', { name: v1, team: tm, init: true }) : isNew ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1, name: v2 })).then((j) => {
       st.busy = false; st.pdlg = ''; render(); loadTeam();
-      openTeam(j.id, isNew ? '&new=1&t=' + encodeURIComponent(v1) : '');
+      openTeam(j.id, isNew && !tm ? '&new=1&t=' + encodeURIComponent(v1) : '');
     }, (x: Error) => { st.busy = false; st.err = x.message; render(); });
     return;
   }
