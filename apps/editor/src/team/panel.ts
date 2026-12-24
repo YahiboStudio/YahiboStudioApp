@@ -57,7 +57,7 @@ export function copyText(t: string): Promise<void> {
 }
 
 interface Mem { uid?: string; name?: string; roles?: string[]; joined?: number }
-type View = 'load' | 'err' | 'list' | 'team' | 'new' | 'join' | 'pj' | 'inv' | 'ask' | 'me' | 'code';
+type View = 'load' | 'err' | 'list' | 'team' | 'new' | 'join' | 'pj' | 'inv' | 'ask' | 'me' | 'code' | 'mat';
 /** 通知の表示がないアプリ（ホーム）用 */
 export function miniToast(t: string): void {
   let d = document.getElementById('ytmSt'); if (!d) { d = document.createElement('div'); d.id = 'ytmSt'; d.setAttribute('role', 'status'); document.body.appendChild(d); }
@@ -71,7 +71,13 @@ let E: TeamEnv, BOX: HTMLElement | null = null, BACK: Element | null = null;
 let V: View = 'load', ERR = '', PICK = false, BUSY = false, ED = '', N = 0;
 let L: Team[] | null = null, T: { id: string; name: string; code: string; mem: Record<string, Mem>; inv: Inv[]; st?: Store } | null = null;
 /* チームの保存先（TM4）。quota：残りの容量（lost：接続が切れている）。stores：前に自分が接続した Google ドライブ */
-interface Store { store?: { email?: string } | null; quota?: { limit: number; used: number; lost?: boolean } | null; stores?: string[] }
+interface Store { store?: { email?: string } | null; quota?: { limit: number; used: number; lost?: boolean } | null; stores?: string[]; recent?: Mat[] }
+/** チームの素材（サーバーの tmedia・最近の素材） */
+export interface Mat { id: string; name: string; size: number; at: number; by: string; kd: string }
+/* 素材の名前を選ぶ画面（Scenario Writer の制作メモ） */
+let ML: Mat[] | null = null, MQ = '', MPICK: ((name: string) => void) | null = null;
+const matRow = (x: Mat, pick: boolean) => '<div class="ytm-r"><div class="ytm-n"><b data-noi18n>' + h(x.name) + '</b><span class="ytm-mu">' + (x.by ? '<span data-noi18n>' + h(x.by) + '</span>　' : '') + h(new Date(x.at).toLocaleDateString('ja-JP')) + '</span></div>' + (pick ? btn('選択', 'mpick', x.name, 's') : '') + '</div>';
+const matList = () => { const w = MQ.trim().toLowerCase(), v = (ML || []).filter((x) => x.name.toLowerCase().includes(w)); return !ML ? '<p class="ytm-mu">読み込んでいます…</p>' : v.length ? '<div class="ytm-l">' + v.slice(0, 200).map((x) => matRow(x, true)).join('') + '</div>' : '<p class="ytm-mu">' + (w ? '該当する素材はありません' : 'チームの素材はありません') + '</p>'; };
 let SV: string[] = [];
 /* 招待（TM3）。INV：自分に届いている招待。IV：これから招待する人（作成・招待の画面） */
 interface Inv { uid: string; name: string; roles: string[] }
@@ -117,6 +123,7 @@ function draw(): void {
   if (!BOX) return;
   if (V === 'load') return frame(PICK ? 'プロジェクトを選ぶ' : 'チームの管理', '<p class="ytm-mu">読み込んでいます…</p>', PG ? '' : btn('閉じる', 'close'));
   if (V === 'err') return frame('チームの管理', '<p class="ytm-er">チームを読み込めませんでした：' + h(ERR) + '</p>', PG ? btn('チームの一覧', 'list') : btn('閉じる', 'close', '', 'pri'));
+  if (V === 'mat') return frame('チームの素材を選ぶ', '<label class="ytm-f"><span>素材を検索</span><input id="ytmMq" type="search" autocomplete="off" value="' + h(MQ) + '"></label><div class="ytm-ml">' + matList() + '</div>' + err(), btn('キャンセル', 'close'), 520);
   if (V === 'list') return list();
   if (V === 'team') return team();
   if (V === 'ask' && Q) return frame(Q.t, '<p>' + h(Q.m) + '</p>', btn('キャンセル', 'team') + btn(Q.yes, 'yes', '', 'pri'), 440);
@@ -243,7 +250,8 @@ function team(): void {
         (ED === k ? '<div class="ytm-ro">' + ROLES.map((r) => '<label><input type="checkbox" data-role="' + h(r) + '"' + (has(m, r) ? ' checked' : '') + '><span>' + h(r) + '<small class="ytm-mu">' + h(DOES[r]) + '</small></span></label>').join('') + '</div>' : '') + '</div>';
     }).join('') + '</div>' +
     (T.inv.length ? '<div class="ytm-h"><span>招待中</span></div><div class="ytm-l">' + T.inv.map((x) => '<div class="ytm-r"><div class="ytm-n"><b data-noi18n>' + h(x.name || '名前なし') + '</b><span class="ytm-mu">' + h(x.roles.join('・')) + '　<span data-noi18n>' + h(x.uid) + '</span></span></div>' + btn('招待を取り消す', 'uninv', x.uid, 's') + '</div>').join('') + '</div>' : '') +
-    '<div class="ytm-h"><span>チームの保存先</span></div>' + storeBox(t, adm),
+    '<div class="ytm-h"><span>チームの保存先</span></div>' + storeBox(t, adm) +
+    (t?.store && T.st?.recent?.length ? '<div class="ytm-h"><span>最近の素材</span></div><div class="ytm-l">' + T.st.recent.map((x) => matRow(x, false)).join('') + '</div>' : ''),
     btn('チームの一覧', 'list') + (PG ? '' : btn('閉じる', 'close', '', 'pri')), 680);
 }
 
@@ -331,6 +339,7 @@ function act(a: string, v: string): void {
   if (a === 'ivmate') { const m = (MATES || []).find((x) => x.uid === v); if (m && IV.length < 20) { IV.push({ ...m, roles: ['編集担当'] }); ivDraw(); } return; }
   if (a === 'invok' || a === 'invno') { answer(v, a === 'invok'); return; }
   if (a === 'yes') { const f = Q?.go; Q = null; V = 'team'; draw(); f?.(); return; }
+  if (a === 'mpick') { const f = MPICK; close(); f?.(v); return; }
   if (a === 'uid') { copyText(v).then(() => E.toast('ユーザー ID をコピーしました'), () => E.toast('コピーできませんでした')); return; }
   if (a === 'open') { E.open?.(v); return; }
   if (a === 'link') { const p = (L || []).flatMap((t) => t.pjs).find((x) => x.id === v); if (!p) return; E.link?.set(p); E.toast('台本に紐づけました'); if (PICK) close(); else draw(); return; }
@@ -375,6 +384,13 @@ export function openTeams(env: TeamEnv, o: OpenTo = {}): void {
   BOX = box(E.c.ov + ' ytm'); document.body.appendChild(BOX);
   if (o.view) { N++; V = o.view; ERR = ''; if (o.view === 'new') ivStart(); draw(); } else if (o.team) show('team', o.team); else show('list');
 }
+/** チームの素材の名前を選ぶ。素材そのものは写さない */
+export function pickMedia(env: TeamEnv, pj: string, done: (name: string) => void): void {
+  close(); begin(env); BACK = document.activeElement; ML = null; MQ = ''; MPICK = done;
+  BOX = box(E.c.ov + ' ytm'); document.body.appendChild(BOX); N++; V = 'mat'; ERR = ''; draw();
+  const n = N;
+  E.api('p/' + encodeURIComponent(pj) + '/tmedia').then((j) => { if (n === N && BOX) { ML = j.items || []; draw(); } }, (e) => { if (n === N && BOX) { ML = []; ERR = '読み込めませんでした：' + msg(e); draw(); } });
+}
 /** ページとして出す（ホーム）。描き直しのたびに呼んでよい：すでに出していれば、そのまま host に入れ直す */
 export function mountTeams(env: TeamEnv, host: HTMLElement): void {
   if (PG) { E = env; host.appendChild(PG); return; }
@@ -402,6 +418,7 @@ function box(cls: string): HTMLElement {
   };
   /* focusout：ページを描き直して入力欄を入れ直すと、change が起きないことがある */
   BOX.addEventListener('change', edit); BOX.addEventListener('focusout', edit);
+  BOX.addEventListener('input', (e) => { const t = e.target as HTMLInputElement, m = BOX.querySelector('.ytm-ml'); if (t.id === 'ytmMq' && m) { MQ = t.value; m.innerHTML = matList(); } });
   for (const k of ['input', 'pointerdown', 'mousedown', 'contextmenu', 'dblclick', 'submit']) BOX.addEventListener(k, (e) => e.stopPropagation());
   return BOX;
 }

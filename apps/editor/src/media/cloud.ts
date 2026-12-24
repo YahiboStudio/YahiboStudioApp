@@ -7,6 +7,7 @@
 //   メンバーは Google にログインしない。チームのフォルダー（appProperties の yteam）の中の「Yahibo Media」。
 //   中継の回数を増やさないよう、ダウンロード元は横のファイルではなく、ファイルの説明（description）に書く
 // - 整理の記録（スター・タグなど）は「Yahibo Media/.yahibo-library.json」（core/cloudLib.ts）
+import { kindOfName } from '../core/library';
 import { LIB_FILE, MEDIA_DIR, mergeLib, parseLib } from '../core/cloudLib';
 
 const OD_AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
@@ -223,9 +224,39 @@ async function gRoot(pv, make) {
   return setRoot(await gMkdir(pv, MEDIA_DIR, 'root'));
 }
 function setRoot(id) { G.gd = id; try { localStorage.setItem(rootKey(), id); } catch (e) { } return id; }
+/* チームの素材の印（appProperties）：ytm チームの ID・yby 追加した人・ynm その表示名・ykd 種類（v 動画・m 音楽・s 効果音・i 画像） */
+const tmInfoOf = (x) => { const a = x.appProperties || {}; return x.createdTime ? { by: a.ynm || '', byId: a.yby || '', kd: a.ykd || '', added: Date.parse(x.createdTime) || 0 } : {}; };
+/* appProperties は、名前と値を合わせて 124 バイトまで */
+const cut = (s, n) => { let o = ''; for (const c of String(s || '')) { if (new TextEncoder().encode(o + c).length > n) break; o += c; } return o; };
+export const KDS = [['v', '動画'], ['m', '音楽'], ['s', '効果音'], ['i', '画像']];
+/** 素材の種類。音声は、印がなければ音楽 */
+export const kdOf = (name, kd) => { const k = kindOfName(name); return k === '映像' ? 'v' : k === '画像' ? 'i' : k === '音声' ? (kd === 's' ? 's' : 'm') : ''; };
+/** 追加するときの種類。音声は、20 秒より短ければ効果音（あとで変えられる） */
+export async function guessKd(file) {
+  const k = kdOf(file.name); if (k !== 'm') return k;
+  const u = URL.createObjectURL(file), a = new Audio();
+  const d = await new Promise((ok) => { a.onloadedmetadata = () => ok(a.duration); a.onerror = () => ok(0); setTimeout(() => ok(0), 3000); a.preload = 'metadata'; a.src = u; });
+  a.removeAttribute('src'); URL.revokeObjectURL(u);
+  return d > 0 && d < 20 ? 's' : 'm';
+}
+export function tmMark(pv, kd) { const t = TEAM.who() || {}; return { ytm: pv.slice(3), yby: t.pid || '', ynm: cut(t.name, 110), ykd: kd || '' }; }
+async function gPatch(pv, id, body) { return okJson(await req(pv, GAPI + '/files/' + encodeURIComponent(id) + '?fields=id', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })); }
+/** 音楽・効果音を入れ替える */
+export const tmSetKd = (pv, id, kd) => gPatch(pv, id, { appProperties: { ykd: kd } });
+/** デスクトップ版が送り終えたファイルに、印とダウンロード元を付ける */
+export const tmMarkFile = (pv, id, kd, meta) => gPatch(pv, id, Object.assign({ appProperties: tmMark(pv, kd) }, meta ? { description: JSON.stringify(meta) } : {}));
+export const tmFolder = (pv, folder) => gSub(pv, folder, true);
+/** 削除・種類の変更ができるか：追加した人と管理者（サーバーでも確かめる。前からある素材は、だれが追加したかの記録がない） */
+export const tmCanDel = (pv, x) => { if (!isTm(pv)) return true; const p = tmOf(pv), t = TEAM.who(); return cloudWrite(pv) && (!!p.admin || !x.byId || !!t && x.byId === t.pid); };
+/** ダウンロードする前に再生するための URL */
+export async function tmPlayUrl(pv, id) {
+  const t = TEAM.who(); if (!t) throw new Error('Yahibo Studio にログインしてください');
+  const j = await okJson(await fetch(TEAM.api + 'p/' + encodeURIComponent(pv.slice(3)) + '/tplay', { method: 'POST', headers: { 'content-type': 'application/json', 'x-pid': t.pid, 'x-tok': t.tok }, body: JSON.stringify({ id }) }));
+  return TEAM.api + j.u.replace(/^\/api\//, '');
+}
 async function gList(pv, lib) {
   const files = [], root = await gRoot(pv, false), seen = {};
-  const F = 'id,name,size,modifiedTime,mimeType,thumbnailLink' + (isTm(pv) ? ',description' : '');
+  const F = 'id,name,size,modifiedTime,mimeType,thumbnailLink' + (isTm(pv) ? ',description,createdTime,appProperties' : '');
   const note = (x) => { if (!x.description) return {}; try { const m = JSON.parse(x.description); return m && typeof m === 'object' ? { meta: m } : {}; } catch (e) { return {}; } };
   async function walk(id, rel, depth) {
     const v = await gFind(pv, q(id) + ' in parents', F);
@@ -233,7 +264,7 @@ async function gList(pv, lib) {
     v.forEach((x) => {
       const p = rel ? rel + '/' + x.name : x.name;
       if (x.mimeType === FOLDER) { if (depth < 2 && x.name[0] !== '.') subs.push(walk(x.id, p, depth + 1)); }
-      else { seen[x.id] = 1; files.push({ id: x.id, name: x.name, rel: p, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, thumb: x.thumbnailLink || '', parent: id, ...note(x) }); }
+      else { seen[x.id] = 1; files.push({ id: x.id, name: x.name, rel: p, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0, thumb: x.thumbnailLink || '', parent: id, ...note(x), ...tmInfoOf(x) }); }
     });
     await Promise.all(subs);
   }
@@ -367,7 +398,7 @@ export async function cloudLibSave(pv, lib) {
   return m;
 }
 /** アップロード：「Yahibo Media/<フォルダー>/<名前>」と、横にダウンロード元の記録 */
-export async function cloudUpload(pv, folder, file, meta, onp) {
+export async function cloudUpload(pv, folder, file, meta, onp, kd) {
   let name = file.name;
   if (pv === 'od') {
     const j = await odPut(folder + '/' + file.name, file, onp);
@@ -376,7 +407,7 @@ export async function cloudUpload(pv, folder, file, meta, onp) {
     return name;
   }
   const dir = await gSub(pv, folder, true);
-  if (isTm(pv)) { const m = { name, parents: [dir] }; if (meta) m.description = JSON.stringify(meta); const j = await gPut(pv, m, file, '', onp); return (j && j.name) || name; }
+  if (isTm(pv)) { const m = { name, parents: [dir], appProperties: tmMark(pv, kd || await guessKd(file)) }; if (meta) m.description = JSON.stringify(meta); const j = await gPut(pv, m, file, '', onp); return (j && j.name) || name; }
   const j = await gPut(pv, { name, parents: [dir] }, file, '', onp);
   name = j && j.name ? j.name : name;
   if (meta) await gPut(pv, { name: name + '.ymeta.json', parents: [dir], mimeType: 'application/json' }, new Blob([JSON.stringify(Object.assign({}, meta, { name }), null, 2)], { type: 'application/json' }), '', null);

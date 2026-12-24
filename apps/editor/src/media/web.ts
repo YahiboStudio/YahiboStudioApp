@@ -17,7 +17,7 @@ import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel,
 import { diffCount, diffLines, foldSame, sideBySide, splitLines } from '../core/mediaTerms';
 import { kindOfName, dayLabel, dupKey, findDups, sameAs, expState, termsOld, parseTags } from '../core/library';
 import { parseLib, mergeLib, setLibMeta, hasMeta, relOf, folderName } from '../core/cloudLib';
-import { odSet, CL, TEAM, isTm, tmPvs, cloudName, matName, cloudWrite, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot } from './cloud';
+import { odSet, CL, TEAM, isTm, tmPvs, cloudName, matName, cloudWrite, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot, KDS, kdOf, tmCanDel, tmPlayUrl, tmSetKd } from './cloud';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { playerCtlHtml, bindPlayerCtl } from '../ui/playerCtl';
 import { typed } from '../core/mime';
@@ -117,7 +117,7 @@ async function loadProjects() {
   const L = (j.projects || []).filter((p) => p && p.id);
   /* サイトの一覧・使ってよい素材は、チームに 1 つ */
   st.projects = groupTeams(L);
-  TEAM.list = L.filter((p) => p.store).map((p) => ({ id: p.id, team: p.team, teamName: p.teamName, name: pjLabel(p) || '無題のプロジェクト', viewer: !(p.roles || []).some((r) => r !== '閲覧者') }));
+  TEAM.list = L.filter((p) => p.store).map((p) => ({ id: p.id, team: p.team, teamName: p.teamName, name: pjLabel(p) || '無題のプロジェクト', viewer: !(p.roles || []).some((r) => r !== '閲覧者'), admin: (p.roles || []).includes('管理者') }));
 }
 async function loadTeam(id) {
   const j = await api('p/' + encodeURIComponent(id) + '/sync?since=0');
@@ -369,6 +369,7 @@ function finish(L) {
 function catOf(x) {
   if (x.kind === '画像' || x.kind === '映像') return 'visual';
   if (x.kind !== '音声') return 'other';
+  if (tmX(x) && x.cloud.kd) return x.cloud.kd === 's' ? 'se' : 'music';
   const k = x.site ? x.site.kinds || [] : [];
   return k.includes('se') && !k.includes('music') ? 'se' : 'music';
 }
@@ -420,9 +421,10 @@ function cloudView(pv) {
   const nm = matName(pv) || '';
   if (!cloudOn(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1></div><div class="empty">使えません</div></main>';
   if (!cloudUser(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1></div><div class="empty"><b>' + h(nm) + 'の「Yahibo Media」</b><div class="row">' + btn('cLogin', pv, h(nm) + 'にログイン', 'pri') + '</div></div></main>';
-  const L = matQ(mats().filter((x) => x.cloud && x.cloud.pv === pv)), u = cloudUser(pv);
+  const A = matQ(mats().filter((x) => x.cloud && x.cloud.pv === pv)), u = cloudUser(pv), kd = isTm(pv) ? st.tkd || '' : '', kOf = (x) => (catOf(x) === 'se' ? 's' : kdOf(x.name)), L = kd ? A.filter((x) => kOf(x) === kd) : A;
+  const kinds = () => '<div class="tkds" role="group" aria-label="素材の種類">' + [['', 'すべて']].concat(KDS).map((k) => '<button class="btn sm' + (kd === k[0] ? ' pri' : '') + '" aria-pressed="' + (kd === k[0]) + '" data-a="tkd" data-v="' + k[0] + '">' + k[1] + ' ' + A.filter((x) => !k[0] || kOf(x) === k[0]).length + '</button>').join('') + '</div>';
   const tools = (pv === 'gd' ? btn('cPick', null, svg('folder') + '<span class="hide-s">Google ドライブから選ぶ…</span>') : '') + btn('cUp', pv, svg('up') + '<span>アップロード</span>', 'pri') + ib('cLoad', pv, 'reload', '読み込み直す') + ib('cOut', pv, 'out', 'ログインを解除');
-  if (isTm(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1><span class="mu hide-s">' + (st.cloud[pv] ? L.length + ' 件' : '') + '</span><span class="grow"></span>' + (cloudWrite(pv) ? btn('cUp', pv, svg('up') + '<span>アップロード</span>', 'pri') : '<span class="tag">閲覧のみ</span>') + ib('cLoad', pv, 'reload', '読み込み直す') + '</div>' +
+  if (isTm(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1><span class="mu hide-s">' + (st.cloud[pv] ? L.length + ' 件' : '') + '</span><span class="grow"></span>' + (cloudWrite(pv) ? btn('cUp', pv, svg('up') + '<span>アップロード</span>', 'pri') : '<span class="tag">閲覧のみ</span>') + ib('cLoad', pv, 'reload', '読み込み直す') + '</div>' + (st.cloud[pv] ? kinds() : '') +
     (st.cbusy[pv] && !st.cloud[pv] ? '<div class="empty">読み込んでいます…</div>' : !st.cloud[pv] ? '<div class="empty">読み込めませんでした<div class="row">' + btn('cLoad', pv, '読み込み直す') + '</div></div>' : matTable(L)) + '</main>';
   if (cloudExpired(pv)) return '<main class="main"><div class="hd"><h1>' + h(nm) + '</h1><span class="mu hide-s">' + h(u.email || u.name) + '</span></div><div class="empty"><b>ログインが切れました</b><div class="row">' + btn('cLogin', pv, '再ログイン', 'pri') + btn('cOut', pv, 'ログインを解除') + '</div></div></main>';
   const body = st.cbusy[pv] && !st.cloud[pv] ? '<div class="empty">読み込んでいます…</div>' : matTable(L);
@@ -459,7 +461,7 @@ function matPanel() {
   const dups = x.dup > 1 ? mats().filter((m) => m !== x && dupKey(m.name, m.size) === dupKey(x.name, x.size)) : [];
   const ed = !x.cloud || cloudWrite(x.cloud.pv), ro = ed ? '' : ' disabled';
   /* チームの保存先に追加できる素材（自分のクラウドの素材・この PC の素材） */
-  const toT = !tmX(x) && tmW().length ? btn('toTm', x.key, svg('team') + 'チームの保存先に追加…', 'wide') : '';
+  const toT = !tmX(x) && tmW().length ? btn('toTm', x.key, svg('team') + 'チームの素材に追加…', 'wide') : '';
   const teams = st.projects.filter((p) => canEditScope(p.id)), inT = allowIn(x);
   const allowRows = teams.length ? '<div class="fld"><span class="k mu">チームで使ってよい素材</span>' + teams.map((p) => '<label class="ck"><input type="checkbox" data-ch="mallow" value="' + h(p.id) + '"' + (inT.includes(p) ? ' checked' : '') + '> ' + h(p.name || '無題のプロジェクト') + '</label>').join('') + '</div>'
     : inT.length ? kvRow('チームで許可', h(inT.map((p) => p.name).join('・'))) : '';
@@ -471,14 +473,14 @@ function matPanel() {
     '<div><div class="mnm">' + h(x.name) + '</div><div class="mu">' + h([x.kind, fmtSize(x.size)].filter(Boolean).join('・')) + '</div></div>' +
     '<div class="kvg">' + kv('ダウンロード元', (x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + (ed ? ' <button class="lnkb" data-a="credOpen" data-v="' + h(x.key) + '">' + (x.meta.cred ? 'クレジットを編集' : x.ctx.name ? 'クレジットを変更' : 'クレジットを追加') + '</button>' : '')) + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
     kv('クレジット', h(x.ctx.credit || (s && s.credit) || '')) + kv('規約の写し', (l ? h(fmtDay(l)) : '—') + (chg ? '・<span class="t-wn">変更あり</span>' : '')) +
-    kv('保存先', h(x.where.filter(Boolean).join('・'))) + kv('使ったプロジェクト', usedIn(x)) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
+    kv('保存先', h(x.where.filter(Boolean).join('・'))) + (tmX(x) && x.cloud.added ? kv('追加したメンバー', x.cloud.by ? '<span data-noi18n>' + h(x.cloud.by) + '</span>' : '') + kv('追加した日', h(new Date(x.cloud.added).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }))) : '') + kv('使ったプロジェクト', usedIn(x)) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
     (x.old ? kv('規約', '<span class="t-wn">写しが 90 日以上前</span>') : '') +
     (dups.length ? kv('重複', h(dups.map((m) => m.name + '（' + m.where.filter(Boolean).join('・') + '）').join('、'))) : '') + '</div>' +
     '<div class="fld"><label class="k mu" for="mtg">タグ</label><input id="mtg" class="pin" data-ch="mtags" value="' + h((x.meta.tags || []).join('、')) + '"' + ro + '></div>' +
     '<div class="fld"><label class="k mu" for="mcl">コレクション</label><input id="mcl" class="pin" data-ch="mcol" list="mcols" value="' + h(x.meta.col || '') + '"' + ro + '><datalist id="mcols">' + cols().map((c) => '<option value="' + h(c[0]) + '">').join('') + '</datalist></div>' +
     '<div class="fld"><label class="k mu" for="mex">利用の期限</label><input id="mex" class="pin" type="date" data-ch="mexp" value="' + h(x.meta.exp || '') + '"' + ro + '></div>' +
     allowRows +
-    (x.cloud ? (DESK ? '<button class="btn pri wide" data-a="tmSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' : '') + '<div class="row">' + btn('cDl', x.key, svg('down') + 'ダウンロード', DESK ? '' : 'pri') + (s && s.terms ? openLink(s.terms, '規約のページ', '', s.id) : '') + (ed ? btn('cDel', x.key, '削除', 'dng') : '') + '</div>'
+    (x.cloud ? (DESK ? '<button class="btn pri wide" data-a="tmSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' : '') + '<div class="row">' + btn('cDl', x.key, svg('down') + 'ダウンロード', DESK ? '' : 'pri') + (s && s.terms ? openLink(s.terms, '規約のページ', '', s.id) : '') + (ed && tmCanDel(x.cloud.pv, x.cloud) ? (tmX(x) && x.kind === '音声' ? btn('tmKd', x.key, catOf(x) === 'se' ? '音楽に変更' : '効果音に変更') : '') + btn('cDel', x.key, '削除', 'dng') : '') + '</div>'
       : '<button class="btn pri wide" data-a="matSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' +
       '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', s.id, '規約を見る') : '') + '</div>') + toT +
     '</div></aside>';
@@ -497,6 +499,12 @@ function cloudPrev(x) {
 }
 /** クラウドの素材を選んだら、プレビュー用に読み込む（60 MB まで） */
 async function cloudPreview(x) {
+  /* チームの動画・音声は、全部を受け取らずに再生する */
+  if (x && tmX(x) && st.cprev[x.key] == null && /^(映像|音声)$/.test(x.kind)) {
+    st.cprev[x.key] = '';
+    try { st.cprev[x.key] = await tmPlayUrl(x.cloud.pv, x.cloud.id); } catch (e) { delete st.cprev[x.key]; toast('再生できませんでした：' + (e.message || e)); }
+    draw(); return;
+  }
   if (!x || !x.cloud || st.cprev[x.key] != null || (x.size || 0) > 60 * 1048576 || !/^(画像|映像|音声)$/.test(x.kind)) return;
   st.cprev[x.key] = '';
   try { const b = await cloudBlob(x.cloud.pv, x.cloud.id); st.cprev[x.key] = URL.createObjectURL(b); } catch (e) { delete st.cprev[x.key]; const m = cloudErr(e, x.cloud.pv); if (m !== 'cancel') toast(m); }
@@ -680,12 +688,12 @@ function dlg() {
   }
   if (st.dlg === 'totm') {
     const x = mats().find((m) => m.key === st.tt.key);
-    return sheet('チームの保存先に追加', '<p class="mu">' + h(x ? x.name : '') + '</p><div class="recl">' + tmW().map((pv) => '<label class="rrow"><input type="radio" name="ttPv" data-ch="ttPv" value="' + h(pv) + '"' + (st.tt.pv === pv ? ' checked' : '') + '><span class="grow"><b>' + h(cloudName(pv).replace(/^チーム：/, '')) + '</b></span></label>').join('') + '</div>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
+    return sheet('チームの素材に追加', '<p class="mu">' + h(x ? x.name : '') + '</p><div class="recl">' + tmW().map((pv) => '<label class="rrow"><input type="radio" name="ttPv" data-ch="ttPv" value="' + h(pv) + '"' + (st.tt.pv === pv ? ' checked' : '') + '><span class="grow"><b>' + h(cloudName(pv).replace(/^チーム：/, '')) + '</b></span></label>').join('') + '</div>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
       btn('close', null, 'キャンセル') + '<button class="btn pri" data-a="toTmOk"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '追加しています…' : '追加') + '</button>');
   }
   if (st.dlg === 'cdel') {
     const x = mats().find((m) => m.key === st.cdel);
-    return sheet('素材を削除', '<p>「' + h(x ? x.name : '') + '」を' + h(x ? (tmX(x) ? 'チームの保存先' : cloudName(x.cloud.pv)) : '') + 'のごみ箱に移します。' + (x && tmX(x) ? 'メンバー全員が使えなくなります。' : '') + '</p>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
+    return sheet('素材を削除', '<p>「' + h(x ? x.name : '') + '」を' + h(x ? (tmX(x) ? 'Google ドライブ' : cloudName(x.cloud.pv)) : '') + 'のごみ箱に移します。' + (x && tmX(x) ? 'メンバー全員が使えなくなります。' : '') + '</p>' + (st.err ? '<p class="er">' + h(st.err) + '</p>' : ''),
       btn('close', null, 'キャンセル') + '<button class="btn dngp" data-a="cDelOk"' + (st.busy ? ' disabled' : '') + '>削除する</button>');
   }
   if (st.dlg === 'menu') {
@@ -1114,7 +1122,7 @@ const ACT = {
     try {
       toast('「' + x.name + '」を読み込んでいます');
       if (DESK) { await keepTm(x); toast('ダウンロードしました：' + x.name); draw(); return; }
-      const u = st.cprev[x.key] || URL.createObjectURL(await cloudBlob(x.cloud.pv, x.cloud.id));
+      const pre = st.cprev[x.key], u = pre && pre.startsWith('blob:') ? pre : URL.createObjectURL(await cloudBlob(x.cloud.pv, x.cloud.id));
       const a = document.createElement('a'); a.href = u; a.download = x.name; document.body.appendChild(a); a.click(); a.remove();
     } catch (e) { const m = cloudErr(e, x.cloud.pv); if (m !== 'cancel') toast(m); }
   },
@@ -1126,10 +1134,16 @@ const ACT = {
   toTmOk: () => run(async () => {
     const x = mats().find((m) => m.key === st.tt.key), pv = st.tt.pv; if (!x || !pv) return;
     if (!st.cloud[pv]) await loadCloud(pv);
-    if ((st.cloud[pv] || []).some((c) => dupKey(c.name, c.size) === dupKey(x.name, x.size))) throw new Error('すでにチームの保存先にある素材です');
-    await cloudUpload(pv, folderName(x.ctx.name || ''), new File([await bytesOf(x)], x.name), metaFor(x), null);
-    toast('チームの保存先に追加しました'); loadCloud(pv);
+    if ((st.cloud[pv] || []).some((c) => dupKey(c.name, c.size) === dupKey(x.name, x.size))) throw new Error('すでにチームの素材にあります');
+    await cloudUpload(pv, folderName(x.ctx.name || ''), new File([await bytesOf(x)], x.name), metaFor(x), null, x.kind === '音声' && x.site ? (catOf(x) === 'se' ? 's' : 'm') : '');
+    toast('チームの素材に追加しました'); loadCloud(pv);
   }),
+  tkd: (v) => { st.tkd = v; draw(); },
+  tmKd: async (v) => {
+    const x = mats().find((m) => m.key === v); if (!x) return; const to = catOf(x) === 'se' ? 'm' : 's';
+    try { await tmSetKd(x.cloud.pv, x.cloud.id, to); const c = (st.cloud[x.cloud.pv] || []).find((y) => y.id === x.cloud.id); if (c) c.kd = to; toast(to === 's' ? '効果音に変更しました' : '音楽に変更しました'); } catch (e) { toast('変更できませんでした：' + (e.message || e)); }
+    draw();
+  },
   cDel: (v) => { st.cdel = v; st.err = ''; st.dlg = 'cdel'; draw(); },
   cDelOk: () => run(async () => {
     const x = mats().find((m) => m.key === st.cdel); if (!x) return;
@@ -1272,7 +1286,7 @@ async function upload(files) {
       const pre = (files.length > 1 ? i + '/' + files.length + '：' : '') + f.name;
       toast(pre + ' をアップロードしています');
       const meta = ctx ? { v: 1, app: 'Yahibo Media Browser', name: f.name, url: '', page: s.url, at: Date.now(), size: f.size, site: ctx } : null;
-      await cloudUpload(pv, folderName(s ? s.name : ''), f, meta, (a, b) => { if (b > 4 * 1048576) toast(pre + '：' + Math.round((a / b) * 100) + '%'); });
+      await cloudUpload(pv, folderName(s ? s.name : ''), f, meta, (a, b) => { if (b > 4 * 1048576) toast(pre + '：' + Math.round((a / b) * 100) + '%'); }, isTm(pv) && s && kdOf(f.name) === 'm' ? ((s.kinds || []).includes('se') && !(s.kinds || []).includes('music') ? 's' : 'm') : '');
     }
     toast(files.length + ' 件をアップロードしました');
     st.view = 'cloud:' + pv;

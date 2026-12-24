@@ -21,8 +21,10 @@ export function closePlayer() { if (!W) return; var el = W.querySelector('video,
 export function togglePlayer() { var el = W && W.querySelector('video,audio'); if (!el) return; if (el.paused) el.play().catch(function () {}); else el.pause(); }
 
 export function openPlayer(id, key) {
-  var m = M(id);
+  /* { id, n, k, url }：プロジェクトに読み込んでいない素材（チームの素材） */
+  var ext = typeof id === 'object' ? id : null, m = ext || M(id);
   if (!m) return;
+  if (ext) id = ext.id;
   if (!canPreview(m)) return toast(m.url || m.loading ? 'この素材は再生できません' : 'ファイルを読み込んでいない素材は再生できません');
   stopAll();
   var pos = W ? { l: W.style.left, t: W.style.top, w: W.style.width, h: W.style.height } : null;
@@ -58,7 +60,7 @@ export function init() {
     else if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       /* メディアページで別の素材を選んでいれば、その素材に切り替える */
       e.preventDefault(); e.stopPropagation();
-      if (S.page === 'media' && S.media && W.dataset.mid !== S.media && canPreview(M(S.media))) openPlayer(S.media);
+      if (S.page === 'media' && S.asrc !== 'lib' && S.media && W.dataset.mid !== S.media && canPreview(M(S.media))) openPlayer(S.media);
       else togglePlayer();
     }
   }, true);

@@ -11,7 +11,7 @@ import { HOST, importPaths } from './desktop';
 import { toast } from './menus';
 import { draw } from './render';
 import { h, btn } from './util';
-import { tmPvs, cloudName, cloudWrite } from '../media/cloud';
+import { tmPvs, matName, cloudWrite, KDS } from '../media/cloud';
 import { libAuto, libAutoBusy, libCloudState } from './onedrive';
 import { credFromDownload, ymd } from '../core/credits';
 import { kindOfName, dayLabel, libSearch } from '../core/library';
@@ -48,7 +48,7 @@ export function libLoad(force) {
 function have() { var o = {}; P.media.forEach(function (m) { if (m.path) o[m.path] = m; }); return o; }
 /** チームの保存先（サーバーの中継）の素材か */
 function isT(x) { return x.key.indexOf('tm:') === 0; }
-function tmPlaces() { return tmPvs().map(function (pv) { return { id: pv, name: cloudName(pv), icon: 'team', tab: 'team', n: LIB.web.filter(function (x) { return x.key.indexOf(pv + ':') === 0; }).length, note: '' }; }); }
+function tmPlaces() { return tmPvs().map(function (pv) { return { id: pv, name: matName(pv).replace(/^チーム：/, ''), tm: 1, icon: 'team', tab: 'team', n: LIB.web.filter(function (x) { return x.key.indexOf(pv + ':') === 0; }).length, note: '' }; }); }
 function list(tab) {
   var L = tab === 'cloud' ? LIB.cloud.concat(LIB.web.filter(function (x) { return !isT(x); })) : tab === 'team' ? LIB.team.concat(LIB.web.filter(isT)) : LIB.dl, pv = S.libPv;
   if (!pv || tab === 'dl') return L;
@@ -75,6 +75,14 @@ export function libItem(key) {
   for (var i = 0; i < all.length; i++) if (all[i].key === key) return all[i];
   return null;
 }
+/** チームの素材の種類（動画・音楽・効果音・画像） */
+function kinds(L, on) {
+  return '<div class="apchips" role="tablist" aria-label="素材の種類">' + [['', 'すべて']].concat(KDS).map(function (k) {
+    var n = L.filter(function (x) { return !k[0] || x.kd === k[0]; }).length;
+    return '<button role="tab" class="apchip' + (on === k[0] ? ' on' : '') + '" aria-selected="' + (on === k[0]) + '" data-a="libKd" data-v="' + k[0] + '">' + k[1] + '<span>' + n + '</span></button>';
+  }).join('') + '</div>';
+}
+function tmLine(x) { var d = new Date(x.at || 0); return (x.by ? '<span data-noi18n>' + h(x.by) + '</span>・' : '') + h([x.at ? d.getMonth() + 1 + '/' + d.getDate() : '', x.src].concat(S.libPv ? [] : [String(x.where).replace(/^チーム：/, '')]).filter(Boolean).join('・')); }
 var KI = { 映像: 'film', 音声: 'audioF', 画像: 'image' };
 
 export function libPanel(ic) {
@@ -89,7 +97,9 @@ export function libPanel(ic) {
   var head = '<div class="lbh">' + seg + '<div class="row" style="gap:6px"><input class="inp grow" type="search" placeholder="素材を検索" aria-label="素材を検索" data-in="libq" value="' + h(S.libq || '') + '" style="height:28px">' +
     '<button class="b s ico" aria-label="読み込み直す" title="読み込み直す" data-a="libReload">' + ic('reload', 14) + '</button></div></div>';
   if (tab === 'sites') return head + '<div class="scroll">' + sitesBody() + '</div>';
-  var hv = have(), L = libSearch(list(tab), S.libq || ''), now = Date.now();
+  var T0 = tab === 'team' ? list(tab) : [], kd = tab === 'team' && T0.some(isT) ? S.libKd || '' : '';
+  if (T0.some(isT)) head = head.replace('</div></div>', '</div>' + kinds(T0, kd) + '</div>');
+  var hv = have(), L = libSearch(list(tab), S.libq || '').filter(function (x) { return !kd || x.kd === kd; }), now = Date.now();
   L.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   var g = {}, order = [];
   L.forEach(function (x) { var d = dayLabel(x.at, now); if (!g[d]) { g[d] = []; order.push(d); } g[d].push(x); });
@@ -97,7 +107,8 @@ export function libPanel(ic) {
     return '<div class="lbd">' + h(d) + '</div>' + g[d].map(function (x) {
       var inP = hv[x.path], tags = (inP ? '<span class="chip c-mu">読み込み済み</span>' : now - (x.at || 0) < 86400000 ? '<span class="chip c-in">新しい</span>' : '') + (x.cred ? '' : '<span class="chip c-wn">ダウンロード元なし</span>');
       return '<div class="lbr" data-lib="' + h(x.key) + '" title="' + h(x.path || x.name) + '">' + (x.thumb ? '<span class="lbi lbim"><img src="' + h(x.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '<span class="lbi k-' + (KI[x.kind] || 'file') + '">' + ic(KI[x.kind] || 'file', 16) + '</span>') + '' +
-        '<span class="lbn"><b>' + h(x.name) + '</b><span class="mu">' + h([x.src, x.where].filter(Boolean).join('・')) + '</span><span class="lbt">' + tags + '</span></span>' +
+        '<span class="lbn"><b>' + h(x.name) + '</b><span class="mu">' + (x.tm ? tmLine(x) : h([x.src, x.where].filter(Boolean).join('・'))) + '</span><span class="lbt">' + tags + '</span></span>' +
+        (x.tm && (x.kind === '映像' || x.kind === '音声') ? '<button class="b s ico" aria-label="「' + h(x.name) + '」を再生" title="再生" data-a="tmPlay" data-v="' + h(x.key) + '">' + ic('play', 12) + '</button>' : '') +
         (inP ? '' : '<button class="b s ico" aria-label="「' + h(x.name) + '」をメディアに読み込む" title="メディアに読み込む" data-a="libAdd" data-v="' + h(x.key) + '">' + ic('plus', 14) + '</button>') + '</div>';
     }).join('');
   }).join('') : '<div class="lbe mu">' + ((LIB.busy && !LIB.at) || (tab !== 'dl' && libAutoBusy()) ? '読み込んでいます…' : (S.libq ? '該当する素材はありません' : tab === 'dl' ? 'ダウンロードした素材はありません' : tab === 'cloud' ? 'クラウドの素材はありません' : 'チームの素材はありません')) + '</div>';

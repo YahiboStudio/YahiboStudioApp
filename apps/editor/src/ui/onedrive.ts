@@ -31,7 +31,8 @@ import { importFiles } from './importWeb';
 import { draw } from './render';
 import { kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
-import { CL, cloudName, cloudWrite, isTm, tmPvs, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, token as mcToken } from '../media/cloud';
+import { curKd, fresh } from './teamMedia';
+import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, token as mcToken } from '../media/cloud';
 import { IDB, flushWeb, syncUnsaved } from './store';
 import { coJoining, coKept, coLack, coLead, coLive, coSaved, coTeam } from './collab';
 import { E } from './engine';
@@ -1189,7 +1190,7 @@ export function libAuto(force) {
     return Promise.all(pvs.concat(tmGo ? tms : []).map(function (pv) {
     return mcList(pv).then(function (r) {
       var where = cloudName(pv);
-      return { pv: pv, items: r.items.map(function (x) { return webItem(pv, { id: x.id, name: x.name, size: x.size, mt: x.mt, thumb: x.thumb }, x.meta, where); }).filter(function (x) { return x.kind !== 'その他'; }) };
+      return { pv: pv, items: r.items.map(function (x) { var it = webItem(pv, { id: x.id, name: x.name, size: x.size, mt: x.mt, thumb: x.thumb }, x.meta, where); if (isTm(pv)) { it.tm = pv; it.fid = x.id; it.by = x.by || ''; it.byId = x.byId || ''; it.kd = kdOf(x.name, x.kd); if (x.added) it.at = x.added; } return it; }).filter(function (x) { return x.kind !== 'その他'; }) };
     }, function () { return null; });
   })); }).then(function (R) {
     R.forEach(function (r) {
@@ -1206,7 +1207,7 @@ export function libCloudState() { var o = {}; ['od', 'gd'].forEach(function (pv)
 /** 「メディアを読み込む」：ファイルを選び、つないだクラウドが 2 つなら保存先を選ぶ */
 var UPF = null;
 export function libUpPick(v) {
-  var pvs = v === 'team' ? tmPvs().filter(cloudWrite) : ['od', 'gd'].filter(clOk); if (!pvs.length) { libConnPick(); return; }
+  var pvs = v === 'team' ? tmPvs().filter(cloudWrite).filter(function (pv) { return !isTm(S.libPv) || pv === S.libPv; }) : ['od', 'gd'].filter(clOk); if (!pvs.length) { libConnPick(); return; }
   var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'video/*,audio/*,image/*';
   inp.onchange = function () {
     var L = [].slice.call(inp.files || []); if (!L.length) return;
@@ -1223,16 +1224,17 @@ export function libConnPick() {
   if (pvs.length === 1) { libConnect(pvs[0]); return; }
   dlg('クラウドに接続', '', btn('キャンセル', 'dlgNo', '', 'sec') + (st.od === 'login' ? btn('OneDrive', 'libConnTo', 'od', 'sec') : '') + (st.gd === 'login' ? btn('Google ドライブ', 'libConnTo', 'gd', 'pri') : ''), 420);
 }
-export function libUp(pv, files) {
+export function libUp(pv, files, meta) {
   if (!isTm(pv) && !clOk(pv)) { libConnect(pv); return; }
   var go = function (L) {
-    var name = cloudName(pv), i = 0, ok = 0;
+    var name = isTm(pv) ? 'チームの素材' : cloudName(pv), i = 0, ok = 0, all = L.length;
+    if (isTm(pv)) { L = fresh(pv, L); if (!L.length) { toast('すでにチームの素材にあります'); return; } }
     progressShow(name + 'に追加しています');
     (function next() {
-      if (i >= L.length) { progressHide(); toast(ok + '件を' + name + 'に追加しました'); libAuto(true); return; }
+      if (i >= L.length) { progressHide(); toast(ok + '件を' + name + 'に追加しました' + (all > L.length ? '（すでにある ' + (all - L.length) + ' 件を除く）' : '')); libAuto(true); return; }
       var f = L[i++];
       progressSet(0, f.name + '（' + i + '/' + L.length + '）');
-      mcUpload(pv, 'Matsuko Editor', f, isTm(pv) ? null : { name: f.name, at: Date.now(), site: 'Matsuko Editor' }, function (d, t) { progressSet(t ? d / t : null); })
+      mcUpload(pv, 'Matsuko Editor', f, isTm(pv) ? meta || null : { name: f.name, at: Date.now(), site: 'Matsuko Editor' }, function (d, t) { progressSet(t ? d / t : null); }, isTm(pv) ? curKd(pv) && kdOf(f.name, curKd(pv)) : '')
         .then(function () { ok++; next(); }, function (e) { progressHide(); var m = String(e && e.message || e); if (m === 'LOGIN') relogin(pv, function () { libUp(pv, L.slice(i - 1)); }); else toast('追加できませんでした：' + m); });
     })();
   };

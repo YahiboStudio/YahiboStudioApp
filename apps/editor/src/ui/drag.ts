@@ -20,6 +20,8 @@ import { C, M, P, T, cEnd } from './project';
 import { S } from './state';
 import { HIST, changed, mark, saveP } from './store';
 import { importFiles } from './importWeb';
+import { dropFiles, dropPv } from './teamMedia';
+import { dropShow } from './dropHint';
 import { HOST } from './desktop';
 import { redrawProg } from './engine';
 import { lightName, setLightKind } from '../core/light3';
@@ -133,9 +135,10 @@ document.addEventListener('pointermove',function(e){if(!PD)return;
 document.addEventListener('pointerup',function(e){pdEnd(e,true);});
 document.addEventListener('pointercancel',function(e){pdEnd(e,false);});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&PD&&PD.on){e.stopPropagation();pdEnd(e,false);}},true);
-document.addEventListener('dragover',function(e){if(dtHas(e,'Files')){e.preventDefault();if(!HOST)document.getElementById('drop').hidden=false;}});
+document.addEventListener('dragover',function(e){if(dtHas(e,'Files')){e.preventDefault();if(!HOST)dropShow();}});
 document.addEventListener('dragleave',function(e){if(!e.relatedTarget)document.getElementById('drop').hidden=true;});
 document.addEventListener('drop',function(e){if(!dtHas(e,'Files'))return;e.preventDefault();document.getElementById('drop').hidden=true;if(HOST)return;
+  if(e.dataTransfer.files&&e.dataTransfer.files.length&&dropPv()){dropFiles(dropPv(),e.dataTransfer.files);return;}
   if(e.dataTransfer.files&&e.dataTransfer.files.length){importFiles(e.dataTransfer.files);if(S.page!=='media'&&S.page!=='edit'&&S.page!=='cut'&&S.page!=='audio')go('media');}});
 document.addEventListener('click',function(e){
   var m=e.target.closest('[data-menu]');if(m){mbOpen===m.dataset.menu?closeMenu():openMenu(m);return;}

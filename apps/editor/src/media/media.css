@@ -365,3 +365,4 @@ td.ckc,th.ckc{width:30px;padding-right:0}
 .srch.pjq{width:100%;margin:0 0 8px}
 .mt .c-n,.mt .c-t2{white-space:nowrap}
 @media (max-width:760px){.pjh{width:96px;height:54px}.phd .row{width:100%}}
+.tkds{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}

@@ -22,6 +22,7 @@ import { canPreview, openPlayer } from './mediaPlayer';
 import { splittable } from './titleSplit';
 import { assetCx } from './assetPanel';
 import { mbItems } from './mediaState';
+import { libCx, teamItems } from './teamMedia';
 
 var TXT = null;
 var UNDO = [['元に戻す', 'undo'], ['やり直し', 'redo']];
@@ -36,6 +37,7 @@ function mediaItems(id) {
   if (S.page !== 'media') o.push(['メディアページで見る', 'cxMedia@' + id]);
   var ex = assetCx(id); if (ex.length) o = o.concat(['-'], ex);
   var mb = mbItems(m); if (mb.length) o = o.concat(['-'], mb);
+  var tm = teamItems(m); if (tm.length) o = o.concat(['-'], tm);
   if (HOST && m.missing) o.push(['再リンク…', 'relink@' + id]);
   o.push('-', ['削除', 'mdel@' + id]);
   return o;
@@ -106,6 +108,7 @@ function itemsFor(t) {
   /* 素材 */
   el = q('[data-a="mrow"],[data-am],[data-a="addtl"]');
   if (el) { var mid = el.dataset.am || el.dataset.v; if (S.page === 'media' && S.media !== mid) { S.media = mid; draw(); } return mediaItems(mid); }
+  el = q('[data-lib]'); if (el) return libCx(el.dataset.lib);
   /* カットページ：ソース・シーン・仮編集 */
   el = q('[data-a="csrc"]');
   if (el) { var sm = M(el.dataset.v); return [['ソースで開く', 'csrc@' + el.dataset.v], ['タイムラインに追加', 'addtl@' + el.dataset.v, '', '', !canUse(sm)], '-', ['選んでいるシーンに割り当てる', 'cxAssign@' + el.dataset.v, '', '', !S.scene]]; }
