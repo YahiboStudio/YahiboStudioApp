@@ -33,8 +33,8 @@ export interface Hooks {
   seed(doc: Y.Doc): void;
   /** 手元の変更を文書に入れる（ほかの人の変更を入れる直前） */
   flush(): void;
-  /** 文書の中身を画面に反映する。first：参加したとき */
-  apply(first: boolean): void;
+  /** 文書の中身を画面に反映する。first：参加したとき。n：まとめて届いた変更の数 */
+  apply(first: boolean, n?: number): void;
   phase?(p: Phase): void;
   peers?(): void;
   denied?(reason: string): void;
@@ -107,7 +107,7 @@ export class CoRoom {
     const q = this.queue;
     this.queue = [];
     this.doc.transact(() => { for (const u of q) Y.applyUpdate(this.doc!, u, 'remote'); }, 'remote');
-    this.h.apply(false);
+    this.h.apply(false, q.length);
   }
 
   receive(d: string | Uint8Array) {

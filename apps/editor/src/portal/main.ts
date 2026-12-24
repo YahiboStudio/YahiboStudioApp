@@ -1,3 +1,4 @@
+import { keepForm, waitIme } from './keepForm';
 import { DESK_SRC_KEY, parseDesk } from '../core/deskSrc';
 import '../ui/imeGuard';
 // Yahibo Studio（docs/suite-plan.md）
@@ -192,7 +193,7 @@ function projDlg(): string {
   if (!st.pdlg) return '';
   const id = me(), isNew = st.pdlg === 'new';
   return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="pdT" data-f="pj"><b id="pdT">' + (isNew ? '新規プロジェクト' : 'プロジェクトに参加') + '</b>' +
-    (isNew ? '<label class="fl">プロジェクト名<input id="p1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="p1" required maxlength="6" autocomplete="off" autocapitalize="characters"></label>') +
+    (isNew ? '<label class="fl">プロジェクト名<input id="p1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="p1" required autocomplete="off" autocapitalize="characters"></label>') +
     '<label class="fl">表示名<input id="p2" required maxlength="80" value="' + h(id?.name || '') + '"></label>' +
     '<p class="er" role="alert">' + h(st.err) + '</p>' +
     '<div class="r"><button type="button" class="b" data-a="pcancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>' + (isNew ? '作成' : '参加する') + '</button></div></form></div>';
@@ -544,9 +545,11 @@ function ask(): string {
 }
 
 function render(): void {
+  if (waitIme(render)) return;
   const app = document.getElementById('app') as HTMLElement;
   const had = document.activeElement?.id === 'q';
   beforeRender(app);
+  const back = keepForm(app);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + t +
     (id === 'update' && found() ? '<span class="n" aria-label="新しいバージョンがあります">1</span>' : '') + '</button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'projects' ? projects() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : update();
@@ -557,6 +560,7 @@ function render(): void {
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
+  back();
   afterRender(app, st.page);
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
@@ -703,7 +707,7 @@ document.addEventListener('submit', (e) => {
     if (!v1 || !v2) return;
     const isNew = st.pdlg === 'new';
     st.busy = true; st.err = ''; render();
-    (isNew ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1.toUpperCase(), name: v2 })).then((j) => {
+    (isNew ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1, name: v2 })).then((j) => {
       st.busy = false; st.pdlg = ''; render(); loadTeam();
       openTeam(j.id, isNew ? '&new=1&t=' + encodeURIComponent(v1) : '');
     }, (x: Error) => { st.busy = false; st.err = x.message; render(); });

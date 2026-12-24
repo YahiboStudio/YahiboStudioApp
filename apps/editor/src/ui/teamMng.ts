@@ -64,7 +64,7 @@ function go(kind) {
   if (!x) { e.textContent = n ? 'プロジェクト名を入力してください' : '招待コードを入力してください'; return a.focus(); }
   if (!nm) { e.textContent = '表示名を入力してください'; return b.focus(); }
   BUSY = true; e.textContent = '';
-  (n ? teamApi('projects', { name: x, me: nm }) : teamApi('join', { code: x.toUpperCase(), name: nm })).then(function (j) {
+  (n ? teamApi('projects', { name: x, me: nm }) : teamApi('join', { code: x, name: nm })).then(function (j) {
     BUSY = false; L = null;
     /* 最初の中身を書けなくても、チームはできている（台本ページで開いたときに、もう一度書く） */
     return (n ? initTeam(j.id, j.name).catch(function () { }) : Promise.resolve()).then(function () {

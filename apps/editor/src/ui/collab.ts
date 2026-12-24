@@ -46,7 +46,9 @@ export function coJoining() { return !!(K && (K.room.phase === 'wait' || K.keep)
 export function coLead() { return coLive() && K.room.lead(); }
 function canSend() { return !!(K && !K.keep && K.room.doc && K.room.write && (K.room.phase === 'live' || (K.room.phase === 'off' && K.room.undo)) && K.c.p === P); }
 /** 編集できるほかのメンバーが、今も同じ内容を持っているか（自分の変更は、そのメンバーの画面にもある） */
-export function coKept() { return coLive() && people().some(function (p) { return p.w; }); }
+/* 通信が切れた直後は、部屋にいるように見えても届いていない。送りきれていない分があるときも、届いたとはみなさない */
+function sent() { return navigator.onLine !== false && !(K.ws && K.ws.bufferedAmount); }
+export function coKept() { return coLive() && sent() && people().some(function (p) { return p.w; }); }
 function people() { return K ? [].slice.call(Array.from(K.room.peers.values())).sort(function (a, b) { return a.id - b.id; }) : []; }
 function color(id) { return COLORS[id % COLORS.length]; }
 /** シーケンスを知らない前の版の画面が、同時編集に入っているか（保存でほかのシーケンスが消えるので、増やさない） */
@@ -107,7 +109,7 @@ function keepMine() {
   });
   return true;
 }
-function apply(first, own) {
+function apply(first, own, n1) {
   if (!K || !K.room.doc || K.c.p !== P) return;
   if (first && keepMine()) return;
   applying = true;
@@ -128,7 +130,9 @@ function apply(first, own) {
     LISTS.forEach(function (k) { if ((k === 'tracks' || k === 'clips') && !P[k]) P[k] = []; });
     S.sel = S.sel.filter(function (id) { return C(id); });
     FAN.snap = null;
-    S.dirty = true; S.edN = (S.edN || 0) + 1; S.edAt = Date.now();
+    /* 届いたのが保存の知らせだけなら、変更ではない（ほかの変更と一緒なら、保存に入っていないかもしれないので未保存のまま） */
+    if (!(K.svd && n1 === 1)) { S.dirty = true; S.edN = (S.edN || 0) + 1; S.edAt = Date.now(); }
+    K.svd = 0;
     seqMoved(was);
     if (!own) lockBase();
     clampProg(); saveP(); draw(); sync(S.t.edit, !!E.playing);
@@ -156,7 +160,7 @@ function start(w, key) {
   var k = K = { media: new CoMedia(mediaHooks()), key: key, c: S.od, stop: false, wait: 2000, timer: 0, ws: null, room: null };
   k.room = new CoRoom({
     connect: function (room) { k.room = room; link(k, w); },
-    hold: hold, flush: flush, apply: apply,
+    hold: hold, flush: flush, apply: function (first, n) { apply(first, false, n); },
     seed: function (doc) { writeProject(doc, P, 'seed'); },
     phase: function (p) { if (K !== k) return; if (p === 'live') { setHIST([]); setREDO([]); } head(); },
     peers: function () { if (K === k) peersChanged(); },
@@ -178,7 +182,7 @@ function link(k, w) {
     if (K === k) { cmLoad(k.key, w, j); if (j.write != null) coPerm(S.od, j.write); k.adm = !!j.adm; }
     if (!j.ws) { k.stop = true; return; }
     var ws = new WebSocket(teamBase().replace(/^http/, 'ws') + '/api/p/' + encodeURIComponent(w.pj) + '/edws?prov=' + w.prov + '&fid=' + encodeURIComponent(w.fid) + '&t=' + encodeURIComponent(j.t));
-    ws.binaryType = 'arraybuffer';
+    ws.binaryType = 'arraybuffer'; k.ws = ws;
     ws.onopen = function () { if (k.stop) { ws.close(); return; } k.wait = 2000; k.room.opened({ send: function (d) { if (ws.readyState === 1) ws.send(d); }, close: function () { ws.close(); } }); tell(); };
     ws.onmessage = function (e) { if (!k.stop) k.room.receive(typeof e.data === 'string' ? e.data : new Uint8Array(e.data)); };
     ws.onclose = function () { if (k.stop) return; k.room.closed(); again(); };
@@ -325,7 +329,7 @@ function watchSaved() {
   var d = K && K.room.doc; if (!d || K.seen === d) return; K.seen = d;
   d.getMap('co').observe(function (e, tr) {
     var v = d.getMap('co').get('saved'); if (!v || !K || v.by === K.room.id || tr.origin !== 'remote') return;
-    coSavedBy(v);
+    K.svd = 1; coSavedBy(v);
   });
 }
 

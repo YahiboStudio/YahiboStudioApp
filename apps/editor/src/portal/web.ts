@@ -1,3 +1,4 @@
+import { keepForm, waitIme } from './keepForm';
 import '../ui/imeGuard';
 // Yahibo Studio の Web 版
 // - Yahibo Studio のサイト（YahiboStudio/YahiboStudio）の /app/ に置く。docs/web-suite-plan.md
@@ -431,7 +432,7 @@ function dialog(): string {
   }
   const id = me(), isNew = st.dlg === 'new';
   return '<div class="ov"><form class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT" data-f="' + st.dlg + '"><b id="dlgT">' + (isNew ? '新規プロジェクト' : 'プロジェクトに参加') + '</b>' +
-    (isNew ? '<label class="fl">プロジェクト名<input id="f1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="f1" required maxlength="6" autocomplete="off" autocapitalize="characters"></label>') +
+    (isNew ? '<label class="fl">プロジェクト名<input id="f1" required maxlength="80" value="新しいプロジェクト"></label>' : '<label class="fl">招待コード<input id="f1" required autocomplete="off" autocapitalize="characters"></label>') +
     '<label class="fl">表示名<input id="f2" required maxlength="80" value="' + h(id.name || '') + '"></label>' +
     '<p class="er" role="alert">' + h(st.err) + '</p>' +
     '<div class="r"><button type="button" class="b" data-a="cancel">キャンセル</button><button class="b pri"' + (st.busy ? ' disabled' : '') + '>' + (isNew ? '作成' : '参加する') + '</button></div></form></div>';
@@ -471,9 +472,11 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INST = e as
 addEventListener('appinstalled', () => { INST = null; render(); });
 
 function render(): void {
+  if (waitIme(render)) return;
   const app = document.getElementById('app') as HTMLElement;
   const had = document.activeElement?.id === 'q';
   beforeRender(app);
+  const back = keepForm(app);
   const nav = (id: Page, t: string) => '<button class="ni' + (st.page === id ? ' on' : '') + '"' + (st.page === id ? ' aria-current="page"' : '') + ' data-go="' + id + '">' + ICON[id] + '<span>' + t + '</span></button>';
   const body = st.page === 'home' ? home() : st.page === 'apps' ? apps() : st.page === 'account' ? accountPage() : st.page === 'settings' ? settingsPage() : projects();
   app.dataset.page = st.page;
@@ -483,6 +486,7 @@ function render(): void {
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
+  back();
   afterRender(app, st.page);
   if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
@@ -652,7 +656,7 @@ document.addEventListener('submit', (e) => {
   st.busy = true; st.err = ''; render();
   // 新しいプロジェクトは、空の内容で、付けた名前を番組名にして始める（Scenario Writer の new=1・t=）
   const go = (id: string) => { location.href = SW + '?p=' + encodeURIComponent(id) + (f.dataset.f === 'new' ? '&new=1&t=' + encodeURIComponent(v1) : ''); };
-  const p = f.dataset.f === 'new' ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1.toUpperCase(), name: v2 });
+  const p = f.dataset.f === 'new' ? api<{ id: string }>('projects', { name: v1, me: v2 }) : api<{ id: string }>('join', { code: v1, name: v2 });
   p.then((j) => go(j.id), (x: Error) => { st.busy = false; st.err = x.message; render(); });
 });
 document.addEventListener('input', (e) => {
