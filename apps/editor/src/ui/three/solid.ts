@@ -70,7 +70,9 @@ function material(L) {
   return m;
 }
 /* 画像の質感：縦横の比を保って面いっぱいに広げる */
-function picture(L, id) { var m = id && M(id), e = m && m.url ? imgFor(m) : null; if (!e || !e.complete || !e.naturalWidth) return null; var q = IMG.get(id); if (!q || q.e !== e) q = { e: e, a: e.naturalWidth / e.naturalHeight, tex: tex(L, new L.Texture(e)) }; return keep(IMG, id, q, 12, function (o) { o.tex.dispose(); }); }
+/* std：three.js の決まりの向きと色で使う（3D の物） */
+export function picture(L, id, std) { var key = id; if (std) id = id && 's:' + id; var m = key && M(key), e = m && m.url ? imgFor(m) : null; if (!e || !e.complete || !e.naturalWidth) return null; var q = IMG.get(id); if (!q || q.e !== e) q = { e: e, a: e.naturalWidth / e.naturalHeight, tex: std ? stdTex(L, e) : tex(L, new L.Texture(e)) }; return keep(IMG, id, q, 12, function (o) { o.tex.dispose(); }); }
+function stdTex(L, e) { var t = new L.Texture(e); t.colorSpace = L.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; }
 var PART = { front: ['F', 3], bevel: ['B', 2], side: ['S', 1], back: ['K', 0] };
 function dress(L, q, c, r, op, lt) {
   var glass = false; Object.keys(PART).forEach(function (n) { if (exMat(c, PART[n][0]).o < 0.995) glass = true; });

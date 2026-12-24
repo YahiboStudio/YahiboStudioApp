@@ -28,8 +28,8 @@ const AUDIO_EXT: &[&str] = &[
     "mp3", "wav", "m4a", "aac", "ogg", "flac", "opus", "aif", "aiff", "wma",
 ];
 const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff"];
-/// 選べるが、調べる（probe）前に画面で PNG にするもの（PSD）
-const PICK_ONLY_EXT: &[&str] = &["psd"];
+/// 選べるが、調べる（probe）ことはせず、画面で読むもの（PSD・3D モデル）
+const PICK_ONLY_EXT: &[&str] = &["psd", "glb", "gltf", "obj", "stl"];
 
 /// 素材を選ぶダイアログ。`multiple` が false なら1つだけ（リンクし直すとき）
 #[tauri::command]

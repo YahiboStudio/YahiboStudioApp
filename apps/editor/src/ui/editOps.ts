@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { MD_DEF, MODELS } from '../core/model3';
 import { coHeld } from './collab';
 import { defFont } from './fontPrefs';
 import { fontById } from './titleStyles';
@@ -73,7 +74,7 @@ export function addTitle(st,t,tid){mark();var c=K.addTitle(ctx(),st,t,tid),tr=T(
   S.sel=[c.id];S.open.clip=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();toast(st==='shape'?'図形を '+tr.id+' に追加しました':TST[st]+'を '+tr.id+' に追加しました。右側のインスペクタでテキストを入力してください');
   var ta=document.getElementById('ttext');if(ta){ta.focus();ta.select();}}
 /** 3D にできるクリップか */
-export function can3(c){if(!c)return false;if(c.type==='title')return c.st!=='credit';var m=c.type==='media'&&M(c.m);return !!m&&(m.k==='映像'||m.k==='画像');}
+export function can3(c){if(!c||c.md)return false;if(c.type==='title')return c.st!=='credit';var m=c.type==='media'&&M(c.m);return !!m&&(m.k==='映像'||m.k==='画像');}
 /** トラックの 3D の状態：0 なし・1 一部・2 すべて（クリップのないトラックは、入れたものを 3D にするかどうか） */
 export function track3(tr){var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n=L.filter(is3d).length;return !L.length?(tr.d3?2:0):n===L.length?2:n?1:0;}
 /** トラックのクリップをまとめて 3D にする・戻す。3D のトラックには、あとから置いたクリップも 3D で入る（settle3） */
@@ -85,7 +86,7 @@ export function toggleTrack3(id){var tr=T(id);if(!tr)return;if(tr.lock||lockHere
  * 3D のトラックに新しく入ったクリップを 3D にする（クリップごとに切ったものは d3 が 0 なので、そのまま）。
  * トラックの設定は、見えているアイコンに合わせる：すべてのクリップが 3D ならオン、1 つもなければオフ
  */
-export function settle3(){P.tracks.forEach(function(tr){if(tr.kind!=='v')return;var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n;
+export function settle3(){P.clips.forEach(function(c){if(c.type!=='media')return;var m=M(c.m);if(!m)return;if(m.glb){if(c.md!=='glb')c.md='glb';}else if(c.md)delete c.md;});P.tracks.forEach(function(tr){if(tr.kind!=='v')return;var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n;
   if(tr.d3)L.forEach(function(c){if(c.d3==null)c.d3=1;});
   if(!L.length)return;n=L.filter(is3d).length;
   if(n===L.length)tr.d3=1;else if(!n&&tr.d3){delete tr.d3;L.forEach(function(c){delete c.d3;});}});}
@@ -95,6 +96,9 @@ export function addAux3(k,t,tid){mark();t=Math.max(0,t||0);var d=5,wh=seqWH(),L=
   var o={id:uid('c'),tr:tr.id,start:t,out:d},c=k==='cam3'?Object.assign(newCam(o),{label:'カメラ',cz:-Math.round(camDist(wh[0]/wh[1]))}):k.slice(0,4)==='lgt:'?newLight(k.slice(4),o):newNull(o),nm=k==='cam3'?'カメラ':c.lgt?lightName(c):'ヌル';if(c.lgt)c.label=nm;
   P.clips.push(c);S.sel=[c.id];S.open.clip=1;S.open[c.lgt?'lgt3':k]=1;if(S.page!=='edit'&&S.page!=='fx')go('edit');changed();
   toast(nm+'を '+tr.id+' に追加しました。「3D にする」にチェックを入れたクリップに効きます');}
+/** 基本の形（core/model3.ts の MODELS）を足す。図形のクリップに形の種類を付けたもの。はじめは、立体に見えるように少し傾ける */
+export function addPrim(k,t,tid){var x=MODELS.filter(function(q){return q[0]===k;})[0];if(!x)return;addTitle('shape',t,tid);var c=C(S.sel[0]);if(!c||c.st!=='shape')return;
+  c.md=k;c.label=x[1];c.spW=c.spH=400;c.spFill=MD_DEF.mdC;if(k==='tor')c.rx=-50;else if(k!=='pln'&&k!=='sph'){c.rx=-20;c.ry=30;}S.open.md3=1;changed();toast(x[1]+'を '+c.tr+' に追加しました');}
 /* トラックの追加・削除 */
 export function addTrack(kind){return K.addTrack(P,kind);}
 /** base のトラックより上で、ranges が空いている映像トラック（なければ足す） */

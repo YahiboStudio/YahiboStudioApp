@@ -61,16 +61,16 @@ function texture(L, q, src) {
 }
 function mat4(L, m, sx, sy) { return new L.Matrix4().set(m[0] * sx, m[1] * sy, m[2], m[3], m[4] * sx, m[5] * sy, m[6], m[7], m[8] * sx, m[9] * sy, m[10], m[11], 0, 0, 0, 1); }
 
-/* 被写界深度：レンズの上の点を少しずつ変えて何枚も描き、平均する。足す先は、段差が出ないように半精度の小数で持つ */
+/* 被写界深度：レンズの上の点を少しずつ変えて何枚も描き、平均する。足す先は小数で持つ（半精度では、足すたびの丸めで色がずれるので、できるだけ単精度） */
 var AC = null, PASS = 4;
 /** レンズの 1 枚を描くのにかかる時間（ms。描くたびに測り直す）。プレビューの枚数を決めるのに使う */
 export function passMs() { return PASS; }
 function accum(L, W, H) {
   if (AC && AC.r === R && AC.w === W && AC.h === H) return AC; if (AC) { AC.rt.dispose(); AC.tx.dispose(); }
   var mk = function (bl) { return new L.ShaderMaterial({ uniforms: { m: { value: null }, k: { value: 1 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy*2.,0.,1.);}', fragmentShader: 'uniform sampler2D m;uniform float k;varying vec2 v;void main(){gl_FragColor=texture2D(m,v)*k;}', depthTest: false, depthWrite: false, transparent: true, side: L.DoubleSide, blending: bl ? L.CustomBlending : L.NoBlending, blendSrc: L.OneFactor, blendDst: L.OneFactor, blendSrcAlpha: L.OneFactor, blendDstAlpha: L.OneFactor, toneMapped: false }); };
-  var fl = R.extensions.has('EXT_color_buffer_float') || R.extensions.has('EXT_color_buffer_half_float'), g = GEO, one = function (m) { var o = new L.Mesh(g, m), s = new L.Scene(); o.frustumCulled = false; s.add(o); return { m: m, s: s }; };
+  var full = R.extensions.has('EXT_color_buffer_float') && R.extensions.has('EXT_float_blend'), fl = full || R.extensions.has('EXT_color_buffer_float') || R.extensions.has('EXT_color_buffer_half_float'), g = GEO, one = function (m) { var o = new L.Mesh(g, m), s = new L.Scene(); o.frustumCulled = false; s.add(o); return { m: m, s: s }; };
   var tx = new L.FramebufferTexture(W, H); tx.minFilter = tx.magFilter = L.NearestFilter; tx.generateMipmaps = false;
-  return (AC = { r: R, w: W, h: H, tx: tx, rt: new L.WebGLRenderTarget(W, H, { type: fl ? L.HalfFloatType : L.UnsignedByteType, minFilter: L.NearestFilter, magFilter: L.NearestFilter, depthBuffer: false }), add: one(mk(1)), put: one(mk(0)), cam: new L.Camera() });
+  return (AC = { r: R, w: W, h: H, tx: tx, rt: new L.WebGLRenderTarget(W, H, { type: full ? L.FloatType : fl ? L.HalfFloatType : L.UnsignedByteType, minFilter: L.NearestFilter, magFilter: L.NearestFilter, depthBuffer: false }), add: one(mk(1)), put: one(mk(0)), cam: new L.Camera() });
 }
 function throughLens(L, c, cam, lens, W, H) {
   var T0 = performance.now(), a = accum(L, W, H), n = lens.pts.length, M = c.matrix.clone(), Q = c.projectionMatrix.clone(), ac = R.autoClear, V = new L.Matrix4();

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { addPrim } from './editOps';
 import { setView, v3s, pathKeys, pathOf } from './view3';
 import { applyExPreset, exOff, exOn } from '../core/solid';
 import { setShapeKind } from './shapes';
@@ -73,7 +74,7 @@ export function ghostTitle(e){var g=document.querySelector('[data-ghost]'),i=dro
   var t=i.t,sb=snapBy([t,t+4],snapPts({}));if(sb)t=Math.max(0,t+sb.d);S.dropT=t;S.dropRow=i.row.id;g.hidden=false;g.style.cssText='left:'+(t*(S.pps||10))+'px;top:'+i.row.y+'px;width:'+Math.max(4,4*(S.pps||10))+'px;height:'+i.row.h+'px';}
 export function dropMyTpl(e,id){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var i=dropInfo(e);if(!i.row||i.row.kind!=='v'||S.dropT==null)return;placeTemplate(id,S.dropT,i.row.id);}
 export function dropShape(e,k){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var i=dropInfo(e);if(!i.row||i.row.kind!=='v'||S.dropT==null)return;
-  if(k==='cam3'||k==='null3'||/^lgt:/.test(k))return addAux3(k,S.dropT,i.row.id);
+  if(k==='cam3'||k==='null3'||/^lgt:/.test(k))return addAux3(k,S.dropT,i.row.id);if(/^md:/.test(k))return addPrim(k.slice(3),S.dropT,i.row.id);
   addTitle('shape',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.st==='shape'){setShapeKind(c,k);delete c.label;changed();}}
 export function dropTitle(e,id){var g=document.querySelector('[data-ghost]');if(g)g.hidden=true;var pr=presetById(id),i=dropInfo(e);if(!pr||!i.row||i.row.kind!=='v'||S.dropT==null)return;
   addTitle('center',S.dropT,i.row.id);var c=C(S.sel[0]);if(c&&c.type==='title'){applyPreset(c,pr);if(pr.font){c.font=pr.font;delete c.weight;}changed();}}

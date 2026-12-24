@@ -7,8 +7,9 @@
    - つまみ：位置（3 本の矢印）・回転（3 つの輪）・拡大（3 つの四角）。計算は core/view3d.ts
    座標は、画面の中央が 0、縦 1080 の単位（1 画面を pane と呼び、cam・box（画面上の位置）・k（1 単位の px）を持つ）
    ================================================================ */
+import { isModel, modelSize } from '../core/model3';
 import { S } from './state';
-import { C, P, T, cEnd, vTracks } from './project';
+import { M, C, P, T, cEnd, vTracks } from './project';
 import { AFTER, E, contentBox, drawClip, drawTitleClip, redrawProg } from './engine';
 import { changed, mark, saveP } from './store';
 import { draw } from './render';
@@ -103,8 +104,12 @@ function pane2(cv) { var p = camPane(cv); p.cam = shotCam(null, S.t.edit, aspect
 function wm(c, t, cam) { return worldMat(c, t == null ? S.t.edit : t, aspect(), C, cam ? camAxes(cam) : null); }
 /** 回転の中心（つまみを出す所）。カメラは、カメラの位置 */
 function pivot(c, t) { t = t == null ? S.t.edit : t; if (is2(c)) return [num3(c, 'x', t) / 100 * BASE_H * aspect(), num3(c, 'y', t) / 100 * BASE_H, 0]; if (hasPos(c)) return worldCam(c, t, aspect(), C).pos; return apply(wm(c, t), [num3(c, 'apx', t), num3(c, 'apy', t), num3(c, 'apz', t)]); }
+function sizeOf(c) { return modelSize(c, S.t.edit, c.m && (M(c.m) || {}).glb); }
+/* 3D の物の、箱の角 8 つ */
+function box8(c, cam) { var s = sizeOf(c), m = wm(c, null, cam), o = []; [-1, 1].forEach(function (z) { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (p) { o.push(apply(m, [p[0] * s[0] / 2, p[1] * s[1] / 2, z * s[2] / 2])); }); }); return o; }
 /** クリップの絵の四隅（空間の座標） */
 function corners(c, cam) {
+  if (isModel(c)) { var s3 = sizeOf(c), m3 = wm(c, null, cam); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (p) { return apply(m3, [p[0] * s3[0] / 2, p[1] * s3[1] / 2, 0]); }); }
   var ar = aspect(), W = BASE_H * ar, b = isNull3(c) ? null : boundsOf(flat3(c), ar), m = wm(c, null, cam);
   var q = isNull3(c) ? [-50, -50, 50, 50] : b ? [(b[0] - .5) * W, (b[1] - .5) * BASE_H, (b[0] + b[2] - .5) * W, (b[1] + b[3] - .5) * BASE_H] : null;
   return q && [[q[0], q[1], 0], [q[2], q[1], 0], [q[2], q[3], 0], [q[0], q[3], 0]].map(function (p) { return apply(m, p); });
@@ -271,8 +276,11 @@ export function quad3(c, ar, cam) {
 }
 
 /* ---------- 当たり判定 ---------- */
+/* 点を囲む凸の形（時計回り） */
+function hull(P2) { var p = P2.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }), half = function (L) { var o = []; L.forEach(function (q) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (q[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (q[0] - o[o.length - 2][0]) <= 0) o.pop(); o.push(q); }); o.pop(); return o; }; return half(p).concat(half(p.reverse())); }
 /** 3D のクリップの絵に当たるか（当たれば、カメラからの遠さ） */
 function hitClip(cam, pt, c) {
+  if (isModel(c)) { var q8 = box8(c, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)).map(function (v) { return project(cam, v); }); if (!q8.every(Boolean)) return null; var h8 = hull(q8); return h8.every(function (a, i) { var b = h8[(i + 1) % h8.length]; return (b[0] - a[0]) * (pt[1] - a[1]) - (b[1] - a[1]) * (pt[0] - a[0]) >= -1e-6; }) ? Math.min.apply(0, q8.map(function (v) { return v[2]; })) : null; }
   var ar = aspect(), W = BASE_H * ar, h3 = hitPlane(rayAt(cam, pt[0], pt[1]), wm(c, null, shotCam(camClip(S.t.edit), S.t.edit, ar, C))); if (!h3) return null;
   var b = boundsOf(flat3(c), ar), fx = h3.p[0] / W + .5, fy = h3.p[1] / BASE_H + .5;
   return b && fx >= b[0] && fy >= b[1] && fx <= b[0] + b[2] && fy <= b[1] + b[3] ? h3.far : null;

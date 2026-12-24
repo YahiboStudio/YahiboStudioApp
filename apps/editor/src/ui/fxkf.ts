@@ -31,6 +31,7 @@ Object.assign(FX_KF, { z: '位置 Z', rx: '回転 X', ry: '回転 Y', sxp: '横�
   cx: '位置 X', cy: '位置 Y', cz: '位置 Z', tx: '目標点 X', ty: '目標点 Y', tz: '目標点 Z', ca: '上下の向き', cb: '左右の向き', cr: 'カメラの傾き', fl: '焦点距離', exD: '立体化の厚さ', exS: '立体化の縦横の拡大', exW: '立体化の角の幅', exH: '立体化の角の深さ',
   lgI: '明るさ', lgA: '円すいの角度', lgF: 'ふちのぼかし', lgR: '減り方の距離', lgD: '影の濃さ', lgB: '影のぼかし', lgSp: 'つや',
   dfD: 'ピントの距離', dfA: '絞り', dfB: 'ぼけの量', skP: '手ぶれ（位置）', skR: '手ぶれ（向き）',
+  mdW: '形の幅', mdH: '形の高さ', mdD: '形の奥行き', mdK: '形の太さ', mdS: 'モデルの大きさ', mdR: '質感の粗さ', mdT: '質感の金属感', mdE: '質感の発光', mdO: '質感の不透明度',
   chX: '文字の位置 X', chY: '文字の位置 Y', chZ: '文字の位置 Z', chA: '文字の回転 X', chB: '文字の回転 Y', chC: '文字の回転 Z', chO: '文字の不透明度' });
 /** 動き以外でキーフレームが付いている値 */
 export function fxKfKeys(c) { if (!c || !c.kf) return []; return Object.keys(c.kf).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && c.kf[k] && c.kf[k].length; }); }

@@ -33,7 +33,7 @@ export const CAM_KEYS = ['cx', 'cy', 'cz', 'tx', 'ty', 'tz', 'ca', 'cb', 'cr', '
 type Clip3 = KfClip & Record<string, unknown>;
 
 export function is3d(c: any): boolean {
-  return !!c && !!c.d3 && (c.type === 'media' || c.type === 'title');
+  return !!c && (!!c.d3 || !!c.md) && (c.type === 'media' || c.type === 'title');
 }
 export function isCam(c: any): boolean {
   return !!c && c.type === 'adj' && !!c.cam;

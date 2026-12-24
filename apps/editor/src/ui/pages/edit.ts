@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { MODELS, isModel, isPrim, mv } from '../../core/model3';
+import { triText } from '../glb';
 import { bar3, canvas3, monCls3 } from '../view3';
 import { EX_BASES, EX_BEVELS, EX_MODES, EX_PARTS, EX_PRESETS, ev, isSolid } from '../../core/solid';
 import { coLayer } from '../collab';
@@ -71,7 +73,7 @@ export function colorChips(c){return '<div class="row" style="gap:5px;flex-wrap:
 export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=0,tr=T(c.tr),x=c.start*pps,w=Math.max(2,cLen(c)*pps),
     st='left:'+x.toFixed(1)+'px;width:'+w.toFixed(1)+'px;top:'+r.y+'px;height:'+r.h+'px;',cls=(on?' on':'')+(tr.lock?' lkd':''),
     fx=(is3d(c)?'<span class="fxb d3b">3D</span>':'')+((c.type==='title'||r.kind==='v'&&c.type==='media'&&(hasFx(c)||m&&m.sample))?'<span class="fxb" style="width:16px;height:12px;line-height:12px">fx</span>':''),
-    nm=h(isShape(c)?(SHAPES.filter(function(x){return x[0]===(c.spK||'rect');})[0]||[0,'図形'])[1]:c.type==='title'?(String(c.label||'').split('\n')[0]||'テキストを入力'):c.type==='adj'?c.label:m?m.n:'（素材なし）'),
+    nm=h(isPrim(c)?(MODELS.filter(function(x){return x[0]===c.md;})[0]||[0,'3D の物'])[1]:isShape(c)?(SHAPES.filter(function(x){return x[0]===(c.spK||'rect');})[0]||[0,'図形'])[1]:c.type==='title'?(String(c.label||'').split('\n')[0]||'テキストを入力'):c.type==='adj'?c.label:m?m.n:'（素材なし）'),
     cc=clipColor(c),cst=cc?'background:'+cc+';border-color:'+cc+';':'',
     tip=' title="'+nm+'　'+tc(c.start)+'〜'+tc(cEnd(c))+(c.link?'（リンク）':'')+'"',tm=linkBadge(c)+'<span class="trim l"></span><span class="trim r"></span>';
   if(r.kind==='v'){
@@ -270,7 +272,7 @@ export function shapeForm(c){var k=sv(c,'spK'),chk='<input type="checkbox" data-
 /* 図形のストロークの塗り：単色・グラデーション・画像（素材の画像） */
 /* 画像を選ぶ欄の下：ファイルから新しく読み込んで、そのまま選ぶ */
 export function pickBtn(c,key){return '<div class="fg"><span></span>'+btn('画像ファイルを読み込み','fxPick',key+'|'+c.id,'s')+'</div>';}
-function strokeRows(c){var t=sv(c,'spStT'),imgs=P.media.filter(function(m){return m.k==='画像'&&m.url;}),opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+h(l)+'</option>';};
+function strokeRows(c){var t=sv(c,'spStT'),imgs=P.media.filter(function(m){return m.k==='画像'&&m.url&&!m.glb;}),opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+h(l)+'</option>';};
   return '<div class="fg"><span>ストロークの塗り</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spStT" aria-label="ストロークの塗り">'+opt('color','単色',t)+opt('grad','グラデーション',t)+opt('image','画像',t)+'</select></div>'+
     (t==='grad'?colorRow('始まりの色',c,'spStroke')+colorRow('終わりの色',c,'spStroke2')+numRow('角度',c,'spStAng'):
      t==='image'?'<div class="fg"><span>画像</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spStImg" aria-label="ストロークの画像">'+opt('','（選ぶ）',sv(c,'spStImg'))+imgs.map(function(m){return opt(m.id,m.n,sv(c,'spStImg'));}).join('')+'</select></div>'+pickBtn(c,'spStImg'):
@@ -315,7 +317,7 @@ export function titleAnimForm(c){var row=function(lb,key,list){var a=c[key]||{},
 function exSel(c,label,key,list){var v=ev(c,key);return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+h(x[1])+'</option>';}).join('')+'</select></div>';}
 function exChk(c,label,key){return '<div class="fg"><span>'+label+'</span><input type="checkbox" data-in="fxChk" data-cid="'+c.id+'" data-k="'+key+'"'+(+ev(c,key)?' checked':'')+' aria-label="'+label+'" style="justify-self:start"></div>';}
 export function solidForm(c){var on=isSolid(c),r='<div class="fg"><span>立体にする</span><input type="checkbox" data-in="exOn" data-cid="'+c.id+'"'+(on?' checked':'')+' aria-label="立体にする" style="justify-self:start"></div>';if(!on)return r;
-  var p=EX_PARTS.some(function(x){return x[0]===S.exPart;})?S.exPart:'F',k='ex'+p,m=ev(c,k+'m'),bv=ev(c,'exK'),imgs=P.media.filter(function(x){return x.k==='画像'&&x.url;}),sub=function(t){return '<div class="fsub">'+t+'</div>';};
+  var p=EX_PARTS.some(function(x){return x[0]===S.exPart;})?S.exPart:'F',k='ex'+p,m=ev(c,k+'m'),bv=ev(c,'exK'),imgs=P.media.filter(function(x){return x.k==='画像'&&x.url&&!x.glb;}),sub=function(t){return '<div class="fsub">'+t+'</div>';};
   r+='<div class="fg"><span>質感の見本</span><select class="inp" data-in="exPre" data-cid="'+c.id+'" aria-label="質感の見本"><option value="">選ぶ…</option>'+EX_PRESETS.map(function(x){return '<option value="'+x.id+'">'+h(x.name)+'</option>';}).join('')+'</select></div>'+
     sub('厚み')+numRow('厚さ',c,'exD')+exSel(c,'厚みの基準','exB',EX_BASES)+numRow('縦横の拡大',c,'exS')+
     sub('角')+exSel(c,'角の形','exK',EX_BEVELS)+(bv!=='none'?numRow('角の幅',c,'exW')+numRow('角の深さ',c,'exH')+(bv!=='cham'?numRow('なめらかさ',c,'exN'):'')+exChk(c,'背面も削る','exBk'):'')+
@@ -325,14 +327,25 @@ export function solidForm(c){var on=isSolid(c),r='<div class="fg"><span>立体�
   if(m==='img')r+=exSel(c,'画像',k+'i',[['','（選ぶ）']].concat(imgs.map(function(x){return [x.id,x.n];})))+pickBtn(c,k+'i');
   if(m!=='same')r+=(m!=='tex'?numRow('粗さ',c,k+'r')+numRow('金属感',c,k+'t')+numRow('発光',c,k+'e'):'')+numRow('不透明度',c,k+'o');
   return r+sub('輪郭')+exChk(c,'縁取りを含む','exOl')+numRow('しきい値',c,'exT')+exChk(c,'影と光を残す','exG');}
+/* 3D の物（core/model3.ts）：大きさ・質感・モデルの動き */
+export function modelForm(c){var p=isPrim(c),m=p?null:M(c.m),g=m&&m.glb,md=mv(c,'mdM'),an=g&&g.an||[],imgs=P.media.filter(function(x){return x.k==='画像'&&x.url&&!x.glb;}),r='',sel=function(label,key,list){var v=String(mv(c,key));return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(x){return '<option value="'+x[0]+'"'+(String(x[0])===v?' selected':'')+'>'+h(x[1])+'</option>';}).join('')+'</select></div>';};
+  if(p)r+=sel('形','md',MODELS)+numRow('幅',c,'mdW')+numRow('高さ',c,'mdH')+(c.md==='tor'?numRow('太さ',c,'mdK'):c.md==='pln'?'':numRow('奥行き',c,'mdD'));
+  else r+=numRow('大きさ',c,'mdS')+(g?kv('三角形',triText(g.tri)):'');
+  r+=sub3('質感')+sel('種類','mdM',(p?[]:[['own','もとのまま']]).concat([['col','単色'],['img','画像']]));
+  if(md==='img')r+=sel('画像','mdI',[['','（選ぶ）']].concat(imgs.map(function(x){return [x.id,x.n];})))+pickBtn(c,'mdI');
+  if(md==='col')r+=colorRow('色',c,'mdC');
+  if(md!=='own')r+=numRow('粗さ',c,'mdR')+numRow('金属感',c,'mdT')+numRow('発光',c,'mdE');
+  r+=numRow('不透明度',c,'mdO');
+  if(an.length)r+=sub3('モデルの動き')+sel('動き','mdA',[[-1,'なし']].concat(an.map(function(a,i){return [i,a.n+'（'+a.d.toFixed(1)+' 秒）'];})))+(+mv(c,'mdA')>=0?sel('終わったあと','mdL',[['loop','繰り返す'],['once','最後の姿勢で止める']])+numRow('速さ',c,'mdV')+numRow('始まり',c,'mdF'):'');
+  return r;}
 /* 3D の配置（core/scene3.ts）：3D にする・奥行きと向き・回転の中心・親子付け */
 function sub3(t){return '<div class="fsub">'+t+'</div>';}
 function parRow(c){var L=P.clips.filter(function(x){return x.id!==c.id&&canParent(x)&&T(x.tr)&&T(x.tr).kind==='v'&&!loops(x,c.id,C);});
   var nm=function(x){var m=x.m&&M(x.m);return (x.type==='title'?String(x.label||'テロップ').split('\n')[0]:x.label||(m?m.n:''))||'クリップ';};
   L.sort(function(a,b){return !!b.nul-!!a.nul||a.start-b.start;});
   return '<div class="fg"><span>親</span><select class="inp" data-in="par3" data-cid="'+c.id+'" aria-label="親"><option value="">なし</option>'+L.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.par?' selected':'')+'>'+h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')+'</option>';}).join('')+'</select></div>';}
-export function place3Form(c){var r='<div class="fg"><span>3D にする</span><input type="checkbox" data-in="d3On" data-cid="'+c.id+'"'+(c.d3?' checked':'')+' aria-label="3D にする"></div>';if(!c.d3)return r;
-  return r+parRow(c)+pathRow(c)+chk3(c,'カメラを向く','bbd',1)+(isSolid(c)?'':chk3(c,'裏側を隠す','d3s','f'))+numRow('横の拡大',c,'sxp')+numRow('縦の拡大',c,'syp')+
+export function place3Form(c){var r=c.md?'':'<div class="fg"><span>3D にする</span><input type="checkbox" data-in="d3On" data-cid="'+c.id+'"'+(c.d3?' checked':'')+' aria-label="3D にする"></div>';if(!c.d3&&!c.md)return r;
+  return r+parRow(c)+pathRow(c)+chk3(c,'カメラを向く','bbd',1)+(isSolid(c)||c.md?'':chk3(c,'裏側を隠す','d3s','f'))+numRow('横の拡大',c,'sxp')+numRow('縦の拡大',c,'syp')+
     sub3('回転の中心')+numRow('中心 X',c,'apx')+numRow('中心 Y',c,'apy')+numRow('中心 Z',c,'apz')+litRows(c);}
 function chk3(c,label,key,val){return '<div class="fg"><span>'+label+'</span><input type="checkbox" data-in="chk3" data-cid="'+c.id+'" data-k="'+key+'" data-on="'+val+'"'+(c[key]?' checked':'')+' aria-label="'+label+'"></div>';}
 /* 動きの通り道（位置のキーフレームが 2 つ以上あるとき） */
@@ -365,7 +378,7 @@ function lightForm(c){var k=c.lgt,amb=k==='amb',far=k==='spot'||k==='point';
     (!amb&&!P.clips.some(function(x){return x.lgt==='amb';})?'<p class="mu" style="margin:8px 0 0">環境光を置いていないときは、明るさ '+AMB_DEF+'% の環境光が入ります。</p>':'');}
 /** 3D のクリップの、光と影の受け方。ライトを置いたプロジェクトでだけ出す */
 function litRows(c){if(!P.clips.some(isLight))return '';var on=c.lgOn!==0;
-  return sub3('ライト')+chk4(c,'光を受ける','lgOn')+(on?chk4(c,'影を受ける','lgRs'):'')+chk4(c,'影を落とす','lgCs')+(on&&!isSolid(c)?numRow('つや',c,'lgSp'):'');}
+  return sub3('ライト')+chk4(c,'光を受ける','lgOn')+(on?chk4(c,'影を受ける','lgRs'):'')+chk4(c,'影を落とす','lgCs')+(on&&!isSolid(c)&&!c.md?numRow('つや',c,'lgSp'):'');}
 function nullForm(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('位置 Z',c,'z')+numRow('拡大率',c,'scale')+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot')+pathRow(c)+parRow(c);}
 export function selTitle(){var c=primary();return c&&c.type==='title'?c:null;}
 /** 開始・長さを数で決めるもの（テロップ・トランジションのオブジェクト） */
@@ -396,6 +409,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   var pair=L.length===2&&L[0].link&&L[0].link===L[1].link;
   if(L.length>1&&!pair){var tot=L.reduce(function(a,x){return a+cLen(x);},0);
     return {name:L.length+' 個を選択',html:fsec('clip','選んだクリップ',null,kv('数',L.length+' 個')+kv('合計の長さ',mmss(tot))+'<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+btn(L.some(function(x){return x.link;})?'リンク解除':'リンク','lnk','','s')+btn('コピー','copy','','s')+'</div>')};}
+  if(isModel(c)&&c.type==='title')return {name:(MODELS.filter(function(x){return x[0]===c.md;})[0]||[0,'3D の物'])[1],html:fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')+fsec('motion','モーション・不透明度',null,motionForm(c),1)+fsec('md3','形と質感',null,modelForm(c),1)+fsec('place3','3D',null,place3Form(c),1)};
   if(isShape(c))return {name:'図形',html:fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')+fsec('shape','図形',null,motionRows(c)+shapeForm(c),1)+fsec('place3','3D',null,place3Form(c),1)+fsec('solid','立体化',null,solidForm(c),1)+tanimSec(c)};
   if(c.type==='trans')return {name:'トランジション',html:fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.tk?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+trColorRow(c,c.tk)+
     '<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(2)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.1" data-in="tdur" value="'+cLen(c).toFixed(2)+'" aria-label="長さ（秒）"></div>'+
@@ -408,6 +422,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
   if(v&&v.type==='media'&&m&&m.psd)h2+=fsec('tachie','立ち絵',null,tachieForm(v),1);
+  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1);
   if(v&&v.type==='media'&&m&&(m.k==='映像'||m.k==='画像'))h2+=fsec('place3','3D',null,place3Form(v),1);
   if(v&&isCam(v))h2+=fsec('cam3','カメラ',null,camForm(v),1)+fsec('camdf','被写界深度',null,dofForm(v),1)+fsec('camsk','手ぶれ',null,shakeForm(v),1);
   if(v&&isNull3(v))h2+=fsec('null3','ヌル',null,nullForm(v),1);
@@ -452,6 +467,7 @@ PROPS={bgO:{min:0,max:100,step:1,unit:'%',def:60,dec:0},bgP:{min:0,max:200,step:
   dfD:{min:10,max:20000,step:1,unit:'px',def:2667,dec:0},dfA:{min:0,max:300,step:1,unit:'px',def:40,dec:0},dfB:{min:0,max:500,step:1,unit:'%',def:100,dec:0},skP:{min:0,max:300,step:1,unit:'px',def:12,dec:0},skR:{min:0,max:20,step:0.1,unit:'°',def:0.6,dec:1},skF:{min:0.1,max:10,step:0.1,unit:'回/秒',def:0.8,dec:1},
   chX:{min:-5000,max:5000,step:1,unit:'px',def:0,dec:0},chY:{min:-5000,max:5000,step:1,unit:'px',def:0,dec:0},chZ:{min:-5000,max:5000,step:1,unit:'px',def:0,dec:0},chA:{min:-1080,max:1080,step:1,unit:'°',def:0,dec:0},chB:{min:-1080,max:1080,step:1,unit:'°',def:0,dec:0},chC:{min:-1080,max:1080,step:1,unit:'°',def:0,dec:0},chO:{min:0,max:100,step:1,unit:'%',def:100,dec:0},chD:{min:0,max:2,step:0.01,unit:'s',def:0.06,dec:2},
   lgI:{min:0,max:500,step:1,unit:'%',def:100,dec:0},lgA:{min:1,max:160,step:1,unit:'°',def:60,dec:0},lgF:{min:0,max:100,step:1,unit:'%',def:50,dec:0},lgR:{min:1,max:10000,step:1,unit:'px',def:2000,dec:0},lgD:{min:0,max:100,step:1,unit:'%',def:60,dec:0},lgB:{min:0,max:300,step:1,unit:'px',def:20,dec:0},lgSp:{min:0,max:100,step:1,unit:'%',def:0,dec:0},
+  mdW:{min:1,max:5000,step:1,unit:'px',def:400,dec:0},mdH:{min:1,max:5000,step:1,unit:'px',def:400,dec:0},mdD:{min:1,max:5000,step:1,unit:'px',def:400,dec:0},mdK:{min:1,max:5000,step:1,unit:'px',def:110,dec:0},mdS:{min:1,max:5000,step:1,unit:'px',def:600,dec:0},mdR:{min:0,max:100,step:1,unit:'%',def:45,dec:0},mdT:{min:0,max:100,step:1,unit:'%',def:0,dec:0},mdE:{min:0,max:300,step:1,unit:'%',def:0,dec:0},mdO:{min:0,max:100,step:1,unit:'%',def:100,dec:0},mdV:{min:-400,max:400,step:1,unit:'%',def:100,dec:0},mdF:{min:0,max:600,step:0.05,unit:'s',def:0,dec:2},
   exD:{min:0,max:600,step:1,unit:'px',def:80,dec:0},exS:{min:10,max:300,step:1,unit:'%',def:100,dec:0},exT:{min:2,max:98,step:1,unit:'%',def:50,dec:0},exW:{min:0,max:60,step:0.5,unit:'px',def:8,dec:1},exH:{min:0,max:200,step:0.5,unit:'px',def:8,dec:1},exN:{min:1,max:16,step:1,unit:'',def:6,dec:0},
   maskW:{min:2,max:100,step:1,unit:'%',def:100,dec:0},trX:{min:-50,max:150,step:0.1,unit:'%',def:50,dec:1},trY:{min:-50,max:150,step:0.1,unit:'%',def:50,dec:1},trS:{min:5,max:500,step:1,unit:'%',def:100,dec:0},trR:{min:-720,max:720,step:0.1,unit:'°',def:0,dec:1},maskF:{min:0,max:200,step:1,unit:'px',def:0,dec:0},
   bdW:{min:0,max:60,step:0.5,unit:'px',def:0,dec:1},shOp:{min:0,max:100,step:1,unit:'%',def:0,dec:0},shX:{min:-100,max:100,step:1,unit:'px',def:12,dec:0},shY:{min:-100,max:100,step:1,unit:'px',def:12,dec:0},shB:{min:0,max:100,step:1,unit:'px',def:16,dec:0},

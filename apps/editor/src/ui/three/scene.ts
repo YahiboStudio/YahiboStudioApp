@@ -3,7 +3,7 @@
    3D レイヤーのまとまりを描く（プレビュー）。engine.ts の drawTracks から使う。
    クリップの絵は、これまでと同じ描き方（色補正・エフェクト・テロップ）で、画面の大きさの透明な絵にしてから 3D に置く
    ================================================================ */
-import { C, P, cEnd, vTracks } from '../project';
+import { C, M, P, cEnd, vTracks } from '../project';
 import { apply, camAxes, facing, isCam, moves3, num3, worldMat, BASE_H, D3_KEYS } from '../../core/scene3';
 import { hasMotionFx, layerClip, motionLayers } from '../fxMotion';
 import { E, DRAFT, MB_SUB } from '../engine';
@@ -11,9 +11,12 @@ import { blurAt, charMoves, diskAt, isChar3, lensOf, shotCam } from '../../core/
 import { charItems } from './chars';
 import { frameSec } from '../projectSettings';
 import { three } from './load';
+import { toast } from '../menus';
 import { passMs, render3 } from './render';
 import { solidItems } from './solid';
 import { isSolid } from '../../core/solid';
+import { modelItems } from './model';
+import { isModel, modelMoves } from '../../core/model3';
 import { isLight, lightAt, litOf } from '../../core/light3';
 
 var MOVE = ['x', 'y', 'scale', 'rot', 'op'];
@@ -45,10 +48,11 @@ function lensPts(cc, cam, items, t, W, H, j, n, pre) {
 /** 1 つのものの置き方。cam があれば「カメラの方を向く」も入れる */
 export function place3(c, t, W, H, tex, key, cam) { return { key: key || c.id, tex: tex, w: BASE_H * W / H, h: BASE_H, mat: worldMat(c, t, W / H, C, cam ? camAxes(cam) : null), op: Math.max(0, Math.min(1, num3(c, 'op', t) / 100)) }; }
 /* 3D でないクリップを、同じ空間の描き方で 2D のまま置くとき（トランジションの相手） */
-function plain2(c) { var o = Object.assign({}, c); D3_KEYS.concat(['bbd', 'd3s', 'par', 'pari', 'ch3']).forEach(function (k) { delete o[k]; }); return o; }
+function plain2(c) { if (isModel(c)) return c; var o = Object.assign({}, c); D3_KEYS.concat(['bbd', 'd3s', 'par', 'pari', 'ch3']).forEach(function (k) { delete o[k]; }); return o; }
 
 /* モーションブラーの枚数（mbCount と同じ決め方に、奥行き・回転・親・カメラの動きを足したもの） */
-function subs(c) { return c && +c.mb > 0 && (hasMotionFx(c) || moves3(c, C) || charMoves(c)) ? Math.max(1, Math.min(MB_SUB, Math.round(MB_SUB * Math.min(360, +c.mb) / 360))) : 1; }
+function subs(c) { return c && +c.mb > 0 && (hasMotionFx(c) || moves3(c, C) || charMoves(c) || modelMoves(c, c.m && (M(c.m) || {}).glb)) ? Math.max(1, Math.min(MB_SUB, Math.round(MB_SUB * Math.min(360, +c.mb) / 360))) : 1; }
+function modelFail(m, e) { toast('3D モデル「' + m.n + '」を読み込めませんでした：' + (e && e.message || e)); }
 var ACC = null, POOLC = [];
 /**
  * まとまり list（下から上へ）を描いて canvas を返す（次に描くまで使える）。描けないときは null。プレビューと書き出しで共通
@@ -64,6 +68,7 @@ export function scene3(L, list, t, W, H, src, drawFlat, o) {
     var cam = shotCam(cc, cc ? at(cc, j) : t, W / H, C), items = [];
     list.forEach(function (c, i) {
       var tt = n > 1 && subs(c) > 1 ? at(c, j) : t, q = hasMotionFx(c) ? motionLayers(c, tt, W / H).map(function (m) { return layerClip(c, m); }).reverse() : [c];
+      if (isModel(c)) { q.forEach(function (p, k) { items = items.concat(modelItems(L, c, t, W, H, { c: p, t: tt, cam: cam, lit: LT.length ? litOf(c, t) : null, key: o.pre + c.id + (k ? '.' + k : ''), redraw: o.redraw, fail: modelFail })); }); return; }
       if (isChar3(c)) { q.forEach(function (p, k) { items = items.concat(charItems(L, c, p, i, t, tt, W, H, drawFlat, { cam: cam, see: o.cam || cam, lit: LT.length ? litOf(c, t) : null, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
       if (isSolid(c)) { q.forEach(function (p, k) { items = items.concat(solidItems(L, c, t, W, H, drawFlat, { c: p, t: tt, cam: cam, lit: LT.length ? litOf(c, t) : null, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
       var first = null; if (!j) tex[i] = src(c, i); if (!tex[i]) return;
@@ -79,6 +84,6 @@ function sheet(i, W, H) { var v = POOLC[i] || (POOLC[i] = document.createElement
 /** まとまり list を cx に重ねる。描けないとき（読み込み中・WebGL が使えない）は false */
 export function draw3(cx, W, H, t, list, drawFlat, redraw, view) {
   var L = three(redraw); if (!L) return false;
-  var out = scene3(L, list, t, W, H, function (c, i) { var v = sheet(i, W, H); drawFlat(v.getContext('2d'), W, H, flat3(c), t); return v; }, drawFlat, { pre: 'p', view: view }); if (!out) return false;
+  var out = scene3(L, list, t, W, H, function (c, i) { var v = sheet(i, W, H); drawFlat(v.getContext('2d'), W, H, flat3(c), t); return v; }, drawFlat, { pre: 'p', view: view, redraw: redraw }); if (!out) return false;
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.drawImage(out, 0, 0, W, H); cx.restore(); return true;
 }

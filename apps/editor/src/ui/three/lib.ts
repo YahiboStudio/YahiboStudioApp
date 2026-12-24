@@ -9,4 +9,10 @@ export {
   FramebufferTexture, WebGLRenderTarget, Camera, NearestFilter, NoBlending,
   LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType, Box3, Vector3,
 } from 'three';
+export {
+  AnimationMixer, SRGBColorSpace, BoxGeometry, SphereGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, PlaneGeometry,
+} from 'three';
 export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+export { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+export { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
+export { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';

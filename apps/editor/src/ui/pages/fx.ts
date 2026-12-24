@@ -110,6 +110,8 @@ function clipName(c) { if (!c) return ''; var mt = multiTitles(); if (mt && mt.i
 export function canFx(c, id) {
   if (id.indexOf('d3:') === 0) return true; /* カメラ・ヌル・ライト：クリップに付けるのではなく、タイムラインに足す */
   if (!c || c.type === 'trans' || isAux(c)) return false;
+  /* 3D の物：動きと、フェードだけ（絵に掛けるエフェクトは効かない） */
+  if (c.md) return id.indexOf('mo:') === 0 || id === 'mb' || id === 'fade' || ['zrp', 'zec', 'zwg', 'zau'].indexOf(id) >= 0;
   var m = c.m && M(c.m), pic = c.type === 'media' && m && (m.k === '映像' || m.k === '画像');
   if (id.indexOf('mo:') === 0 || id === 'mb') return pic || c.type === 'title' && c.st !== 'credit';
   var tit = c.type === 'title' && c.st !== 'credit';
@@ -276,7 +278,7 @@ function faceForm(c) {
 }
 /* スタンプ：画像を選び、目・口・鼻・顔に置く */
 function stampRows() {
-  var imgs = P.media.filter(function (m) { return m.k === '画像'; }), cur = imgs.some(function (m) { return m.id === S.stampM; }) ? S.stampM : imgs.length ? imgs[0].id : '', part = S.stampP || 'eyes';
+  var imgs = P.media.filter(function (m) { return m.k === '画像' && !m.glb; }), cur = imgs.some(function (m) { return m.id === S.stampM; }) ? S.stampM : imgs.length ? imgs[0].id : '', part = S.stampP || 'eyes';
   return '<div class="fg"><span>スタンプ</span>' + (imgs.length ? '<select class="inp" data-in="stampM" aria-label="スタンプの画像">' + imgs.map(function (m) { return '<option value="' + h(m.id) + '"' + (m.id === cur ? ' selected' : '') + '>' + h(m.n) + '</option>'; }).join('') + '</select>' : '<span class="mu">画像がありません</span>') + '</div>' +
     '<div class="fg"><span></span>' + btn('画像ファイルを読み込み', 'fxPick', 'stamp', 's') + '</div>' +
     '<div class="fg"><span>位置</span><span class="seg">' + STAMP_PARTS.map(function (x) { return btn(x[1], 'stampP', x[0], 's' + (part === x[0] ? ' on' : '')); }).join('') + '</span></div>' +
@@ -402,7 +404,7 @@ function unitBody(c, u) {
     case 'rgbs': return numRow('量', c, 'caA') + numRow('角度', c, 'caD');
     case 'mono': return numRow('強さ', c, 'moS') + colorRow('色', c, 'moC');
     case 'fade': return numRow('イン', c, 'fdI') + numRow('アウト', c, 'fdO');
-    case 'icomp': var ms = P.media.filter(function (m) { return (m.k === '画像' || m.k === '映像') && (m.url || m.file); });
+    case 'icomp': var ms = P.media.filter(function (m) { return (m.k === '画像' || m.k === '映像') && !m.glb && (m.url || m.file); });
       return '<div class="fg"><span>素材</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="icM" aria-label="重ねる素材"><option value="">（選ぶ）</option>' + ms.map(function (m) { return '<option value="' + m.id + '"' + (dv(c, 'icM') === m.id ? ' selected' : '') + '>' + h(m.n) + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg"><span></span>' + btn('画像・動画ファイルを読み込み', 'fxPick', 'icM|' + c.id, 's') + '</div>' +
         numRow('不透明度', c, 'icO') + '<div class="fg"><span>合成</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="icB" aria-label="合成モード">' + IC_MODES.map(function (q) { return '<option value="' + q[0] + '"' + (dv(c, 'icB') === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></div>';
@@ -411,7 +413,7 @@ function unitBody(c, u) {
     case 'chroma': return colorRow('キーの色', c, 'ckC') + numRow('許容量', c, 'ckT') + numRow('境界のぼかし', c, 'ckB') + numRow('色かぶり除去', c, 'ckSp');
     case 'loop': return numRow('枚数', c, 'lpN') + numRow('ずらし X', c, 'lpX') + numRow('ずらし Y', c, 'lpY');
     case 'mblur': return numRow('シャッター角', c, 'mb');
-    case 'stBorder': var bt = dv(c, 'bdT'), imgs = P.media.filter(function (m) { return m.k === '画像' && m.url; });
+    case 'stBorder': var bt = dv(c, 'bdT'), imgs = P.media.filter(function (m) { return m.k === '画像' && m.url && !m.glb; });
       return numRow('太さ', c, 'bdW') +
         '<div class="fg"><span>塗り</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="bdT" aria-label="縁取りの塗り">' + [['color', '単色'], ['grad', 'グラデーション'], ['image', '画像']].map(function (x) { return '<option value="' + x[0] + '"' + (bt === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
         (bt === 'image' ? '<div class="fg"><span>画像</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="bdImg" aria-label="縁取りの画像"><option value="">（選ぶ）</option>' + imgs.map(function (m) { return '<option value="' + m.id + '"' + (dv(c, 'bdImg') === m.id ? ' selected' : '') + '>' + h(m.n) + '</option>'; }).join('') + '</select></div>' + pickBtn(c, 'bdImg') :
