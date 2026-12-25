@@ -14,6 +14,8 @@ export {
 } from 'three';
 export { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 export { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+export { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+export { TGALoader } from 'three/examples/jsm/loaders/TGALoader.js';
 export { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 export { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 export { MMDLoader } from '@moeru/three-mmd';

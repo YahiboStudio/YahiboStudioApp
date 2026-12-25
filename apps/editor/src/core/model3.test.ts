@@ -24,5 +24,5 @@ describe('3D の物', () => {
     expect(animOf(m(), g)).toEqual({ i: 0, d: 2 }); expect(animOf(m({ mdA: -1 }), g)).toBe(null); expect(animOf(m(), { an: [] })).toBe(null);
     expect(mv(m(), 'mdM')).toBe('own'); expect(mv(p(), 'mdM')).toBe('col');
   });
-  it('ファイルの形式', () => { expect(['a.GLB', 'b.gltf', 'c.obj', 'd.stl'].every(isModelFile)).toBe(true); expect(isModelFile('a.fbx')).toBe(false); });
+  it('ファイルの形式', () => { expect(['a.GLB', 'b.gltf', 'c.obj', 'd.stl'].every(isModelFile)).toBe(true); expect(isModelFile('a.fbx')).toBe(true); });
 });

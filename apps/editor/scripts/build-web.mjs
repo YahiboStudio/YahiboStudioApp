@@ -29,4 +29,6 @@ const page = `<!doctype html>\n<html lang="ja">\n<head>\n<meta charset="utf-8">\
 writeFileSync(join(pagesDir, 'index.html'), page);
 // ホーム画面のアイコン（iPad・iPhone・Android）と PWA の設定（public-web/）
 for (const f of readdirSync(join(root, 'public-web'))) copyFileSync(join(root, 'public-web', f), join(pagesDir, f));
+// 圧縮された 3D モデルを開くときだけ読み込む部品（scripts/build-decoders.mjs）
+copyFileSync(join(root, 'public', 'decoders.js'), join(pagesDir, 'decoders.js'));
 console.log(`build-web: dist-pages/index.html（${Math.round(page.length / 1024)} KB）`);

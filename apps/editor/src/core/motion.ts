@@ -142,7 +142,7 @@ export function parseVpd(buf: ArrayBuffer): Motion {
 }
 
 /* ================= 骨組みのある動き（VRMA・BVH） ================= */
-interface Node { par: number; q: Q; p: V; rq?: (t: number) => Q; rp?: (t: number) => V }
+export interface Node { par: number; q: Q; p: V; rq?: (t: number) => Q; rp?: (t: number) => V }
 /** もとの姿勢が T ポーズでなくても、腕と足の向きをそろえて、人型の姿勢にする。tpose：もとの姿勢が T ポーズと決まっている（VRMA） */
 function skel(N: Node[], role: Record<string, number>, tpose: boolean): (t: number) => { q: Record<string, Q>; p: V | null } {
   const W: Q[] = [], X: V[] = [], go = (i: number): void => { if (W[i]) return; const n = N[i]; if (n.par < 0) { W[i] = n.q; X[i] = n.p; return; } go(n.par); W[i] = qm(W[n.par], n.q); X[i] = add(X[n.par], rot(W[n.par], n.p)); }; N.forEach((_, i) => go(i));
@@ -221,9 +221,13 @@ export function parseBvh(text: string): Motion {
     const mix = <T>(t: number, g: (f: number) => T, m: (a: T, b: T, k: number) => T): T => { const x = Math.max(0, Math.min(F - 1, t / dt)), a = Math.floor(x + 1e-6); return a >= F - 1 || x - a < 1e-6 ? g(a) : m(g(a), g(a + 1), x - a); };
     if (n.ch.some((c) => /rotation$/.test(c))) n.rq = (t) => mix(t, qa, slerp); if (n.par < 0 && n.ch.some((c) => /position$/.test(c))) n.rp = (t) => mix(t, pa, lerpV);
   });
-  const role = rolesByName(N.map((n) => n.n)); if (role.leftUpperLeg == null && role.leftUpperArm == null) throw new Error('人の動きとして読み取れるボーンの名前がありません');
+  return fromBones(N, N.map((n) => n.n), d, 'bvh');
+}
+/** 骨の並びと名前から、人の動きを作る（BVH・FBX） */
+export function fromBones(N: Node[], names: string[], d: number, k: string): Motion {
+  const role = rolesByName(names); if (role.leftUpperLeg == null && role.leftUpperArm == null) throw new Error('人の動きとして読み取れるボーンの名前がありません');
   /* 腰の位置は、もとの姿勢ではなく、最初のコマの高さを基準にする（OFFSET の原点は、床のことも腰のこともある） */
-  const f = skel(N, role, false), p0 = f(0).p, base = (p: V | null): V | null => (p && p0 ? sub(p, p0) : p); return { k: 'bvh', d, n: Object.keys(role).length, ex: [], at: (t) => { const x = f(t); return { q: x.q, p: base(x.p), w: {} }; } };
+  const f = skel(N, role, false), p0 = f(0).p, base = (p: V | null): V | null => (p && p0 ? sub(p, p0) : p); return { k, d, n: Object.keys(role).length, ex: [], at: (t) => { const x = f(t); return { q: x.q, p: base(x.p), w: {} }; } };
 }
 export function parseMotion(buf: ArrayBuffer, name: string): Motion { const e = (RE.exec(name) || [])[1]?.toLowerCase(); return e === 'vmd' ? parseVmd(buf) : e === 'vpd' ? parseVpd(buf) : e === 'bvh' ? parseBvh(new TextDecoder().decode(buf)) : parseVrma(buf); }
 

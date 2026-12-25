@@ -8,11 +8,14 @@ import { srcTime } from '../../core/keyframes';
 import { faceFor, motPose, motsOf, parseMotion, rawPose, rolesByName } from '../../core/motion';
 import { between, legsFree, parentIn, qi, qm, rot, sub } from '../../core/pose3';
 
+import { fbxMotion } from './fbx';
+import { threeReady } from './load';
+
 var F = {}, I = [0, 0, 0, 1];
 export function keepMot(id, mo) { F[id] = { st: 'ok', mo: mo, cb: [], wait: Promise.resolve(mo) }; }
 function load(m) {
   var q = F[m.id]; if (q && (q.st !== 'err' || q.url === m.url)) return q; q = F[m.id] = { st: 'load', url: m.url, cb: [], mo: null };
-  q.wait = (m.url ? fetch(m.url).then(function (r) { if (!r.ok) throw new Error('ファイルを読めませんでした'); return r.arrayBuffer(); }) : Promise.reject(new Error('ファイルがありません'))).then(function (b) { q.mo = parseMotion(b, 'a.' + m.mot.k); q.st = 'ok'; return q.mo; }, function (e) { q.st = 'err'; throw e; });
+  q.wait = (m.url ? fetch(m.url).then(function (r) { if (!r.ok) throw new Error('ファイルを読めませんでした'); return r.arrayBuffer(); }) : Promise.reject(new Error('ファイルがありません'))).then(function (b) { return m.mot.k === 'fbx' ? threeReady().then(function (L) { return fbxMotion(L, b); }) : parseMotion(b, 'a.' + m.mot.k); }).then(function (mo) { q.mo = mo; q.st = 'ok'; return mo; }, function (e) { q.st = 'err'; throw e; });
   q.wait.then(function () { q.cb.splice(0).forEach(function (f) { f(); }); }, function () {}); return q;
 }
 /** 素材の動き（読み終えていなければ null。読み終えたら redraw） */

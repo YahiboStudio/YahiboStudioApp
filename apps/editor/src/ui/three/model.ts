@@ -18,6 +18,8 @@ import { driveMmd, idMat, lineMat, parseMmd, preMat } from './mmd';
 import { driveBones, prepBones, rigBones } from './bones';
 import { bonesOf, editGltf, withJson } from '../../core/gltfBones';
 import { toast } from '../menus';
+import { isFbx, parseFbx } from './fbx';
+import { withPacked } from './packed';
 import { parentsOf, structSig } from '../../core/modelEdit';
 import { applyParts, idDress, partPics, partsOf } from './parts';
 
@@ -29,16 +31,15 @@ function extOf(n) { return (/\.([a-z0-9]+)$/i.exec(n || '') || ['', ''])[1].toLo
 export function parseModel(L, buf, name, pick, md) {
   var e = extOf(name), text = function () { return new TextDecoder().decode(buf); };
   return Promise.resolve().then(function () {
-    if (e === 'zip') return parseMmd(L, buf, pick, md);
+    if (e === 'zip') return isFbx(pick) ? parseFbx(L, buf, pick) : parseMmd(L, buf, pick, md); if (e === 'fbx') return parseFbx(L, buf, '');
     if (e === 'obj') { var ob = new L.OBJLoader().parse(text()), gray = new L.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.6, metalness: 0, side: L.DoubleSide }), rm = []; ob.traverse(function (o) { if (o.isLine || o.isPoints) rm.push(o); if (o.isMesh) { gray.vertexColors = gray.vertexColors || !!o.geometry.attributes.color; o.material = gray; if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); } }); rm.forEach(function (o) { o.parent.remove(o); }); return { scene: ob, animations: [] }; }
     if (e === 'stl') { var g = new L.STLLoader().parse(buf); g.rotateX(-Math.PI / 2); if (!g.attributes.normal) g.computeVertexNormals(); return { scene: new L.Group().add(new L.Mesh(g, new L.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.6, metalness: 0 }))), animations: [] }; }
     var js = null; if (e === 'gltf') js = JSON.parse(text()); else { var v = new DataView(buf); if (buf.byteLength < 20 || v.getUint32(0, true) !== 0x46546c67) throw new Error(e === 'vrm' ? 'VRM のファイルではありません' : 'GLB のファイルではありません'); js = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, v.getUint32(12, true)))); }
     if (js.buffers && js.buffers.concat(js.images || []).some(function (x) { return x.uri && !/^data:/.test(x.uri); })) throw new Error('ほかのファイルを参照する glTF です。1 つにまとめた GLB で書き出してください');
-    var need = js.extensionsRequired || []; if (need.some(function (x) { return /draco|meshopt|basisu/i.test(x); })) throw new Error('圧縮された形式（Draco・Meshopt・KTX2）です。圧縮なしの GLB で書き出してください');
     var ld = new L.GLTFLoader(), ch = hasVrm(js); if (ch) ld.register(function (p) { return new L.VRMLoaderPlugin(p); });
     /* ボーンの変更は、読み込む前の JSON に当てる。もとの一覧は、編集の画面で使う */
     var B0 = bonesOf(js), ed = B0.node.length && md && md.glb && structSig(md) !== '[]' ? editGltf(js, md, md.glb.y) : null, B1 = ed ? bonesOf(js) : B0, no = {}; B0.node.forEach(function (n, i) { no[n] = i; }); var hum = {}; Object.keys(B1.hum).forEach(function (r) { hum[r] = no[B1.node[B1.hum[r]]]; });
-    return ld.parseAsync(ed ? (e === 'gltf' ? JSON.stringify(js) : withJson(buf, js)) : e === 'gltf' ? text() : buf, '').then(function (g) {
+    return withPacked(L, ld, js).then(function () { return ld.parseAsync(ed ? (e === 'gltf' ? JSON.stringify(js) : withJson(buf, js)) : e === 'gltf' ? text() : buf, ''); }).then(function (g) {
       var as = g.parser.associations, nm = {}; g.scene.traverse(function (o) { var a = as.get(o), n = a && a.nodes; if (n == null) return; if (o.isBone && no[n] != null) o.userData.mbi = no[n]; if (ed && ed.mv[n]) nm[o.name || o.uuid] = ed.mv[n]; });
       if (ed) { var sk = new Set(); g.scene.traverse(function (o) { if (o.isSkinnedMesh) sk.add(o.skeleton); }); sk.forEach(function (s) { s.bones.forEach(function (b, i) { var a = as.get(b), f = a && ed.fix[a.nodes]; if (f) s.boneInverses[i].premultiply(new L.Matrix4().fromArray(f)); }); });
         g.animations.forEach(function (a) { a.tracks.forEach(function (t) { var d = /\.position$/.test(t.name) && nm[t.name.slice(0, -9)]; if (d) t.values = t.values.map(function (v, i) { return v + d[i % 3]; }); }); }); }
@@ -58,7 +59,7 @@ export function parseModel(L, buf, name, pick, md) {
     var gb = r.vx ? null : prepBones(L, { root: box });
     if (r.bones) { r.bones.ct = ct.toArray(); var jt = r.mm ? r.mm.phys : r.userData && r.userData.vrm && r.userData.vrm.springBoneManager, cs = jt ? chainsOf(Array.from(jt.joints)) : [], cn = {}; cs.forEach(function (i) { if (i >= 0) cn[i] = (cn[i] || 0) + 1; }); r.bones.sway = Object.keys(cn).map(function (i) { return [+i, cn[i]]; }); r.bones.col = r.cols ? r.cols.list.map(function (x) { return { k: x.k, b: x.b, cap: !!x.c }; }) : []; r.bones.ch = {}; if (jt) Array.from(jt.joints).forEach(function (j, n) { if (j.bone.userData.mbi != null) r.bones.ch[j.bone.userData.mbi] = cs[n]; }); }
     var clips = (r.animations || []).filter(function (a) { return a.duration > 0; });
-    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, rig: r.rig || null, cols: r.cols || null, gb: gb, bones: r.bones || null, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
+    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, rig: r.rig || null, cols: r.cols || null, gb: gb, bones: r.bones || null, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}, isFbx(pick) ? { f: pick } : {}), miss: r.miss };
   });
 }
 export function remember(id, r) { FILES[id] = { st: 'ok', sig: '[]', r: r, wait: Promise.resolve(r) }; }
@@ -77,7 +78,7 @@ function drop(r) { r.root.traverse(function (o) { if (!o.isMesh) return; o.geome
 function whenNew(q, f) { q.redo = q.redo || []; if (f && q.redo.length < 4) q.redo.push(f); }
 /* ファイルを読んで組み立てる */
 function fetch1(L, m) {
-  return (m.url ? fetch(m.url).then(function (r) { if (!r.ok) throw new Error('ファイルを読めませんでした'); return r.arrayBuffer(); }) : Promise.reject(new Error('ファイルがありません'))).then(function (b) { return parseModel(L, b, m.f || m.path || '', m.glb && m.glb.vrm && m.glb.vrm.f, m); });
+  return (m.url ? fetch(m.url).then(function (r) { if (!r.ok) throw new Error('ファイルを読めませんでした'); return r.arrayBuffer(); }) : Promise.reject(new Error('ファイルがありません'))).then(function (b) { return parseModel(L, b, m.f || m.path || '', m.glb && (m.glb.vrm && m.glb.vrm.f || m.glb.f), m); });
 }
 /** 書き出しの前に、モデルを読み終えるのを待つ */
 export function modelReady(L, m) { var now = function () { var q = file(L, m); return q.next ? q.next.then(now) : q.r; }; return file(L, m).wait.then(now).then(function (r) { return partPics(m).then(function () { return r; }); }).catch(function (e) { throw new Error('3D モデル「' + m.n + '」を読み込めませんでした：' + (e && e.message || e)); }); }

@@ -8,8 +8,8 @@
 import { num3 } from './scene3';
 
 export const MODELS: [string, string][] = [['box', '立方体'], ['sph', '球'], ['cyl', '円柱'], ['cone', '円すい'], ['tor', 'ドーナツ形'], ['pln', '平面']];
-export const MD_EXT = ['glb', 'gltf', 'vrm', 'pmx', 'pmd', 'zip', 'obj', 'stl'];
-export const isModelFile = (n: string): boolean => /\.(glb|gltf|vrm|pmx|pmd|zip|obj|stl)$/i.test(String(n || ''));
+export const MD_EXT = ['glb', 'gltf', 'vrm', 'pmx', 'pmd', 'zip', 'fbx', 'obj', 'stl'];
+export const isModelFile = (n: string): boolean => /\.(glb|gltf|vrm|pmx|pmd|zip|fbx|obj|stl)$/i.test(String(n || ''));
 /** これより三角形が多いモデルは、重くなることを知らせる */
 export const TRI_WARN = 300000;
 

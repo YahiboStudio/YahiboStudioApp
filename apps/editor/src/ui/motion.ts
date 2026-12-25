@@ -17,7 +17,8 @@ import { addAux3, locked } from './editOps';
 import { addVpd, canPose, isChara } from './poseUi';
 import { seqWH } from './projectSettings';
 import { sizeOf, wm } from './view3';
-import { three } from './three/load';
+import { three, threeReady } from './three/load';
+import { fbxMotion } from './three/fbx';
 import { isHuman, modelRig } from './three/model';
 import { keepMot, motOf } from './three/mots';
 import { pic3 } from './three/pics';
@@ -25,10 +26,12 @@ import { camKeys, isMotionFile, motsOf, parseMotion } from '../core/motion';
 import { apply, camAxes } from '../core/scene3';
 import { srcTime } from '../core/keyframes';
 
-var KIND = { vrma: 'VRMA', vmd: 'VMD', bvh: 'BVH' };
+var KIND = { fbx: 'FBX', vrma: 'VRMA', vmd: 'VMD', bvh: 'BVH' };
 function base(n) { return String(n).split(/[\\/]/).pop(); }
-function make(buf, name, file, path) {
-  var f = base(name), mo = parseMotion(buf, f), n = f.replace(/\.[^.]+$/, ''); if (mo.k === 'vpd') { addVpd(n, mo); return null; }
+/** FBX の動き（three.js を読み込んでから） */
+export function fbxMot(L, buf, name, file, path) { return make(buf, name, file, path, fbxMotion(L, buf)); }
+function make(buf, name, file, path, fm) {
+  var f = base(name), mo = fm || parseMotion(buf, f), n = f.replace(/\.[^.]+$/, ''); if (mo.k === 'vpd') { addVpd(n, mo); return null; }
   if (path && P.media.some(function (m) { return m.path === path; })) throw new Error('すでに読み込んである素材です');
   var cam = !mo.n && mo.cam && !mo.ex.length, m = { id: uid('m'), n: n, k: '画像', d: 0, c: nextCode('画像'), r: 'wn', sr: '—', f: f, size: buf.byteLength, res: (cam ? 'カメラの動き' : '動き') + '・' + KIND[mo.k] + '・' + mo.d.toFixed(1) + ' 秒', px: -1, ho: '—', src: '読み込んだファイル', pm: '未入力', ex: '—', line: '—', rate: '未確認', file: 1,
     col: ['#3d4a5c', '#2b3442'], added: hm(), mot: Object.assign({ k: mo.k, d: +mo.d.toFixed(3), n: mo.n, ex: mo.ex.length }, cam ? { cam: 1 } : {}) };
@@ -38,26 +41,26 @@ function make(buf, name, file, path) {
 function run(list, read, each, done) {
   var added = [], bad = 0;
   list.reduce(function (pr, x) {
-    return pr.then(function () { return read(x); }).then(function (q) { var m = make(q.buf, q.name, q.file, q.path); if (!m) return; if (each) each(m); P.media.push(m); added.push(m); }).catch(function (e) { bad++; toast('「' + base(x.name || x) + '」を読み込めませんでした：' + (e && e.message || e)); });
+    return pr.then(function () { return read(x); }).then(function (q) { return /\.fbx$/i.test(q.name) ? threeReady().then(function (L) { return fbxMot(L, q.buf, q.name, q.file, q.path); }) : make(q.buf, q.name, q.file, q.path); }).then(function (m) { if (!m) return; if (each) each(m); P.media.push(m); added.push(m); }).catch(function (e) { bad++; toast('「' + base(x.name || x) + '」を読み込めませんでした：' + (e && e.message || e)); });
   }, Promise.resolve()).then(function () {
     if (added.length) { S.media = added[0].id; S.bin = 'all'; if (!bad) toast(added.length + ' 件の動きを読み込みました'); saveP(); draw(); } if (done) done(added);
   });
 }
 /** ブラウザ版：動きのファイルを分けて読み、残りを返す */
-export function motFiles(files, each, done) {
-  var L = files.filter(function (f) { return isMotionFile(f.name); }); if (!L.length) return files;
+export function motFiles(files, each, done, fbx) {
+  var L = files.filter(function (f) { return isMotionFile(f.name) || fbx && /\.fbx$/i.test(f.name); }); if (!L.length) return files;
   run(L, function (f) { return f.arrayBuffer().then(function (b) { return { buf: b, name: f.name, file: f }; }); }, each, done); return files.filter(function (f) { return L.indexOf(f) < 0; });
 }
 /** デスクトップ版：パスから */
-export function motPaths(paths, each, done) {
-  var L = paths.filter(isMotionFile); if (!L.length || !HOST) return paths;
+export function motPaths(paths, each, done, fbx) {
+  var L = paths.filter(function (p) { return isMotionFile(p) || fbx && /\.fbx$/i.test(p); }); if (!L.length || !HOST) return paths;
   ensureProject().then(function () { run(L, function (p) { return fetch(HOST.media.url(p)).then(function (r) { if (!r.ok) throw new Error('ファイルを読めませんでした'); return r.arrayBuffer(); }).then(function (b) { return { buf: b, name: p, path: p }; }); }, each, done); }).catch(function (e) { toast(String(e)); }); return paths.filter(function (p) { return L.indexOf(p) < 0; });
 }
 /** 「動きのファイルを読み込み」。cid：付けるクリップ */
 export function pickMotion(cid) {
-  var no = '動きのファイル（VRMA・VMD・BVH・VPD）を選んでください', put = function (L) { var c = cid && C(cid); (L || []).forEach(function (m) { if (c || S.sel.map(C).some(can)) useMotion(m, null, null, c); }); };
-  if (HOST) return HOST.media.pick(true).then(function (L) { if (!L || !L.length) return; if (motPaths(L, null, put).length) toast(no); }).catch(function (e) { toast(String(e)); });
-  var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.vrma,.vmd,.bvh,.vpd'; i.onchange = function () { if (i.files && i.files.length && motFiles([].slice.call(i.files), null, put).length) toast(no); }; i.click();
+  var no = '動きのファイル（VRMA・VMD・BVH・FBX・VPD）を選んでください', put = function (L) { var c = cid && C(cid); (L || []).forEach(function (m) { if (c || S.sel.map(C).some(can)) useMotion(m, null, null, c); }); };
+  if (HOST) return HOST.media.pick(true).then(function (L) { if (!L || !L.length) return; if (motPaths(L, null, put, 1).length) toast(no); }).catch(function (e) { toast(String(e)); });
+  var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.vrma,.vmd,.bvh,.fbx,.vpd'; i.onchange = function () { if (i.files && i.files.length && motFiles([].slice.call(i.files), null, put, 1).length) toast(no); }; i.click();
 }
 
 /* ---------- キャラクターに付ける ---------- */
@@ -96,7 +99,7 @@ export function motList() {
   var L = P.media.filter(function (m) { return m.mot; }), c = S.sel.map(C).filter(can)[0], ch = c ? M(c.m) : P.media.filter(function (m) { return m.glb && m.glb.vrm; })[0];
   return '<h4 class="tsh">動き</h4>' + (L.length ? '<div class="tsg" role="list">' + L.map(function (m) { var k = 'mo:' + m.id + ':' + (ch ? ch.id : '');
     return '<button class="tsl" role="listitem" data-am="' + m.id + '" title="' + h(m.n) + '" aria-label="' + h(m.n) + '"' + A('moPut', m.id) + '><span class="tsb p3" data-p3="' + k + '">' + (pic3(k) ? '<img alt="" src="' + pic3(k) + '">' : '') + '</span><span class="tsn" data-noi18n>' + h(m.n) + '</span></button>'; }).join('') + '</div>' : '') +
-    '<button class="b" style="width:100%;margin-top:8px"' + A('moPick', '') + '>動きのファイルを読み込み</button><p class="mu" style="margin:8px 0 0">VRMA・VMD・BVH と、ポーズの VPD に対応しています。動きは、VRM・PMX・PMD のどのキャラクターにも使えます。</p>';
+    '<button class="b" style="width:100%;margin-top:8px"' + A('moPick', '') + '>動きのファイルを読み込み</button><p class="mu" style="margin:8px 0 0">VRMA・VMD・BVH・FBX と、ポーズの VPD に対応しています。動きは、VRM・PMX・PMD・FBX のどのキャラクターにも使えます。</p>';
 }
 
 /* ---------- インスペクタの「動き」 ---------- */

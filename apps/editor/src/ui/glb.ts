@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* ================================================================
-   3D モデル（GLB・glTF・VRM・PMX・PMD・OBJ・STL）の読み込み。素材のファイルは元のまま持つので、クラウド・共有・同時編集は、ほかの素材と同じに動く。
+   3D モデル（GLB・glTF・VRM・PMX・PMD・FBX・OBJ・STL）の読み込み。素材のファイルは元のまま持つので、クラウド・共有・同時編集は、ほかの素材と同じに動く。
    素材の種類は「画像」のままで、m.glb に大きさと動きの一覧を入れる（core/model3.ts）。
    MMD（PMX・PMD）は、モデル・画像・Readme をまとめた ZIP を 1 つの素材にする（core/mmd3.ts）
    ================================================================ */
@@ -20,6 +20,8 @@ import { BASE_H, camDist } from '../core/scene3';
 import { TRI_WARN, isModelFile } from '../core/model3';
 import { baseOf, finder, isMmdFile, isMmdPart, isReadme, isZipFile, packZip } from '../core/mmd3';
 import { mmdIn, mmdRefs } from './three/mmd';
+import { fbxIn, hasShape, isFbx, parseFbx } from './three/fbx';
+import { fbxMot } from './motion';
 import { h } from './util';
 
 var LIC = [], MISS = [];
@@ -36,7 +38,11 @@ function picOf(L, r) {
 }
 /* buf から素材を作る。file：ブラウザ版のファイル、path：デスクトップ版の場所 */
 function make(L, buf, name, file, path, pick, many) {
-  if (path && P.media.some(function (m) { return m.path === path && (!pick || m.glb && m.glb.vrm && m.glb.vrm.f === pick); })) return Promise.reject(new Error('すでに読み込んである素材です'));
+  if (path && P.media.some(function (m) { return m.path === path && (!pick || m.glb && (m.glb.vrm && m.glb.vrm.f || m.glb.f) === pick); })) return Promise.reject(new Error('すでに読み込んである素材です'));
+  /* 形が入っていない FBX は、動きのファイルとして使う */
+  return (isFbx(name) ? parseFbx(L, buf, '').then(function (x) { return !hasShape(x) && x.animations.length; }) : Promise.resolve(false)).then(function (mot) { return mot ? fbxMot(L, buf, name, file, path) : model(L, buf, name, file, path, pick, many); });
+}
+function model(L, buf, name, file, path, pick, many) {
   return parseModel(L, buf, name, pick).then(function (r) {
     var g = r.meta, m = { id: uid('m'), n: (many ? baseOf(pick) : name).replace(/\.[^.]+$/, ''), k: '画像', d: 0, c: nextCode('画像'), r: 'wn', sr: '—', f: name, size: buf.byteLength, res: '3D・三角形 ' + triText(g.tri), px: -1, ho: '—', src: '読み込んだファイル', pm: '未入力', ex: '—', line: '—', rate: '未確認', file: 1,
       col: ['#3a3d42', '#2a2d31'], thumb: picOf(L, r), added: hm(), glb: g };
@@ -44,7 +50,7 @@ function make(L, buf, name, file, path, pick, many) {
     if (path) { m.path = path; m.pl = 1; m.np = 0; m.url = mediaUrl(m); } else { m.url = URL.createObjectURL(file); IDB.put('files', m.id, file); }
     remember(m.id, r);
     if (g.vrm && (g.vrm.tx || g.vrm.lic.some(function (x) { return x[2]; }))) LIC.push(m.n);
-    if (g.vrm && g.vrm.miss) MISS.push([m.n, g.vrm.miss]);
+    if (g.vrm && g.vrm.miss) MISS.push([m.n, g.vrm.miss]); if (r.miss && r.miss.length) MISS.push([m.n, r.miss]);
     if (g.tri > TRI_WARN) toast('「' + m.n + '」は三角形が ' + triText(g.tri) + ' 個あります。プレビューや書き出しに時間がかかることがあります');
     return m;
   });
@@ -56,13 +62,13 @@ function run(list, read, each, done) {
     return list.reduce(function (pr, x) {
       return pr.then(function () { return read(x, L); }).then(function (q) {
         if (!isZipFile(q.name)) return make(L, q.buf, q.name, q.file, q.path);
-        var n = mmdIn(q.buf); if (!n.length) throw new Error('ZIP の中に PMX・PMD が見つかりません');
+        var n = mmdIn(q.buf).concat(fbxIn(q.buf)); if (!n.length) throw new Error('ZIP の中に PMX・PMD・FBX が見つかりません');
         return choose(q.name, n).then(function (p) { return p && make(L, q.buf, q.name, q.file, q.path, p, n.length > 1); });
       }).then(function (m) { if (!m) return; if (each) each(m); P.media.push(m); added.push(m); },
         function (e) { toast('「' + nameOf(x) + '」を読み込めませんでした：' + (e && e.message || e)); });
     }, Promise.resolve());
   }).then(function () {
-    if (added.length) { S.media = added[0].id; S.bin = 'all'; if (!added.some(function (m) { return m.glb.tri > TRI_WARN; })) toast(added.length + ' 件の 3D モデルを読み込みました'); saveP(); }
+    if (added.length) { S.media = added[0].id; S.bin = 'all'; if (!added.some(function (m) { return m.glb && m.glb.tri > TRI_WARN; })) toast(added.length + ' 件の 3D モデルを読み込みました'); saveP(); }
     draw(); if (done) done(added);
     /* 使い方に条件があるときは、読み込みの知らせの代わりに出す */
     if (LIC.length) { toast('「' + LIC[0] + '」' + (LIC.length > 1 ? 'など ' + LIC.length + ' 件' : '') + 'の利用条件を、素材の詳細で確認してください'); LIC = []; }
@@ -145,8 +151,8 @@ export function placeModel(m, t, tid) {
 /** 3D のタブの「読み込み」：選んだモデルを読み込んで、再生ヘッドの位置に置く */
 export function pickModel() {
   var put = function (L) { var t = S.t.edit; (L || []).forEach(function (m) { if (m.glb) placeModel(m, t); }); };
-  if (HOST) return HOST.media.pick(true).then(function (L) { L = (L || []).filter(isModelFile); if (L.length) modelPaths(L, null, put); else toast('GLB・glTF・VRM・PMX・PMD・OBJ・STL か、MMD のモデルが入った ZIP を選んでください'); });
-  var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.glb,.gltf,.vrm,.pmx,.pmd,.zip,.png,.jpg,.jpeg,.bmp,.tga,.sph,.spa,.txt,.obj,.stl,model/gltf-binary,model/gltf+json,model/obj,model/stl'; i.onchange = function () { if (i.files && i.files.length) { var bad = modelFiles([].slice.call(i.files), null, put); if (bad.length) toast('GLB・glTF・VRM・PMX・PMD・OBJ・STL か、MMD のモデルが入った ZIP を選んでください'); } }; i.click();
+  if (HOST) return HOST.media.pick(true).then(function (L) { L = (L || []).filter(isModelFile); if (L.length) modelPaths(L, null, put); else toast('GLB・glTF・VRM・PMX・PMD・FBX・OBJ・STL か、モデルが入った ZIP を選んでください'); });
+  var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.glb,.gltf,.vrm,.pmx,.pmd,.zip,.png,.jpg,.jpeg,.bmp,.tga,.sph,.spa,.txt,.fbx,.obj,.stl,model/gltf-binary,model/gltf+json,model/obj,model/stl'; i.onchange = function () { if (i.files && i.files.length) { var bad = modelFiles([].slice.call(i.files), null, put); if (bad.length) toast('GLB・glTF・VRM・PMX・PMD・FBX・OBJ・STL か、モデルが入った ZIP を選んでください'); } }; i.click();
 }
 /** フォルダーを選べるか（iPhone・iPad・Android のブラウザは選べない） */
 export function canDir() { return !!HOST || 'webkitdirectory' in document.createElement('input') && !matchMedia('(pointer:coarse)').matches; }

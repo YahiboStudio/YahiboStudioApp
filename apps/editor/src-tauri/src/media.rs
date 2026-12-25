@@ -30,7 +30,8 @@ const AUDIO_EXT: &[&str] = &[
 const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff"];
 /// 選べるが、調べる（probe）ことはせず、画面で読むもの（PSD・3D モデル）
 const PICK_ONLY_EXT: &[&str] = &[
-    "psd", "glb", "gltf", "vrm", "pmx", "pmd", "zip", "obj", "stl", "vrma", "vmd", "bvh", "vpd",
+    "psd", "glb", "gltf", "vrm", "pmx", "pmd", "zip", "fbx", "obj", "stl", "vrma", "vmd", "bvh",
+    "vpd",
 ];
 
 /// 素材を選ぶダイアログ。`multiple` が false なら1つだけ（リンクし直すとき）

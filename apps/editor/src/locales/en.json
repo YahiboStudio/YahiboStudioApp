@@ -3158,5 +3158,14 @@
  "この当たりを削除": "Delete This Collision",
  "この当たりを元に戻す": "Reset This Collision",
  "モデルか、左の一覧から当たりを選んでください。": "Choose a collision shape on the model or from the list on the left.",
- "モデルの高さを 100% とした、ボーンからの位置です。": "Position from the bone, where 100% is the model’s height."
+ "モデルの高さを 100% とした、ボーンからの位置です。": "Position from the bone, where 100% is the model’s height.",
+ "GLB・glTF・VRM・PMX・PMD・FBX・OBJ・STL か、モデルが入った ZIP を選んでください": "Choose a GLB, glTF, VRM, PMX, PMD, FBX, OBJ or STL file, or a ZIP containing a model",
+ "GLB・glTF・VRM・PMX・PMD・FBX・OBJ・STL に対応しています。画像が別のファイルになっているモデル（PMX・PMD・FBX）は、画像といっしょに入った ZIP のまま読み込んでください。PMX・PMD は、フォルダーのままでも読み込めます。": "Supports GLB, glTF, VRM, PMX, PMD, FBX, OBJ and STL. Import models with separate image files (PMX, PMD, FBX) as a ZIP that also contains the images. PMX and PMD can also be imported as a folder.",
+ "VRMA・VMD・BVH・FBX と、ポーズの VPD に対応しています。動きは、VRM・PMX・PMD・FBX のどのキャラクターにも使えます。": "Supports VRMA, VMD, BVH and FBX, plus VPD poses. A motion can be used with any VRM, PMX, PMD or FBX character.",
+ "動きのファイル（VRMA・VMD・BVH・FBX・VPD）を選んでください": "Choose a motion file (VRMA, VMD, BVH, FBX or VPD)",
+ "ZIP の中に PMX・PMD・FBX が見つかりません": "No PMX, PMD or FBX file was found in the ZIP",
+ "古い形式の FBX です。FBX 7.4 以降で書き出してください": "This is an old FBX format. Export it as FBX 7.4 or later",
+ "FBX に動きが入っていません": "The FBX contains no animation",
+ "FBX の中身を読めませんでした": "Couldn’t read the FBX file",
+ "圧縮されたモデルを開くための部品を読み込めませんでした。ネットワークの接続を確認してください": "Couldn’t load the component for opening compressed models. Check your network connection"
 }
