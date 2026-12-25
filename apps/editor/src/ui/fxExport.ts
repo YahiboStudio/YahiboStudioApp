@@ -53,7 +53,7 @@ export function unitFilter(c, key, w, h, k, fps) {
 }
 /** decos に足す：filters・pads・seqs（くり返す絵の番号）。書き出しで絵に掛けないもの（動き・マットなど）は、順番から除く */
 export function addNewFx(o, c, w, h, k, fps, seqs) {
-  o.filters = {}; o.seqs = {};
+  o.filters = Object.assign({}, o.shape || {}); delete o.shape; o.seqs = {};
   o.order = o.order.filter(function (key) {
     var u = baseOf(key), d = FXN_BY[u]; if (!d) return true;
     if (d.kind !== 'pix' && d.id !== 'zry' && d.id !== 'zed' && d.id !== 'zpt') return false;

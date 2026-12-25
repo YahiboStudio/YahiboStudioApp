@@ -73,6 +73,7 @@ var I = {
   mosaic: F + f('M4 4h5.3v5.3H4zM14.7 4H20v5.3h-5.3zM9.3 9.3h5.4v5.4H9.3zM4 14.7h5.3V20H4zM14.7 14.7H20V20h-5.3z'),
   face: '<circle cx="12" cy="12" r="8.5"/>' + f('M6 9h12v4H6z') + '<path d="M9 16.2a4 4 0 0 0 6 0"/>',
   vig: '<rect x="3" y="3" width="18" height="18" rx="3" stroke-width="3"/><ellipse cx="12" cy="12" rx="5" ry="4" stroke-width=".8"/>',
+  'st:borderSq': '<path d="M3 3h18v18H3z" stroke-width="2.6" stroke-linejoin="miter"/><path d="M8.5 8.5h7v7h-7z" stroke-linejoin="miter"/>',
   'st:border': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-width="2.6"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
   'st:shadow': f('M9 9h12v12H9z') + '<rect x="3" y="3" width="12" height="12" rx="1.5" fill="var(--bg1)"/>',
   'st:crop': '<path d="M7 2.5V17h14.5M2.5 7H17v14.5"/>',

@@ -26,7 +26,7 @@ import { body3, pick3, down3, hit3, move3, quad3 } from './view3';
 var SW = 640, SC = null;
 function scratch(w, h) { SC = SC || document.createElement('canvas'); if (SC.width !== w || SC.height !== h) { SC.width = w; SC.height = h; } var x = SC.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); return x; }
 function onPage() { return S.page === 'edit' || S.page === 'fx'; }
-function editable(c) { return c && (c.type === 'media' || c.type === 'title' && c.st !== 'credit') && !locked(c); }
+function editable(c) { return c && (c.type === 'media' || c.type === 'title' && c.st !== 'credit') && !locked(c) && !(T(c.tr) || {}).hide; }
 
 /** 時刻 t に見えているクリップ（上に重なっているものから） */
 function layers(t) {
@@ -53,7 +53,8 @@ function alphaOf(c, ar, t) {
 /** 押した所（0〜1 の割合）にいちばん上に見えているクリップ。
     テロップ・図形は選択の枠の中ならどこでも当たる（文字のすき間も）。映像・画像は透明でない所 */
 function hitAt(fx, fy, ar, cw, ch) {
-  var t = S.t.edit, L = layers(t);
+  /* ロックしているクリップは素通りして、その下のものを選べるようにする（非表示のトラックは layers で除いてある） */
+  var t = S.t.edit, L = layers(t).filter(editable);
   for (var i = 0; i < L.length; i++) {
     /* 3D のクリップは、続けて並んだまとまりの中で、いちばん手前に見えるもの */
     if (is3d(L[i])) { var G3 = []; while (i < L.length && is3d(L[i])) G3.unshift(L[i++]); i--; var c3 = hit3(G3, fx, fy, ar); if (c3) return c3; continue; }
@@ -144,10 +145,10 @@ function drawSel() {
     var line = function (fn) { x.beginPath(); fn(); x.lineWidth = 3 * d; x.strokeStyle = 'rgba(0,0,0,.35)'; x.stroke(); x.lineWidth = 1.25 * d; x.strokeStyle = col; x.stroke(); };
     line(function () { [0, 2, 4, 6].forEach(function (i, k) { if (k) x.lineTo(P[i][0], P[i][1]); else x.moveTo(P[i][0], P[i][1]); }); x.closePath(); });
     line(function () { x.moveTo(C0[0], C0[1]); x.lineTo(R[0], R[1]); });
-    var dot = function (q, r) { x.beginPath(); x.arc(q[0], q[1], r * d, 0, Math.PI * 2); x.fillStyle = col; x.fill(); x.lineWidth = 1.5 * d; x.strokeStyle = '#2f6f73'; x.stroke(); };
-    P.forEach(function (q) { dot(q, 5); }); dot(R, 5); dot(C0, 7);
+    var dot = function (q, r) { x.beginPath(); x.arc(q[0], q[1], r * d, 0, Math.PI * 2); x.fillStyle = col; x.fill(); x.lineWidth = d; x.strokeStyle = '#2f6f73'; x.stroke(); };
+    P.forEach(function (q) { dot(q, 3.5); }); dot(R, 3.5); dot(C0, 4);
     /* 四隅の変形のつまみ（黄色い四角） */
-    if (g.cor) g.cor.pts.forEach(function (q) { q = toPx(q, o); var r = 6 * d; x.fillStyle = '#ffd21f'; x.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); x.lineWidth = 1.5 * d; x.strokeStyle = '#222'; x.strokeRect(q[0] - r, q[1] - r, 2 * r, 2 * r); });
+    if (g.cor) g.cor.pts.forEach(function (q) { q = toPx(q, o); var r = 4.5 * d; x.fillStyle = '#ffd21f'; x.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r); x.lineWidth = 1.5 * d; x.strokeStyle = '#222'; x.strokeRect(q[0] - r, q[1] - r, 2 * r, 2 * r); });
     x.restore();
   });
 }
@@ -185,13 +186,16 @@ function openEditor(c, cv, e) {
   /* 揃えの基準：左揃えは文字の左端、右揃えは右端、中央は真ん中。縦は文字のまとまりの真ん中 */
   var bx = f.left + b[0] * f.bw, bw = b[2] * f.bw, cyy = f.top + (b[1] + b[3] / 2) * f.bh, W = Math.max(bw + 4 * fs, f.bw * 1.2);
   var left = al === 'left' ? bx : al === 'right' ? bx + bw - W : bx + bw / 2 - W / 2, top = cyy - lh * lines / 2;
+  /* 縦書き：入力欄も縦書きにして、文字のまとまりの右端・上端（揃えに合わせて）に重ねる */
+  var ver = +c.vert && c.st !== 'credit', VH = Math.max(b[3] * f.bh + 4 * fs, f.bh * 1.2), cxx = f.left + (b[0] + b[2] / 2) * f.bw;
+  if (ver) { left = cxx - lh * lines / 2; top = al === 'left' ? f.top + b[1] * f.bh : al === 'right' ? f.top + (b[1] + b[3]) * f.bh - VH : cyy - VH / 2; }
   var px = f.left + (0.5 + propVal(c, 'x') / 100) * f.bw, py = f.top + (0.5 + propVal(c, 'y') / 100) * f.bh;
   var ta = document.createElement('textarea'); ta.className = 'cvted'; ta.value = c.label || ''; ta.setAttribute('aria-label', 'テロップの文字'); ta.spellcheck = false; ta.wrap = 'off'; ta.dataset.imeLive = '1'; /* 変換中の文字もプレビューにすぐ出す（imeGuard.ts） */
-  ta.style.cssText = 'left:' + left + 'px;top:' + top + 'px;width:' + W + 'px;height:' + (lh * lines) + 'px;font:' + titleFont(c.font, c.weight, fs) + ';line-height:' + lh + 'px;text-align:' + al +
+  ta.style.cssText = 'left:' + left + 'px;top:' + top + 'px;width:' + (ver ? lh * lines : W) + 'px;height:' + (ver ? VH : lh * lines) + 'px;' + (ver ? 'writing-mode:vertical-rl;' : '') + 'font:' + titleFont(c.font, c.weight, fs) + ';line-height:' + lh + 'px;text-align:' + al +
     ';letter-spacing:' + ((c.ls || 0) * k) + 'px;' + (+c.bold ? 'font-weight:900;' : '') + (+c.italic ? 'font-style:italic;' : '') + 'transform-origin:' + (px - left) + 'px ' + (py - top) + 'px;transform:rotate(' + rot + 'deg);caret-color:' + (c.look && typeof c.look.fill === 'string' && c.look.fill.toLowerCase() !== '#ffffff' ? c.look.fill : '#4aa3ff');
   document.body.appendChild(ta);
   ED = { c: c, ta: ta, old: c.label || '', oldRuns: c.runs ? JSON.parse(JSON.stringify(c.runs)) : null, sel: null };
-  ta.addEventListener('input', function () { relabel(c, ta.value); ta.style.height = lh * ta.value.split('\n').length + 'px'; saveP(); redrawProg(); trackSel(); });
+  ta.addEventListener('input', function () { relabel(c, ta.value); if (ver) { var nw = lh * ta.value.split('\n').length; ta.style.width = nw + 'px'; ta.style.left = cxx - nw / 2 + 'px'; } else ta.style.height = lh * ta.value.split('\n').length + 'px'; saveP(); redrawProg(); trackSel(); });
   /* 選んだ範囲を覚えておく（テロップタブのスタイルや「文字の色」を押すと、入力欄から離れるため） */
   ['select', 'keyup', 'mouseup'].forEach(function (ev) { ta.addEventListener(ev, function () { setTimeout(trackSel, 0); }); });
   ta.addEventListener('keydown', function (ev) {
@@ -283,10 +287,17 @@ function onDown(e) {
   var hd = handleAt(f), sc0 = selClip();
   if (hd && sc0 && hd[0] === 'c') { e.preventDefault(); return dragCorner(sc0, +hd[1], f, e); }
   if (hd && sc0 && hd !== 'm') { e.preventDefault(); return dragHandle(sc0, hd, f, e); }
-  if (f.fx < 0 || f.fy < 0 || f.fx > 1 || f.fy > 1) return;
+  /* 何もない所（絵の外の余白も）を押したら、選択を解除する。指は 2 本指の操作の始まりかもしれないので、離したときに */
+  var none = function () {
+    if (!S.sel.length || e.shiftKey || e.ctrlKey || e.metaKey) return;
+    if (e.pointerType !== 'touch') { S.sel = []; draw(); return; }
+    var X0 = e.clientX, Y0 = e.clientY, n = 1, more = function () { n++; }, end = function (ev) { removeEventListener('pointerdown', more, true); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); if (ev.type === 'pointerup' && n === 1 && Math.hypot(ev.clientX - X0, ev.clientY - Y0) < 8) { S.sel = []; draw(); } };
+    setTimeout(function () { addEventListener('pointerdown', more, true); }, 0); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  };
+  if (f.fx < 0 || f.fy < 0 || f.fx > 1 || f.fy > 1) return none();
   /* 上に重なっているものを先に選ぶ（選んでいるものの真ん中の丸が下にあっても） */
   var c = hitAt(f.fx, f.fy, cv.width / cv.height, f.bw, f.bh) || (hd === 'm' ? sc0 : null);
-  if (!c || !editable(c)) return;
+  if (!c || !editable(c)) return none();
   e.preventDefault();
   /* 同じテロップを続けて 2 回押したら、文字を直す（1 回目で画面を描き直すので dblclick は使わない） */
   var now = Date.now(), dbl = LAST.id === c.id && now - LAST.t < 450; LAST = { id: c.id, t: now };

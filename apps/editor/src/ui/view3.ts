@@ -180,7 +180,7 @@ function drawPath(o, c) {
   if (!picked()) return; drawAim(o, c); var s = pathShape(c), near = E.playing ? 0.08 : 0.02; if (!s) return;
   s.l.forEach(function (q, i) { if (i) o.seg(s.l[i - 1], q, '#ffd21f', 1.25); });
   if (!E.playing) handles(c).forEach(function (q) { o.seg(q.O, q.p, '#fff', 1); o.dot(q.p, 3.5, HOT === 'h' + q.t + q.s ? '#ffd21f' : '#4c9dff'); });
-  s.pts.forEach(function (q) { var h = HOT === 'kf' + q.t; o.dot(q.p, h ? 6 : 4.5, h || Math.abs(q.t - S.t.edit) < near ? '#ffd21f' : '#fff', 1); });
+  s.pts.forEach(function (q) { var h = HOT === 'kf' + q.t; o.dot(q.p, h ? 5 : 3.5, h || Math.abs(q.t - S.t.edit) < near ? '#ffd21f' : '#fff', 1); });
 }
 /* 押した所にいちばん近い点。重なっているときは、再生ヘッドに近い時刻のもの */
 function keyAt(p, c, near) {
@@ -223,15 +223,15 @@ function drawGizmo(x, o, p, c) {
   if (g.tool === 'rot') { [0, 1, 2].forEach(function (i) { var L = ring(g, i); L.forEach(function (q, j) { var back = dot(sub(q, g.O), p.cam.ortho ? eye : norm(sub(g.O, p.cam.pos))) > g.R * 0.02; x.globalAlpha = back ? 0.3 : 1; o.seg(q, L[(j + 1) % 48], col(i), HOT === 'g' + i ? 3 : 2); }); }); x.globalAlpha = 1; o.dot(g.O, 3, '#fff'); return; }
   [0, 1, 2].forEach(function (i) {
     if (!g.see[i] || g.tool === 'scale' && i === 2) return; o.seg(g.O, g.tips[i], 'rgba(0,0,0,.45)', 4); o.seg(g.O, g.tips[i], col(i), 2);
-    if (g.tool === 'scale') { o.dot(g.tips[i], 5, col(i), 1); return; }
+    if (g.tool === 'scale') { o.dot(g.tips[i], 4, col(i), 1); return; }
     var a = o.at(project(p.cam, g.tips[i])), b = o.at(g.scr), l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ux = (a[0] - b[0]) / l * o.d, uy = (a[1] - b[1]) / l * o.d;
     x.beginPath(); x.moveTo(a[0] + ux * 7, a[1] + uy * 7); x.lineTo(a[0] - ux * 5 - uy * 5, a[1] - uy * 5 + ux * 5); x.lineTo(a[0] - ux * 5 + uy * 5, a[1] - uy * 5 - ux * 5); x.closePath(); x.fillStyle = col(i); x.fill();
   });
-  o.dot(g.O, 6, HOT === 'gc' ? '#ffd21f' : '#fff', 1);
+  o.dot(g.O, 4, HOT === 'gc' ? '#ffd21f' : '#fff', 1);
 }
 function drawSel3(x, o, p, c) {
   if (poseOn(c)) return drawPose(x, o, p, c, HOT);
-  if (!hasPos(c)) { var L = corners(c, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 4, '#fff', 0, '#2f6f73'); }); } }
+  if (!hasPos(c)) { var L = corners(c, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 3, '#fff', 0, '#2f6f73'); }); } }
   drawPath(o, c); drawGizmo(x, o, p, c);
 }
 function label(x, d, s) { x.font = 500 + ' ' + 11 * d + 'px sans-serif'; var w = x.measureText(s).width; x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(8 * d, 8 * d, w + 12 * d, 20 * d); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(s, 14 * d, 18.5 * d); }

@@ -176,7 +176,10 @@ function setRing(c,n,v){var L=rings(c);if(!L[n])return;var vis=L.map(function(r,
 export function ringRows(c){var L=rings(c);if(!L.length)return '';if(L.length===1)return numRow('ふちの太さ',c,'bw1');return numRow('内側のふちの太さ',c,'bw1')+numRow('外側のふちの太さ',c,'bw2');}
 export function propVal(c,key){if(key==='bw1'||key==='bw2')return ringVal(c,key==='bw1'?0:1);if(String(c.id).indexOf('::')>0){var tq=kfTarget(c,key);if(tq.clip&&tq.clip.kf&&tq.clip.kf[tq.k])return +valueAt(tq.clip,tq.k,S.t.edit).toFixed(3);}if(c.kf&&(KF_PROPS.indexOf(key)>=0||c.kf[key]))return +valueAt(c,key,S.t.edit).toFixed(3);if(key.slice(0,2)==='cc'&&key!=='ccLutAmt'&&c.type==='adj'){var cp=colorOf(c);return cp&&cp[key]!=null?cp[key]:0;}if(key==='xd')return c.xin&&c.xin.d||1;if(key==='fsz'&&c.fsz==null)return TITLE_PX[c.sz||'中']||59;if(key==='spSz')return Math.max(sv(c,'spW'),sv(c,'spH'));return c[key]==null?PROPS[key].def:c[key];}
 export function propPct(key,v){var p=PROPS[key];return Math.max(0,Math.min(100,(v-p.min)/(p.max-p.min)*100));}
-export function propTxt(key,v){return (+v).toFixed(PROPS[key].dec);}
+export function propTxt(key,v){var d=PROPS[key].dec;return fineOf(key)<PROPS[key].step?String(+(+v).toFixed(2)).replace(/^(-?\d+)(?:\.(\d+))?$/,function(m,a,b){b=b||'';while(b.length<d)b+='0';return b?a+'.'+b:a;}):(+v).toFixed(d);}
+/* 細かく決められる数値：矢印・スライダーは step ずつ、直接の入力・プレビューでのドラッグ・Alt を押しながらの操作は、この細かさまで */
+var FINE={x:.01,y:.01,scale:.01,rot:.01,op:.1,z:.1,rx:.01,ry:.01,sxp:.01,syp:.01,apx:.1,apy:.1,apz:.1,spW:.1,spH:.1,spR:.1,spSW:.1,rsW:.01,rsH:.01,cpL:.01,cpR:.01,cpT:.01,cpB:.01,dcA:.01,dcP:.1,mkX:.01,mkY:.01,mkW:.01,mkH:.01,slX:.01,slY:.01,slW:.01,slH:.01,slR:.01,maskW:.01,maskH:.01,bdW:.1,shX:.1,shY:.1,ls:.1,cx:.1,cy:.1,cz:.1,tx:.1,ty:.1,tz:.1,ca:.01,cb:.01,cr:.01};
+export function fineOf(key,op){var p=PROPS[key],f=FINE[key]||(/^zcp\d[xy]$|^z3d[XYZ]$/.test(key)?.01:p.step);return op?Math.max(f,p.step/10):Math.min(f,p.step);}
 export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
   /* ◇：モーション（位置・拡大率・回転・不透明度）は、再生ヘッドの位置にキーフレームを置く・消す。キーフレームがあれば色を付ける */
   /* ◇：動きのほか、エフェクトや文字サイズの値にも付けられる（fxkf.ts。重ねた 2 つ目からのエフェクトの値は除く） */
@@ -185,7 +188,7 @@ export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
   return '<div class="pr">'+(kp?'<button class="kf'+(any?' has':'')+'" aria-label="'+label+'のキーフレームを追加／削除" title="キーフレームを追加／削除" aria-pressed="'+at+'"'+A('kfTog',(tc0?tc0.id:id)+'|'+tg.k)+'>'+(at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>')+'</button>':'<span class="kf" aria-hidden="true"></span>')+'<span class="t2">'+label+'</span>'+
     '<input type="range" class="rg" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="--p:'+propPct(key,v)+'%" data-in="cp" data-k="'+key+'" data-cid="'+id+'" aria-label="'+label+'">'+
     '<span class="stp"><button aria-label="'+label+'を減らす"'+A('cstep',id+'|'+key+'|-1')+'>'+TRI.l+'</button><button aria-label="'+label+'を増やす"'+A('cstep',id+'|'+key+'|1')+'>'+TRI.r+'</button></span>'+
-    '<span class="v hot" tabindex="0" role="spinbutton" aria-label="'+label+'" aria-valuenow="'+v+'" aria-valuemin="'+p.min+'" aria-valuemax="'+p.max+'" data-hot data-k="'+key+'" data-cid="'+id+'" title="左右にドラッグで増減、クリックで入力">'+propTxt(key,v)+'<small>'+p.unit+'</small></span></div>';}
+    '<span class="v hot" tabindex="0" role="spinbutton" aria-label="'+label+'" aria-valuenow="'+v+'" aria-valuemin="'+p.min+'" aria-valuemax="'+p.max+'" data-hot data-k="'+key+'" data-cid="'+id+'" title="左右にドラッグで増減（Shift で大きく、Alt で細かく）、クリックで入力">'+propTxt(key,v)+'<small>'+p.unit+'</small></span></div>';}
 /** 合成モード（core/blend.ts） */
 export function blendRow(c){return '<div class="fg"><span>合成モード</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="bm" aria-label="合成モード">'+BLEND_MODES.map(function(x){return '<option value="'+x[0]+'"'+((c.bm||'normal')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}
 export function motionForm(c){return motionRows(c)+
@@ -196,7 +199,7 @@ function rot3(c){return is3d(c)?numRow('回転 X',c,'rx')+numRow('回転 Y',c,'r
 /* 位置・拡大率・回転・不透明度など（図形は、図形の項目の上にこれだけを入れる） */
 export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c);}
 /* 値を変えて、同じ値を表示している部品（スライダー・数値）をそろえる */
-export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||isNaN(v))return;if(key==='fin'||key==='fout')v=Math.min(v,Math.max(0,cLen(c)-(key==='fin'?fades(c)[1]:fades(c)[0])));v=Math.round(Math.max(p.min,Math.min(p.max,v))/p.step)*p.step;v=+v.toFixed(3);if(key.slice(0,2)==='cc')fillAdj(c);if(key==='xd'){if(c.xin)c.xin.d=v;drawTL();redrawProg();saveP();return;}
+export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||isNaN(v))return;if(key==='fin'||key==='fout')v=Math.min(v,Math.max(0,cLen(c)-(key==='fin'?fades(c)[1]:fades(c)[0])));var st0=fineOf(key);v=Math.round(Math.max(p.min,Math.min(p.max,v))/st0)*st0;v=+v.toFixed(3);if(key.slice(0,2)==='cc')fillAdj(c);if(key==='xd'){if(c.xin)c.xin.d=v;drawTL();redrawProg();saveP();return;}
   if(key==='bw1'||key==='bw2'){if(!c.look)return;setRing(c,key==='bw1'?0:1,v);
     [].forEach.call(document.querySelectorAll('[data-k="'+key+'"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v;x.style.setProperty('--p',propPct(key,v)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(key,v);x.setAttribute('aria-valuenow',v);}});
     redrawProg();saveP();return;}
@@ -214,7 +217,7 @@ export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||i
 /* インスペクタのクリップの欄（イン・アウト・長さ）を、描き直さずに今の値にする */
 function clipInfo(c){var set=function(k,v){[].forEach.call(document.querySelectorAll('.cinf-'+k),function(e){e.textContent=v;});};set('in',tc(mediaAt(c,c.in)));set('out',tc(mediaAt(c,c.out)));set('len',mmss(cLen(c)));}
 /* 数値をクリックしたときの入力欄 */
-export function hotEdit(el){var cid=el.dataset.cid,key=el.dataset.k,c=hostById(cid);if(!c)return;var inp=document.createElement('input');inp.className='inp hotin';inp.type='number';inp.step=PROPS[key].step;inp.value=propVal(c,key);inp.setAttribute('aria-label',el.getAttribute('aria-label'));
+export function hotEdit(el){var cid=el.dataset.cid,key=el.dataset.k,c=hostById(cid);if(!c)return;var inp=document.createElement('input');inp.className='inp hotin';inp.type='number';inp.step=fineOf(key)<PROPS[key].step?'any':PROPS[key].step;inp.value=propVal(c,key);inp.setAttribute('aria-label',el.getAttribute('aria-label'));
   el.replaceWith(inp);inp.focus();inp.select();var done=false;
   function fin(ok){if(done)return;done=true;if(ok&&inp.value!==''&&+inp.value!==propVal(c,key)){mark();setProp(cid,key,parseFloat(inp.value));}draw();}
   inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();fin(true);}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin(false);}});
@@ -227,7 +230,8 @@ export function titleForm(c,multi,motion){return '<div style="display:flex;flex-
   /* 文字の色：スタイルの塗りが 1 色のとき（テキスト＋など）。押すと色選び（colorPicker.ts）が開く */
   (c.look&&typeof c.look.fill==='string'?'<div class="fg"><span>文字の色</span><button class="cpk" data-cpk data-cid="'+c.id+'" data-k="look.fill" data-v="'+h(c.look.fill)+'" aria-label="文字の色" title="文字の色" style="background:'+h(c.look.fill)+'"></button></div>':'')+
   (fontById(c.font).weight?'':'<div class="fg"><span>太さ</span><span class="seg">'+[[400,'細め'],[700,'標準'],[900,'極太']].map(function(x){return btn(x[1],'tSet','weight|'+x[0],'s'+((c.weight||700)===x[0]?' on':''));}).join('')+'</span></div>')+
-  '<div class="fg"><span>揃え</span><span class="seg">'+[['left','左'],['center','中央'],['right','右']].map(function(x){var cur=c.align||(c.st==='credit'||c.st==='sub'||c.st==='center'?'center':'left');return btn(x[1],'tSet','align|'+x[0],'s'+(cur===x[0]?' on':''));}).join('')+'</span></div>'+
+  (c.st==='credit'||c.st==='shape'?'':'<div class="fg"><span>文字の方向</span><span class="seg">'+[[0,'横書き'],[1,'縦書き']].map(function(x){return btn(x[1],'tSet','vert|'+x[0],'s'+((+c.vert?1:0)===x[0]?' on':''));}).join('')+'</span></div>')+
+  '<div class="fg"><span>揃え</span><span class="seg">'+(+c.vert?[['left','上'],['center','中央'],['right','下']]:[['left','左'],['center','中央'],['right','右']]).map(function(x){var cur=c.align||(c.st==='credit'||c.st==='sub'||c.st==='center'?'center':'left');return btn(x[1],'tSet','align|'+x[0],'s'+(cur===x[0]?' on':''));}).join('')+'</span></div>'+
   '<div class="fg"><span>書体</span><span class="seg">'+btn('<b>B</b>','tSet','bold|1','s'+(+c.bold?' on':''),'太字')+btn('<i style="font-family:serif">I</i>','tSet','italic|1','s'+(+c.italic?' on':''),'斜体')+'</span></div>'+
   numRow('行間',c,'lh')+numRow('文字の間隔',c,'ls')+
   /* スタイル：プレビューで文字の一部を選んでいれば、その部分だけに付ける（canvasEdit.ts） */

@@ -7,7 +7,8 @@ import { HIST, changed, mark } from './store';
 import { E, progStop, redrawProg, setProg, sync, trPairs } from './engine';
 import { srcSeek } from './source';
 import { EPS, addTitle, carve, delClips, linked, locked, openRange, selClips, selIds, splitAt } from './editOps';
-import { PROPS, ROWS, drawTL, hotEdit, propVal, setProp } from './pages/edit';
+import { hostById } from './deco';
+import { PROPS, ROWS, drawTL, fineOf, hotEdit, propVal, setProp } from './pages/edit';
 import { draw } from './render';
 import { toast } from './menus';
 import { SCALE } from './fit';
@@ -45,7 +46,7 @@ export function init(){
 DRAG=null;
 document.addEventListener('pointerdown',function(e){if(e.button!==0)return;
   if(e.target.matches&&e.target.matches('input.rg')){mark();S.rgMark=Date.now();return;}
-  var hot=e.target.closest('[data-hot]');if(hot){e.preventDefault();mark();DRAG={k:'hot',el:hot,x0:e.clientX,v0:propVal(C(hot.dataset.cid)||{},hot.dataset.k),moved:false};return;}
+  var hot=e.target.closest('[data-hot]');if(hot){e.preventDefault();mark();DRAG={k:'hot',el:hot,x0:e.clientX,v0:propVal(hostById(hot.dataset.cid)||{},hot.dataset.k),moved:false};return;}
   var sc=e.target.closest('[data-scrub="cut"]');if(sc){var r=sc.getBoundingClientRect();srcSeek((e.clientX-r.left)/r.width*TOTAL.cut);DRAG={k:'scut',el:sc};e.preventDefault();return;}
   if(e.target.closest('[data-cmfl]'))return;
   var ru=e.target.closest('[data-rul]'),bd=e.target.closest('[data-body]');if(!ru&&!bd)return;
@@ -70,7 +71,8 @@ document.addEventListener('pointerdown',function(e){if(e.button!==0)return;
   /* 貼り付け先のトラック：何もない所を押したら、そのトラックにする（Ctrl+V でそこへ貼る）。クリップを押したら元のトラックへ戻す */
   if(!c&&row&&(row.kind==='v'||row.kind==='a')){if(S.tgtTrack!==row.id){S.tgtTrack=row.id;markTarget();}}else if(c&&S.tgtTrack){delete S.tgtTrack;markTarget();}
   /* 指で何もない所をなぞったときは、範囲選択ではなくスクロール（ブラウザに任せる） */
-  if(!c&&e.pointerType==='touch'&&S.tool==='select')return;
+  if(!c&&e.pointerType==='touch'&&S.tool==='select'){/* 動かさずに離したら（タップ）、選択を解除する */
+    if(S.sel.length){var tx0=e.clientX,ty0=e.clientY,tu=function(ev){removeEventListener('pointerup',tu);removeEventListener('pointercancel',tu);if(ev.type==='pointerup'&&Math.hypot(ev.clientX-tx0,ev.clientY-ty0)<8){S.sel=[];draw();}};addEventListener('pointerup',tu);addEventListener('pointercancel',tu);}return;}
   if(!c){DRAG={k:'marq',x0:p.x,y0:p.y,add:e.shiftKey||e.ctrlKey||e.metaKey,base:S.sel.slice(),moved:false};return;}
   var ids=selIds(c.id,e.altKey);
   if(S.tool==='split'){var tt=t;if(S.snap){var sb=snapBy([tt],[S.t.edit]);if(sb)tt+=sb.d;}splitAt(tt,ids);return;}
@@ -83,7 +85,7 @@ document.addEventListener('pointerdown',function(e){if(e.button!==0)return;
   else DRAG={k:'move',cid:c.id,ids:selClips().map(function(x){return x.id;}),x0:p.x,y0:p.y,row0:c.tr,base:JSON.stringify(P.clips),moved:false,clickIds:ids};
   draw();});
 document.addEventListener('pointermove',function(e){if(!DRAG)return;var d=DRAG;
-  if(d.k==='hot'){var dx=e.clientX-d.x0;if(!d.moved&&Math.abs(dx)<3)return;d.moved=true;var pp=PROPS[d.el.dataset.k];setProp(d.el.dataset.cid,d.el.dataset.k,d.v0+Math.round(dx/4)*pp.step*(e.shiftKey?10:1));return;}
+  if(d.k==='hot'){var dx=e.clientX-d.x0;if(!d.moved&&Math.abs(dx)<3)return;d.moved=true;var pp=PROPS[d.el.dataset.k];setProp(d.el.dataset.cid,d.el.dataset.k,d.v0+Math.round(dx/4)*(e.altKey?fineOf(d.el.dataset.k,true):pp.step*(e.shiftKey?10:1)));return;}
   if(d.k==='scut'){var r=d.el.getBoundingClientRect();srcSeek((e.clientX-r.left)/r.width*TOTAL.cut);return;}
   if(d.k==='seek'){var ru=document.querySelector('[data-rul]'),b=document.querySelector('[data-body]');if(ru)setProg(((e.clientX-ru.getBoundingClientRect().left)/SCALE+(b?b.scrollLeft:0))/(S.pps||10));return;}
   if(d.k==='pan'){var b2=document.querySelector('[data-body]');if(b2){b2.scrollLeft=d.sl-(e.clientX-d.x0);b2.scrollTop=d.st-(e.clientY-d.y0);}return;}

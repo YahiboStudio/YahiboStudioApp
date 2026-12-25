@@ -25,7 +25,7 @@ import { cubesReady, exportLuts } from './colorGL';
 import { hasKf } from '../core/keyframes';
 import { hasSpeed, speedSegments } from '../core/speed';
 import { fxEval, fxKfKeys } from './fxkf';
-import { activeOrder, decoImages, fxMoves, needsOrder } from './deco';
+import { activeOrder, decoImages, fxMoves, mediaAlpha, needsOrder } from './deco';
 import { bakeMotion } from './fxMotion';
 import { addNewFx, matteReq, smoothKey } from './fxExport';
 import { isPk } from '../core/pose3';
@@ -181,7 +181,7 @@ export function deskReq(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H
   var inRange=CL.filter(function(c){return cEnd(c)>(set.from||0)&&c.start<to;});
   return Promise.all(P.clips.filter(function(c){return c.type==='title';}).map(function(c){return loadFont(c.font,c.weight);}).concat([set.audio?null:cubesReady(inRange)])).then(function(){req.titles=set.audio?[]:titleImages(set.from||0,to,W,H,set.fps,BK);req.mattes=set.audio?{}:matteReq();req.luts=set.audio?[]:exportLuts(inRange);
     /* スタイルの重ねる絵・見える範囲（書き出しの画面に合わせた 100% の大きさ。プレビューと同じ描き方） */
-    var SQ=[];req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&needsOrder(c);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));addNewFx(o,c,d[0]*s0,d[1]*s0,H/1080,fpsNum(set.fps),SQ);o.clip=c.id;return o;});req.seqs=SQ.map(function(q){return q.frames;});return req;});}
+    var SQ=[];req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&(needsOrder(c)||mediaAlpha(c)&&activeOrder(c,!!colorOf(c)).length>0);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));addNewFx(o,c,d[0]*s0,d[1]*s0,H/1080,fpsNum(set.fps),SQ);o.clip=c.id;return o;});req.seqs=SQ.map(function(q){return q.frames;});return req;});}
 export function deskStart(j){j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true,prep:true};draw();
   deskReq(j).then(function(req){return deskPrep(req.project,fpsNum(j.set.fps)).then(function(){return desk3(j,req);}).then(function(){if(X&&X.j===j)X.prep=false;return HOST.export.start(req);});}).catch(function(e){j.st='err';j.msg=String(e);X=null;draw();xNext();});}
 /* 3D があれば、先に 3D のコマを作る（three/export3.ts） */

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { vertUnits } from '../core/vert';
 import { tachieFor } from './tachie';
 import { drawLookText, drawNews, newsOf, loadFont, titleFont } from './titleStyles';
 import { TRANSITION_DEFAULT_D, mixTransition, transitionById } from './transitions';
@@ -284,7 +285,7 @@ export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(!GEOM.on&&E.noFx!=
       else if(ord.length){/* 拡大しているときは、その分だけ細かい絵でエフェクトを掛ける（100% の絵を引き伸ばすと、マスクなどの縁がガタガタになる） */
         var tf0=cx.getTransform?cx.getTransform():null,zs0=(tf0?Math.hypot(tf0.a,tf0.b):1)*sc,zf=Math.max(1,Math.min(zs0,Math.sqrt(8e6/Math.max(1,fw*fh)),8));
         /* 拡大の段は 1/4 ずつにそろえる（拡大率のキーフレームで毎フレーム作り直さないように） */
-        zf=Math.ceil(zf*4)/4;if(DRAFT.on)zf=0.5;
+        zf=Math.ceil(zf*4)/4;if(DRAFT.on&&DRAFT.slow)zf=Math.min(zf,1);
         /* 同じエフェクト・同じ絵（画像、または同じ時刻の映像のフレーム）なら、前に作った結果を使う。
            位置・拡大率・回転・不透明度（キーフレーム）はエフェクトのあとに掛けるので、動かしても作り直さない */
         var vid=m.k==='映像',sk0=vid?(src.currentTime!=null?'v'+src.currentTime:'f'+(src._t!=null?src._t:src.width)):'i',mv=!GEOM.on&&fxMoves(c,ord),pf=ord.some(function(u){return PIX_PAD[baseOf(u)];})&&floats(c)?1:0,useC=!((vid||mv)&&E.playing);
@@ -304,7 +305,7 @@ export function thumbFor(m){var e=E.thumbs[m.id];if(!e||e._src!==m.thumb){e=new 
 /* テロップ：name=店名（画面下・白文字縁取り） q=質問（画面上・黄色帯） sub=字幕（下中央・半透明帯） credit=クレジット（下から上へ流れる） */
 export var TST;
 /* テロップのクリップを描く：位置・拡大率・回転・不透明度は、動画のクリップと同じく画面の中心を基準にする */
-export function titleInfo(c){return {clip:c,label:c.label,st:c.st,sz:c.sz,fsz:c.fsz,look:c.look,font:c.font,weight:c.weight,only:c._ch,lh:c.lh,ls:c.ls,bold:c.bold,italic:c.italic,align:c.align,runs:c.runs,bgOn:c.bgOn,bgC:c.bgC,nwC:c.nwC,nwC2:c.nwC2,nwL:c.nwL,bgO:c.bgO,bgP:c.bgP,bgR:c.bgR,t:c.start-c.in,d:Math.max(0.1,c.out)};}
+export function titleInfo(c){return {clip:c,label:c.label,st:c.st,sz:c.sz,fsz:c.fsz,look:c.look,font:c.font,weight:c.weight,only:c._ch,lh:c.lh,ls:c.ls,bold:c.bold,italic:c.italic,align:c.align,runs:c.runs,bgOn:c.bgOn,bgC:c.bgC,nwC:c.nwC,nwC2:c.nwC2,nwL:c.nwL,vert:+c.vert?1:0,bgO:c.bgO,bgP:c.bgP,bgR:c.bgR,t:c.start-c.in,d:Math.max(0.1,c.out)};}
 export function drawTitleClip(cx,W,H,c,t){if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawTitleClip,cx,W,H,c,t==null?S.t.edit:t);c=fxEval(c,t==null?S.t.edit:t);var T0=t==null?S.t.edit:t,sc=Math.max(0,valueAt(c,'scale',T0))/100,op=Math.max(0,Math.min(1,valueAt(c,'op',T0)/100))*fadeOp(c,T0-c.start,cLen(c));
   cx.save();cx.globalAlpha*=op;cx.translate(W/2+valueAt(c,'x',T0)/100*W,H/2+valueAt(c,'y',T0)/100*H);cx.rotate(valueAt(c,'rot',T0)*Math.PI/180);if(sc<=0){cx.restore();return;}var rsq=rsScale(c);cx.scale(sc*rsq[0],sc*rsq[1]);cx.translate(-W/2,-H/2);
   var ti=titleInfo(c);ti.anim=animAt(c,T0);
@@ -318,7 +319,7 @@ export function drawTitleClip(cx,W,H,c,t){if(!GEOM.on&&E.noFx!==c.id&&hasMotionF
   /* 拡大しているときは、その分だけ細かい絵に描いてからエフェクトを掛ける（100% の絵を引き伸ばすと、ふちがガタガタになる）。
      エフェクトの大きさは 1080p の px なので、細かくした分だけ大きく掛かり、縮めて置くと見た目は 100% のときと同じになる */
   var tf=cx.getTransform?cx.getTransform():null,zs=tf?Math.hypot(tf.a,tf.b):sc,lim=Math.sqrt(8e6/Math.max(1,W*H)),f=Math.max(1,Math.min(zs,lim,8));
-  f=Math.ceil(f*4)/4;if(DRAFT.on)f=0.5;var TW=Math.round(W*f),TH=Math.round(H*f);
+  f=Math.ceil(f*4)/4;if(DRAFT.on&&DRAFT.slow)f=Math.min(f,1);var TW=Math.round(W*f),TH=Math.round(H*f);
   /* 同じテロップ・同じエフェクト・同じ大きさなら、前に作った結果を使う（動き・拡大率・回転のキーフレームでは作り直さない）。
      登場・退場のアニメーションの途中や、流れるクレジットは毎回作る */
   var mvT=!GEOM.on&&fxMoves(c,ord),ckT=!ti.anim&&ti.st!=='credit'&&!((mvT||ti.trace||fxnOn(c,'zct'))&&E.playing)?(GEOM.on?'tg|':'t|')+(on?'':'off|')+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0)+(mvT?'|'+(T0-c.start).toFixed(3):''):null,hitT=ckT&&ucGet(ckT);
@@ -331,13 +332,14 @@ export function drawTitleClip(cx,W,H,c,t){if(!GEOM.on&&E.noFx!==c.id&&hasMotionF
 /* 形だけを描く（プレビューの選択の枠・クリックの当たり判定）：形を変えないエフェクト（色補正・ぼかし・光など）は掛けない。
    重いエフェクトの値を変えるたびに、当たり判定のための絵まで作り直さないように */
 export var GEOM={on:false};
-/* 下書きの細かさ：スライダー・数値・つまみをドラッグしている間は、エフェクトを半分の細かさで掛ける（指を離すと、元の細かさで描き直す） */
-export var DRAFT={on:false,arm:false};
+/* 操作中（スライダー・数値・つまみをドラッグしている間）も、輪郭がぼやけないよう、元の細かさのまま描く。
+   エフェクトの 1 回の処理が 60 ミリ秒より重いときだけ、拡大した分の細かさを省く（100% の大きさより粗くはしない）。指を離すと元の細かさで描き直す */
+export var DRAFT={on:false,arm:false,slow:false};
 if(typeof addEventListener!=='undefined'){
   /* プレビューの上は、押しただけ（選ぶだけ）なら下書きにしない。押したまま動かしたら下書きにする */
   addEventListener('pointerdown',function(e){var t=e.target;DRAFT.arm=false;if(e.button!==0||!t||!t.closest)return;if(t.closest('#page input[type=range],#page [data-hot]'))DRAFT.on=true;else if(t.closest('canvas[data-prog]'))DRAFT.arm=true;},true);
   addEventListener('pointermove',function(e){if(DRAFT.arm&&e.buttons&1){DRAFT.arm=false;DRAFT.on=true;}},true);
-  var draftEnd=function(){DRAFT.arm=false;if(!DRAFT.on)return;DRAFT.on=false;if(!E.playing)requestAnimationFrame(function(){if(!DRAFT.on)redrawProg();});};
+  var draftEnd=function(){DRAFT.arm=false;if(!DRAFT.on)return;DRAFT.on=false;var sl=DRAFT.slow;DRAFT.slow=false;if(sl&&!E.playing)requestAnimationFrame(function(){if(!DRAFT.on)redrawProg();});};
   addEventListener('pointerup',draftEnd,true);addEventListener('pointercancel',draftEnd,true);addEventListener('blur',draftEnd);}
 var PIX_PAD={};Object.keys(PIX).forEach(function(u){if(PIX[u].pad)PIX_PAD[u]=1;});
 var GEOM_KEEP={z3d:1,zcp:1,stBorder:1,stShadow:1,stCrop:1,stMask:1,rsz:1,flip:1,chroma:1,dclip:1};
@@ -413,6 +415,29 @@ export function drawTitle(cx,W,H,ti,t){
   function bgBox(r){if(only>=0)return;if(lk&&lk.news){cx.save();cx.globalAlpha*=boxAlpha(an);drawNews(cx,r,fs,newsOf(lk.news,ti),W);cx.restore();}if(!BG)return;var k=H/1080,p=(ti.bgP!=null?+ti.bgP:24)*k,x=r[0]-p,y=r[1]-p,w=r[2]+p*2,hh=r[3]+p*2,rr=Math.max(0,Math.min((ti.bgR!=null?+ti.bgR:8)*k,w/2,hh/2));
     cx.save();cx.globalAlpha*=Math.max(0,Math.min(1,(ti.bgO!=null?+ti.bgO:60)/100))*boxAlpha(an);cx.fillStyle=ti.bgC||'#000000';cx.beginPath();
     cx.moveTo(x+rr,y);cx.arcTo(x+w,y,x+w,y+hh,rr);cx.arcTo(x+w,y+hh,x,y+hh,rr);cx.arcTo(x,y+hh,x,y,rr);cx.arcTo(x,y,x+w,y,rr);cx.closePath();cx.fill();cx.restore();}
+  /* 縦書き：右の列から左へ、1 文字ずつ上から下へ置く（core/vert.ts）。揃えは 上・中央・下 */
+  function drawVert(){
+    var cols=lines.map(function(l,i){var L=[],len=0;segsOf(i).forEach(function(sg){cx.font=fontOf(sg.st);var sf=sfsOf(sg.st);vertUnits(sg.t,!ti.notcy).forEach(function(u){
+      var w=cx.measureText(u.t).width,adv=(u.k==='rot'?w:u.t.trim()?sf:w)+LS;L.push({u:u,sg:sg,sf:sf,w:w,adv:adv,y:len});len+=adv;});});return {L:L,len:Math.max(0,len-LS)};});
+    var nU=cols.reduce(function(a,c){return a+c.L.length;},0),VW=lh*lines.length,VH=Math.max.apply(null,cols.map(function(c){return c.len;}).concat([0]));
+    var st=ti.st,q=st==='q',sub=st==='sub',cen=st==='center',va=al||(cen||sub?'center':'left');
+    var X=q?W*.06+pad:sub||cen?(W-VW)/2:W*.06,Y=q?H*.07+pad*.4:sub?H*.92-VH:cen?(H-VH)/2:st==='tl'?H*.12:H*.9-VH,r=[X,Y,VW,VH],mode=q||sub?'plain':'outl';
+    cx.save();blockAnim(cx,an,r,W,H);
+    if(BG||!(q||sub))bgBox(r);else if(!(only>=0)){cx.save();cx.globalAlpha*=boxAlpha(an);cx.fillStyle=q?'rgba(255,210,60,.92)':'rgba(0,0,0,.6)';cx.fillRect(X-pad,Y-pad*.4,VW+pad*2,VH+pad*.8);cx.restore();}
+    var base=q?'#1a1400':'#fff',S0=[],gi=0;
+    cols.forEach(function(c,i){var cxx=X+VW-lh*(i+.5),y0=Y+(va==='center'?(VH-c.len)/2:va==='right'?VH-c.len:0);c.L.forEach(function(o){var cy=y0+o.y+(o.adv-LS)/2,s=one?chars||cells||only!=null?chStV(gi++,o,cxx,cy,nU):{a:1,dy:0}:{a:1,dy:0};S0.push({o:o,x:cxx,y:cy,a:s.a,dy:s.dy});});});
+    /* 太いふちが隣の文字に重ならないよう、全部の文字のふちを描いてから、塗りをもう一度重ねる */
+    [0,1].forEach(function(ps){S0.forEach(function(e){if(e.a<=0||ps&&e.a<1)return;var o=e.o,u=o.u,sf=o.sf,Lk=lookOf(o.sg.st),fill=o.sg.st&&o.sg.st.fill,bw=BW*sf/fs;
+      if(ps&&Lk&&(!(Lk.strokes||[]).length||!/^#[0-9a-f]{6}$/i.test(Lk.fill)))return;if(ps&&!Lk&&mode!=='outl')return;
+      cx.save();cx.globalAlpha*=e.a;cx.font=fontOf(o.sg.st);cx.textAlign='center';cx.translate(e.x+u.dx*sf,e.y+e.dy*fs+u.dy*sf);
+      if(u.k==='rot'){cx.rotate(Math.PI/2);if(u.flip)cx.scale(1,-1);}else if(u.k==='tcy'&&o.w>sf*1.05)cx.scale(sf*1.05/o.w,1);
+      if(ITAL)cx.transform(1,0,-0.21,1,0,0);
+      if(Lk)drawLookText(cx,u.t,0,0,sf,ps?Object.assign({},Lk,{strokes:[],shadow:undefined,glow:undefined}):Lk,bw);
+      else{if(mode==='outl'&&!ps){cx.lineWidth=sf*.18+bw;cx.strokeStyle='rgba(0,0,0,.85)';cx.strokeText(u.t,0,0);}cx.fillStyle=fill||base;if(bw){cx.lineWidth=bw;cx.strokeStyle=cx.fillStyle;cx.strokeText(u.t,0,0);}cx.fillText(u.t,0,0);}
+      cx.restore();});});
+    cx.restore();}
+  function chStV(gi,o,x,y,n){var N0=N;N=n;try{var hh=Math.max(o.adv-LS,1),w=o.u.k==='tcy'?Math.max(o.sf,1):lh*.9;return chSt(gi,o.u.t,x-w/2,y,w,hh);}finally{N=N0;}}
+  if(ti.vert&&ti.st!=='credit'){drawVert();return;}
   cx.save();
   if(ti.st==='q'){var rq=[W*.06,H*.07,tw+pad*2,bh+pad*.8];blockAnim(cx,an,rq,W,H);cx.textAlign='left';if(BG)bgBox([W*.06+pad,H*.07+pad*.4,tw,bh]);else if(!(only>=0)){cx.save();cx.globalAlpha*=boxAlpha(an);cx.fillStyle='rgba(255,210,60,.92)';cx.fillRect(rq[0],rq[1],rq[2],rq[3]);cx.restore();}cx.fillStyle='#1a1400';lines.forEach(function(l,i){drawLine(i,W*.06+pad,H*.07+pad*.4+lh*(i+.5),'plain');});}
   else if(ti.st==='sub'){var y0=H*.92-bh,rs=[(W-tw)/2-pad,y0-pad*.4,tw+pad*2,bh+pad*.8];blockAnim(cx,an,rs,W,H);cx.textAlign='center';if(BG)bgBox([(W-tw)/2,y0,tw,bh]);else if(!(only>=0)){cx.save();cx.globalAlpha*=boxAlpha(an);cx.fillStyle='rgba(0,0,0,.6)';cx.fillRect(rs[0],rs[1],rs[2],rs[3]);cx.restore();}cx.fillStyle='#fff';lines.forEach(function(l,i){drawLine(i,W/2,y0+lh*(i+.5),'plain');});}
@@ -446,7 +471,8 @@ export function clearFxCache(){UC.clear();UCPX=0;UCVER++;}
 function fontLoaded(){clearFxCache();redrawProg();}
 /* エフェクトを順に掛ける（2D の canvas に結果を持ち、WebGL の処理は 1 つずつ） */
 var UBUF=null;
-function runUnits(src,fw,fh,c,ord,cp,H,title,tm,tbox){var w0=Math.max(1,Math.round(fw)),h0=Math.max(1,Math.round(fh)),k=H/1080;
+function runUnits(src,fw,fh,c,ord,cp,H,title,tm,tbox){var T0=performance.now(),r=runUnits0(src,fw,fh,c,ord,cp,H,title,tm,tbox);if(DRAFT.on&&performance.now()-T0>60)DRAFT.slow=true;return r;}
+function runUnits0(src,fw,fh,c,ord,cp,H,title,tm,tbox){var w0=Math.max(1,Math.round(fw)),h0=Math.max(1,Math.round(fh)),k=H/1080;
   /* シャドーがあれば、影がはみ出す分の余白を付けて描く（テロップは画面いっぱいなので付けない） */
   var m=0;if(!title)ord.forEach(function(key){if(baseOf(key)==='stShadow')m+=shadowPad(paramsOf(c,key),k);else if(baseOf(key)==='stBorder')m+=borderPad(paramsOf(c,key),k);else m+=pixPad(c,key,w0,h0,k);});var w=w0+2*m,h=h0+2*m,rect={x:m,y:m,w:w0,h:h0};
   UBUF=UBUF||document.createElement('canvas');if(UBUF.width!==w||UBUF.height!==h){UBUF.width=w;UBUF.height=h;}UBUF.m=m;
@@ -456,13 +482,15 @@ function runUnits(src,fw,fh,c,ord,cp,H,title,tm,tbox){var w0=Math.max(1,Math.rou
   var grp=null,cvs=function(n){var v=SELBUF[n]=SELBUF[n]||document.createElement('canvas');if(v.width!==w||v.height!==h){v.width=w;v.height=h;}return v;};
   var close=function(){if(!grp)return;var t=cvs(1),tx=t.getContext('2d');tx.globalCompositeOperation='copy';tx.drawImage(UBUF,0,0);var mk=grp.slS==='auto'?selAutoMask(grp,c,cvs(0),m,w0,h0,k):selCanvas(grp,w0,h0,k,false);if(!mk){x.globalCompositeOperation='copy';x.drawImage(cvs(0),0,0);x.globalCompositeOperation='source-over';grp=null;return;}tx.globalCompositeOperation='destination-in';tx.drawImage(mk,m,m);tx.globalCompositeOperation='source-over';
     x.globalCompositeOperation='copy';x.drawImage(cvs(0),0,0);x.globalCompositeOperation='source-over';x.drawImage(t,0,0);grp=null;};
-  ord.forEach(function(key){var u=baseOf(key),q=paramsOf(c,key);
+  /* pre：ここまでのエフェクトで広がった分。形に沿うスタイルは、広がったあとの範囲に合わせる */
+  var pre=0;
+  ord.forEach(function(key){var u=baseOf(key),q=paramsOf(c,key),full={x:m-pre,y:m-pre,w:w0+2*pre,h:h0+2*pre};if(!title)pre+=u==='stShadow'?shadowPad(q,k):u==='stBorder'?borderPad(q,k):pixPad(c,key,w0,h0,k);
     if(u==='sel'){close();var b=cvs(0).getContext('2d');b.globalCompositeOperation='copy';b.drawImage(UBUF,0,0);b.globalCompositeOperation='source-over';grp=q;return;}
     if(u==='color')gl(cp,null);
     else if(u==='fxblur')gl(null,blurFx(q));
     else if(u==='fxmosaic')gl(null,mosaicFx(q));
     else if(u==='vig')gl(null,{blur:0,mosaic:0,vig:+q.fxVig||0});
-    else applyUnit(UBUF,c,key,k,title,FXN_BY[u]&&tbox?tbox:rect,tm);});
+    else applyUnit(UBUF,c,key,k,title,FXN_BY[u]&&tbox?tbox:rect,tm,full);});
   close();
   return UBUF;}
 var SELBUF=[];

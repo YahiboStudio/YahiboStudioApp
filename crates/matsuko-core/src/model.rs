@@ -688,6 +688,9 @@ pub struct Clip {
     #[serde(rename = "fdO", skip_serializing_if = "Option::is_none")]
     pub fd_o: Option<f64>,
     /// 単色化：強さ（%）・色
+    /// 単色化で、元の濃淡を無視して 1 色にする（1 なら無視）
+    #[serde(rename = "moF", skip_serializing_if = "Option::is_none")]
+    pub mo_f: Option<f64>,
     #[serde(rename = "moS", skip_serializing_if = "Option::is_none")]
     pub mo_s: Option<f64>,
     #[serde(rename = "moC", skip_serializing_if = "Option::is_none")]

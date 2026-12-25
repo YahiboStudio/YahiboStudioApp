@@ -47,7 +47,7 @@ import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
 import { addAux3, addTitle, toggleTrack3, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
 import { burnDrop, burnJob, burnRe } from './burn';
 import { X, deskEnqueue, exportFrame, pickTile, presetX, saveJobTo, xCancel, xPause, xStart } from './exporter';
-import { PROPS, detectSilence, drawTL, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
+import { PROPS, detectSilence, drawTL, fineOf, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
 import { newJob } from './pages/export';
 import { fxTlMode, fxToggle, fxZoom } from './pages/fx';
 import { styleSelection, unstyleSelection } from './canvasEdit';
@@ -154,7 +154,7 @@ ACT={
   tr3d:function(v){toggleTrack3(v);},
   thide:function(v){var t=T(v);if(!t)return;mark();t.hide=!t.hide;changed();},tlock:function(v){var t=T(v);if(!t)return;mark();t.lock=!t.lock;if(t.lock)S.sel=S.sel.filter(function(id){var c=C(id);return c&&c.tr!==v;});changed();},
   tmute:function(v){var t=T(v);if(!t)return;mark();t.mute=!t.mute;changed();},tsolo:function(v){var t=T(v);if(!t)return;mark();t.solo=!t.solo;changed();},
-  cstep:function(v){var a=String(v).split('|'),c=hostById(a[0]),k=a[1];if(!c||!PROPS[k])return;mark();setProp(a[0],k,propVal(c,k)+(+a[2])*PROPS[k].step);drawTL();},
+  cstep:function(v){var a=String(v).split('|'),c=hostById(a[0]),k=a[1];if(!c||!PROPS[k])return;var ev=window.event||{};mark();setProp(a[0],k,propVal(c,k)+(+a[2])*(ev.altKey?fineOf(k,true):PROPS[k].step*(ev.shiftKey?10:1)));drawTL();},
   /* キーフレーム（エフェクトページ・インスペクタの◇）。時刻は再生ヘッドの位置 */
   spdReset:function(v){var c=C(v);if(!c)return;mark();if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);changed();},
   kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;if(isPk(a[1])||isGroup(a[1])){if(locked(c))return;mark();poseKfTog(c,a[1]);S.kfProp=a[1];changed();return;}mark();if(KF_PROPS.indexOf(a[1])<0&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}speedKfPrep(c,a[1]);toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
@@ -268,6 +268,7 @@ ACT={
   tSplit:function(v){var c=v?C(v):primary();if(c)splitChars(c);},
   tSet:function(v){var i=v.indexOf('|'),k=v.slice(0,i),x=v.slice(i+1),L=S.sel.map(C).filter(function(c){return c&&c.type==='title'&&!locked(c);});if(!L.length)return;mark();/* 太字・斜体は押すたびに切り替える（選んだテロップのうち 1 つでも付いていなければ、全部に付ける） */
     if(k==='bold'||k==='italic'){var on=!L.every(function(c){return +c[k];});L.forEach(function(c){if(on)c[k]=1;else delete c[k];});changed();return;}
+    if(k==='vert'){L.forEach(function(c){if(+x&&c.st!=='credit'&&c.st!=='shape')c.vert=1;else delete c.vert;});changed();return;}
     L.forEach(function(c){c[k]=k==='weight'?+x:x;});changed();},
   tLookOff:function(){if(unstyleSelection())return toast('選んだ文字を全体と同じ見た目に戻しました');var L=S.sel.map(C).filter(function(c){return c&&c.type==='title'&&c.look;});if(!L.length)return;mark();L.forEach(function(c){delete c.look;delete c.lookId;});changed();toast('スタイルを解除しました');},
   /* プロジェクトの名前を変える（P.name。画面の上・ウインドウの名前・書き出しのファイル名に使う。デスクトップ版のフォルダーの名前は変えない） */

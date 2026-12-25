@@ -3294,5 +3294,15 @@
  "タイムラインに戻る": "Back to timeline",
  "1 オクターブ上へ": "Up 1 octave",
  "1 オクターブ下へ": "Down 1 octave",
- "調整": "Adjust"
+ "調整": "Adjust",
+ "角縁取り": "Square Border",
+ "縁取りの角の形": "Border corners",
+ "濃淡": "Shading",
+ "濃淡を無視して 1 色にする": "Fill with one flat color",
+ "文字の方向": "Text direction",
+ "横書き": "Horizontal",
+ "縦書き": "Vertical",
+ "トラッカー": "Trackers",
+ "変形・動き・複製": "Transform, Motion & Copies",
+ "左右にドラッグで増減（Shift で大きく、Alt で細かく）、クリックで入力": "Drag to change (Shift: larger steps, Alt: finer steps), click to type"
 }

@@ -52,7 +52,9 @@ export function extraUnit(buf, x, c, u, k, r, clip, t) {
     var im = x.getImageData(0, 0, w, h), d = im.data;
     if (u === 'mono') {
       var s = Math.max(0, Math.min(1, dv(c, 'moS') / 100)), cc = rgb(dv(c, 'moC')), cr = cc[0] / 255, cg = cc[1] / 255, cb = cc[2] / 255;
-      for (var i = 0; i < d.length; i += 4) { var L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i] * (1 - s) + s * cr * L; d[i + 1] = d[i + 1] * (1 - s) + s * cg * L; d[i + 2] = d[i + 2] * (1 - s) + s * cb * L; }
+      /* 濃淡を無視（moF）：元の明るさに関係なく、選んだ色 1 色に寄せる */
+      if (+dv(c, 'moF')) for (var i1 = 0; i1 < d.length; i1 += 4) { d[i1] += (cc[0] - d[i1]) * s; d[i1 + 1] += (cc[1] - d[i1 + 1]) * s; d[i1 + 2] += (cc[2] - d[i1 + 2]) * s; }
+      else for (var i = 0; i < d.length; i += 4) { var L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i] * (1 - s) + s * cr * L; d[i + 1] = d[i + 1] * (1 - s) + s * cg * L; d[i + 2] = d[i + 2] * (1 - s) + s * cb * L; }
     } else {
       var a = Math.max(0, Math.min(1, dv(c, 'flA') / 100)), fc = rgb(dv(c, 'flC'));
       for (var j = 0; j < d.length; j += 4) { d[j] += (fc[0] - d[j]) * a; d[j + 1] += (fc[1] - d[j + 1]) * a; d[j + 2] += (fc[2] - d[j + 2]) * a; }

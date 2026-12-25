@@ -1484,7 +1484,8 @@ fn units_chain(
     let k = st.height as f64 / 1080.0;
     let mut f = String::new();
     let mut used = 0;
-    let mut alpha = false;
+    // 素材そのものが透けているとき（画面が印を付ける）は、最初から不透明度を残す
+    let mut alpha = deco.is_some_and(|d| d.pads.contains_key("@alpha"));
     // シャドーで広げた余白（px）。あとの重ねる絵・見える範囲は、その内側に合わせる
     let mut pad: i64 = 0;
     // 選択範囲：開いている範囲（鎖の名前の頭と、範囲の PNG の入力の番号）
@@ -1570,6 +1571,14 @@ fn units_chain(
                 format!(",{flt}")
             }
         };
+        // まわりの色を混ぜるもの（ぼかし・モザイク）：透けている所の色が混ざらないよう、不透明度を掛けてから処理して戻す。形は元のまま
+        let soft = |flt: &str, alpha: bool| -> String {
+            if alpha {
+                format!(",format=gbrap,split[{t}a][{t}b];[{t}b]alphaextract[{t}l];[{t}a]premultiply=inplace=1,{flt},format=gbrap,unpremultiply=inplace=1[{t}e];[{t}e][{t}l]alphamerge")
+            } else {
+                format!(",{flt}")
+            }
+        };
         match u {
             "color" => {
                 if let Some(file) = st.luts.get(&c.id) {
@@ -1587,13 +1596,13 @@ fn units_chain(
                     v.extend(mosaic_filters(c, k));
                 }
                 if !v.is_empty() {
-                    f.push_str(&pixel(&v.join(","), alpha));
+                    f.push_str(&soft(&v.join(","), alpha));
                 }
             }
             "fxmosaic" => {
                 let v = mosaic_filters(c, k);
                 if !v.is_empty() {
-                    f.push_str(&pixel(&v.join(","), alpha));
+                    f.push_str(&soft(&v.join(","), alpha));
                 }
             }
             "vig" => {
@@ -1609,13 +1618,17 @@ fn units_chain(
             "rblur" => {
                 let a = c.rb_a.unwrap_or(0.0).clamp(0.0, 100.0);
                 if a >= 0.5 {
-                    f.push_str(&pixel(&radial_blur(c, pad, &t), alpha));
+                    f.push_str(&soft(&radial_blur(c, pad, &t), alpha));
                 }
             }
             "lblur" => {
                 let r = c.lb_r.unwrap_or(0.0).max(0.0) * k;
                 if r >= 0.5 {
-                    f.push_str(&pixel(&lens_blur(r, &t), alpha));
+                    let mut b = lens_blur(r, &t);
+                    if alpha {
+                        b = b.replacen("format=gbrp,", "format=gbrap,", 1);
+                    }
+                    f.push_str(&soft(&b, alpha));
                 }
             }
             // リサイズは、拡大率と同じくエフェクトのあと（下の rs_scale）に掛ける
@@ -1653,7 +1666,14 @@ fn units_chain(
             }
             "mono" => {
                 let s0 = c.mo_s.unwrap_or(0.0).clamp(0.0, 100.0) / 100.0;
-                if s0 > 0.0 {
+                if s0 > 0.0 && c.mo_f.unwrap_or(0.0) >= 0.5 {
+                    // 濃淡を無視：元の明るさに関係なく、選んだ色 1 色に寄せる
+                    let (r, g, b) = hex3(c.mo_c.as_deref(), (255, 255, 255));
+                    f.push_str(&pixel(
+                        &format!("lutrgb=r='val+({r}-val)*{s0:.4}':g='val+({g}-val)*{s0:.4}':b='val+({b}-val)*{s0:.4}'"),
+                        alpha,
+                    ));
+                } else if s0 > 0.0 {
                     f.push_str(&pixel(&mono(c, s0), alpha));
                 }
             }
@@ -1857,8 +1877,19 @@ fn units_chain(
                     ));
                     pad += bp;
                 }
+                // 塗りの絵（グラデーション・画像）を使うフィルター
+                if let Some(p) = d.files.get(key) {
+                    args.extend(["-loop", "1", "-framerate"].map(s));
+                    args.push(st.fps.arg());
+                    args.push("-t".into());
+                    args.push(f3(len));
+                    args.push("-i".into());
+                    args.push(p.to_string_lossy().into_owned());
+                    used += 1;
+                }
                 f.push_str(
                     &d.filters[key]
+                        .replace("{i}", &(n + used).to_string())
                         .replace("{t0}", &format!("{t0:.4}"))
                         .replace("{pad}", &pad.to_string())
                         .replace("{t}", &t),

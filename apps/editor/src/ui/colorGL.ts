@@ -83,8 +83,8 @@ function setup() {
       'uniform vec2 size;uniform vec2 dir;uniform float sigma;uniform vec2 blk;uniform float grout;uniform float gdark;uniform float angle;in vec2 uv;out vec4 o;' +
       'vec4 at(vec2 p){return texture(img,flip==1?vec2(p.x,1.-p.y):p);}' +
       'void main(){if(mode==0){vec4 c=at(uv);if(useLut==1){vec3 q=(clamp(c.rgb,0.,1.)*(n-1.)+.5)/n;c.rgb=texture(lut,q).rgb;}o=c;return;}' +
-      'if(mode==1){vec4 a=vec4(0.);float ws=0.;float r=ceil(sigma*3.);float st=max(1.,ceil(r/48.));for(int i=-48;i<=48;i++){float x=float(i)*st;if(abs(x)>r)continue;float w=exp(-x*x/(2.*sigma*sigma));a+=at(uv+dir*x/size)*w;ws+=w;}o=vec4(a.rgb/ws,at(uv).a);return;}' +
-      'if(mode==2){vec2 px=uv*size;vec2 b0=floor(px/blk)*blk;vec2 b1=min(b0+blk,size);vec4 a=vec4(0.);for(int j=0;j<8;j++)for(int i=0;i<8;i++){vec2 p=b0+(vec2(float(i),float(j))+.5)/8.*(b1-b0);a+=at(p/size);}vec3 c=a.rgb/64.;vec2 d=px-b0;if(grout>0.&&(d.x<grout||d.y<grout))c*=1.-gdark;o=vec4(c,at(uv).a);return;}' +
+      'if(mode==1){vec4 a=vec4(0.);float r=ceil(sigma*3.);float st=max(1.,ceil(r/48.));for(int i=-48;i<=48;i++){float x=float(i)*st;if(abs(x)>r)continue;float w=exp(-x*x/(2.*sigma*sigma));vec4 q=at(uv+dir*x/size);a+=vec4(q.rgb*q.a,q.a)*w;}o=vec4(a.a>1e-5?a.rgb/a.a:vec3(0.),at(uv).a);return;}' +
+      'if(mode==2){vec2 px=uv*size;vec2 b0=floor(px/blk)*blk;vec2 b1=min(b0+blk,size);vec4 a=vec4(0.);for(int j=0;j<8;j++)for(int i=0;i<8;i++){vec2 p=b0+(vec2(float(i),float(j))+.5)/8.*(b1-b0);vec4 q=at(p/size);a+=vec4(q.rgb*q.a,q.a);}vec3 c=a.a>1e-5?a.rgb/a.a:vec3(0.);vec2 d=px-b0;if(grout>0.&&(d.x<grout||d.y<grout))c*=1.-gdark;o=vec4(c,at(uv).a);return;}' +
       'vec4 c=at(uv);float dn=length((uv-.5)*size)/length(size*.5);float f=dn>1.?0.:pow(cos(angle*dn),4.);o=vec4(c.rgb*f,c.a);}';
     var sh = function (t, src) { var s = GL.createShader(t); GL.shaderSource(s, src); GL.compileShader(s); if (!GL.getShaderParameter(s, GL.COMPILE_STATUS)) throw new Error(GL.getShaderInfoLog(s)); return s; };
     PROG = GL.createProgram(); GL.attachShader(PROG, sh(GL.VERTEX_SHADER, vs)); GL.attachShader(PROG, sh(GL.FRAGMENT_SHADER, fs)); GL.linkProgram(PROG);

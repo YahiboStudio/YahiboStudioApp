@@ -13,6 +13,7 @@ import { changed, mark } from './store';
 import { toast } from './menus';
 import { seqWH } from './projectSettings';
 import { valueAt } from '../core/keyframes';
+import { vertOff } from '../core/vert';
 
 /** 文字ごとの中心（画面の px）。drawTitle で 1 文字ずつ描かせて、fillText の位置を記録する */
 function charCenters(c, W, H) {
@@ -26,7 +27,7 @@ function charCenters(c, W, H) {
     if (!(last && last.s === s && Math.abs(last.x - p.x) < 0.5 && Math.abs(last.y - p.y) < 0.5)) rec.push(p);
     last = p; fill(s, x, y);
   };
-  var ti = titleInfo(c); ti.anim = { k: 'type', u: 1 };
+  var ti = titleInfo(c); ti.notcy = 1; ti.anim = { k: 'type', u: 1 };
   drawTitle(cx, W, H, ti, S.t.edit);
   return rec;
 }
@@ -43,6 +44,8 @@ export function splitChars(c) {
   var text = String(c.label || ''), cs = Array.from(text);
   if (cs.filter(function (ch) { return ch !== '\n' && ch.trim(); }).length < 2) return toast('2 文字以上のテロップを選んでください');
   var wh = seqWH(), W = wh[0], H = wh[1], rec = charCenters(c, W, H);
+  /* 縦書きの句読点・小さいかなは、置くときにずらしている分を戻す（分けたあとの 1 文字も、同じだけずれるため） */
+  if (+c.vert) { var ks = (c.fsz || 59) * H / 1080, nl = cs.filter(function (q) { return q !== '\n'; }); rec.forEach(function (r, n) { var d = nl[n] ? vertOff(nl[n]) : [0, 0]; r.x -= d[0] * ks; r.y -= d[1] * ks; }); }
   /* 記録した文字は、改行を除いた文字の順 */
   var list = [], j = 0, pos = 0;
   cs.forEach(function (ch) { if (ch !== '\n') { var r = rec[j++]; if (r && ch.trim()) list.push({ ch: ch, at: pos, x: r.x, y: r.y }); } pos += ch.length; });

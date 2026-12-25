@@ -75,7 +75,21 @@ function withNew(L) {
   return L2;
 }
 /* エフェクトの一覧：[分類, [[id, 名前, 見本の色]...]] */
-export function fxLib() { return [['3D', threeItems()]].concat(withNew(fxLib0())); }
+export function fxLib() {
+  var by = {}; withNew(fxLib0()).forEach(function (g) { by[g[0]] = g[1]; });
+  /* 並びの順（よく使うもの・似たものどうしをまとめる）。クリッピング・マスクは、見える範囲を決めるものとして「合成」に入れる */
+  var cut = ['st:crop', 'dclip', 'st:mask'], st = by['スタイル'], isCut = function (e) { return cut.indexOf(e[0]) >= 0; }, no = function (f) { return function (e) { return !f(e); }; }, vig = function (e) { return e[0] === 'vig'; };
+  return [
+    ['ぼかし・モザイク', by['ぼかし・モザイク'].concat(by['ブラー'])],
+    ['スタイル', st.filter(no(isCut)).filter(no(vig)).concat(st.filter(vig), by['光'])],
+    ['合成', by['合成'].concat(st.filter(isCut))],
+    ['トラッカー', by['トラッキング']],
+    ['色・質感', by['色補正'].concat(by['色・質感'])],
+    ['3D', threeItems()],
+    ['変形・動き・複製', by['変形'].concat(by['動き・複製'], by['動き（キーフレーム）'])],
+    ['テロップの登場', by['テロップの登場']], ['テロップの退場', by['テロップの退場']],
+  ];
+}
 function fxLib0() {
   return [
     ['色補正', COLOR_PRESETS.map(function (p) { return ['cc:' + p.id, p.name, { warm: 'linear-gradient(135deg,#f6c27a,#e07b39)', cool: 'linear-gradient(135deg,#9fd3f5,#3b7bd1)', vivid: 'linear-gradient(135deg,#ff5f6d,#ffc371)', soft: 'linear-gradient(135deg,#c9bfb2,#8e8a84)', bright: 'linear-gradient(135deg,#fff3c4,#f5c542)', night: 'linear-gradient(135deg,#3a4a7a,#141a33)', mono: 'linear-gradient(135deg,#eee,#333)' }[p.id]]; })],
@@ -87,7 +101,7 @@ function fxLib0() {
     /* トラッキング（デスクトップ版）：追い方ごとに付ける */
   ].concat([['トラッキング', [['tr:std', '標準トラッカー', 'radial-gradient(circle,transparent 0 30%,var(--ac) 31% 36%,transparent 37%),linear-gradient(90deg,transparent 49%,var(--ac) 49% 51%,transparent 51%),#2a3a4a'], ['tr:vit', 'AI トラッカー（ViT）', 'linear-gradient(#0000,#0000) padding-box,radial-gradient(circle,#9cf 0 18%,transparent 20%),repeating-linear-gradient(90deg,#3a4a6a 0 4px,#2a3a5a 4px 8px)'], ['tr:det', 'AI トラッカー（物体検出）', 'linear-gradient(var(--ac),var(--ac)) 30% 30%/40% 2px no-repeat,linear-gradient(var(--ac),var(--ac)) 30% 70%/40% 2px no-repeat,linear-gradient(var(--ac),var(--ac)) 30% 30%/2px 40% no-repeat,linear-gradient(var(--ac),var(--ac)) 70% 30%/2px 40% no-repeat,#3a4a3a'], ['sel', '選択範囲', 'linear-gradient(#0000,#0000) padding-box,#2a3a4a']]]]).concat([
     ['ぼかし・モザイク', [['blur', 'ぼかし', 'radial-gradient(circle,#9ab 0,#cde 70%)'], ['mosaic', 'モザイク', 'repeating-conic-gradient(#889 0 25%,#bbc 0 50%) 0 0/8px 8px'], ['face', '顔を隠す', 'radial-gradient(ellipse 26% 34% at 50% 48%,transparent 96%,#bbb 100%),repeating-conic-gradient(#c9a58a 0 25%,#e6c8ad 0 50%) 50% 50%/6px 6px']]],
-    ['スタイル', [['vig', '周辺を暗く', 'radial-gradient(circle,#ddd 30%,#222 100%)'], ['st:border', '縁取り', 'linear-gradient(#888,#888) padding-box,#fff'], ['st:shadow', 'シャドー', 'linear-gradient(#aaa,#aaa) 0 0/70% 70% no-repeat,#333'],
+    ['スタイル', [['vig', '周辺を暗く', 'radial-gradient(circle,#ddd 30%,#222 100%)'], ['st:border', '縁取り', 'linear-gradient(#888,#888) padding-box,#fff'], ['st:borderSq', '角縁取り', '#fff'], ['st:shadow', 'シャドー', 'linear-gradient(#aaa,#aaa) 0 0/70% 70% no-repeat,#333'],
       ['st:crop', 'クリッピング', 'linear-gradient(90deg,transparent 0 20%,#8ab 20% 80%,transparent 80%)'], ['dclip', '斜めクリッピング', 'linear-gradient(135deg,#8ab 0 55%,transparent 55%)'], ['st:mask', 'マスク', 'linear-gradient(#8ab,#8ab) center/60% 60% no-repeat,#222'],
       ['st:grad', 'グラデーション', 'linear-gradient(90deg,#ffffff,#000000)'], ['st:bevel', '凸エッジ', 'linear-gradient(135deg,#eee 0 20%,#999 20% 80%,#444 80%)']]],
     ['テロップの登場', TITLE_IN.slice(1).map(function (x) { return ['ti:' + x[0], x[1], 'linear-gradient(90deg,transparent 0 20%,var(--ac) 20% 80%,transparent 80%),var(--bg4)']; })],
@@ -359,7 +373,7 @@ function lowerArea(c) {
 
 /* エフェクトの欄（見出しに ×。drag なら見出しをドラッグして順を変えられる） */
 var UNIT_TITLE = { sel: '選択範囲', glow: '発光', flash: '閃光', dclip: '斜めクリッピング', sharp: 'シャープ', ripple: '波紋', rgbs: '色ずれ', mono: '単色化', icomp: '画像・動画合成', seg: '人物の切り抜き', face: '顔を隠す', fade: 'フェード', chroma: 'クロマキー', rsz: 'リサイズ', flip: '左右反転', loop: '画像ループ', color: '色補正', fxblur: 'ぼかし', fxmosaic: 'モザイク', rblur: '放射ブラー', lblur: 'レンズブラー', mblur: 'モーションブラー', vig: '周辺を暗く', stBorder: '縁取り', stGrad: 'グラデーション', stBevel: '凸エッジ', stCrop: 'クリッピング', stMask: 'マスク', stShadow: 'シャドー' };
-var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP', 'slA', 'slC', 'slT'], glow: ['glS', 'glR'], ripple: ['rpA', 'rpL', 'rpS', 'rpX', 'rpY'], rgbs: ['caA', 'caD'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
+var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 'slInv', 'slP', 'slA', 'slC', 'slT'], glow: ['glS', 'glR'], ripple: ['rpA', 'rpL', 'rpS', 'rpX', 'rpY'], rgbs: ['caA', 'caD'], flash: ['flA', 'flC'], dclip: ['dcOn', 'dcA', 'dcP', 'dcF'], sharp: ['srA'], mono: ['moS', 'moC', 'moF'], icomp: ['icM', 'icO', 'icB'], seg: ['sg', 'sgM', 'sgA', 'sgI'], face: ['fc', 'fcM', 'fcA', 'fcC', 'fcT', 'fcSel'], fade: ['fdI', 'fdO'], chroma: ['ckOn', 'ckC', 'ckT', 'ckB', 'ckSp'], rsz: ['rsOn', 'rsW', 'rsH'], flip: ['flOn', 'flH', 'flV'], loop: ['lpOn', 'lpX', 'lpY', 'lpN'], color: ['ccExp', 'ccCon', 'ccSat', 'ccTemp', 'ccTint', 'ccGam', 'ccLut', 'ccLutAmt'], fxblur: ['fxBlur', 'fxBlurAsp'], fxmosaic: ['fxMosaic', 'fxMosAsp', 'fxMosT', 'fxMosG', 'fxMosGo'], rblur: ['rbA', 'rbX', 'rbY'], lblur: ['lbR'], mblur: ['mb'], vig: ['fxVig'], stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg', 'bdJ'], stGrad: ['grOp', 'grAng', 'grA', 'grB', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'],
   stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'], stShadow: ['shOp', 'shX', 'shY', 'shB', 'shC'] };
 FXN.forEach(function (d) { UNIT_TITLE[d.id] = d.name; UNIT_KEYS[d.id] = fxnKeys(d.id); });
 /* 無効にするときにしまう値。人物の切り抜き・顔を隠すは、調べた結果（sg・fc）を選択範囲と共用しているので、種類だけをしまう */
@@ -411,7 +425,7 @@ function unitBody(c, u) {
     case 'sharp': return numRow('量', c, 'srA');
     case 'ripple': return numRow('振幅', c, 'rpA') + numRow('波長', c, 'rpL') + numRow('速さ', c, 'rpS') + numRow('中心 X', c, 'rpX') + numRow('中心 Y', c, 'rpY');
     case 'rgbs': return numRow('量', c, 'caA') + numRow('角度', c, 'caD');
-    case 'mono': return numRow('強さ', c, 'moS') + colorRow('色', c, 'moC');
+    case 'mono': return numRow('強さ', c, 'moS') + colorRow('色', c, 'moC') + '<div class="fg"><span>濃淡</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="moF"' + (+dv(c, 'moF') ? ' checked' : '') + ' aria-label="濃淡を無視して 1 色にする">濃淡を無視して 1 色にする</label></div>';
     case 'fade': return numRow('イン', c, 'fdI') + numRow('アウト', c, 'fdO');
     case 'icomp': var ms = P.media.filter(function (m) { return (m.k === '画像' || m.k === '映像') && !m.glb && !m.mot && (m.url || m.file); });
       return '<div class="fg"><span>素材</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="icM" aria-label="重ねる素材"><option value="">（選ぶ）</option>' + ms.map(function (m) { return '<option value="' + m.id + '"' + (dv(c, 'icM') === m.id ? ' selected' : '') + '>' + h(m.n) + '</option>'; }).join('') + '</select></div>' +
@@ -424,6 +438,7 @@ function unitBody(c, u) {
     case 'mblur': return numRow('シャッター角', c, 'mb');
     case 'stBorder': var bt = dv(c, 'bdT'), imgs = P.media.filter(function (m) { return m.k === '画像' && m.url && !m.glb && !m.mot; });
       return numRow('太さ', c, 'bdW') +
+        '<div class="fg"><span>角の形</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="bdJ" aria-label="縁取りの角の形">' + [['', '丸'], ['sq', '角']].map(function (x) { return '<option value="' + x[0] + '"' + (dv(c, 'bdJ') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
         '<div class="fg"><span>塗り</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="bdT" aria-label="縁取りの塗り">' + [['color', '単色'], ['grad', 'グラデーション'], ['image', '画像']].map(function (x) { return '<option value="' + x[0] + '"' + (bt === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
         (bt === 'image' ? '<div class="fg"><span>画像</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="bdImg" aria-label="縁取りの画像"><option value="">（選ぶ）</option>' + imgs.map(function (m) { return '<option value="' + m.id + '"' + (dv(c, 'bdImg') === m.id ? ' selected' : '') + '>' + h(m.n) + '</option>'; }).join('') + '</select></div>' + pickBtn(c, 'bdImg') :
          bt === 'grad' ? colorRow('始まりの色', c, 'bdC') + colorRow('終わりの色', c, 'bdC2') + numRow('角度', c, 'bdAng') : colorRow('色', c, 'bdC'));
@@ -489,7 +504,7 @@ function selEnd() { return '<div class="seldrop">この枠の中のエフェク�
 function unitSec(c, key, drag) {
   /* 2 つ目からは、値を c.fxx に持つ（欄の id は 'クリップ::鍵'）。見出しは「シャドー 2」など */
   var off = isOff(c, key), c0 = c; if (off) c = fxShown(c, key);
-  var u = baseOf(key), n = key.split('~')[1], host = n ? Object.assign({ id: c.id + '::' + key, type: c.type }, c.fxx[key]) : c, title = UNIT_TITLE[u] + (n ? ' ' + n : u === 'sel' ? ' 1' : '');
+  var u = baseOf(key), n = key.split('~')[1], host = n ? Object.assign({ id: c.id + '::' + key, type: c.type }, c.fxx[key]) : c, title = (u === 'stBorder' && dv(host, 'bdJ') === 'sq' ? '角縁取り' : UNIT_TITLE[u]) + (n ? ' ' + n : u === 'sel' ? ' 1' : '');
   var html = fsec(n ? 'fx_' + key : u === 'vig' ? 'fxvig' : u, title, null, unitBody(host, u), 2);
   html = html.replace('</button>', '</button><button class="ib fxx" aria-label="' + title + 'を削除" title="削除"' + A('fxOff', off ? c.id + '|!' + key : n ? host.id + '|' : c.id + '|' + UNIT_KEYS[u].join(',')) + '>' + ic('close', 12) + '</button>');
   return withToggle(html, c0, key, title).replace('<div class="fs fst', '<div data-fxu="' + key + '"' + (drag ? ' data-fxdrag' : '') + ' class="fs fst');

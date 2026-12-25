@@ -2601,6 +2601,21 @@ fn more_effects() {
     );
     check("単色化", px(&o, 0.5, 316), [l, l, l]);
     let o = run(
+        "mono",
+        Clip {
+            mo_s: Some(100.0),
+            mo_f: Some(1.0),
+            mo_c: Some("#3080c0".into()),
+            ..Default::default()
+        },
+        "mono-flat.mp4",
+    );
+    check(
+        "単色化（濃淡を無視）",
+        px(&o, 0.5, 316),
+        [48.0, 128.0, 192.0],
+    );
+    let o = run(
         "flash",
         Clip {
             fl_a: Some(50.0),
@@ -3874,4 +3889,148 @@ fn blur_keeps_colour_of_translucent() {
         .unwrap();
     let q = &o.stdout[o.stdout.len() - 4..];
     assert!(q[0] >= 250 && q[3].abs_diff(128) <= 2, "{q:?}");
+}
+
+/// 透けている絵：縁取り・グラデーション・凸エッジを、絵の形に沿って掛ける（フィルターは画面の deco.ts の shapeFilter が作るもの）
+#[test]
+fn styles_follow_the_shape() {
+    use matsuko_core::export::Deco;
+    let Some(ffmpeg) = tool("ffmpeg") else { return };
+    let dir = std::env::temp_dir().join(format!("matsuko-shape-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = |f: &str| dir.join(f).to_string_lossy().into_owned();
+    // 640×360 の真ん中に 200×120 の赤い四角、まわりは透明（色は緑にして、混ざれば分かるようにする）
+    let hole = "color=c=black:s=640x360,format=rgba,geq=r='if(between(X,220,419)*between(Y,120,239),255,0)':g='if(between(X,220,419)*between(Y,120,239),0,255)':b=0:a='if(between(X,220,419)*between(Y,120,239),255,0)'";
+    for (src, f) in [
+        ("color=c=white:s=640x360,format=rgba", "white.png"),
+        (hole, "hole.png"),
+        ("color=c=blue:s=640x360,format=rgba", "blue.png"),
+    ] {
+        ff(
+            &ffmpeg,
+            &["-f", "lavfi", "-i", src, "-frames:v", "1", &p(f)],
+        );
+    }
+    let m = |id: &str, f: &str| Media {
+        id: id.into(),
+        n: id.into(),
+        k: "画像".into(),
+        file: 1,
+        path: Some(p(f)),
+        ..Default::default()
+    };
+    let tr = |id: &str| Track {
+        id: id.into(),
+        kind: TrackKind::Video,
+        h: 40.0,
+        ..Default::default()
+    };
+    let clip = |id: &str, t: &str, media: &str| Clip {
+        id: id.into(),
+        tr: t.into(),
+        kind: ClipType::Media,
+        m: Some(media.into()),
+        start: 0.0,
+        src_in: 0.0,
+        src_out: 0.2,
+        ..Default::default()
+    };
+    let run = |name: &str, key: &str, filter: &str, file: bool, pad: i64, blur: bool| {
+        let mut c = clip("c", "V2", "r");
+        if blur {
+            c.fx_blur = Some(20.0);
+        }
+        let project = Project {
+            v: 2,
+            media: vec![m("w", "white.png"), m("r", "hole.png")],
+            tracks: vec![tr("V2"), tr("V1")],
+            clips: vec![clip("bg", "V1", "w"), c],
+            ..Default::default()
+        };
+        let mut st = settings(0.0, 0.2);
+        let mut d = Deco {
+            order: vec![key.into()],
+            ..Default::default()
+        };
+        if !filter.is_empty() {
+            d.filters.insert(key.into(), filter.into());
+        }
+        if file {
+            d.files.insert(key.into(), dir.join("blue.png"));
+        }
+        if pad > 0 {
+            d.pads.insert(key.into(), pad);
+        }
+        d.pads.insert("@alpha".into(), 1);
+        st.decos.insert("c".into(), d);
+        let out = dir.join(format!("{name}.mp4"));
+        let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
+        export(
+            &ffmpeg,
+            &project,
+            &[],
+            &st,
+            &dir.join("w"),
+            &out,
+            &encs,
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        out
+    };
+    let px = |out: &std::path::Path, x: u32, y: u32| -> [u8; 3] {
+        let o = Command::new(&ffmpeg)
+            .args(["-v", "error", "-i"])
+            .arg(out)
+            .args([
+                "-frames:v",
+                "1",
+                "-vf",
+                &format!("crop=2:2:{x}:{y},scale=1:1"),
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "-",
+            ])
+            .output()
+            .unwrap();
+        [o.stdout[0], o.stdout[1], o.stdout[2]]
+    };
+    let near = |a: [u8; 3], b: [u8; 3]| a.iter().zip(b).all(|(x, y)| x.abs_diff(y) < 40);
+    let (red, white, yellow, blue) = ([255, 0, 0], [255, 255, 255], [255, 255, 0], [0, 0, 255]);
+    let round = r",format=rgba,split=3[{t}a][{t}b][{t}c];[{t}b]alphaextract,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation=coordinates=90,dilation,dilation=coordinates=90[{t}m];[{t}c]lutrgb=r=255:g=255:b=0[{t}d];[{t}d][{t}m]alphamerge[{t}e];[{t}e][{t}a]overlay=format=auto:shortest=1,format=rgba";
+    let sq = r",format=rgba,split=3[{t}a][{t}b][{t}c];[{t}b]alphaextract,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation,dilation[{t}m];[{t}c]lutrgb=r=255:g=255:b=0[{t}d];[{t}d][{t}m]alphamerge[{t}e];[{t}e][{t}a]overlay=format=auto:shortest=1,format=rgba";
+    let paint = r",format=rgba,split=3[{t}a][{t}b][{t}c];[{t}b]alphaextract,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation,dilation=coordinates=90,dilation=coordinates=90,dilation,dilation=coordinates=90[{t}m];[{i}:v]format=rgba[{t}o];[{t}o][{t}c]scale2ref[{t}d][{t}n];[{t}n]nullsink;[{t}d][{t}m]alphamerge[{t}e];[{t}e][{t}a]overlay=format=auto:shortest=1,format=rgba";
+    let grad = r",format=rgba,split[{t}a][{t}b];[{t}b]alphaextract[{t}l];[{i}:v]format=rgba[{t}o];[{t}o][{t}a]scale2ref[{t}p][{t}q];[{t}q][{t}p]overlay=format=auto:eof_action=repeat,format=rgba[{t}r];[{t}r][{t}l]alphamerge";
+    let bevel = r",format=rgba,split=4[{t}a][{t}b][{t}w][{t}k];[{t}b]alphaextract,split=4[{t}1][{t}2][{t}3][{t}4];[{t}3]pad=iw+20:ih+20:20:20:color=black,crop=iw-20:ih-20:0:0[{t}5];[{t}4]pad=iw+20:ih+20:0:0:color=black,crop=iw-20:ih-20:20:20[{t}6];[{t}1][{t}5]blend=all_mode=subtract,lut=y=val*0.7500[{t}7];[{t}2][{t}6]blend=all_mode=subtract,lut=y=val*0.7500[{t}8];[{t}w]lutrgb=r=255:g=255:b=255[{t}W];[{t}W][{t}7]alphamerge[{t}x];[{t}k]lutrgb=r=0:g=0:b=0[{t}K];[{t}K][{t}8]alphamerge[{t}y];[{t}a][{t}x]overlay=format=auto[{t}z];[{t}z][{t}y]overlay=format=auto,format=rgba";
+    // 縁取り：形の外側だけに付き、画面の端には付かない。角は、ふつうは丸く、角縁取りは四角
+    let o = run("round", "stBorder", round, false, 20, false);
+    assert!(near(px(&o, 320, 180), red), "{:?}", px(&o, 320, 180));
+    assert!(near(px(&o, 320, 108), yellow), "{:?}", px(&o, 320, 108));
+    assert!(near(px(&o, 204, 104), white), "{:?}", px(&o, 204, 104));
+    assert!(near(px(&o, 4, 4), white), "{:?}", px(&o, 4, 4));
+    let o = run("sq", "stBorder", sq, false, 20, false);
+    assert!(near(px(&o, 204, 104), yellow), "{:?}", px(&o, 204, 104));
+    assert!(near(px(&o, 320, 90), white), "{:?}", px(&o, 320, 90));
+    let o = run("paint", "stBorder", paint, true, 20, false);
+    assert!(near(px(&o, 320, 108), blue), "{:?}", px(&o, 320, 108));
+    assert!(near(px(&o, 320, 180), red), "{:?}", px(&o, 320, 180));
+    let o = run("grad", "stGrad", grad, true, 0, false);
+    assert!(near(px(&o, 320, 180), blue), "{:?}", px(&o, 320, 180));
+    assert!(near(px(&o, 100, 100), white), "{:?}", px(&o, 100, 100));
+    let o = run("bevel", "stBevel", bevel, false, 0, false);
+    assert!(
+        near(px(&o, 228, 180), [255, 191, 191]),
+        "{:?}",
+        px(&o, 228, 180)
+    );
+    assert!(near(px(&o, 408, 180), [64, 0, 0]), "{:?}", px(&o, 408, 180));
+    assert!(near(px(&o, 100, 100), white), "{:?}", px(&o, 100, 100));
+    // ぼかし：透けている所の色（緑）が混ざらない
+    let o = run("blur", "blur", "", false, 0, true);
+    assert!(near(px(&o, 224, 180), red), "{:?}", px(&o, 224, 180));
+    assert!(near(px(&o, 210, 180), white), "{:?}", px(&o, 210, 180));
+    let _ = std::fs::remove_dir_all(&dir);
 }

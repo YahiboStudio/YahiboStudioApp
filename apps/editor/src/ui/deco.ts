@@ -16,7 +16,7 @@ import { shapePath } from './shapes';
 import { chromaKey, chromaOpt } from '../core/chroma';
 import { extraUnit } from './fxExtra';
 import { C, M } from './project';
-import { imgFor } from './engine';
+import { E, imgFor } from './engine';
 import { FXN, FXN_BY, FXN_IDS, FXN_DEF, fvals, fxnOn } from './fxNew';
 import { PIX, colorVals } from '../core/fxPix';
 import { pixUnit } from './fxGL';
@@ -51,7 +51,7 @@ export function addInstance(c, u, init) {
 export var DECO_DEF = {
   slS: '', slX: 0, slY: 0, slW: 30, slH: 30, slR: 0, slF: 8, slE: 0, slInv: 0, slA: 'color', slC: '#3c8c3c', slT: 15,
   fxBlurAsp: 100, fxMosAsp: 100, fxMosT: 'sq', fxMosG: 2, fxMosGo: 50,
-  bdW: 0, bdC: '#ffffff', bdT: 'color', bdC2: '#ff8a00', bdAng: 90, bdImg: '',
+  bdW: 0, bdC: '#ffffff', bdT: 'color', bdC2: '#ff8a00', bdAng: 90, bdImg: '', bdJ: '',
   shOp: 0, shX: 12, shY: 12, shB: 16, shC: '#000000',
   cpL: 0, cpR: 0, cpT: 0, cpB: 0,
   mkS: '', mkX: 0, mkY: 0, mkW: 60, mkH: 60, mkF: 20, mkInv: 0, mkR: 0, mkN: 5, mkIn: 45,
@@ -60,7 +60,7 @@ export var DECO_DEF = {
   rbA: 0, rbX: 0, rbY: 0, lbR: 0,
   rsOn: 0, rsW: 100, rsH: 100, flOn: 0, flH: 1, flV: 0, lpOn: 0, lpX: 0, lpY: 0, lpN: 2,
   ckOn: 0, ckC: '#00ff00', ckT: 30, ckB: 10, ckSp: 50,
-  glS: 0, glR: 20, flA: 0, flC: '#ffffff', dcOn: 0, dcA: 0, dcP: 0, dcF: 0, srA: 0, rpA: 0, rpL: 80, rpS: 1, rpX: 0, rpY: 0, caA: 0, caD: 0, fdI: 0, fdO: 0, moS: 0, moC: '#ffffff', icM: '', icO: 100, icB: 'normal', sgM: '', sgA: 20, sgI: 0, fcM: '', fcA: 24, fcC: '#000000',
+  glS: 0, glR: 20, flA: 0, flC: '#ffffff', dcOn: 0, dcA: 0, dcP: 0, dcF: 0, srA: 0, rpA: 0, rpL: 80, rpS: 1, rpX: 0, rpY: 0, caA: 0, caD: 0, fdI: 0, fdO: 0, moS: 0, moC: '#ffffff', moF: 0, icM: '', icO: 100, icB: 'normal', sgM: '', sgA: 20, sgI: 0, fcM: '', fcA: 24, fcC: '#000000',
 };
 Object.assign(DECO_DEF, FXN_DEF);
 export function dv(c, k) { var v = c && c[k]; return v == null || v === '' ? DECO_DEF[k] : v; }
@@ -137,7 +137,7 @@ export function moveLast(c, u) { var o = fxOrder(c).filter(function (x) { return
 /** u を before の前に移す（before が null なら最後） */
 export function moveBefore(c, u, before) { var o = fxOrder(c).filter(function (x) { return x !== u; }), i = before ? o.indexOf(before) : -1; if (i < 0) o.push(u); else o.splice(i, 0, u); c.fxOrder = o; }
 
-var OVER_KEYS = { stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg'], stGrad: ['grOp', 'grA', 'grB', 'grAng', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'] }, MASK_KEYS = { stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'] };
+var OVER_KEYS = { stBorder: ['bdW', 'bdC', 'bdT', 'bdC2', 'bdAng', 'bdImg', 'bdJ'], stGrad: ['grOp', 'grA', 'grB', 'grAng', 'grT', 'grX', 'grY', 'grS', 'grAo', 'grBo'], stBevel: ['bvW', 'bvL'] }, MASK_KEYS = { stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'] };
 function keyOf(c, keys, w, h, k) { return keys.map(function (x) { return dv(c, x); }).join('|') + '@' + w + 'x' + h + '@' + k.toFixed(4); }
 
 /** 縁取りの色を塗る：単色・グラデーション（2 色と角度）・画像（素材の画像を範囲いっぱいに）。
@@ -262,11 +262,32 @@ export function selCanvas(c, w, h, k, gray) {
 }
 
 /** プレビュー：重ねる絵・見える範囲を 1 つ掛ける（buf は w×h の 2D canvas） */
-export function applyUnit(buf, c0, key, k, title, rect, t) {
+/* ---------- 透けている絵へのスタイル ----------
+   縁取り・グラデーション・凸エッジは、上に並んだエフェクトを掛けたあとの形（透けていない所）に掛ける。
+   透ける所のない四角い絵は、これまでどおり四角の枠・面取りで描く */
+var CUTS = { chroma: 1, stCrop: 1, stMask: 1, dclip: 1, ripple: 1, stBorder: 1, stShadow: 1, zlk: 1 }, AL = {};
+/** 素材そのものに透けている所があるか（素材ごとに 1 回だけ、小さく描いて調べる） */
+export function mediaAlpha(c) {
+  var m = c && c.type === 'media' && M(c.m); if (!m) return false; if (m.psd) return true; if (!m.url) return false;
+  var key = m.id + '|' + m.url; if (AL[key] != null) return AL[key];
+  var src = null;
+  if (m.k === '画像') { var im = imgFor(m); if (im.complete && im.naturalWidth) src = im; }
+  else if (m.k === '映像') { if (/\.(mp4|m4v|mpe?g|ts|m2ts|wmv|flv|3gp)$/i.test(m.n || m.file || '')) return AL[key] = false; var v = E.els[c.id]; if (v && v.readyState >= 2 && v.videoWidth) src = v; else if (E.last[c.id]) src = E.last[c.id]; }
+  if (!src) return false;
+  try { var cv = document.createElement('canvas'); cv.width = cv.height = 128; var x = cv.getContext('2d'); x.drawImage(src, 0, 0, 128, 128); var d = x.getImageData(0, 0, 128, 128).data, n = 0; for (var i = 3; i < d.length; i += 4) if (d[i] < 250) n++; return AL[key] = n > 0; } catch (e) { return AL[key] = false; }
+}
+/** key のエフェクトを、絵の形（透けていない所）に沿って掛けるか */
+export function shaped(c, key) {
+  if (mediaAlpha(c)) return true;
+  var o = activeOrder(c, false), i = o.indexOf(key);
+  return o.slice(0, i < 0 ? 0 : i).some(function (q) { var u = baseOf(q), p = paramsOf(c, q); return CUTS[u] || u === 'seg' && dv(p, 'sgM') === 'cut' || !!(PIX[u] && PIX[u].pad); });
+}
+export function applyUnit(buf, c0, key, k, title, rect, t, full) {
   var u = baseOf(key), c = paramsOf(c0, key); if (!c) return;
   var x = buf.getContext('2d'), r = rect || { x: 0, y: 0, w: buf.width, h: buf.height };
   if (u === 'stShadow') return shadowUnit(buf, x, c, k);
-  if (title && (u === 'stBorder' || u === 'stGrad' || u === 'stBevel')) return titleUnit(buf, x, c, u, k);
+  if (title && (u === 'stBorder' || u === 'stGrad' || u === 'stBevel')) return titleUnit(buf, x, c, u, k, null);
+  if (OVER_UNITS[u] && shaped(c0, key)) return titleUnit(buf, x, c, u, k, full || r);
   if (u === 'mblur' || u === 'rsz' || u === 'fade' || u === 'sel') return;
   /* 追加したエフェクト（fxNew.ts）。動き・切り抜き・文字の描き方を変えるものは、絵の上では何もしない */
   if (FXN_BY[u]) { var kd = FXN_BY[u].kind; if (kd === 'pix') pixUnit(buf, x, u, fvals(c, u), k, t || 0, r); else if (kd === 'cus') customUnit(buf, x, u, fvals(c, u), k, t || 0, u === 'zpt' && title ? { x: 0, y: 0, w: buf.width, h: buf.height } : r, title); return; }
@@ -344,7 +365,8 @@ function blurUnit(buf, x, c, u, k, title, r) {
   }
   x.restore();
   /* 映像・画像は、見える形（不透明度）は元のまま（書き出しと同じ。色だけぶらす） */
-  if (!title) { x.save(); x.globalCompositeOperation = 'destination-in'; x.drawImage(BT, 0, 0); x.restore(); }
+  /* 透けている所と混ざって薄くなった分を戻してから、元の形で切り抜く */
+  if (!title) { x.save(); x.globalCompositeOperation = 'destination-over'; for (var q = 0; q < 3; q++) x.drawImage(buf, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(BT, 0, 0); x.restore(); }
 }
 /* ---------- 左右反転・画像ループ（書き出しの hflip・vflip、タイルの並べ方と同じ） ---------- */
 /** リサイズの倍率 [横, 縦]（付いていなければ [1, 1]） */
@@ -391,7 +413,13 @@ export function alphaBox(ctx, w, h) {
   for (var j = 0; j < qh; j++) for (var i = 0; i < q; i++) if (d[(j * q + i) * 4 + 3] > 8) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
   return x1 < 0 ? null : [x0 * 4, y0 * 4, (x1 - x0 + 1) * 4, (y1 - y0 + 1) * 4];
 }
-function titleUnit(buf, x, c, u, k) {
+/* 形を四角に広げる（角縁取り）：横、縦の順に、ずらして重ねる。1 回ごとに 3 倍に広がるので、太くても数回で済む */
+function growSq(cv, r) {
+  var x = cv.getContext('2d'), w = cv.width, h = cv.height, B = document.createElement('canvas'); B.width = w; B.height = h; var b = B.getContext('2d');
+  [[1, 0], [0, 1]].forEach(function (d) { for (var e = 0; e < r - 0.01;) { var s = Math.min(r - e, 2 * e + 1); b.globalCompositeOperation = 'copy'; b.drawImage(cv, 0, 0); x.drawImage(B, -s * d[0], -s * d[1]); x.drawImage(B, s * d[0], s * d[1]); e += s; } });
+}
+/* full：映像・画像のとき、今の絵の範囲（グラデーション・縁の塗りを合わせる）。テロップは null（文字のある範囲に合わせる） */
+function titleUnit(buf, x, c, u, k, full) {
   var w = buf.width, h = buf.height;
   TMP = TMP || document.createElement('canvas'); if (TMP.width !== w || TMP.height !== h) { TMP.width = w; TMP.height = h; }
   var t = TMP.getContext('2d');
@@ -402,8 +430,9 @@ function titleUnit(buf, x, c, u, k) {
     BR = BR || document.createElement('canvas'); if (BR.width !== w || BR.height !== h) { BR.width = w; BR.height = h; }
     var rb = BR.getContext('2d'); rb.save(); rb.clearRect(0, 0, w, h);
     var n = Math.max(16, Math.min(48, Math.round(r * 2)));
-    for (var rr = r; rr > 0; rr -= Math.max(1, r / 3)) for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; rb.drawImage(TMP, Math.cos(a) * rr, Math.sin(a) * rr); }
-    var bb = alphaBox(rb, w, h);
+    if (dv(c, 'bdJ') === 'sq') { rb.drawImage(TMP, 0, 0); growSq(BR, r); }
+    else for (var rr = r; rr > 0; rr -= Math.max(1, r / 3)) for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; rb.drawImage(TMP, Math.cos(a) * rr, Math.sin(a) * rr); }
+    var fp = Math.ceil(r), bb = full ? [full.x - fp, full.y - fp, full.w + 2 * fp, full.h + 2 * fp] : alphaBox(rb, w, h);
     rb.globalCompositeOperation = 'source-in';
     if (bb) paintBorder(rb, c, bb[0], bb[1], bb[2], bb[3]); else paintBorder(rb, c, 0, 0, w, h);
     rb.restore();
@@ -421,6 +450,7 @@ function titleUnit(buf, x, c, u, k) {
     rim(bw, bw, '#ffffff', 0.75 * bl); rim(-bw, -bw, '#000000', 0.75 * bl);
     return;
   }
+  if (full) { x.save(); x.globalCompositeOperation = 'source-atop'; x.drawImage(overCanvas(c, 'stGrad', full.w, full.h, k), full.x, full.y); x.restore(); return; }
   /* グラデーション：文字のある範囲（4 分の 1 に縮めて調べる） */
   var q = Math.max(1, Math.round(w / 4)), qh = Math.max(1, Math.round(h / 4));
   t.clearRect(0, 0, w, h); t.drawImage(buf, 0, 0, q, qh);
@@ -438,16 +468,47 @@ export function setShadow(cx, c, k) {
 }
 /** 書き出し：付いているものの順と、重ねる絵・見える範囲の PNG（大きさは書き出しの画面に合わせた 100% の大きさ） */
 export function decoImages(c, w, h, k, colorOn) {
-  var order = activeOrder(c, colorOn), files = {}, extra = {}, pads = {};
+  var order = activeOrder(c, colorOn), files = {}, extra = {}, pads = {}, shape = {};
+  /* 素材そのものが透けているとき：書き出しで不透明度を残す印 */
+  if (mediaAlpha(c)) pads['@alpha'] = 1;
   order.forEach(function (key) {
     var u = baseOf(key), p = paramsOf(c, key);
     if (key !== u) extra[key] = p;
+    if (OVER_UNITS[u] && shaped(c, key)) {
+      shape[key] = shapeFilter(p, u, k);
+      if (u === 'stGrad') files[key] = overCanvas(p, u, w, h, k).toDataURL('image/png');
+      if (u === 'stBorder') { var bp = borderPad(p, k); pads[key] = bp; if (dv(p, 'bdT') !== 'color') { var pc = document.createElement('canvas'); pc.width = Math.round(w) + 2 * bp; pc.height = Math.round(h) + 2 * bp; paintBorder(pc.getContext('2d'), p, 0, 0, pc.width, pc.height); files[key] = pc.toDataURL('image/png'); } }
+      return;
+    }
     if (OVER_UNITS[u]) files[key] = overCanvas(p, u, w, h, k).toDataURL('image/png');
     if (u === 'stBorder') pads[key] = borderPad(p, k);
     else if (MASK_UNITS[u]) files[key] = maskCanvas(p, u, w, h, k, true).toDataURL('image/png');
     else if (u === 'sel' && dv(p, 'slS') !== 'auto') files[key] = selCanvas(p, w, h, k, true).toDataURL('image/png');
   });
-  return { order: order, files: files, extra: extra, pads: pads };
+  return { order: order, files: files, extra: extra, pads: pads, shape: shape };
+}
+/** 書き出し：形に沿った縁取り・グラデーション・凸エッジのフィルター（上の titleUnit と同じ見た目）。
+    {i} は塗りの PNG（グラデーション・画像）の入力の番号。まわりの余白（縁の太さ）は、このフィルターの前に付いている */
+export function shapeFilter(c, u, k) {
+  var i, T = function (s) { return s.replace(/#/g, '{t}'); };
+  if (u === 'stGrad') return T(',format=rgba,split[#a][#b];[#b]alphaextract[#l];[{i}:v]format=rgba[#o];[#o][#a]scale2ref[#p][#q];[#q][#p]overlay=format=auto:eof_action=repeat,format=rgba[#r];[#r][#l]alphamerge');
+  if (u === 'stBorder') {
+    /* 膨張（dilation）を縁の太さだけくり返す。角縁取りは 8 方向（四角）、ふつうの縁取りは 4 方向と 8 方向を混ぜて円に近づける */
+    var r = borderPad(c, k), g = [], sq = dv(c, 'bdJ') === 'sq', col = rgb(dv(c, 'bdC'));
+    for (i = 1; i <= r; i++) g.push(sq || Math.round(i * 0.4142) > Math.round((i - 1) * 0.4142) ? 'dilation' : 'dilation=coordinates=90');
+    if (!r) return ',null';
+    var solid = dv(c, 'bdT') === 'color';
+    return T(',format=rgba,split=3[#a][#b][#c];[#b]alphaextract,' + g.join(',') + '[#m];' +
+      (solid ? '[#c]lutrgb=r=' + col[0] + ':g=' + col[1] + ':b=' + col[2] + '[#d];' : '[{i}:v]format=rgba[#o];[#o][#c]scale2ref[#d][#n];[#n]nullsink;') +
+      '[#d][#m]alphamerge[#e];[#e][#a]overlay=format=auto:shortest=1,format=rgba');
+  }
+  /* 凸エッジ：形をずらして、はみ出した所を縁にする */
+  var n = Math.max(1, Math.round(dv(c, 'bvW') * k)), bl = (0.75 * dv(c, 'bvL') / 100).toFixed(4);
+  return T(',format=rgba,split=4[#a][#b][#w][#k];[#b]alphaextract,split=4[#1][#2][#3][#4];' +
+    '[#3]pad=iw+' + n + ':ih+' + n + ':' + n + ':' + n + ':color=black,crop=iw-' + n + ':ih-' + n + ':0:0[#5];[#4]pad=iw+' + n + ':ih+' + n + ':0:0:color=black,crop=iw-' + n + ':ih-' + n + ':' + n + ':' + n + '[#6];' +
+    '[#1][#5]blend=all_mode=subtract,lut=y=val*' + bl + '[#7];[#2][#6]blend=all_mode=subtract,lut=y=val*' + bl + '[#8];' +
+    '[#w]lutrgb=r=255:g=255:b=255[#W];[#W][#7]alphamerge[#x];[#k]lutrgb=r=0:g=0:b=0[#K];[#K][#8]alphamerge[#y];' +
+    '[#a][#x]overlay=format=auto[#z];[#z][#y]overlay=format=auto,format=rgba');
 }
 /** 絵の外へはみ出す分の余白（px）。絵を縮めたり動かしたりして置いているときだけ付ける（画面いっぱいのときは見えないので、付けない） */
 export function pixPad(c, key, w, h, k) {
