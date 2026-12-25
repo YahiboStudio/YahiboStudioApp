@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use vst3::{Class, ComPtr, ComWrapper, Interface, Steinberg::Vst::*, Steinberg::*};
 
 use crate::{Edits, Gui, Info, ParamInfo, Parent};
+use matsuko_audio::fx::NoteEv;
 
 /* ---------------- モジュール ---------------- */
 
@@ -698,6 +699,54 @@ impl IParameterChangesTrait for Changes {
     }
 }
 
+/// 処理に渡す音符
+struct Events(RefCell<Vec<Event>>);
+impl Class for Events {
+    type Interfaces = (IEventList,);
+}
+impl IEventListTrait for Events {
+    unsafe fn getEventCount(&self) -> int32 {
+        self.0.borrow().len() as int32
+    }
+    unsafe fn getEvent(&self, i: int32, e: *mut Event) -> tresult {
+        match self.0.borrow().get(i as usize) {
+            Some(x) if !e.is_null() => {
+                *e = *x;
+                kResultOk
+            }
+            _ => kInvalidArgument,
+        }
+    }
+    unsafe fn addEvent(&self, _e: *mut Event) -> tresult {
+        kResultFalse
+    }
+}
+fn note_event(n: &NoteEv, at: i32) -> Event {
+    let mut e: Event = unsafe { std::mem::zeroed() };
+    e.sampleOffset = at;
+    if n.on {
+        e.r#type = Event_::EventTypes_::kNoteOnEvent as uint16;
+        e.__field0.noteOn = NoteOnEvent {
+            channel: 0,
+            pitch: n.key,
+            tuning: 0.0,
+            velocity: n.vel,
+            length: 0,
+            noteId: n.id,
+        };
+    } else {
+        e.r#type = Event_::EventTypes_::kNoteOffEvent as uint16;
+        e.__field0.noteOff = NoteOffEvent {
+            channel: 0,
+            pitch: n.key,
+            velocity: 0.0,
+            noteId: n.id,
+            tuning: 0.0,
+        };
+    }
+    e
+}
+
 /* ---------------- プラグイン ---------------- */
 
 /// 主なスレッドから、パラメーターの値と文字を読む・操作のクラスに値を知らせるもの
@@ -882,6 +931,7 @@ pub struct Plugin {
     _handler: ComWrapper<Handler>,
     chg_in: ComWrapper<Changes>,
     chg_out: ComWrapper<Changes>,
+    ev_in: ComWrapper<Events>,
     /// パラメーターの id → 割合に掛ける数（とびとびなら stepCount、ほかは 1）
     scale: Arc<HashMap<u32, f64>>,
     pending: Vec<(u32, f64)>,
@@ -992,6 +1042,7 @@ impl Plugin {
                 _handler: handler,
                 chg_in: Changes::new(),
                 chg_out: Changes::new(),
+                ev_in: ComWrapper::new(Events(RefCell::new(vec![]))),
                 scale: Arc::new(HashMap::new()),
                 pending: vec![],
                 ibuf: vec![],
@@ -1074,6 +1125,11 @@ impl Plugin {
         for i in 0..nout {
             self.comp
                 .activateBus(kaudio, kout, i as i32, (i == 0) as TBool);
+        }
+        // 音符の入り口（楽器）
+        let kev = MediaTypes_::kEvent as MediaType;
+        for i in 0..self.comp.getBusCount(kev, kin).max(0) {
+            self.comp.activateBus(kev, kin, i, (i == 0) as TBool);
         }
         self.ci = ich.first().copied().unwrap_or(0);
         self.co = och[0];
@@ -1251,6 +1307,10 @@ impl Plugin {
 
     /// 音を処理する（音のスレッドから）。left・right をその場で書きかえる。長さは max ごとに分けて渡す
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32]) -> bool {
+        self.process_ev(left, right, &[])
+    }
+    /// 音符も渡す（ev は at の順）
+    pub fn process_ev(&mut self, left: &mut [f32], right: &mut [f32], notes: &[NoteEv]) -> bool {
         if !self.processing {
             unsafe { self.proc_.setProcessing(1) };
             self.processing = true;
@@ -1281,6 +1341,20 @@ impl Plugin {
                 self.chg_in.qs.borrow()[i].pts.borrow_mut().push((0, v));
             }
             self.chg_out.clear();
+            let last = at + k >= n;
+            {
+                let mut ev = self.ev_in.0.borrow_mut();
+                ev.clear();
+                ev.extend(
+                    notes
+                        .iter()
+                        .filter(|e| {
+                            let t = e.at as usize;
+                            t >= at && (t < at + k || last)
+                        })
+                        .map(|e| note_event(e, (e.at as usize - at).min(k - 1) as i32)),
+                );
+            }
             let mut d = ProcessData {
                 processMode: ProcessModes_::kRealtime as i32,
                 symbolicSampleSize: SymbolicSampleSizes_::kSample32 as i32,
@@ -1303,7 +1377,7 @@ impl Plugin {
                     .as_com_ref::<IParameterChanges>()
                     .unwrap()
                     .as_ptr(),
-                inputEvents: null_mut(),
+                inputEvents: self.ev_in.as_com_ref::<IEventList>().unwrap().as_ptr(),
                 outputEvents: null_mut(),
                 processContext: &mut self.ctx,
             };

@@ -18,6 +18,7 @@ import { peaksOf } from './importWeb';
 import { linksOfRow, nums, rowById } from './scriptLink';
 import { busy, carve } from '../core/timeline';
 import { addTrack } from './editOps';
+import { miRecStart, miRecStop } from './midiIn';
 
 /** 録音の状態。on：録音中、count：カウントインの残り（秒）、t：録った長さ、lv：音の大きさ（左右） */
 export var RC = { on: false, count: 0, t: 0, lv: [0, 0], devs: null, dev: '', at: null, row: null, play: null, playId: null, web: null };
@@ -95,6 +96,7 @@ export function wav(bufs, n, rate) {
 
 /* ---------- 音の大きさ（-60〜0 dB をメーターの 0〜100%） ---------- */
 export function lvPct(v) { if (!(v > 0)) return 0; return Math.max(0, Math.min(100, (20 * Math.log10(v) + 60) / 60 * 100)); }
+export function recLevel(e) { level(e); }
 function level(e) {
   RC.lv = [Math.max(e.l, RC.lv[0] * 0.8), Math.max(e.r, RC.lv[1] * 0.8)]; RC.t = e.t;
   if (RC.on && e.w && e.w.length) { var gn = HOST ? 1 : Math.pow(10, REC_PREF.gain / 20); for (var i = 0; i < e.w.length; i++) RC.wave.push(Math.min(1, e.w[i] * gn)); }
@@ -114,6 +116,7 @@ export function recWave(el, pps) {
   if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
   var g = cv.getContext('2d'); if (!g) return;
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.85)';
+  if (RC.midi) { RC.midi.nt.forEach(function (n) { var x = (n.t - RC.at) * pps; g.fillRect(x, H - 3 - (n.p - 24) / 84 * (H - 6), Math.max(2, (n.d || RC.at + RC.t - n.t) * pps), 2); }); return; }
   var L = RC.wave, n = L.length, mid = H / 2, per = 0.01 * pps;
   for (var x = 0; x < W; x++) {
     var a = Math.floor(x / per), b = Math.max(a + 1, Math.floor((x + 1) / per)), v = 0;
@@ -126,8 +129,9 @@ export function recWave(el, pps) {
 /* ---------- 録る ---------- */
 /** 録音するトラック（R）。選んでいなければ、名前が NA・ナレーションの音声トラック、なければ最初の音声トラック */
 export function armTrack() {
-  var L = P.tracks.filter(function (t) { return t.kind === 'a' && !t.inst; });
-  if (S.recTr && L.some(function (t) { return t.id === S.recTr; })) return S.recTr;
+  /* MIDI トラックは、選んだときだけ（MIDI キーボードの録音はデスクトップ版） */
+  var L = P.tracks.filter(function (t) { return t.kind === 'a' && !t.inst; }), r = S.recTr && T(S.recTr);
+  if (r && r.kind === 'a' && (!r.inst || HOST)) return S.recTr;
   var na = L.filter(function (t) { return /^(NA|ナレーション)/.test(t.name || ''); })[0] || L[0];
   return na ? na.id : null;
 }
@@ -163,12 +167,16 @@ export function recStart(retake) {
   RC.place = S.page === 'audio';
   if (E.playing) progStop();
   playTake(null);
-  var ready = HOST ? ensureProject() : Promise.resolve();
+  /* MIDI トラックなら、マイクではなく MIDI キーボードを録る */
+  var at0 = !rc && T(armTrack()), mt = at0 && at0.inst ? at0.id : null;
+  if (mt && at0.lock) return toast('ロックされたトラックは編集できません');
+  var ready = mt ? Promise.resolve() : HOST ? ensureProject() : Promise.resolve();
   var count = S.countin ? 3 : 0;
   if (!rc) RC.row = S.recRow || null;
   RC.punch = rc ? null : punchSel();
+  if (mt && RC.punch && RC.punch.tr !== mt) RC.punch = null;
   if (RC.punch) setProg(RC.punch.a);
-  viewRec(); draw();
+  if (!mt) viewRec(); draw();
   ready.then(function () {
     if (!count) return go();
     /* カウントイン：3、2、1 のあとで録り始める（その間に停止を押したらやめる） */
@@ -181,6 +189,7 @@ export function recStart(retake) {
   }).catch(function (e) { viewBack(); toast(String(e)); draw(); });
   function go() {
     RC.count = 0;
+    if (mt) return miRecStart(mt);
     var nm = takeName(recRow());
     RC.name = nm;
     if (HOST) setRecGain(REC_PREF.gain);
@@ -196,6 +205,7 @@ export function recStart(retake) {
 export function recStop() {
   if (RC.count) { RC.cancel = true; RC.punch = null; RC.retake = null; RC.tr = null; return; }
   if (!RC.on) return;
+  if (RC.midi) return miRecStop();
   RC.on = false; if (E.playing) progStop();
   viewBack(); draw();
   var nm = RC.name, at = RC.at, row = RC.row, pu = RC.punch, rt = RC.retake, place = RC.place, ptr = RC.tr || armTrack(); RC.punch = null; RC.retake = null; RC.tr = null;
@@ -259,8 +269,8 @@ export function adopt(id) { var m = M(id); if (!m) return; mark(); rowTakes(m.ta
 /** 置く音声トラック：録音するトラック（R） → 名前が NA・ナレーションのトラック → あいている音声トラック → 新しい音声トラック */
 function narrationTrack(a, b) {
   var arm = T(armTrack());
-  if (arm && !arm.lock && !busy(P, arm.id, a, b)) return arm.id;
-  var L = P.tracks.filter(function (t) { return t.kind === 'a' && !t.lock; });
+  if (arm && !arm.inst && !arm.lock && !busy(P, arm.id, a, b)) return arm.id;
+  var L = P.tracks.filter(function (t) { return t.kind === 'a' && !t.lock && !t.inst; });
   var na = L.filter(function (t) { return /^(NA|ナレーション)/.test(t.name || ''); });
   var free = na.concat(L).filter(function (t) { return !busy(P, t.id, a, b); })[0];
   return free ? free.id : addTrack('a').id;

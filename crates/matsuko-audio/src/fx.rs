@@ -45,7 +45,22 @@ pub fn defs() -> &'static Defs {
 }
 
 /// 外から差すエフェクト（プラグイン）。音のスレッドから呼ぶ
+/// 楽器のプラグインに渡す音符（at はこれから処理する区間の頭からのフレーム。at の順に並べる）
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NoteEv {
+    pub at: u32,
+    pub on: bool,
+    /// 高さ（0〜127）
+    pub key: i16,
+    /// 強さ（0〜1）
+    pub vel: f32,
+    /// 鳴らし始めと止めるのを組にする番号
+    pub id: i32,
+}
+
 pub trait ExtFx: Send {
+    /// 次の run で渡す音符（楽器のプラグイン）
+    fn notes(&mut self, _ev: &[NoteEv]) {}
     /// buf（左右交互）をその場で処理する。t はその頭のタイムラインの秒（オートメーションに使う）
     fn run(&mut self, buf: &mut [f32], t: f64);
     /// 再生の位置が飛んだとき
@@ -141,6 +156,8 @@ pub struct Spec {
     pub ext: Option<ExtHandle>,
     /// 遅れ（サンプル。差したプラグインのもの）
     pub lat: u32,
+    /// トラックの音源にする楽器のプラグイン（列のはじめに置く）
+    pub ins: bool,
 }
 
 impl Spec {
@@ -158,6 +175,7 @@ impl Spec {
                 plug: Some(PlugRef::from_model(f)?),
                 ext: None,
                 lat: 0,
+                ins: f.p.get("ins").and_then(Value::as_f64) == Some(1.0),
             });
         }
         let d = defs().get(&f.k)?;
@@ -176,6 +194,7 @@ impl Spec {
             plug: None,
             ext: None,
             lat: 0,
+            ins: false,
         })
     }
     pub fn get(&self, n: &str) -> f64 {
@@ -837,9 +856,21 @@ impl Chain {
     pub fn reset(&mut self) {
         self.fx.iter_mut().for_each(Fx::reset);
     }
-    /// t はその頭のタイムラインの秒
+    /// 音源の楽器を鳴らして buf に書く（差していなければ false）
+    pub fn play(&mut self, ev: &[NoteEv], buf: &mut [f32], t: f64) -> bool {
+        let Some(f) = self.fx.iter_mut().find(|f| f.spec.ins) else {
+            return false;
+        };
+        let Dsp::Ext(h) = &f.dsp else { return false };
+        // 音符を落とさないように、ここでは待つ（つかんでいるのは、有効にし直す短い間だけ）
+        let mut g = h.0.lock().unwrap_or_else(|e| e.into_inner());
+        g.notes(ev);
+        g.run(buf, t);
+        true
+    }
+    /// t はその頭のタイムラインの秒（音源の楽器は play で鳴らす）
     pub fn run<'a>(&mut self, buf: &mut [f32], t: f64, key: impl Fn(usize) -> Option<&'a [f32]>) {
-        for f in &mut self.fx {
+        for f in self.fx.iter_mut().filter(|f| !f.spec.ins) {
             let k = f.spec.key.and_then(&key);
             f.run_at(buf, k, t);
         }

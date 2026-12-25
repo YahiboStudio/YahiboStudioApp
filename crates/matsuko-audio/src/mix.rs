@@ -22,7 +22,7 @@ use matsuko_core::keyframes::{interp, Kf};
 use matsuko_core::model::{Clip, ClipType, Inst, Media, Project, TrackKind};
 use matsuko_core::timeline::audible;
 
-use crate::fx::{Chain, ExtHandle, Spec};
+use crate::fx::{Chain, ExtHandle, NoteEv, Spec};
 use crate::pcm::{Pcm, SR};
 use crate::stretch::Wsola;
 use crate::synth::{add_note, tail, Note};
@@ -316,9 +316,18 @@ pub struct Strip {
     pub delay: usize,
     /// 道ごとに、さらに遅らせるサンプル数（0 番は出力先、1 番からはセンドの順）。トラックだけ
     pub rdelay: Vec<usize>,
+    /// MIDI トラックの内蔵音源の音色
+    pub inst: Inst,
 }
 
 impl Strip {
+    /// 音源の楽器のプラグインの遅れ（サンプル。差していなければ None）
+    fn plug_inst(&self) -> Option<usize> {
+        self.fx
+            .iter()
+            .find(|s| s.ins && s.ext.is_some())
+            .map(|s| s.lat as usize)
+    }
     /// タイムラインの秒 t のときの、左右の掛け具合
     fn gains(&self, t: f64) -> (f32, f32) {
         let v = if self.au_vol.is_empty() {
@@ -403,7 +412,11 @@ impl Mix {
                 s.lat = r.as_ref().map_or(0, |x| x.1);
                 s.ext = r.map(|x| x.0);
             }
-            fx.retain(|s| s.plug.is_none() || s.ext.is_some());
+            let mut one = false;
+            fx.retain(|s| {
+                (s.plug.is_none() || s.ext.is_some())
+                    && !(s.ins && std::mem::replace(&mut one, true))
+            });
         };
         for st in self.tracks.iter_mut().chain(self.buses.iter_mut()) {
             put(&st.id, &mut st.fx);
@@ -499,6 +512,7 @@ impl Mix {
                         .filter_map(|s| Some((bus(&s.b)?, db_gain(s.v))))
                         .filter(|s| s.1 > 0.0)
                         .collect(),
+                    inst: t.inst.clone().unwrap_or_default(),
                     mute: !audible(p, t),
                     fx: specs(&t.fx),
                     ..Default::default()
@@ -666,6 +680,14 @@ pub struct Mixer {
     post: Vec<f32>,
     /// 内蔵音源の音を作る所
     synth: Vec<f32>,
+    /// 楽器のプラグインで鳴っている音符（トラックの id ごと）と、番号
+    held: HashMap<String, Vec<Held>>,
+    note_id: i32,
+    /// 鍵盤から弾いている音（内蔵音源）と、楽器のプラグインに渡す前のもの
+    live: Vec<LiveNote>,
+    live_ev: Vec<(String, NoteEv)>,
+    /// 鍵盤の音のために、止まっていても鳴らす残りのフレーム
+    live_left: i64,
     peaks: Peaks,
     /// エフェクト（トラック・バスの id ごと）。マスター
     chains: HashMap<String, Chain>,
@@ -674,6 +696,40 @@ pub struct Mixer {
     next: Option<i64>,
     /// トラックを処理する順（ダッキングのあるトラックは後）
     order: Vec<usize>,
+}
+
+/// 楽器のプラグインで鳴っている音符（off は止めるフレーム）
+struct Held {
+    key: i16,
+    id: i32,
+    off: i64,
+}
+/// 鍵盤から弾いている音（内蔵音源）。age は鳴り始めてからのフレーム、off は離したときの age
+struct LiveNote {
+    tr: String,
+    key: i32,
+    vel: f64,
+    age: i64,
+    off: Option<i64>,
+}
+/// 鍵盤の音の番号（高さを足す）
+const LIVE_ID: i32 = 1 << 24;
+
+/// 頭から len 秒と、そのあと音が消えるまで（長くて tail 秒）を 1 本の音にする
+pub fn bounce(mix: Mix, len: f64, tail: f64) -> Vec<f32> {
+    let (a, b) = (len.max(0.0), len.max(0.0) + tail.max(0.0));
+    let (a, b) = ((a * SR as f64).ceil() as i64, (b * SR as f64).ceil() as i64);
+    let mut m = Mixer::new(Arc::new(mix));
+    let (mut out, mut f, mut quiet) = (vec![], 0i64, 0i64);
+    let mut buf = [0f32; 2048];
+    while f < b && !(f >= a && quiet >= SR as i64 / 4) {
+        m.render(f, &mut buf);
+        let loud = buf.iter().any(|v| v.abs() > 3e-5);
+        quiet = if loud { 0 } else { quiet + 1024 };
+        out.extend_from_slice(&buf);
+        f += 1024;
+    }
+    out
 }
 
 fn peak(buf: &[f32], pk: &mut [f32; 2]) {
@@ -740,6 +796,11 @@ impl Mixer {
             rbuf: vec![],
             post: vec![],
             synth: vec![],
+            held: HashMap::new(),
+            note_id: 0,
+            live: vec![],
+            live_ev: vec![],
+            live_left: 0,
             peaks: Peaks::default(),
             chains: HashMap::new(),
             mchain: Chain::default(),
@@ -843,6 +904,211 @@ impl Mixer {
         }
         self.render_at(f0 + lat, out);
     }
+    /// 鍵盤で弾く（vel は 0〜127。0 で離す）
+    pub fn play_note(&mut self, tr: &str, key: i32, vel: f64) {
+        let key = key.clamp(0, 127);
+        // 押している間は長く、離したら余韻の分だけ
+        self.live_left = SR as i64 * if vel > 0.0 { 120 } else { 8 };
+        let plug = (self.mix.tracks.iter()).any(|t| t.id == tr && t.plug_inst().is_some());
+        if plug {
+            let e = NoteEv {
+                at: 0,
+                on: vel > 0.0,
+                key: key as i16,
+                vel: (vel / 127.0) as f32,
+                id: LIVE_ID + key,
+            };
+            self.live_ev.push((tr.into(), e));
+            return;
+        }
+        for x in self.live.iter_mut().filter(|x| x.tr == tr && x.key == key) {
+            x.off = x.off.or(Some(x.age));
+        }
+        if vel > 0.0 {
+            self.live.push(LiveNote {
+                tr: tr.into(),
+                key,
+                vel,
+                age: 0,
+                off: None,
+            });
+        }
+    }
+    /// 止まっている間も鳴らす音があるか（鍵盤）
+    pub fn live_active(&self) -> bool {
+        self.live_left > 0
+            && !(self.live.is_empty() && self.live_ev.is_empty() && !self.has_plug_inst())
+    }
+    fn has_plug_inst(&self) -> bool {
+        self.mix.tracks.iter().any(|t| t.plug_inst().is_some())
+    }
+    /// 鍵盤の音（内蔵音源）をトラックの音に足す
+    fn live_builtin(&mut self, ti: usize, st: &Strip, n: i64) -> bool {
+        let sr = SR as f64;
+        let mut hit = false;
+        for x in self.live.iter_mut().filter(|x| x.tr == st.id) {
+            let nt = Note {
+                p: x.key,
+                v: x.vel,
+                d: x.off.map_or(1e6, |o| o as f64 / sr),
+                on: 0.0,
+            };
+            add_note(&st.inst, &nt, x.age as f64 / sr, &mut self.tbuf[ti], sr);
+            x.age += n;
+            hit = true;
+        }
+        self.live.retain(|x| {
+            let d = x.off.map_or(1e6, |o| o as f64 / sr);
+            x.tr != st.id || (x.age as f64) < tail(&st.inst, x.key, d) * sr
+        });
+        hit
+    }
+    /// 楽器のプラグインに、この区間の音符を渡して鳴らし、トラックの音に足す
+    fn play_plug(&mut self, mix: &Mix, ti: usize, f0: i64, n: i64, jump: bool) -> bool {
+        let st = &mix.tracks[ti];
+        let Some(lat) = st.plug_inst() else {
+            self.held.remove(&st.id);
+            return false;
+        };
+        let (sr, f1) = (SR as f64, f0 + n);
+        let held = self.held.entry(st.id.clone()).or_default();
+        let mut ev: Vec<NoteEv> = vec![];
+        let off = |at: i64, h: &Held| NoteEv {
+            at: at.clamp(0, n - 1) as u32,
+            on: false,
+            key: h.key,
+            vel: 0.0,
+            id: h.id,
+        };
+        if jump {
+            ev.extend(held.drain(..).map(|h| off(0, &h)));
+        }
+        let clips: Vec<&Item> = (mix.items.iter())
+            .filter(|i| i.track == ti && i.midi.is_some())
+            .collect();
+        for it in &clips {
+            let m = it.midi.as_ref().unwrap();
+            for q in &m.notes {
+                let on = ((it.start + q.on) * sr).round() as i64;
+                let end = (((it.start + q.on + q.d) * sr).round() as i64).max(on + 1);
+                if on >= f1 {
+                    break;
+                }
+                // 飛んだ直後は、鳴っている途中の音符も頭から鳴らす
+                if on < f0 && !(jump && end > f0) {
+                    continue;
+                }
+                let on = on.max(f0);
+                let key = q.p as i16;
+                // 同じ高さがまだ鳴っていれば、先に止める
+                held.retain(|h| {
+                    let same = h.key == key;
+                    if same {
+                        ev.push(off(h.off.min(on) - f0, h));
+                    }
+                    !same
+                });
+                self.note_id = (self.note_id + 1) % LIVE_ID;
+                ev.push(NoteEv {
+                    at: (on - f0) as u32,
+                    on: true,
+                    key,
+                    vel: (q.v / 127.0).clamp(0.0, 1.0) as f32,
+                    id: self.note_id,
+                });
+                held.push(Held {
+                    key,
+                    id: self.note_id,
+                    off: end,
+                });
+            }
+        }
+        held.retain(|h| {
+            if h.off < f1 {
+                ev.push(off(h.off - f0, h));
+            }
+            h.off >= f1
+        });
+        // 時刻の順。同じ時刻なら、止めるほうを先に
+        ev.sort_by_key(|e| (e.at, e.on));
+        self.live_ev.retain(|(t, e)| {
+            if *t == st.id {
+                ev.insert(0, *e);
+            }
+            *t != st.id
+        });
+        self.synth.clear();
+        self.synth.resize(n as usize * 2, 0.0);
+        let Some(c) = self.chains.get_mut(&st.id) else {
+            return false;
+        };
+        if !c.play(&ev, &mut self.synth, f0 as f64 / sr) {
+            return false;
+        }
+        // クリップの音量とフェードは、出てきた音に掛ける（プラグインの遅れの分ずらす）
+        let gain = |t: f64| {
+            clips
+                .iter()
+                .filter(|i| i.start <= t)
+                .max_by(|a, b| a.start.total_cmp(&b.start))
+                .map_or(1.0, |i| i.gain_at((t - i.start).min(i.len - 1e-6)))
+        };
+        for (i, (d, s)) in (self.tbuf[ti].chunks_exact_mut(2))
+            .zip(self.synth.chunks_exact(2))
+            .enumerate()
+        {
+            let g = gain((f0 + i as i64 - lat as i64) as f64 / sr);
+            d[0] += s[0] * g;
+            d[1] += s[1] * g;
+        }
+        true
+    }
+    /// 再生を止めている間に、鍵盤で弾いた音だけを鳴らす（トラックのエフェクト・音量を通る）
+    pub fn render_live(&mut self, t: f64, out: &mut [f32]) {
+        out.fill(0.0);
+        let n = (out.len() / 2) as i64;
+        let mix = self.mix.clone();
+        self.next = None;
+        self.live_left -= n;
+        for b in self.tbuf.iter_mut() {
+            b.resize(out.len(), 0.0);
+        }
+        let mut post = vec![0.0; out.len()];
+        for (ti, st) in mix.tracks.iter().enumerate() {
+            self.tbuf[ti].fill(0.0);
+            let mut hit = self.live_builtin(ti, st, n);
+            if st.plug_inst().is_some() {
+                let mut ev: Vec<NoteEv> = (self.held.remove(&st.id).into_iter().flatten())
+                    .map(|h| NoteEv {
+                        at: 0,
+                        on: false,
+                        key: h.key,
+                        vel: 0.0,
+                        id: h.id,
+                    })
+                    .collect();
+                self.live_ev.retain(|(t, e)| {
+                    if *t == st.id {
+                        ev.push(*e);
+                    }
+                    *t != st.id
+                });
+                if let Some(c) = self.chains.get_mut(&st.id) {
+                    hit |= c.play(&ev, &mut self.tbuf[ti], t);
+                }
+            }
+            if !hit {
+                continue;
+            }
+            if let Some(c) = self.chains.get_mut(&st.id) {
+                c.run(&mut self.tbuf[ti], t, |_| None);
+            }
+            apply(st, &self.tbuf[ti], &mut post, t, false, mix.master);
+            peak(&post, &mut self.peaks.tracks[ti].1);
+            out.iter_mut().zip(&post).for_each(|(d, s)| *d += s);
+        }
+        peak(out, &mut self.peaks.master);
+    }
     /// f0（遅れを足したフレーム）から混ぜる
     fn render_at(&mut self, f0: i64, out: &mut [f32]) {
         out.fill(0.0);
@@ -852,7 +1118,8 @@ impl Mixer {
         let t0 = f0 as f64 / sr;
         let mix = self.mix.clone();
         let len = out.len();
-        if self.next != Some(f0) {
+        let jump = self.next != Some(f0);
+        if jump {
             self.chains.values_mut().for_each(Chain::reset);
             self.mchain.reset();
             self.dl.iter_mut().for_each(|d| d.0.fill(0.0));
@@ -882,6 +1149,13 @@ impl Mixer {
                 None => &mut *out,
             };
             if let Some(m) = &it.midi {
+                if mix
+                    .tracks
+                    .get(it.track)
+                    .is_some_and(|t| t.plug_inst().is_some())
+                {
+                    continue;
+                }
                 self.synth.clear();
                 self.synth.resize(((b - a) * 2) as usize, 0.0);
                 m.add(a as f64 / sr - it.start, &mut self.synth);
@@ -931,8 +1205,14 @@ impl Mixer {
         let mut bactive = vec![false; mix.buses.len()];
         let mut post = std::mem::take(&mut self.post);
         post.resize(len, 0.0);
-        for &ti in &self.order {
+        for oi in 0..self.order.len() {
+            let ti = self.order[oi];
             let st = &mix.tracks[ti];
+            if !active[ti] {
+                self.tbuf[ti].fill(0.0);
+            }
+            let lv = self.live_builtin(ti, st, n);
+            active[ti] |= lv || (!st.mute && self.play_plug(&mix, ti, f0, n, jump));
             let mut tp = std::mem::take(&mut self.tpost[ti]);
             tp.resize(len, 0.0);
             let chain = self.chains.get_mut(&st.id);
@@ -943,9 +1223,6 @@ impl Mixer {
                 tp.fill(0.0);
                 self.tpost[ti] = tp;
                 continue;
-            }
-            if !active[ti] {
-                self.tbuf[ti].fill(0.0);
             }
             if let Some(c) = chain {
                 let tpost = &self.tpost;
@@ -1735,5 +2012,75 @@ mod tests {
         for (i, v) in b.iter().enumerate() {
             assert!((v - all[1_333 * 96 + i]).abs() < 1e-4);
         }
+    }
+
+    /// 楽器のプラグイン：音符が、決まったフレームで届く。飛んだときは止めてから鳴らし直す
+    #[test]
+    fn plug_instruments_get_notes() {
+        type Log = Arc<std::sync::Mutex<Vec<(i64, bool, i16)>>>;
+        struct Ins(Log, Vec<NoteEv>);
+        impl crate::fx::ExtFx for Ins {
+            fn notes(&mut self, ev: &[NoteEv]) {
+                self.1.extend_from_slice(ev);
+            }
+            fn run(&mut self, buf: &mut [f32], t: f64) {
+                let f = (t * SR as f64).round() as i64;
+                let mut l = self.0.lock().unwrap();
+                l.extend(self.1.drain(..).map(|e| (f + e.at as i64, e.on, e.key)));
+                buf.fill(0.5);
+            }
+            fn reset(&mut self) {}
+        }
+        let p: Project = serde_json::from_value(serde_json::json!({
+            "tracks": [{"id":"A1","kind":"a","inst":{"k":"piano"},
+                "fx":[{"id":"i","k":"plug","fmt":"clap","path":"/x","pid":"a","ins":1}]}],
+            "clips": [{"id":"c","tr":"A1","type":"media","start":0.1,"in":0,"out":1,"vol":-6.0206,
+                "nt":[{"p":60,"t":0.0,"d":0.1,"v":100},{"p":64,"t":0.1,"d":0.5,"v":100},{"p":64,"t":0.3,"d":0.1,"v":80}]}]
+        }))
+        .unwrap();
+        let log: Log = Default::default();
+        let mut mix = Mix::build(&p, |_, _| None);
+        let h = ExtHandle::new(Ins(log.clone(), vec![]));
+        mix.attach(|_, _| Some((h.clone(), 0)));
+        let mut m = Mixer::new(Arc::new(mix));
+        let mut b = vec![0f32; 960];
+        for i in 0..60 {
+            m.render(i * 480, &mut b);
+        }
+        assert!((b[0] - 0.25).abs() < 1e-3, "{}", b[0]); // クリップの音量 −6 dB。内蔵音源は鳴らない
+        assert_eq!(
+            *log.lock().unwrap(),
+            vec![
+                (4800, true, 60),
+                (9600, false, 60),
+                (9600, true, 64),
+                (19200, false, 64),
+                (19200, true, 64),
+                (24000, false, 64)
+            ]
+        );
+        log.lock().unwrap().clear();
+        m.render(12_000, &mut b); // 途中へ飛ぶ：鳴っている音符を鳴らす
+        m.render(6_000, &mut b);
+        assert_eq!(
+            *log.lock().unwrap(),
+            vec![(12_000, true, 64), (6_000, false, 64), (6_000, true, 60)]
+        );
+        // 差さなければ内蔵音源
+        let mut mix = Mix::build(&p, |_, _| None);
+        mix.attach(|_, _| None);
+        let mut m = Mixer::new(Arc::new(mix));
+        m.render(4800, &mut b);
+        assert!(b.iter().any(|v| v.abs() > 1e-3));
+        // 鍵盤：止めていても鳴り、離すと消える
+        m.play_note("A1", 60, 100.0);
+        assert!(m.live_active());
+        m.render_live(0.0, &mut b);
+        assert!(b.iter().any(|v| v.abs() > 1e-3));
+        m.play_note("A1", 60, 0.0);
+        for _ in 0..200 {
+            m.render_live(0.0, &mut b);
+        }
+        assert!(b.iter().all(|v| *v == 0.0) && !m.live_active());
     }
 }

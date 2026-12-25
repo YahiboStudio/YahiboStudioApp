@@ -27,6 +27,7 @@ mod aicache;
 mod apps;
 mod asr;
 mod audio;
+mod midi;
 mod burn;
 mod cloud;
 mod color;
@@ -360,6 +361,10 @@ pub fn run() {
             settings::cache_clear,
             audio::audio_play,
             audio::audio_stop,
+            audio::audio_note,
+            audio::audio_bounce,
+            midi::midi_inputs,
+            midi::midi_listen,
             audio::audio_pos,
             audio::audio_meters,
             audio::audio_spec,

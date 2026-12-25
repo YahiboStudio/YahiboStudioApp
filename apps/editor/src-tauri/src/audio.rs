@@ -206,6 +206,8 @@ struct Shared {
     latency: AtomicU64,
     start: Instant,
     new_mix: Mutex<Option<Arc<Mix>>>,
+    /// 鍵盤で弾いた音（トラック・高さ・強さ。強さ 0 で離す）
+    notes: Mutex<Vec<(String, i32, f64)>>,
     dead: AtomicBool,
     /// メーター：画面が取り出すまでのピーク（倍）と、いまのラウドネス
     meters: Mutex<Meters>,
@@ -237,16 +239,30 @@ fn f64_load(a: &AtomicU64) -> f64 {
 }
 
 /// 出力のスレッドで、合図（seek・new_mix）を受け取ってから混ぜた音を渡す
-fn pull(feed: &mut Feed, sh: &Shared, n: usize, put: impl FnMut(usize, f32, f32)) {
+/// 戻り値：音を渡したか（止まっていて、鍵盤の音もなければ false）
+fn pull(feed: &mut Feed, sh: &Shared, n: usize, put: impl FnMut(usize, f32, f32)) -> bool {
+    let playing = sh.playing.load(Ordering::Relaxed);
+    if let Ok(mut q) = sh.notes.try_lock() {
+        if !q.is_empty() {
+            take_mix(feed, sh);
+        }
+        for (t, p, v) in q.drain(..) {
+            feed.play_note(&t, p, v);
+        }
+    }
+    if !playing {
+        if !feed.live_active() {
+            return false;
+        }
+        take_mix(feed, sh);
+        feed.pull_live(n, put);
+        return true;
+    }
     let s = sh.seek.swap(NO_SEEK, Ordering::Relaxed);
     if s != NO_SEEK {
         feed.seek(s as f64 / SR as f64);
     }
-    if let Ok(mut g) = sh.new_mix.try_lock() {
-        if let Some(m) = g.take() {
-            feed.set_mix(m);
-        }
-    }
+    take_mix(feed, sh);
     // 今回の頭の音が、タイムラインのどこか
     f64_store(&sh.heard, feed.head());
     sh.heard_at
@@ -264,6 +280,14 @@ fn pull(feed: &mut Feed, sh: &Shared, n: usize, put: impl FnMut(usize, f32, f32)
         }
         add("master".into(), pk.master);
         m.lufs = Some(rd);
+    }
+    true
+}
+fn take_mix(feed: &mut Feed, sh: &Shared) {
+    if let Ok(mut g) = sh.new_mix.try_lock() {
+        if let Some(m) = g.take() {
+            feed.set_mix(m);
+        }
     }
 }
 
@@ -310,7 +334,7 @@ fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
                             f64_store(&sh.latency, d.as_secs_f64());
                         }
                         let n = data.len() / ch.max(1);
-                        if !sh.playing.load(Ordering::Relaxed) || sh.dead.load(Ordering::Relaxed) {
+                        if sh.dead.load(Ordering::Relaxed) {
                             for v in data.iter_mut() {
                                 *v = $conv(0.0);
                             }
@@ -330,10 +354,12 @@ fn run_output(sh: Arc<Shared>, ready: mpsc::Sender<Result<(), String>>) {
                                     *x = $conv(0.0);
                                 }
                             }
-                        });
+                        })
                         }));
-                        if ok.is_err() {
-                            sh.dead.store(true, Ordering::Relaxed);
+                        if !matches!(ok, Ok(true)) {
+                            if ok.is_err() {
+                                sh.dead.store(true, Ordering::Relaxed);
+                            }
                             for v in data.iter_mut() {
                                 *v = $conv(0.0);
                             }
@@ -411,6 +437,7 @@ impl AudioEngine {
             latency: AtomicU64::new(0),
             start: Instant::now(),
             new_mix: Mutex::new(self.last.lock().unwrap_or_else(|e| e.into_inner()).clone()),
+            notes: Mutex::new(vec![]),
             dead: AtomicBool::new(false),
             meters: Mutex::new(Meters::default()),
         });
@@ -441,6 +468,34 @@ impl AudioEngine {
             .unwrap()
             .as_ref()
             .is_some_and(|s| s.playing.load(Ordering::Relaxed))
+    }
+
+    /// 鍵盤で弾く（止まっていても鳴る。vel は 0〜127、0 で離す）
+    pub fn note(&self, tr: &str, key: i32, vel: f64) -> Result<(), String> {
+        let sh = self.output()?;
+        sh.notes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((tr.into(), key, vel));
+        Ok(())
+    }
+    /// 出力を先に用意しておく（はじめの 1 音が遅れないように）
+    pub fn warm(&self) {
+        let _ = self.output();
+    }
+    /// いま聞こえている音の、タイムラインの位置（秒）。鳴らしていなければ None
+    pub fn heard(&self) -> Option<f64> {
+        let s = self
+            .shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()?;
+        if !s.playing.load(Ordering::Relaxed) || s.dead.load(Ordering::Relaxed) {
+            return None;
+        }
+        let at = s.heard_at.load(Ordering::Relaxed) as f64 / 1e6;
+        let now = s.start.elapsed().as_secs_f64();
+        Some(f64_load(&s.heard) + (now - at) - f64_load(&s.latency))
     }
 
     fn push(&self, mix: Mix) {
@@ -605,6 +660,33 @@ pub async fn audio_play(app: AppHandle, t: f64) -> Result<(), String> {
     Ok(())
 }
 
+/// 鍵盤で弾く（画面のピアノロールの鍵盤・音色を選んだとき）。vel は 0〜127、0 で離す
+#[tauri::command]
+pub async fn audio_note(app: AppHandle, tr: String, key: i32, vel: f64) -> Result<(), String> {
+    app.state::<AudioEngine>().note(&tr, key, vel)
+}
+
+/// MIDI クリップを、楽器のプラグインで音にする（「音声に変換」）。project は、そのクリップと音源だけのもの。
+/// 48kHz・ステレオの f32（左右交互、little-endian）を返す。len 秒のあと、音が消えるまで（長くて 10 秒）続ける
+#[tauri::command]
+pub async fn audio_bounce(
+    app: AppHandle,
+    project: Project,
+    len: f64,
+) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mix = mix_for_export(&app, &project, &AtomicBool::new(false), |_| {})?;
+        let v = matsuko_audio::mix::bounce(mix, len, 10.0);
+        let mut b = Vec::with_capacity(v.len() * 4);
+        for x in v {
+            b.extend_from_slice(&x.to_le_bytes());
+        }
+        Ok(tauri::ipc::Response::new(b))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// 止める
 #[tauri::command]
 pub fn audio_stop(app: AppHandle) {
@@ -622,18 +704,7 @@ pub fn audio_stop(app: AppHandle) {
 /// いま聞こえている音の、タイムラインの位置（秒）。鳴らしていなければ None
 #[tauri::command]
 pub fn audio_pos(app: AppHandle) -> Option<f64> {
-    let eng = app.state::<AudioEngine>();
-    let s = eng
-        .shared
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()?;
-    if !s.playing.load(Ordering::Relaxed) || s.dead.load(Ordering::Relaxed) {
-        return None;
-    }
-    let at = s.heard_at.load(Ordering::Relaxed) as f64 / 1e6;
-    let now = s.start.elapsed().as_secs_f64();
-    Some(f64_load(&s.heard) + (now - at) - f64_load(&s.latency))
+    app.state::<AudioEngine>().heard()
 }
 
 /// メーター：前に聞いてからのピーク（トラック・バスの id と "master" → [左, 右]。倍）と、

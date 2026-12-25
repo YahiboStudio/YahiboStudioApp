@@ -16,6 +16,10 @@ import { importFiles } from './importWeb';
 import { go } from './render';
 import { midiTap, renderClip } from './midiPlay';
 import { openRoll } from './pianoRoll';
+import { initMidiIn, miName } from './midiIn';
+import { PLG, PLST, insFx, plugChoices, plugRefresh } from './mixer';
+import { plugKey } from './prefsDev';
+import { newFx } from '../core/fx';
 import { barSec, cleanNote, meterOf, parseMid, setTempo, writeMid } from '../core/midi';
 import { INSTS, instOf, isDrum } from '../core/synth';
 
@@ -159,10 +163,33 @@ export function tempoBtn() { if (!hasMidi() && !P.mt) return ''; var m = meter()
 /* ---- 右のパネル ---- */
 function row(l, b) { return '<div class="mxf"><span>' + l + '</span>' + b + '</div>'; }
 function numIn(k, id, v, lo, hi, st, label) { return '<input class="inp mxnum" type="number" data-in="' + k + '" data-id="' + h(id) + '" value="' + v + '" min="' + lo + '" max="' + hi + '" step="' + st + '" aria-label="' + label + '">'; }
+/** 音源の名前（ミキサー） */
+export function instName(tr) { var f = insFx(tr); return f && HOST ? f.n || 'プラグイン' : instOf(tr.inst).n; }
+/** 音源の選択（楽器のプラグインがあるときだけ）と、プラグインが鳴らないときの説明 */
+function srcRows(tr, f) {
+  var L = plugChoices(true), key = f ? plugKey({ path: f.path, id: f.pid }) : '', o = '';
+  if (HOST && (L.length || f)) {
+    var opt = L.map(function (p) { return [plugKey(p), p.n + (p.v ? '（' + p.v + '）' : '')]; }); if (f && !opt.some(function (x) { return x[0] === key; })) opt.push([key, f.n || 'プラグイン']);
+    o = row('音源', '<select class="inp" data-in="mdSrc" data-id="' + h(tr.id) + '" aria-label="音源"><option value="">内蔵音源</option>' + opt.map(function (x) { return '<option value="' + h(x[0]) + '"' + (x[0] === key ? ' selected' : '') + ' data-noi18n>' + h(x[1]) + '</option>'; }).join('') + '</select>');
+  }
+  if (!f) return [o, true];
+  var bad = !HOST || f.off || PLST.blocked.indexOf(f.path) >= 0 || !!PLST.failed[f.path + '#' + f.pid];
+  if (HOST) { var gon = !!PLG.open[tr.id + '/' + f.id]; o += '<div class="row clpb" style="flex-wrap:wrap">' + (bad ? '' : btn(gon ? 'プラグインの画面を閉じる' : 'プラグインの画面を開く', 'plugGui', tr.id + '|' + f.id, 's' + (gon ? ' on' : ''))) + btn('プラグインの設定', 'fxSel', tr.id + '|' + f.id, 's') + '</div>'; }
+  if (bad) o += '<div class="mxnote t-wn">' + (!HOST ? 'ブラウザ版では、「' + h(f.n || 'プラグイン') + '」の代わりに内蔵音源で鳴ります' : f.off ? 'バイパス中のため、内蔵音源で鳴ります' : '「' + h(f.n || 'プラグイン') + '」を開けないため、内蔵音源で鳴ります') + '</div>';
+  return [o, bad];
+}
 export function instSection(tr) {
-  if (!tr || !tr.inst) return ''; var i = tr.inst, I = instOf(i), dr = !!I.drum;
-  return '<div class="mxh2">音源</div>' + row('音色', '<select class="inp" data-in="mdInst" data-id="' + h(tr.id) + '" aria-label="音色">' + Object.keys(INSTS).map(function (k) { return '<option value="' + k + '"' + (INSTS[k] === I ? ' selected' : '') + '>' + INSTS[k].n + '</option>'; }).join('') + '</select>') +
-    (dr ? '' : row('オクターブ', numIn('mdOct', tr.id, i.oct || 0, -3, 3, 1, 'オクターブ')) + row('アタック（秒）', numIn('mdAtk', tr.id, i.a != null ? i.a : I.a, 0, 3, 0.01, 'アタック（秒）')) + row('リリース（秒）', numIn('mdRel', tr.id, i.r != null ? i.r : I.r, 0, 5, 0.05, 'リリース（秒）')));
+  if (!tr || !tr.inst) return ''; var i = tr.inst, I = instOf(i), dr = !!I.drum, q = srcRows(tr, insFx(tr));
+  return '<div class="mxh2">音源</div>' + q[0] + (q[1] ? row('音色', '<select class="inp" data-in="mdInst" data-id="' + h(tr.id) + '" aria-label="音色">' + Object.keys(INSTS).map(function (k) { return '<option value="' + k + '"' + (INSTS[k] === I ? ' selected' : '') + '>' + INSTS[k].n + '</option>'; }).join('') + '</select>') +
+    (dr ? '' : row('オクターブ', numIn('mdOct', tr.id, i.oct || 0, -3, 3, 1, 'オクターブ')) + row('アタック（秒）', numIn('mdAtk', tr.id, i.a != null ? i.a : I.a, 0, 3, 0.01, 'アタック（秒）')) + row('リリース（秒）', numIn('mdRel', tr.id, i.r != null ? i.r : I.r, 0, 5, 0.05, 'リリース（秒）'))) : '') +
+    (HOST ? row('MIDI キーボード', '<span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="' + h(miName()) + '">' + h(miName()) + '</span>') : '');
+}
+/** 音源を選ぶ：'' なら内蔵音源、ほかはプラグイン（plugKey）。プラグインはトラックのエフェクトの先頭に置く */
+function setSrc(t, key) {
+  var old = insFx(t), p = plugChoices(true).filter(function (x) { return plugKey(x) === key; })[0]; if (key && !p) return;
+  mark(); t.fx = (t.fx || []).filter(function (f) { return f !== old; });
+  if (p) { var f = newFx('plug', t.fx); f.fmt = String(p.f).toLowerCase(); f.path = p.path; f.pid = p.id; f.n = p.n; if (p.v) f.v = p.v; f.ins = 1; t.fx.unshift(f); }
+  if (!t.fx.length) delete t.fx; changed(); if (p) plugRefresh(1500);
 }
 /** 選んだ MIDI クリップの区切り（オーディオページの右のパネル） */
 export function midSection() {
@@ -182,7 +209,7 @@ function rename(id) {
 function onChange(e) {
   var k = e.target.dataset && e.target.dataset.in, v = e.target.value; if (!k || k.slice(0, 2) !== 'md' || k === 'mdBpm' || k === 'mdSig') return;
   if (k === 'mdVol') { var c = midClips()[0], d = parseFloat(v); if (!c || !isFinite(d)) return; mark(); d = Math.round(Math.max(-60, Math.min(15, d)) * 10) / 10; if (d) c.vol = d; else delete c.vol; changed(); sync(S.t.edit, E.playing); return; }
-  var t = T(e.target.dataset.id); if (!t || !t.inst) return; var i = Object.assign({}, t.inst), n = parseFloat(v);
+  var t = T(e.target.dataset.id); if (!t || !t.inst) return; if (k === 'mdSrc') return setSrc(t, v); var i = Object.assign({}, t.inst), n = parseFloat(v);
   if (k === 'mdInst') { i = { k: v }; }
   else { if (!isFinite(n)) return; if (k === 'mdOct') { n = Math.max(-3, Math.min(3, Math.round(n))); if (n) i.oct = n; else delete i.oct; } else if (k === 'mdAtk') i.a = Math.max(0, Math.min(3, n)); else if (k === 'mdRel') i.r = Math.max(0, Math.min(5, n)); else return; }
   mark(); t.inst = i; changed(); sync(S.t.edit, E.playing);
@@ -197,6 +224,7 @@ export function midActs() {
   };
 }
 export function initMidi() {
+  initMidiIn();
   document.addEventListener('change', onChange);
   /* MIDI クリップのダブルクリックでピアノロール。空いているところなら、クリップを作って開く。1 回目で描き直すため、時間で見分ける */
   var last = null;

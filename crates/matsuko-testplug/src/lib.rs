@@ -3,6 +3,7 @@
 //! - id "jp.matsuko.test.gain"、名前 "Matsuko Test Gain"
 //! - ステレオの入出力。音量（パラメーター 1、dB、−60〜+12、初期 0）を掛け、LATENCY サンプル遅らせて出す
 //! - 遅れは latency 拡張で知らせる。状態は音量（f64 の 8 バイト）
+//! - 楽器 "jp.matsuko.test.sine"・"…sine-midi"（音符を MIDI の形で受け取る）は sine モジュール
 //! - 画面（gui 拡張）は振りだけ：開くと、画面で音量を −12 dB にしたことにして返し（flush か process の出力のイベント）、
 //!   大きさを 400×300 にしてほしいと頼む
 #![allow(clippy::missing_safety_doc)]
@@ -24,6 +25,7 @@ use clap_sys::version::CLAP_VERSION;
 use std::ffi::{c_char, c_void, CStr};
 use std::ptr::null;
 
+mod sine;
 pub mod v3;
 
 /// 決まった遅れ（サンプル）
@@ -398,16 +400,17 @@ static GUI: clap_plugin_gui = clap_plugin_gui {
 
 // ---- 入り口 ----
 unsafe extern "C" fn f_count(_: *const clap_plugin_factory) -> u32 {
-    1
+    3
 }
 unsafe extern "C" fn f_desc(
     _: *const clap_plugin_factory,
     i: u32,
 ) -> *const clap_plugin_descriptor {
-    if i == 0 {
-        &DESC.0
-    } else {
-        null()
+    match i {
+        0 => &DESC.0,
+        1 => sine::desc(false),
+        2 => sine::desc(true),
+        _ => null(),
     }
 }
 unsafe extern "C" fn f_create(
@@ -416,7 +419,7 @@ unsafe extern "C" fn f_create(
     id: *const c_char,
 ) -> *const clap_plugin {
     if CStr::from_ptr(id) != ID {
-        return null();
+        return sine::create(CStr::from_ptr(id));
     }
     let b = Box::into_raw(Box::new(Plug {
         raw: clap_plugin {

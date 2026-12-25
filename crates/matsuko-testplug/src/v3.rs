@@ -229,6 +229,137 @@ impl IAudioProcessorTrait for Proc {
     }
 }
 
+/// 楽器：CLAP の sine と同じ働き（音の入り口・操作のクラスなし）
+struct Syn(Mutex<Vec<(i16, i32, f32)>>);
+impl Class for Syn {
+    type Interfaces = (IComponent, IAudioProcessor);
+}
+impl Syn {
+    const CID: TUID = uid(0x4D415453, 0x554B4F54, 0x45535453, 0x594E5431);
+}
+impl IPluginBaseTrait for Syn {
+    unsafe fn initialize(&self, _c: *mut FUnknown) -> tresult {
+        kResultOk
+    }
+    unsafe fn terminate(&self) -> tresult {
+        kResultOk
+    }
+}
+impl IComponentTrait for Syn {
+    unsafe fn getControllerClassId(&self, _c: *mut TUID) -> tresult {
+        kNotImplemented
+    }
+    unsafe fn setIoMode(&self, _m: IoMode) -> tresult {
+        kResultOk
+    }
+    unsafe fn getBusCount(&self, media: MediaType, dir: BusDirection) -> i32 {
+        let input = dir as BusDirections == BusDirections_::kInput;
+        (input == (media as MediaTypes == MediaTypes_::kEvent)) as i32
+    }
+    unsafe fn getBusInfo(
+        &self,
+        media: MediaType,
+        dir: BusDirection,
+        _i: i32,
+        bus: *mut BusInfo,
+    ) -> tresult {
+        let b = &mut *bus;
+        b.mediaType = media;
+        b.direction = dir;
+        b.channelCount = 2;
+        b.busType = BusTypes_::kMain as BusType;
+        kResultOk
+    }
+    unsafe fn getRoutingInfo(&self, _i: *mut RoutingInfo, _o: *mut RoutingInfo) -> tresult {
+        kNotImplemented
+    }
+    unsafe fn activateBus(&self, _m: MediaType, _d: BusDirection, _i: i32, _s: TBool) -> tresult {
+        kResultOk
+    }
+    unsafe fn setActive(&self, _s: TBool) -> tresult {
+        self.0.lock().unwrap().clear();
+        kResultOk
+    }
+    unsafe fn setState(&self, _s: *mut IBStream) -> tresult {
+        kResultOk
+    }
+    unsafe fn getState(&self, _s: *mut IBStream) -> tresult {
+        kResultOk
+    }
+}
+impl IAudioProcessorTrait for Syn {
+    unsafe fn setBusArrangements(
+        &self,
+        _i: *mut SpeakerArrangement,
+        ni: i32,
+        _o: *mut SpeakerArrangement,
+        no: i32,
+    ) -> tresult {
+        if ni == 0 && no == 1 {
+            kResultTrue
+        } else {
+            kResultFalse
+        }
+    }
+    unsafe fn getBusArrangement(
+        &self,
+        _d: BusDirection,
+        _i: i32,
+        arr: *mut SpeakerArrangement,
+    ) -> tresult {
+        *arr = SpeakerArr::kStereo;
+        kResultOk
+    }
+    unsafe fn canProcessSampleSize(&self, _s: i32) -> tresult {
+        kResultOk
+    }
+    unsafe fn getLatencySamples(&self) -> u32 {
+        0
+    }
+    unsafe fn setupProcessing(&self, _s: *mut ProcessSetup) -> tresult {
+        kResultOk
+    }
+    unsafe fn setProcessing(&self, _s: TBool) -> tresult {
+        kResultOk
+    }
+    unsafe fn process(&self, data: *mut ProcessData) -> tresult {
+        let d = &*data;
+        let mut on = self.0.lock().unwrap();
+        let mut ev: Vec<Event> = vec![];
+        if let Some(l) = ComRef::from_raw(d.inputEvents) {
+            for i in 0..l.getEventCount() {
+                let mut e: Event = std::mem::zeroed();
+                if l.getEvent(i, &mut e) == kResultOk {
+                    ev.push(e);
+                }
+            }
+        }
+        let ob = &*d.outputs;
+        let oc = slice::from_raw_parts(ob.__field0.channelBuffers32, 2);
+        let mut k = 0;
+        for i in 0..d.numSamples as usize {
+            while k < ev.len() && ev[k].sampleOffset as usize <= i {
+                let e = &ev[k];
+                k += 1;
+                if e.r#type as u32 == Event_::EventTypes_::kNoteOnEvent as u32 {
+                    let q = e.__field0.noteOn;
+                    on.push((q.pitch, q.noteId, q.pitch as f32 / 1000.0 * q.velocity));
+                } else if e.r#type as u32 == Event_::EventTypes_::kNoteOffEvent as u32 {
+                    let q = e.__field0.noteOff;
+                    on.retain(|x| x.0 != q.pitch || x.1 != q.noteId);
+                }
+            }
+            let v: f32 = on.iter().map(|x| x.2).sum();
+            *oc[0].add(i) = v;
+            *oc[1].add(i) = v;
+        }
+        kResultOk
+    }
+    unsafe fn getTailSamples(&self) -> u32 {
+        0
+    }
+}
+
 struct Ctrl {
     gain: Mutex<f64>,
     handler: Mutex<Option<ComPtr<IComponentHandler>>>,
@@ -452,13 +583,14 @@ impl IPluginFactoryTrait for Factory {
         kResultOk
     }
     unsafe fn countClasses(&self) -> i32 {
-        2
+        3
     }
     unsafe fn getClassInfo(&self, index: i32, info: *mut PClassInfo) -> tresult {
         let i = &mut *info;
         let (cid, cat) = match index {
             0 => (Proc::CID, "Audio Module Class"),
             1 => (Ctrl::CID, "Component Controller Class"),
+            2 => (Syn::CID, "Audio Module Class"),
             _ => return kInvalidArgument,
         };
         i.cid = cid;
@@ -484,6 +616,7 @@ impl IPluginFactoryTrait for Factory {
                 handler: Mutex::new(None),
             })
             .to_com_ptr::<FUnknown>(),
+            Syn::CID => ComWrapper::new(Syn(Mutex::new(vec![]))).to_com_ptr::<FUnknown>(),
             _ => None,
         };
         match inst {
@@ -502,6 +635,7 @@ impl IPluginFactory2Trait for Factory {
         let (cid, cat, sub) = match index {
             0 => (Proc::CID, "Audio Module Class", "Fx|Tools"),
             1 => (Ctrl::CID, "Component Controller Class", ""),
+            2 => (Syn::CID, "Audio Module Class", "Instrument|Synth"),
             _ => return kInvalidArgument,
         };
         i.cid = cid;

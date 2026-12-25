@@ -9,6 +9,7 @@ import { E, progPlay, progStop, setProg, sync } from './engine';
 import { ACT } from './actions';
 import { openCx, toast } from './menus';
 import { actionFor, audioActionFor, comboOf, keyOf } from './keys';
+import { HOST } from './desktop';
 import { RC, armTrack, recStart, recStop, recToggle, switchTake, takeGroup } from './recorder';
 import { nudgeProp } from './mixer';
 import { btn, h } from './util';
@@ -84,7 +85,7 @@ function selTrack(dir) {
 }
 function trFlag(k, label) {
   var t = keyTrack(); if (!t) return;
-  if (k === 'arm') { if (RC.on || RC.count) return; S.recTr = t.id; draw(); toast(t.id + ' を録音するトラックにしました'); return; }
+  if (k === 'arm') { if (RC.on || RC.count) return; if (t.inst && !HOST) return toast('MIDI キーボードの録音は、デスクトップ版で使えます'); S.recTr = t.id; draw(); toast(t.id + ' を録音するトラックにしました'); return; }
   ACT['t' + k](t.id); var on = T(t.id) && T(t.id)[k];
   toast(t.id + ' の' + label + 'を' + (on ? 'オンにしました' : 'オフにしました'));
 }

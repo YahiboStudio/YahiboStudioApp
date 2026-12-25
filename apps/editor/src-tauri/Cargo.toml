@@ -46,6 +46,7 @@ trash = "5"
 fs4 = "0.13"
 # 文字起こし（whisper.cpp）。macOS は Metal（GPU）を使う。Windows・Linux の GPU（Vulkan）は別のプログラム（matsuko-whisper）
 matsuko-whisper = { path = "../../../crates/matsuko-whisper" }
+midir = "0.10"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 matsuko-whisper = { path = "../../../crates/matsuko-whisper", features = ["metal"] }

@@ -11,6 +11,7 @@ import { A, btn, h, ibtn, ic, ph, playBtn, tc, waveOf } from '../util';
 import { HOST } from '../desktop';
 import { E } from '../engine';
 import { R } from './media';
+import { miSync } from '../midiIn';
 import { RC, armTrack, gainSlider, lvPct, loadDevices, recRow, rowTakes } from '../recorder';
 import { excerpt, nums } from '../scriptLink';
 import { inspector, lufsBox, startMeters } from '../mixer';
@@ -68,7 +69,7 @@ function leftPanel() {
 function topBar() {
   var row = recRow(), nn = nums(), tr = armTrack();
   var st = RC.count ? '<span class="arec">カウントイン ' + RC.count + '</span>' : RC.on ? '<span class="arec">● 録音中 <span data-rec>' + tc(RC.t) + '</span></span>' : '';
-  var dest = '<span class="mu">録音先：' + h(tr || 'なし') + '・' + h(row ? (nn[row.id] || '台本行') : '台本行なし') + '</span>';
+  var dest = '<span class="mu">録音先：' + h(tr || 'なし') + '・' + h(tr && T(tr).inst ? 'MIDI' : row ? (nn[row.id] || '台本行') : '台本行なし') + '</span>';
   return '<div class="abar"><span class="row" style="gap:12px;padding-left:12px;min-width:0">' + st + dest + '</span><span class="grow"></span><span class="row" style="gap:10px;padding-right:12px">' + lufsBox() + '</span></div>';
 }
 /* ---------------- 右：トラック・テイク ---------------- */
@@ -105,7 +106,7 @@ function rightPanel() {
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init() {
   R.audio = function () {
-    loadDevices();
+    loadDevices(); miSync();
     setTimeout(startMeters, 0);
     return leftPanel() +
       '<div class="pc" style="display:flex;flex-direction:column;min-width:0">' + topBar() + audioTl() + '</div>' + rightPanel();

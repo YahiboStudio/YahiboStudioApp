@@ -201,12 +201,22 @@ export interface Host {
     pickLut(): Promise<string | null>;
     readLut(path: string): Promise<string>;
   };
+  /** MIDI キーボード（midi.rs）：使う機器（null：使わない、''：すべて）と、鳴らすトラック */
+  midi: {
+    inputs(): Promise<string[]>;
+    listen(device: string | null, track: string | null): Promise<string[]>;
+    onNote(fn: (e: { tr: string; p: number; v: number; pos: number | null }) => void): Promise<UnlistenFn>;
+  };
   /** 音声エンジン（docs/audio-plan.md）：音声トラックのクリップを渡して鳴らす。pos はいま聞こえている位置（秒）。鳴らしていなければ null */
   audio: {
     set(project: unknown): Promise<number>;
     play(t: number): Promise<void>;
     stop(): Promise<void>;
     pos(): Promise<number | null>;
+    /** 鍵盤で弾く（vel は 0〜127、0 で離す） */
+    note(tr: string, key: number, vel: number): Promise<void>;
+    /** MIDI クリップを楽器のプラグインで音にする（48kHz・ステレオの f32） */
+    bounce(project: unknown, len: number): Promise<ArrayBuffer>;
     meters(): Promise<{ peaks: Record<string, [number, number]>; m: number | null; s: number | null; i: number | null } | null>;
     /** スペクトログラム：素材の a〜b 秒を cols 列 × bins 段の明るさ（0〜255、列ごと・低い音から） */
     spec(path: string, a: number, b: number, cols: number, bins: number): Promise<ArrayBuffer>;
@@ -511,6 +521,11 @@ const host: Host = {
     plugGuiPoll: () => invoke('plug_gui_poll'),
     plugStates: () => invoke('plug_states'),
   },
+  midi: {
+    inputs: () => invoke('midi_inputs'),
+    listen: (device, track) => invoke('midi_listen', { device, track }),
+    onNote: (fn) => listen('midi-in', (e) => fn(e.payload as Parameters<typeof fn>[0])),
+  },
   track: {
     start: (req) => invoke('track_start', { req }),
     cancel: (id) => invoke('track_cancel', { id }),
@@ -520,6 +535,8 @@ const host: Host = {
     set: (project) => invoke('audio_set', { project }),
     play: (t) => invoke('audio_play', { t }),
     stop: () => invoke('audio_stop'),
+    note: (tr, key, vel) => invoke('audio_note', { tr, key, vel }),
+    bounce: (project, len) => invoke('audio_bounce', { project, len }),
     pos: () => invoke('audio_pos'),
     meters: () => invoke('audio_meters'),
     spec: (path, a, b, cols, bins) => invoke('audio_spec', { path, a, b, cols, bins }),

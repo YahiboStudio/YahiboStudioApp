@@ -14,6 +14,8 @@ pub struct Feed {
     buf: Vec<f32>,
     pos: f64,
     step: f64,
+    /// 止まっている間の、鍵盤の音を渡しているか
+    live: bool,
     /// マスターのラウドネス（鳴らし始めてから）
     loud: Loudness,
 }
@@ -27,6 +29,7 @@ impl Feed {
             buf: Vec::with_capacity(16384),
             pos: 0.0,
             step: SR as f64 / rate.max(1) as f64,
+            live: false,
             loud: Loudness::new(),
         }
     }
@@ -48,12 +51,38 @@ impl Feed {
     pub fn head(&self) -> f64 {
         (self.frame as f64 - (self.buf.len() / 2) as f64 + self.pos) / SR as f64
     }
+    /// 鍵盤で弾く（vel は 0〜127。0 で離す）
+    pub fn play_note(&mut self, tr: &str, key: i32, vel: f64) {
+        self.mixer.play_note(tr, key, vel);
+    }
+    /// 再生を止めていても鳴らす音があるか（鍵盤）
+    pub fn live_active(&self) -> bool {
+        self.mixer.live_active()
+    }
+    /// 再生を止めている間の、鍵盤の音を渡す
+    pub fn pull_live(&mut self, n: usize, put: impl FnMut(usize, f32, f32)) {
+        self.fill(n, true, put);
+    }
     /// 出力の n フレームぶんを put(i, 左, 右) で渡す
-    pub fn pull(&mut self, n: usize, mut put: impl FnMut(usize, f32, f32)) {
+    pub fn pull(&mut self, n: usize, put: impl FnMut(usize, f32, f32)) {
+        self.fill(n, false, put);
+    }
+    fn fill(&mut self, n: usize, live: bool, mut put: impl FnMut(usize, f32, f32)) {
+        if self.live != live {
+            self.live = live;
+            self.buf.clear();
+            self.pos = 0.0;
+        }
         let need = (self.pos + n as f64 * self.step).floor() as usize + 2;
         const BLK: usize = 256;
         let mut tmp = [0f32; BLK * 2];
         while self.buf.len() / 2 < need {
+            if live {
+                self.mixer
+                    .render_live(self.frame as f64 / SR as f64, &mut tmp);
+                self.buf.extend_from_slice(&tmp);
+                continue;
+            }
             self.mixer.render(self.frame, &mut tmp);
             self.loud.push(&tmp);
             self.buf.extend_from_slice(&tmp);

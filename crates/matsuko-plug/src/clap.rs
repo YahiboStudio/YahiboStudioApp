@@ -7,8 +7,10 @@
 use clap_sys::audio_buffer::clap_audio_buffer;
 use clap_sys::entry::clap_plugin_entry;
 use clap_sys::events::*;
+use clap_sys::ext::audio_ports::*;
 use clap_sys::ext::gui::*;
 use clap_sys::ext::latency::*;
+use clap_sys::ext::note_ports::*;
 use clap_sys::ext::params::*;
 use clap_sys::ext::state::*;
 use clap_sys::factory::plugin_factory::*;
@@ -25,6 +27,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use crate::{Edits, Gui, Info, ParamInfo, Parent};
+use matsuko_audio::fx::NoteEv;
 
 /// 開いたライブラリ。最後の利用者がいなくなったら deinit して閉じる
 struct Lib {
@@ -204,14 +207,24 @@ unsafe extern "C" fn h_callback(h: *const clap_host) {
 }
 
 /// 処理のときに渡すイベントの列
-struct InEvents(Vec<clap_event_param_value>);
+struct InEvents(Vec<Ev>);
+/// 渡すイベント 1 つ（どれも頭が clap_event_header）
+enum Ev {
+    Param(clap_event_param_value),
+    Note(clap_event_note),
+    Midi(clap_event_midi),
+}
 unsafe extern "C" fn ev_size(l: *const clap_input_events) -> u32 {
     (*((*l).ctx as *const InEvents)).0.len() as u32
 }
 unsafe extern "C" fn ev_get(l: *const clap_input_events, i: u32) -> *const clap_event_header {
     let e = &*((*l).ctx as *const InEvents);
     e.0.get(i as usize)
-        .map(|x| &x.header as *const _)
+        .map(|x| match x {
+            Ev::Param(e) => &e.header as *const _,
+            Ev::Note(e) => &e.header as *const _,
+            Ev::Midi(e) => &e.header as *const _,
+        })
         .unwrap_or(null())
 }
 /// プラグインから返るイベント：パラメーターの値の変更（画面で動かしたもの）を受け取る
@@ -227,15 +240,46 @@ unsafe extern "C" fn out_push(l: *const clap_output_events, e: *const clap_event
     }
     true
 }
-fn param_event(id: u32, v: f64, time: u32) -> clap_event_param_value {
-    clap_event_param_value {
-        header: clap_event_header {
-            size: std::mem::size_of::<clap_event_param_value>() as u32,
-            time,
-            space_id: CLAP_CORE_EVENT_SPACE_ID,
-            type_: CLAP_EVENT_PARAM_VALUE,
-            flags: 0,
-        },
+fn header<T>(type_: u16, time: u32) -> clap_event_header {
+    clap_event_header {
+        size: std::mem::size_of::<T>() as u32,
+        time,
+        space_id: CLAP_CORE_EVENT_SPACE_ID,
+        type_,
+        flags: 0,
+    }
+}
+/// 音符のイベント（midi：CLAP の音符を受け取らないプラグインには、MIDI の形で渡す）
+fn note_event(e: &NoteEv, time: u32, midi: bool) -> Ev {
+    if midi {
+        let v = (e.vel * 127.0).round().clamp(1.0, 127.0) as u8;
+        return Ev::Midi(clap_event_midi {
+            header: header::<clap_event_midi>(CLAP_EVENT_MIDI, time),
+            port_index: 0,
+            data: if e.on {
+                [0x90, e.key as u8, v]
+            } else {
+                [0x80, e.key as u8, 0]
+            },
+        });
+    }
+    let t = if e.on {
+        CLAP_EVENT_NOTE_ON
+    } else {
+        CLAP_EVENT_NOTE_OFF
+    };
+    Ev::Note(clap_event_note {
+        header: header::<clap_event_note>(t, time),
+        note_id: e.id,
+        port_index: 0,
+        channel: 0,
+        key: e.key,
+        velocity: e.vel as f64,
+    })
+}
+fn param_event(id: u32, v: f64, time: u32) -> Ev {
+    Ev::Param(clap_event_param_value {
+        header: header::<clap_event_param_value>(CLAP_EVENT_PARAM_VALUE, time),
         param_id: id,
         cookie: null_mut(),
         note_id: -1,
@@ -243,7 +287,7 @@ fn param_event(id: u32, v: f64, time: u32) -> clap_event_param_value {
         channel: -1,
         key: -1,
         value: v,
-    }
+    })
 }
 
 /// 作ったプラグイン 1 つ
@@ -258,7 +302,11 @@ pub struct Plugin {
     max: usize,
     rate: f64,
     pending: Vec<(u32, f64)>,
-    ins: [Vec<f32>; 2],
+    /// 音の置き場（入力・出力。ポートごと、チャンネルごと）
+    ins: Vec<Vec<Vec<f32>>>,
+    outs: Vec<Vec<Vec<f32>>>,
+    /// 音符を MIDI の形で渡す
+    midi: bool,
     steady: i64,
     /// プラグインの説明
     pub info: Info,
@@ -482,12 +530,42 @@ impl Plugin {
             max: max.max(1),
             rate,
             pending: vec![],
-            ins: [vec![0.0; max.max(1)], vec![0.0; max.max(1)]],
+            ins: vec![],
+            outs: vec![],
+            midi: false,
             steady: 0,
             info,
         };
+        let ports = ext(CLAP_EXT_AUDIO_PORTS) as *const clap_plugin_audio_ports;
+        me.ins = me.bufs(ports, true);
+        me.outs = me.bufs(ports, false);
+        if me.outs.first().map_or(true, |p| p.is_empty()) {
+            return Err("音を出さないプラグインです".into());
+        }
+        let np = ext(CLAP_EXT_NOTE_PORTS) as *const clap_plugin_note_ports;
+        if let Some(g) = unsafe { np.as_ref() }.and_then(|x| x.get) {
+            let mut q: clap_note_port_info = unsafe { std::mem::zeroed() };
+            me.midi = unsafe { g(p, 0, true, &mut q) }
+                && q.supported_dialects & CLAP_NOTE_DIALECT_CLAP == 0
+                && q.supported_dialects & CLAP_NOTE_DIALECT_MIDI != 0;
+        }
         me.activate()?;
         Ok(me)
+    }
+    /// 音のポートの置き場を作る（拡張がなければ、ステレオ 1 つとみなす）
+    fn bufs(&self, ports: *const clap_plugin_audio_ports, input: bool) -> Vec<Vec<Vec<f32>>> {
+        let one = |ch: usize| vec![vec![0.0; self.max]; ch];
+        let Some(a) = (unsafe { ports.as_ref() }) else {
+            return vec![one(2)];
+        };
+        let n = unsafe { a.count.map(|f| f(self.p, input)).unwrap_or(0) };
+        (0..n)
+            .map(|i| {
+                let mut q: clap_audio_port_info = unsafe { std::mem::zeroed() };
+                let ok = unsafe { a.get.is_some_and(|f| f(self.p, i, input, &mut q)) };
+                one(if ok { q.channel_count as usize } else { 2 })
+            })
+            .collect()
     }
     fn activate(&mut self) -> Result<(), String> {
         let pl = unsafe { &*self.p };
@@ -648,6 +726,10 @@ impl Plugin {
 
     /// 音を処理する（音のスレッドから）。left・right をその場で書きかえる。長さは max ごとに分けて渡す
     pub fn process(&mut self, left: &mut [f32], right: &mut [f32]) -> bool {
+        self.process_ev(left, right, &[])
+    }
+    /// 音符も渡す（ev は at の順）
+    pub fn process_ev(&mut self, left: &mut [f32], right: &mut [f32], notes: &[NoteEv]) -> bool {
         let pl = unsafe { &*self.p };
         if !self.processing {
             if !unsafe { pl.start_processing.map(|s| s(self.p)).unwrap_or(false) } {
@@ -659,28 +741,59 @@ impl Plugin {
         let mut at = 0;
         while at < n {
             let k = (n - at).min(self.max);
-            self.ins[0][..k].copy_from_slice(&left[at..at + k]);
-            self.ins[1][..k].copy_from_slice(&right[at..at + k]);
-            let mut ip = [self.ins[0].as_mut_ptr(), self.ins[1].as_mut_ptr()];
-            let mut op = [left[at..].as_mut_ptr(), right[at..].as_mut_ptr()];
-            let ib = clap_audio_buffer {
-                data32: ip.as_mut_ptr(),
-                data64: null_mut(),
-                channel_count: 2,
-                latency: 0,
-                constant_mask: 0,
+            // 入力：主なポートに左右（モノなら混ぜたもの）、ほかは無音
+            for b in self.ins.iter_mut().flatten() {
+                b[..k].fill(0.0);
+            }
+            match self.ins.first_mut().map(|p| &mut p[..]) {
+                Some([m]) => {
+                    for i in 0..k {
+                        m[i] = 0.5 * (left[at + i] + right[at + i]);
+                    }
+                }
+                Some([l, r, ..]) => {
+                    l[..k].copy_from_slice(&left[at..at + k]);
+                    r[..k].copy_from_slice(&right[at..at + k]);
+                }
+                _ => {}
+            }
+            for b in self.outs.iter_mut().flatten() {
+                b[..k].fill(0.0);
+            }
+            let ptrs = |v: &mut Vec<Vec<Vec<f32>>>| -> Vec<Vec<*mut f32>> {
+                v.iter_mut()
+                    .map(|p| p.iter_mut().map(|c| c.as_mut_ptr()).collect())
+                    .collect()
             };
-            let mut ob = clap_audio_buffer {
-                data32: op.as_mut_ptr(),
-                data64: null_mut(),
-                channel_count: 2,
-                latency: 0,
-                constant_mask: 0,
+            let (mut ip, mut op) = (ptrs(&mut self.ins), ptrs(&mut self.outs));
+            let bus = |v: &mut Vec<Vec<*mut f32>>| -> Vec<clap_audio_buffer> {
+                v.iter_mut()
+                    .map(|p| clap_audio_buffer {
+                        data32: p.as_mut_ptr(),
+                        data64: null_mut(),
+                        channel_count: p.len() as u32,
+                        latency: 0,
+                        constant_mask: 0,
+                    })
+                    .collect()
             };
+            let (ib, mut ob) = (bus(&mut ip), bus(&mut op));
+            let last = at + k >= n;
             let ev = InEvents(
                 self.pending
                     .drain(..)
                     .map(|(id, v)| param_event(id, v, 0))
+                    .chain(
+                        notes
+                            .iter()
+                            .filter(|e| {
+                                let t = e.at as usize;
+                                t >= at && (t < at + k || last)
+                            })
+                            .map(|e| {
+                                note_event(e, (e.at as usize - at).min(k - 1) as u32, self.midi)
+                            }),
+                    )
                     .collect(),
             );
             let ie = clap_input_events {
@@ -696,10 +809,10 @@ impl Plugin {
                 steady_time: self.steady,
                 frames_count: k as u32,
                 transport: null(),
-                audio_inputs: &ib,
-                audio_outputs: &mut ob,
-                audio_inputs_count: 1,
-                audio_outputs_count: 1,
+                audio_inputs: if ib.is_empty() { null() } else { ib.as_ptr() },
+                audio_outputs: ob.as_mut_ptr(),
+                audio_inputs_count: ib.len() as u32,
+                audio_outputs_count: ob.len() as u32,
                 in_events: &ie,
                 out_events: &oe,
             };
@@ -711,6 +824,10 @@ impl Plugin {
             if st == CLAP_PROCESS_ERROR {
                 return false;
             }
+            // 出力：主なポートの左右（モノなら両方に）
+            let o = &self.outs[0];
+            left[at..at + k].copy_from_slice(&o[0][..k]);
+            right[at..at + k].copy_from_slice(&o[1.min(o.len() - 1)][..k]);
             self.steady += k as i64;
             at += k;
         }

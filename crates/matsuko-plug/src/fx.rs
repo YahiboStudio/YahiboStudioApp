@@ -9,7 +9,7 @@
 //! - CLAP と VST3 は、同じ形（`Inst`・`Look`）にそろえて扱う
 use crate::{Edits, Gui, ParamInfo, Parent};
 use base64::Engine;
-use matsuko_audio::fx::{ExtFx, ExtHandle, PlugRef};
+use matsuko_audio::fx::{ExtFx, ExtHandle, NoteEv, PlugRef};
 use matsuko_core::keyframes::{interp, Kf};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -20,7 +20,7 @@ pub const MAX_BLOCK: usize = 1024;
 /// 音のスレッドで使うもの（作ったプラグイン）
 pub trait Inst: Send {
     fn set_param(&mut self, id: u32, v: f64);
-    fn process(&mut self, l: &mut [f32], r: &mut [f32]) -> bool;
+    fn process(&mut self, l: &mut [f32], r: &mut [f32], ev: &[NoteEv]) -> bool;
     fn reset(&mut self);
     /// 止まっているときの頼みに応える（主なスレッドから。処理とは同時に呼ばない）
     fn idle(&mut self) {}
@@ -43,8 +43,8 @@ macro_rules! inst {
             fn set_param(&mut self, id: u32, v: f64) {
                 crate::$m::Plugin::set_param(self, id, v)
             }
-            fn process(&mut self, l: &mut [f32], r: &mut [f32]) -> bool {
-                crate::$m::Plugin::process(self, l, r)
+            fn process(&mut self, l: &mut [f32], r: &mut [f32], ev: &[NoteEv]) -> bool {
+                crate::$m::Plugin::process_ev(self, l, r, ev)
             }
             fn reset(&mut self) {
                 crate::$m::Plugin::reset(self)
@@ -251,6 +251,8 @@ pub struct PlugFx {
     ctl: Arc<Ctl>,
     l: Vec<f32>,
     r: Vec<f32>,
+    /// 次の処理で渡す音符（楽器）
+    ev: Vec<NoteEv>,
     /// 処理に失敗したら、そのあとは通すだけ
     broken: bool,
     /// いま使っているオートメーションと、最後に渡した値
@@ -269,8 +271,12 @@ impl Drop for PlugFx {
 }
 
 impl ExtFx for PlugFx {
+    fn notes(&mut self, ev: &[NoteEv]) {
+        self.ev.extend_from_slice(ev);
+    }
     fn run(&mut self, buf: &mut [f32], t: f64) {
         if self.broken {
+            self.ev.clear();
             return;
         }
         if let Ok(mut q) = self.ctl.queue.try_lock() {
@@ -304,8 +310,10 @@ impl ExtFx for PlugFx {
             self.l[i] = buf[i * 2];
             self.r[i] = buf[i * 2 + 1];
         }
-        let (p, l, r) = (&mut self.p, &mut self.l, &mut self.r);
-        if !crate::crashmark::within(&self.path, || p.process(l, r)) {
+        let (p, l, r, ev) = (&mut self.p, &mut self.l, &mut self.r, &self.ev);
+        let ok = crate::crashmark::within(&self.path, || p.process(l, r, ev));
+        self.ev.clear();
+        if !ok {
             self.broken = true;
             return;
         }
@@ -393,6 +401,7 @@ pub fn open_fx(
         ctl: ctl.clone(),
         l: Vec::with_capacity(MAX_BLOCK),
         r: Vec::with_capacity(MAX_BLOCK),
+        ev: vec![],
         broken: false,
         auto: Arc::new(vec![]),
         sent: vec![],

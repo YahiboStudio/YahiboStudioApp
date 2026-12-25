@@ -105,7 +105,7 @@ function header(tr) {
   var H = trH(tr), v = stripVal(tr, 'vol', S.t.edit), p = stripVal(tr, 'pan', S.t.edit), sel = S.mxSel === tr.id;
   return '<div class="atl-hd' + (tr.lock ? ' lk' : '') + (audible(tr) ? '' : ' off') + (sel ? ' atl-cur' : '') + '" data-tk="' + trackTint(tr) + '" data-atlhd="' + h(tr.id) + '">' +
     '<div class="atl-hn"><button class="atl-nm"' + A('mxSel', tr.id) + ' title="' + h(tr.id + (tr.name ? ' ' + tr.name : '')) + '"><b>' + h(tr.id) + '</b><span>' + h(tr.name || '') + '</span></button>' +
-    '<span class="atl-hbt">' + (tr.inst ? '' : tbtn('tarm', tr.id, armTrack() === tr.id, '録音するトラック', 'R', 'r')) + tbtn('tmute', tr.id, tr.mute, 'ミュート', 'M', 'm') + tbtn('tsolo', tr.id, tr.solo, 'ソロ', 'S', 's') + tbtn('tlock', tr.id, tr.lock, tr.lock ? 'ロックを解除' : 'ロック', LOCK, 'l') + '</span></div>' +
+    '<span class="atl-hbt">' + (tr.inst && !HOST ? '' : tbtn('tarm', tr.id, armTrack() === tr.id, '録音するトラック', 'R', 'r')) + tbtn('tmute', tr.id, tr.mute, 'ミュート', 'M', 'm') + tbtn('tsolo', tr.id, tr.solo, 'ソロ', 'S', 's') + tbtn('tlock', tr.id, tr.lock, tr.lock ? 'ロックを解除' : 'ロック', LOCK, 'l') + '</span></div>' +
     (H >= 64 ? slider('atlVol', tr.id, Math.round(faderPos(v) * 1000), '音量', dbText(v) + ' dB', 'vol') : '') +
     (H >= 84 ? slider('atlPan', tr.id, Math.round((p + 100) * 5), 'パン', panText(p), 'pan') : '') +
     (H >= 110 && !tr.inst ? '<label class="atl-sl"><span>表示</span>' + viewSel(tr) + '</label>' : '') +

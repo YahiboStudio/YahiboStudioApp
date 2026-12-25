@@ -6,6 +6,7 @@ import { ACT } from './actions';
 import { HOST } from './desktop';
 import { E, audioInit } from './engine';
 import { RC, REC_PREF, gainLabel, gainSlider, loadDevices, setRecGain } from './recorder';
+import { MI, miScan, miSync } from './midiIn';
 import { setGpuOff } from './colorGL';
 import { draw } from './render';
 import { LANGS } from './i18n';
@@ -16,7 +17,7 @@ import { A, btn, h, ic } from './util';
 /** PREF に足す項目と初期値 */
 export var PREF_DEV = {
   lang: 'ja',
-  outDev: '', buf: 0, inDev: '', recOfs: 0, recGain: 0,
+  outDev: '', buf: 0, inDev: '', midiIn: '', recOfs: 0, recGain: 0,
   gl: true, hwdec: false, enc: '', thr: 0, cloud: '',
   plug: { vst3: true, clap: true, scan: false, dirs: [], off: [], list: null, at: 0 }
 };
@@ -100,8 +101,13 @@ function testTone() {
   o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.62);
 }
 
+function midiOpts() {
+  var L = [['', 'すべてのデバイス']].concat((MI.devs || []).map(function (n) { return [n, n]; }), [['off', '使わない']]), v = PREF.midiIn;
+  if (v && !L.some(function (x) { return x[0] === v; })) L.push([v, v + '（見つかりません）']);
+  return L;
+}
 function audioTab() {
-  loadOuts(); loadDevices();
+  loadOuts(); loadDevices(); if (HOST && !MI.devs) { MI.devs = []; miScan(again); }
   var desk = !!HOST, out = desk || webSinkOk();
   var lat = PREF.buf ? '<span class="mu">遅れ ' + (PREF.buf / 48).toFixed(1) + ' ms</span>' : '';
   var ins = (RC.devs || []).map(function (d) { return [d.id, d.name + (d.default && desk ? '（既定）' : '')]; });
@@ -113,7 +119,8 @@ function audioTab() {
     '<div class="pgrp">入力</div>' +
     prefRow('入力デバイス', row(sel('recDev', ins, RC.dev, 260, '入力デバイス') + btn('更新', 'pdInRe', '', 's'))) +
     prefRow('入力のゲイン', gainSlider(220)) +
-    prefRow('録音のずれの補正', row('<input class="inp" type="number" min="0" max="500" step="1" data-in="pdOfs" value="' + (PREF.recOfs | 0) + '" aria-label="録音のずれの補正（ms）" style="width:90px"><span class="mu">ms</span>'));
+    prefRow('録音のずれの補正', row('<input class="inp" type="number" min="0" max="500" step="1" data-in="pdOfs" value="' + (PREF.recOfs | 0) + '" aria-label="録音のずれの補正（ms）" style="width:90px"><span class="mu">ms</span>')) +
+    (desk ? '<div class="pgrp">MIDI キーボード</div>' + prefRow('入力デバイス', row(sel('pdMidi', midiOpts(), PREF.midiIn || '', 260, 'MIDI キーボードの入力デバイス') + btn('更新', 'pdMidiRe', '', 's'))) : '');
 }
 
 /* ---------------- ビデオと GPU ---------------- */
@@ -161,7 +168,7 @@ export function scanPlugins(quiet) {
       var before = (PREF.plug.list || []).map(function (p) { return p.path; }), n = (L || []).filter(function (p) { return before.indexOf(p.path) < 0; }).length;
       /* 中にいくつもプラグインがあるファイルは、1 つずつの行にする。開けなかったものは err */
       PREF.plug.list = [].concat.apply([], (L || []).map(function (p) {
-        if (p.plugins && p.plugins.length) return p.plugins.map(function (q) { return { n: q.name, f: p.format, v: q.vendor || p.vendor, path: p.path, id: q.id, ver: q.version, fx: (q.features || []).indexOf('instrument') < 0 }; });
+        if (p.plugins && p.plugins.length) return p.plugins.map(function (q) { var fe = q.features || []; return { n: q.name, f: p.format, v: q.vendor || p.vendor, path: p.path, id: q.id, ver: q.version, fx: fe.indexOf('instrument') < 0 || fe.indexOf('audio-effect') >= 0, ins: fe.indexOf('instrument') >= 0 || undefined }; });
         return [{ n: p.name, f: p.format, v: p.vendor, path: p.path, err: p.error || undefined }];
       })); PREF.plug.at = Date.now(); savePref();
       if (!quiet) toast('プラグインを ' + PREF.plug.list.length + ' 個見つけました');
@@ -244,6 +251,7 @@ function onChange(e) {
   var v = t.value;
   if (k === 'pdOut') { PREF.outDev = v; savePref(); if (HOST) pushHost(); else applySink(); }
   else if (k === 'pdBuf') { PREF.buf = +v || 0; savePref(); pushHost(); again(); }
+  else if (k === 'pdMidi') { PREF.midiIn = v; savePref(); miSync(); }
   else if (k === 'pdOfs') { PREF.recOfs = Math.max(0, Math.min(500, Math.round(+v || 0))); t.value = PREF.recOfs; REC_PREF.ofs = PREF.recOfs / 1000; savePref(); }
   else if (k === 'pdHw') { PREF.hwdec = t.checked; savePref(); pushHost(); }
   else if (k === 'pdThr') { PREF.thr = +v || 0; savePref(); pushHost(); }
@@ -265,6 +273,7 @@ export function init() {
   document.addEventListener('dblclick', function (e) { var t = e.target; if (!t || !t.dataset || t.dataset.in !== 'recGain') return; t.value = 0; onGain({ target: t }); PREF.recGain = 0; savePref(); });
   Object.assign(ACT, {
     pdTone: testTone,
+    pdMidiRe: function () { miScan(function () { again(); toast(MI.devs.length ? 'MIDI キーボードを ' + MI.devs.length + ' 台見つけました' : 'MIDI キーボードが見つかりません'); }); },
     pdInRe: function () { RC.devs = null; D.devs = null; D.outs = null; loadDevices(); again(); },
     pdGl: function (v) { PREF.gl = v === '1'; setGpuOff(!PREF.gl); savePref(); draw(); renderPrefs(); },
     pdScan: function () { scanPlugins(false); },

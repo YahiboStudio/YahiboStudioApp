@@ -57,7 +57,8 @@ fn class_ids_round_trip() {
 fn scans_classes() {
     let l = scan(&plugin()).unwrap();
     // 操作のクラスは出さない
-    assert_eq!(l.len(), 1);
+    assert_eq!(l.len(), 2);
+    assert!(l[1].features.contains(&"instrument".to_string()));
     assert_eq!(l[0].id, ID);
     assert_eq!(l[0].name, "Matsuko Test Gain");
     assert_eq!(l[0].vendor, "Matsuko");
@@ -227,4 +228,32 @@ fn latency_change_restarts() {
     drop(h);
     let (_h, ctl) = matsuko_plug::fx::open_fx(&r(vec![(1, low)]), 48_000.0, None).unwrap();
     assert_eq!((ctl.latency(), ctl.wants_restart()), (96, false));
+}
+
+/// 楽器：音符が決まったフレームで届き、トラックの音になる
+#[test]
+fn instruments_play_notes_in_the_mixer() {
+    use matsuko_audio::{Mix, Mixer, SR};
+    use std::sync::Arc;
+    for pid in ["4D415453554B4F5445535453594E5431"] {
+        let p: matsuko_core::model::Project = serde_json::from_value(serde_json::json!({
+            "tracks": [{"id":"A1","kind":"a","inst":{"k":"piano"},
+                "fx":[{"id":"i","k":"plug","fmt":"vst3","path":plugin().to_string_lossy(),"pid":pid,"ins":1}]}],
+            "clips": [{"id":"c","tr":"A1","type":"media","start":0.1,"in":0,"out":1,
+                "nt":[{"p":60,"t":0.0,"d":0.1,"v":127},{"p":100,"t":0.05,"d":0.1,"v":127}]}]
+        }))
+        .unwrap();
+        let mut mix = Mix::build(&p, |_, _| None);
+        mix.attach(|_, s| {
+            let r = s.plug.as_ref().unwrap();
+            let (h, ctl) = matsuko_plug::fx::open_fx(r, SR as f64, None).unwrap();
+            Some((h, ctl.latency()))
+        });
+        let mut m = Mixer::new(Arc::new(mix));
+        let mut out = vec![0.0; 24_000 * 2];
+        m.render(0, &mut out);
+        let at = |f: usize| (out[f * 2] * 1000.0).round();
+        let got = [4799, 4800, 7199, 7200, 9599, 9600, 11_999, 12_000].map(at);
+        assert_eq!(got, [0.0, 60.0, 60.0, 160.0, 160.0, 100.0, 100.0, 0.0]);
+    }
 }

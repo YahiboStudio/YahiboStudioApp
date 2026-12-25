@@ -10,7 +10,7 @@ import { draw } from './render';
 import { HOST } from './desktop';
 import { bufFor } from './audioBuf';
 import { aiHas } from './aiParts';
-import { renderClip } from './midiPlay';
+import { renderBuiltin, renderClip } from './midiPlay';
 import { clipLin, xfMap } from './clipEdit';
 import { mediaAt } from '../core/speed';
 import { AB_NB, Analyzer, blocksFrom } from '../core/analysis';
@@ -52,7 +52,7 @@ function analyzeMedia(m) {
 }
 /* MIDI クリップ：内蔵音源の音を作って、素材と同じように解析する */
 function midAna(c) {
-  return renderClip(c, 48000, true).then(function (ch) {
+  return renderClip(c, 48000, true).catch(function () { return renderBuiltin(c, 48000, true); }).then(function (ch) {
     var an = new Analyzer(ch, 48000);
     var loop = function () { if (an.step(300)) return [c.id, { bl: an.out, sp: new Uint8Array(an.out.n) }]; return tick().then(loop); };
     return loop();

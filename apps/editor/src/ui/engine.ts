@@ -516,8 +516,8 @@ export function heads(follow){var t=S.t.edit,d=progDur()||1,pps=S.pps||10,hc=hcG
   /* エフェクトページのクリップの長さのタイムライン */
   hc.fxh.forEach(function(e){var a=+e.dataset.a,b=+e.dataset.b,q=(t-a)/Math.max(0.01,b-a)*100;e.style.left=q+'%';e.style.display=q<-0.01||q>100.01?'none':'';});
   if(follow&&PREF.follow){var b=hc.body;if(b){var x=t*pps;if(x>b.scrollLeft+b.clientWidth-30||x<b.scrollLeft)b.scrollLeft=Math.max(0,x-60);}}}
-export function progPlay(){if(X&&X.run&&!X.desk)return toast('書き出し中は再生できません');if(E.playing)return progStop();if(!P.clips.length)return toast('タイムラインにクリップがありません');
-  audioInit();if(E.ctx&&E.ctx.state==='suspended')E.ctx.resume();if(S.t.edit>=progDur()-0.05)S.t.edit=0;
+export function progPlay(){if(X&&X.run&&!X.desk)return toast('書き出し中は再生できません');if(E.playing)return progStop();if(!P.clips.length&&!E.over)return toast('タイムラインにクリップがありません');
+  audioInit();if(E.ctx&&E.ctx.state==='suspended')E.ctx.resume();if(S.t.edit>=progDur()-0.05&&!E.over)S.t.edit=0;
   E.playing=true;syncPlayBtn();
   /* 再生を始める位置の映像が描ける状態になってから、時計を進め始める（最長 1.5 秒待つ） */
   sync(S.t.edit,false);var w0=performance.now();
@@ -528,7 +528,7 @@ export function progPlay(){if(X&&X.run&&!X.desk)return toast('書き出し中は
   /* デスクトップ版：音声エンジンで鳴らし、時計はエンジンの位置に合わせる（使えなければ audio 要素に戻す） */
   if(naOn())naPlay(E.base).then(function(ok){if(!ok&&E.playing)sync(S.t.edit,true);});
   E.stats={frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]};
-  (function loop(){if(!E.playing)return;var now=performance.now(),st=E.stats;if(st.last){var gap=now-st.last;st.maxGap=Math.max(st.maxGap,gap);if(gap>50){st.slow++;if(st.at.length<40)st.at.push('gap@'+S.t.edit.toFixed(2)+'('+Math.round(gap)+')');}}st.last=now;st.frames++;if(naOn()&&now-(E.naAt||0)>150){E.naAt=now;naSync();naFollow(function(){return E.base+(clockMs()-E.t0)/1000;},function(ms){E.t0+=ms;});}var t=E.base+(clockMs()-E.t0)/1000;if(t>=progDur()){S.t.edit=progDur();progStop();return;}S.t.edit=t;sync(t,true);heads(true);redrawProg();E.raf=requestAnimationFrame(loop);})();}}
+  (function loop(){if(!E.playing)return;var now=performance.now(),st=E.stats;if(st.last){var gap=now-st.last;st.maxGap=Math.max(st.maxGap,gap);if(gap>50){st.slow++;if(st.at.length<40)st.at.push('gap@'+S.t.edit.toFixed(2)+'('+Math.round(gap)+')');}}st.last=now;st.frames++;if(naOn()&&now-(E.naAt||0)>150){E.naAt=now;naSync();naFollow(function(){return E.base+(clockMs()-E.t0)/1000;},function(ms){E.t0+=ms;});}var t=E.base+(clockMs()-E.t0)/1000;if(t>=progDur()&&!E.over){S.t.edit=progDur();progStop();return;}S.t.edit=t;sync(t,true);heads(true);redrawProg();E.raf=requestAnimationFrame(loop);})();}}
 /* 時刻 t に映っている映像のクリップの要素 */
 /* 時刻 t に鳴っている音声のクリップの audio 要素（再生を始める前に、読み込みを待つ） */
 export function activeAudio(t){return P.clips.filter(function(c){var m=c.type==='media'&&M(c.m),tr=T(c.tr);return m&&m.url&&tr&&tr.kind==='a'&&audible(tr)&&t>=c.start-1e-6&&t<cEnd(c);}).map(function(c){return E.els[c.id];}).filter(Boolean);}

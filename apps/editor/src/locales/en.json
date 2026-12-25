@@ -3269,5 +3269,22 @@
  "ベロシティ": "Velocity",
  "{0} 個を選択": "{0} selected",
  "ロックされたトラックは編集できません": "Locked tracks can’t be edited",
- "チームの保存先に保存しましたが、コメントとロールを移せませんでした。前の共有も残っています：{0}": "Saved to team storage, but comments and roles couldn’t be moved. The previous share is still active: {0}"
+ "チームの保存先に保存しましたが、コメントとロールを移せませんでした。前の共有も残っています：{0}": "Saved to team storage, but comments and roles couldn’t be moved. The previous share is still active: {0}",
+ "接続できません：{0}": "Can't connect: {0}",
+ "接続されていません": "Not connected",
+ "音符が入力されなかったため、クリップは作りませんでした": "No notes were played, so no clip was created",
+ "{0} に録音しました（{1} 音）": "Recorded to {0} ({1} notes)",
+ "MIDI キーボードの録音は、デスクトップ版で使えます": "Recording from a MIDI keyboard is available in the desktop version",
+ "MIDI キーボード": "MIDI keyboard",
+ "すべてのデバイス": "All devices",
+ "使わない": "Don't use",
+ "MIDI キーボードの入力デバイス": "MIDI keyboard input device",
+ "MIDI キーボードを {0} 台見つけました": "Found {0} MIDI keyboards",
+ "MIDI キーボードが見つかりません": "No MIDI keyboard found",
+ "内蔵音源": "Built-in instrument",
+ "プラグインの設定": "Plug-in settings",
+ "ブラウザ版では、内蔵音源で鳴ります": "The browser version plays the built-in instrument instead",
+ "ブラウザ版では、「{0}」の代わりに内蔵音源で鳴ります": "The browser version plays the built-in instrument instead of “{0}”",
+ "バイパス中のため、内蔵音源で鳴ります": "Bypassed, so the built-in instrument plays",
+ "「{0}」を開けないため、内蔵音源で鳴ります": "“{0}” can't be opened, so the built-in instrument plays"
 }

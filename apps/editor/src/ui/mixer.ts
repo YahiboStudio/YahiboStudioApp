@@ -27,7 +27,7 @@ import { openPrefs, PREF } from './prefs';
 import { plugKey } from './prefsDev';
 import { setPw } from './panels';
 import { clipActs, clipSection, initClip } from './clipPanel';
-import { instSection, midActs, midSection } from './midi';
+import { instName, instSection, midActs, midSection } from './midi';
 import { rollActs } from './pianoRoll';
 import { paintTrack, tAt, viewSel, yAt } from './audioTl';
 import { atlActs, initAtl } from './audioTlInput';
@@ -66,7 +66,7 @@ function fader(id, v) {
     '<div class="mxmt" data-meter="' + h(id) + '"><span><i></i></span><span><i></i></span></div></div>';
 }
 function msBtns(id, s, kind) {
-  return '<span class="ms">' + (kind === 'track' ? '<button class="arm" aria-pressed="' + (armTrack() === id) + '" aria-label="' + h(id) + ' に録音" title="録音するトラック"' + A('tarm', id) + '>R</button>' : '') + '<button aria-pressed="' + !!s.mute + '" aria-label="' + h(id) + ' ミュート"' + A(kind === 'bus' ? 'bmute' : 'tmute', id) + '>M</button>' +
+  return '<span class="ms">' + (kind === 'track' && (!s.inst || HOST) ? '<button class="arm" aria-pressed="' + (armTrack() === id) + '" aria-label="' + h(id) + ' に録音" title="録音するトラック"' + A('tarm', id) + '>R</button>' : '') + '<button aria-pressed="' + !!s.mute + '" aria-label="' + h(id) + ' ミュート"' + A(kind === 'bus' ? 'bmute' : 'tmute', id) + '>M</button>' +
     (kind === 'track' ? '<button class="solo" aria-pressed="' + !!s.solo + '" aria-label="' + h(id) + ' ソロ"' + A('tsolo', id) + '>S</button>' : '') + '</span>';
 }
 function stripHtml(id, kind) {
@@ -74,8 +74,8 @@ function stripHtml(id, kind) {
   var name = kind === 'master' ? 'マスター' : (s.name || (kind === 'bus' ? 'バス' : ''));
   var o = '<div class="mxs ' + kind + (on ? ' sel' : '') + '" data-mxs="' + h(id) + '"' + A('mxSel', id) + '>' +
     '<div class="mxn"><b>' + (kind === 'master' ? 'M' : h(id)) + '</b><span>' + h(name) + '</span></div>' +
-    (kind === 'track' ? '<span class="mxl">入力</span>' + (armTrack() === id ? '<button class="mxslot in"' + A('audRt', 'tk') + ' title="入力"><span class="nm">' + h(devName()) + '</span></button>' : '<button class="mxslot e"' + A('tarm', id) + ' aria-label="' + h(id) + ' に録音">＋</button>') : '') +
-    '<span class="mxl">エフェクト</span>' + (s.fx || []).map(function (f) { var on = S.fxSel && S.fxSel.s === id && S.fxSel.f === f.id; return '<button class="mxslot fx' + (on ? ' on' : '') + (f.off ? ' off' : '') + '"' + A('fxSel', id + '|' + f.id) + ' title="' + h(fxLabel(f)) + '"><span class="p"></span><span class="nm">' + h(fxLabel(f)) + '</span></button>'; }).join('') +
+    (s.inst ? '<span class="mxl">音源</span><button class="mxslot in"' + (insFx(s) ? A('fxSel', id + '|' + insFx(s).id) : A('mxSel', id)) + ' title="音源"><span class="nm">' + h(instName(s)) + '</span></button>' : kind === 'track' ? '<span class="mxl">入力</span>' + (armTrack() === id ? '<button class="mxslot in"' + A('audRt', 'tk') + ' title="入力"><span class="nm">' + h(devName()) + '</span></button>' : '<button class="mxslot e"' + A('tarm', id) + ' aria-label="' + h(id) + ' に録音">＋</button>') : '') +
+    '<span class="mxl">エフェクト</span>' + (s.fx || []).filter(function (f) { return !f.ins; }).map(function (f) { var on = S.fxSel && S.fxSel.s === id && S.fxSel.f === f.id; return '<button class="mxslot fx' + (on ? ' on' : '') + (f.off ? ' off' : '') + '"' + A('fxSel', id + '|' + f.id) + ' title="' + h(fxLabel(f)) + '"><span class="p"></span><span class="nm">' + h(fxLabel(f)) + '</span></button>'; }).join('') +
     '<button class="mxslot e" data-fxadd="' + h(id) + '"' + A('fxAddMenu', id) + ' aria-label="' + h(id) + ' にエフェクトを追加">＋</button>';
   if (kind === 'track') {
     var sd = s.sends || [];
@@ -149,21 +149,23 @@ function dnStatus() {
 }
 /* ---- プラグイン（段階 5-3。デスクトップ版だけ） ---- */
 function fxLabel(f) { return f.k === 'plug' ? (f.n || 'プラグイン') : fxName(f.k); }
-/** 差せるプラグイン（エフェクトで、開けて、環境設定で使うことにしている形式・もの。CLAP・VST3） */
-function plugChoices() {
+/** 音源にしている楽器のプラグイン */
+export function insFx(t) { return t && (t.fx || []).filter(function (f) { return f.ins && f.k === 'plug'; })[0] || null; }
+/** 差せるプラグイン（ins なら楽器、でなければエフェクトで、開けて、環境設定で使うことにしている形式・もの。CLAP・VST3） */
+export function plugChoices(ins) {
   var pl = PREF.plug || {};
   if (!HOST) return [];
   return (pl.list || []).filter(function (p) {
     var f = String(p.f).toLowerCase();
-    return p.fx && !p.err && p.id && ((f === 'clap' && pl.clap) || (f === 'vst3' && pl.vst3)) && (pl.off || []).indexOf(plugKey(p)) < 0;
+    return (ins ? !p.fx || p.ins : p.fx) && !p.err && p.id && ((f === 'clap' && pl.clap) || (f === 'vst3' && pl.vst3)) && (pl.off || []).indexOf(plugKey(p)) < 0;
   });
 }
 /** 止めているもの・開けなかったもの（Rust から） */
-var PLST = { blocked: [], failed: {}, sig: '' };
+export var PLST = { blocked: [], failed: {}, sig: '' };
 /** 選んでいるプラグインのパラメーター（Rust から。key は "トラックの id/エフェクトの id"） */
 var PLP = { key: '', list: null, find: '', lat: 0 };
 /** 開いているプラグインの画面（key → 1）と、最後に画面から値が変わった時刻（元に戻すの区切りに使う） */
-var PLG = { open: {}, last: {}, t: 0 };
+export var PLG = { open: {}, last: {}, t: 0 };
 /** 画面を開いている間、画面で変えた値と閉じた画面の状態を受け取って、プロジェクトに入れる */
 function plugGuiPoll() {
   if (PLG.t || !HOST || !HOST.sys.plugGuiPoll) return;
@@ -190,7 +192,7 @@ function plugGuiPoll() {
     }, more);
   }, 250);
 }
-function plugRefresh(delay) {
+export function plugRefresh(delay) {
   if (!HOST || !HOST.sys || !HOST.sys.plugStatus) return;
   setTimeout(function () {
     var redraw = function () { if (S.page === 'audio' && S.fxSel) draw(); };
@@ -234,7 +236,7 @@ function plugParams(sid, f) {
 function plugInspector(sid, f) {
   var o = row('名称', '<span>' + h(f.n || '—') + '</span>') + row('発行元', '<span>' + h(f.v || '—') + '</span>') + row('形式', '<span>' + h(String(f.fmt || '').toUpperCase()) + '</span>');
   o += row('場所', '<span class="mu" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="' + h(f.path || '') + '">' + h(String(f.path || '').split(/[\\/]/).pop()) + '</span>');
-  if (!HOST) return o + '<div class="mxnote t-wn">ブラウザ版では鳴りません</div>';
+  if (!HOST) return o + '<div class="mxnote t-wn">' + (f.ins ? 'ブラウザ版では、内蔵音源で鳴ります' : 'ブラウザ版では鳴りません') + '</div>';
   if (PLST.blocked.indexOf(f.path) >= 0) return o + '<div class="mxnote"><span class="t-er">クラッシュしたことがあるため無効にしています</span>' + btn('解除', 'plugUnblock', f.path, 's') + '</div>';
   var e = PLST.failed[f.path + '#' + f.pid];
   if (e) return o + '<div class="mxnote"><span class="t-er">開けません：' + h(e) + '</span>' + btn('もう一度試す', 'plugUnblock', f.path, 's') + '</div>';
@@ -259,7 +261,7 @@ function fxInspector(sid, f) {
   });
   var L = stripOf(sid).fx, i = L.indexOf(f);
   var foot = '<div class="row mxfoot">' + '<button class="b s' + (f.off ? ' on' : '') + '" aria-pressed="' + !!f.off + '"' + A('fxBypass', sid + '|' + f.id) + '>バイパス</button>' +
-    btn('上へ', 'fxMove', sid + '|' + f.id + '|-1', 's' + (i <= 0 || f.k === 'dn' || L[i - 1].k === 'dn' ? ' dis' : '')) + btn('下へ', 'fxMove', sid + '|' + f.id + '|1', 's' + (i >= L.length - 1 || f.k === 'dn' ? ' dis' : '')) + '<span class="grow"></span>' + btn('削除', 'fxDel', sid + '|' + f.id, 's') + '</div>';
+    btn('上へ', 'fxMove', sid + '|' + f.id + '|-1', 's' + (i <= 0 || f.ins || f.k === 'dn' || L[i - 1].k === 'dn' || L[i - 1].ins ? ' dis' : '')) + btn('下へ', 'fxMove', sid + '|' + f.id + '|1', 's' + (i >= L.length - 1 || f.ins || f.k === 'dn' ? ' dis' : '')) + '<span class="grow"></span>' + btn('削除', 'fxDel', sid + '|' + f.id, 's') + '</div>';
   return '<div class="ph"><span class="t">' + h(fxLabel(f)) + '</span><span class="x">' + stripTitle(sid) + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + '</div>' + foot;
 }
 
@@ -531,7 +533,7 @@ export function init() {
       var q = v.split('|'), s = stripOf(q[0]), L = s && s.fx; if (!L) return;
       var i = L.findIndex(function (f) { return f.id === q[1]; }), j = i + +q[2];
       if (i < 0 || j < 0 || j >= L.length) return;
-      if (L[i].k === 'dn' || L[j].k === 'dn') return;
+      if (L[i].k === 'dn' || L[j].k === 'dn' || L[i].ins || L[j].ins) return;
       mark(); var t = L[i]; L[i] = L[j]; L[j] = t; changed();
     },
     fxAiPrefs: function () { openPrefs('ai'); },

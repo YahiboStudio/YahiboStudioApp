@@ -3,7 +3,9 @@
    再生中は、少し先までの音を 0.25 秒ずつ作り、Web Audio の時計に合わせて並べる。以降の道（エフェクト・フェーダー・バス）は音声と同じ */
 import { E, audible } from './engine';
 import { P, T, cLen } from './project';
-import { naOn } from './nativeAudio';
+import { naOn, naSync } from './nativeAudio';
+import { HOST } from './desktop';
+import { insFx } from './mixer';
 import { trackIn } from './webMix';
 import { audioOf, clipLin } from './clipEdit';
 import { playNotes } from '../core/midi';
@@ -67,13 +69,32 @@ export function midiSync(t, play) {
 }
 /** 1 つの音を試しに鳴らす（ピアノロール・鍵盤。トラックのエフェクト・フェーダーを通る） */
 export function midiTap(tid, p, v, d) {
+  /* 楽器のプラグインは、音声エンジンで鳴らす */
+  if (plugged(T(tid)) && naOn()) { naSync(); HOST.audio.note(tid, p, v).catch(function () {}); setTimeout(function () { HOST.audio.note(tid, p, 0).catch(function () {}); }, d * 1000); return; }
   var ctx = E.ctx; if (!ctx) return; if (ctx.state === 'suspended') ctx.resume();
   var i = (T(tid) || {}).inst || null, sr = ctx.sampleRate, n = Math.ceil(Math.min(4, noteTail(i, p, d)) * sr) + 64, ab = ctx.createBuffer(2, n, sr), s = ctx.createBufferSource();
   addNote(i, p, v, d, 0, 0, ab.getChannelData(0), ab.getChannelData(1), n, sr);
   s.buffer = ab; s.connect(naOn() ? ctx.destination : trackIn(tid) || E.master); s.start(); return s;
 }
+/** 音源にしている楽器のプラグイン（デスクトップ版で、バイパスしていないとき） */
+export function plugged(t) { var f = HOST && HOST.audio && insFx(t); return f && !f.off ? f : null; }
+/** クリップ全体の音を、楽器のプラグインで作る（48 kHz） */
+function renderPlug(c, f) {
+  var t = T(c.tr), g = Object.assign({}, f), len = cLen(c);
+  if (g.pa) { g.pa = {}; Object.keys(f.pa).forEach(function (k) { g.pa[k] = f.pa[k].map(function (x) { return Object.assign({}, x, { t: x.t - c.start }); }); }); }
+  var p = { v: 2, media: [], tracks: [{ id: t.id, kind: 'a', h: 40, inst: t.inst, fx: [g] }], clips: [{ id: c.id, tr: t.id, type: 'media', start: 0, in: c.in, out: c.out, nt: c.nt }], buses: [], master: null };
+  return HOST.audio.bounce(p, len).then(function (b) {
+    var x = new Float32Array(b instanceof ArrayBuffer ? b : new Uint8Array(b).buffer), n = x.length >> 1, L = new Float32Array(n), R = new Float32Array(n);
+    for (var i = 0; i < n; i++) { L[i] = x[i * 2]; R[i] = x[i * 2 + 1]; }
+    return [L, R];
+  });
+}
 /** クリップ全体の音を作る（音声に変換・ラウドネスを測るとき）。少しずつ作り、画面を止めない */
 export function renderClip(c, sr, noGain, step) {
+  var f = noGain && sr === 48000 && plugged(T(c.tr)); if (f) return renderPlug(c, f);
+  return renderBuiltin(c, sr, noGain, step);
+}
+export function renderBuiltin(c, sr, noGain, step) {
   var len = Math.max(cLen(c), clipNotes(c).end), n = Math.ceil(len * sr), L = new Float32Array(n), R = new Float32Array(n), i = 0;
   return new Promise(function (res) {
     (function go() {
