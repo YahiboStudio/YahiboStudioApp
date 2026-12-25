@@ -102,6 +102,7 @@ const WEB: App[] = [
   { name: 'Scenario Writer', sub: '企画書・構成・絵コンテ・台本', mark: 'S', cls: 'sw', url: SW, web: true },
   { name: 'Matsuko Editor', sub: '動画編集', mark: 'M', cls: 'me', url: EDITOR, web: true },
   { name: 'Media Browser', sub: '素材サイトと利用規約', mark: 'B', cls: 'mb', url: new URL('../media/', location.href).href, web: true },
+  { name: 'Shigoro', sub: '作曲・BGM', mark: '賽', cls: 'sg', url: new URL('../shigoro/', location.href).href, web: true },
 ];
 const DESK: App[] = [
   { name: 'Matsuko Editor', sub: 'Windows・Mac・Linux（Scenario Writer・Yahibo Studio つき）', mark: 'M', cls: 'me', url: DOWNLOAD, web: false },
