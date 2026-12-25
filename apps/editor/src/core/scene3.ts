@@ -7,6 +7,7 @@
 //                  sxp・syp 横・縦だけの拡大（%）、apx・apy・apz 回転と拡大の中心、bbd カメラの方を向く、d3s 'f' 表だけ映す
 //   ヌル       … 調整レイヤーに nul:1。映らない。ほかのクリップの親にする
 //   親子付け   … par 親のクリップの id、pari 付けたときの親の置き方の逆（付けても見た目が変わらないように）
+//                  parb 親のボーンの名前（キャラクターの手などに付ける。ボーンの位置と向きは、画面の側から setBoneMat で受け取る）
 //   カメラ     … 調整レイヤー（type:'adj'）に cam:1。古い版では、何もしない調整レイヤーとして開ける
 import { interp, repTime, srcTime, type Kf, type KfClip } from './keyframes';
 
@@ -169,6 +170,14 @@ export function inv(m: M34): M34 | null {
   return [0, 3, 6].flatMap((k) => [n[k], n[k + 1], n[k + 2], -(n[k] * x + n[k + 1] * y + n[k + 2] * z)]);
 }
 type Get = (id: string) => any;
+/** 親 p の中での、ボーン b の位置と向き（モデルを読み終えていなければ null） */
+type BoneMat = (p: any, b: string, T: number) => M34 | null;
+let boneMat: BoneMat | null = null;
+export function setBoneMat(f: BoneMat | null): void { boneMat = f; }
+function baseMat(p: any, b: string | undefined, T: number, aspect: number, get: Get): M34 {
+  const m = worldMat(p, T, aspect, get), q = b && boneMat ? boneMat(p, b, T) : null;
+  return q ? mul(m, q) : m;
+}
 /** 親（あれば）。自分をたどって戻るものと、親にできないものは、ないものとして扱う */
 export function parentOf(c: any, get: Get): any {
   const p = c && c.par ? get(c.par) : null;
@@ -186,24 +195,37 @@ export function loops(p: any, id: string, get: Get): boolean {
 export function parentMat(c: any, T: number, aspect: number, get: Get): M34 | null {
   const p = parentOf(c, get);
   if (!p) return c && !c.par && Array.isArray(c.pari) && c.pari.length === 12 ? c.pari : null;
-  const m = worldMat(p, T, aspect, get);
+  const m = baseMat(p, c.parb, T, aspect, get);
   return Array.isArray(c.pari) && c.pari.length === 12 ? mul(m, c.pari) : m;
 }
-/** 親を付ける（見た目は変えない）。付けられないときは false */
-export function bind3(c: any, id: string, T: number, aspect: number, get: Get): boolean {
+/** 親を付ける（見た目は変えない）。bone：親のボーンに付けるとき。付けられないときは false */
+export function bind3(c: any, id: string, T: number, aspect: number, get: Get, bone = ''): boolean {
   const p = get(id);
   if (!p || !canParent(p) || loops(p, c.id, get)) return false;
   release3(c, T, aspect, get);
-  const back = inv(worldMat(p, T, aspect, get));
+  const back = inv(baseMat(p, bone, T, aspect, get));
   if (!back) return false;
   c.pari = Array.isArray(c.pari) ? mul(back, c.pari) : back;
   c.par = id;
+  if (bone) c.parb = bone;
+  return true;
+}
+/** 付けた所（ボーン）の位置と向きに合わせる。大きさの見た目は変えない。rx：そろえたあとの X の回転 */
+export function snap3(c: any, T: number, aspect: number, get: Get, rx = 0): boolean {
+  if (!parentOf(c, get)) return false;
+  const k = Math.cbrt(Math.abs(det(worldMat(c, T, aspect, get)))), kf = c.kf || {}, moving = ['x', 'y', 'scale', 'rot', ...D3_KEYS].some((q) => kf[q] && kf[q].length);
+  const t = { ...c, x: 0, y: 0, z: 0, rx, ry: 0, rot: 0, apx: c.apx, apy: c.apy, apz: c.apz }; delete t.kf; delete t.pari;
+  const k1 = Math.cbrt(Math.abs(det(worldMat(t, T, aspect, get)))), s = num3(t, 'scale', T); if (!(k > 1e-9) || !(k1 > 1e-9)) return false;
+  t.scale = +((s * k) / k1).toFixed(3);
+  // 動きが付いているときは、その動きを残し、今の時刻でぴったり合うように土台だけを変える
+  if (moving) { const own = inv(layerMat(c, T, aspect)); if (!own) return false; c.pari = mul(layerMat(t, T, aspect), own); return true; }
+  delete c.pari; ['x', 'y', 'z', 'rx', 'ry', 'rot', 'scale'].forEach((q) => { c[q] = t[q]; });
   return true;
 }
 /** 親を解除する（見た目は変えない）。値で表せるときは位置・回転・拡大率に直し、表せないとき（キーフレームがあるなど）は動きのまま残す */
 export function release3(c: any, T: number, aspect: number, get: Get): void {
   const base = parentMat(c, T, aspect, get);
-  delete c.par; delete c.pari;
+  delete c.par; delete c.pari; delete c.parb;
   if (!base) return;
   if (!isCam(c)) {
     const was = mul(base, layerMat(c, T, aspect)), kf = c.kf || {};
@@ -259,7 +281,7 @@ export function facing(m: M34, cam: Cam): boolean {
 export function moves3(c: any, get: Get, n = 0): boolean {
   if (!c || n > 32) return false;
   const kf = c.kf || {}, keys = isCam(c) ? CAM_KEYS : ['x', 'y', 'scale', 'rot', ...D3_KEYS];
-  return keys.some((k) => kf[k] && kf[k].length > 1) || (isCam(c) && !!c.sk) || moves3(parentOf(c, get), get, n + 1);
+  return keys.some((k) => kf[k] && kf[k].length > 1) || (isCam(c) && !!c.sk) || !!c.parb || moves3(parentOf(c, get), get, n + 1);
 }
 
 export function apply(m: M34, p: V3): V3 {

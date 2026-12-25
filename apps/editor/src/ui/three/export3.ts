@@ -3,7 +3,7 @@
    3D の書き出し（デスクトップ版）：プレビューと同じ描画でコマを作り、中間ファイルにする。
    書き出しの本体（matsuko-core）には、3D のクリップの代わりに、そのファイルをふつうの映像として渡す
    ================================================================ */
-import { M, P, T, cEnd } from '../project';
+import { C, M, P, T, cEnd } from '../project';
 import { is3d, isAux } from '../../core/scene3';
 import { flat3, scene3 } from './scene';
 import { isSolid } from '../../core/solid';
@@ -78,6 +78,8 @@ export async function bake3(req, fps, io, draw, each) {
       else if (isSolid(c)) lay.push({ c: c, s: 1 });
       else { var v = document.createElement('canvas'); v.width = W; v.height = H; lay.push({ c: c, v: v }); }
     }
+    /* 物を手に付けているときは、そのキャラクターの骨も使う（画面に出ていなくても） */
+    for (var hi = 0; hi < s.list.length; hi++) for (var hc = s.list[hi], hn = 0; hc && hn < 32; hc = hc.par ? C(hc.par) : null, hn++) { var hp = hc.parb && C(hc.par), hm = hp && M(hp.m); if (hm && hm.glb) { await modelReady(L, hm); await motsReady(hp); } }
     await io.out(si);
     /* 次のコマの読み込みと、前のコマの書き込みは、描いている間に進める */
     var ask = function () { return Promise.all(lay.map(function (q) { return q.n ? io.read(q.n) : null; })); }, next = ask(), wr = null;

@@ -261,8 +261,8 @@ function outPmx() {
 }
 export var MDE_ACT = {
   mdeOut: function () {
-    var m = med(), no = notInPmx(m), t = 'もとの画像や説明の文書といっしょに、ZIP に保存します。もとのファイルは変わりません。' + (Object.keys(m).some(function (k) { return /^mb_/.test(k) && m[k] && m[k].mbN || /^mh_/.test(k) && m[k]; }) ? '人型の部位に割り当てたボーンは、MMD の標準の名前になります。' : '') + (no.length ? '「' + no.join('」「') + '」は PMX に入れられないため、含まれません。' : '') + (noMod(m) ? '改変が禁止されているモデルです。' : '') + '配布や利用の前に、モデルの利用条件を確認してください。';
-    ask('編集したモデルを PMX で書き出し', t, '書き出し', outPmx);
+    var m = med(), no = notInPmx(m), t = ['もとの画像や説明の文書といっしょに、ZIP に保存します。もとのファイルは変わりません。', Object.keys(m).some(function (k) { return /^mb_/.test(k) && m[k] && m[k].mbN || /^mh_/.test(k) && m[k]; }) ? '人型の部位に割り当てたボーンは、MMD の標準の名前になります。' : ''].concat(no.map(function (n) { return '「' + n + '」は PMX に入れられないため、含まれません。'; }), noMod(m) ? '改変が禁止されているモデルです。' : '', '配布や利用の前に、モデルの利用条件を確認してください。').filter(Boolean);
+    ask('編集したモデルを PMX で書き出し', t.join(''), '書き出し', outPmx); var q = document.querySelector('#dlg p'); if (q) q.innerHTML = t.map(function (x) { return '<span>' + h(x) + '</span>'; }).join(''); /* 文ごとに分けて、英語にも訳せるようにする */
   },
   mdeTab: function (v) { if (S.mde.tab === v) return; stop(); S.mde.tab = v; S.mde.q = ''; full(); }, mdeX: function (v) { pickRow('xs', v); }, mdeB: function (v) { pickRow('bs', +v); }, mdeW: function (v) { pickRow('ws', +v); },
   mdeNew: function (v) { var m = med(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), w = {}; if (v) w[v] = 100; mark(); m['mn_' + id] = { mnN: '新しい表情 ' + (mixes(m).length + 1), mnW: w }; S.mde.xs = '*' + id; changed(); },

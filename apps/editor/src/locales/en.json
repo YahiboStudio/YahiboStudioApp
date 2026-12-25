@@ -3119,5 +3119,21 @@
  "編集したモデルを PMX で書き出し": "Export Edited Model as PMX",
  "PMX を書き出せませんでした：{0}": "Couldn’t export PMX: {0}",
  "差し替えた画像が見つかりません": "The replacement image can’t be found",
- "差し替えた画像を読めませんでした": "The replacement image couldn’t be read"
+ "差し替えた画像を読めませんでした": "The replacement image couldn’t be read",
+ "口の動き": "Mouth movement",
+ "声に合わせる": "Follow voice",
+ "声に合わせて口を動かす": "Move the mouth with the voice",
+ "同じ時間の音声すべて": "All audio at the same time",
+ "口の大きさ": "Mouth opening",
+ "付ける場所": "Attach to",
+ "この場所に合わせる": "Snap to This Spot",
+ "この場所には付けられません": "Can’t attach here",
+ "右手": "Right hand",
+ "左手": "Left hand",
+ "もとの画像や説明の文書といっしょに、ZIP に保存します。もとのファイルは変わりません。": "The model is saved in a ZIP together with its original images and documents. The original file is not changed. ",
+ "人型の部位に割り当てたボーンは、MMD の標準の名前になります。": "Bones assigned to body parts get the standard MMD names. ",
+ "「揺れの重さ」は PMX に入れられないため、含まれません。": "“Sway weight” can’t be stored in PMX and is not included. ",
+ "「ボーンの動かせる範囲」は PMX に入れられないため、含まれません。": "“Bone movement range” can’t be stored in PMX and is not included. ",
+ "改変が禁止されているモデルです。": "This model does not allow modification. ",
+ "配布や利用の前に、モデルの利用条件を確認してください。": "Check the model’s terms of use before distributing or using it."
 }

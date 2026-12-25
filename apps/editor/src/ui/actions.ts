@@ -3,6 +3,7 @@ import { motDel, motFit, pickMotion, useMotion } from './motion';
 import { pickModel, pickModelDir, placeModel } from './glb';
 import { MDE_ACT } from './modelEdit';
 import { POSE_ACT, poseKfTog } from './poseUi';
+import { HOLD_ACT } from './hold3';
 import { groupKeys, groupTimes, isGroup } from '../core/boneKf';
 import { isPk } from '../core/pose3';
 import { addPrim } from './editOps';
@@ -274,5 +275,5 @@ ACT={
   psOpen:function(){openProjectSettings();},psTab:function(v){S.pstab=v;renderProjectSettings();},psSet:function(v){var i=v.indexOf('|');setPs(v.slice(0,i),v.slice(i+1));},psProxy:function(){rebuildProxies();},
   todo:function(){toast('この機能は現在利用できません');}
 };
-Object.assign(ACT,PKG_ACT);Object.assign(ACT,MDE_ACT);Object.assign(ACT,POSE_ACT);
+Object.assign(ACT,PKG_ACT);Object.assign(ACT,MDE_ACT);Object.assign(ACT,HOLD_ACT,POSE_ACT);
 }

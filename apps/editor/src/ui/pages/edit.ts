@@ -44,7 +44,8 @@ import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
 import { SHAPES, isShape, isLine, shapeGallery, threeGallery, sv } from '../shapes';
 import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
-import { EX_NAMES, exKey, exLabel, vr } from '../../core/vrm3';
+import { holdBones } from '../three/hold';
+import { EX_NAMES, exKey, exLabel, mouthOf, vr } from '../../core/vrm3';
 import { exNameOf, mixes } from '../../core/modelEdit';
 import { CAM_MOVES, CHAR_KEYS, CHAR_MOVES, CHAR_ORD, camFxKeys, curved, isChar3 } from '../../core/cam3';
 import { pathKeys, pathOf } from '../view3';
@@ -349,6 +350,7 @@ export function exReg(x,m){x.ex.concat(m?mixes(m):[]).forEach(function(n){var k=
 /* VRM のキャラクター（core/vrm3.ts）：姿勢・表情・視線・揺れ */
 export function vrmForm(c,x){var md=M(c.m),mx=mixes(md);exReg(x,md);var sel=function(label,key,list){var v=String(vr(c,key));return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(q){return '<option value="'+q[0]+'"'+(q[0]===v?' selected':'')+'>'+q[1]+'</option>';}).join('')+'</select></div>';},lk=vr(c,'vrL');
   var r=sub3('表情').replace('class="','class="first ')+(x.bl||x.ex.indexOf('blink')>=0?sel('まばたき','vrB',[['','自動'],['off','しない']]):'')+mx.map(function(n){return numRow(h(exNameOf(md,n)),c,exKey(n));}).join('')+(x.eg?(x.ex.length?'<p class="mu" style="margin:0">下の「表情」の欄で調整できます。</p>':noEx):x.ex.length?x.ex.map(function(n){return numRow(h(exNameOf(md,n)||(n==='blink'?'目を閉じる':exLabel(n))),c,exKey(n));}).join(''):noEx);
+  if(mouthOf(x.ex)){var mo=vr(c,'vrM')==='on';r+=sub3('口の動き')+'<div class="fg"><span>声に合わせる</span><input type="checkbox" data-in="chk3" data-cid="'+c.id+'" data-k="vrM" data-on="on"'+(mo?' checked':'')+' aria-label="声に合わせて口を動かす"></div>'+(mo?sel('音声','vrT',[['','同じ時間の音声すべて']].concat(P.tracks.filter(function(t){return t.kind==='a';}).map(function(t){return [t.id,h(t.id+(t.name?' '+t.name:''))];})))+numRow('口の大きさ',c,'vrO'):'');}
   if(x.look)r+=sub3('視線')+sel('見る所','vrL',[['','正面'],['cam','カメラ'],['man','向きを決める']])+(lk==='man'?numRow('左右',c,'vrX')+numRow('上下',c,'vrY'):'');
   if(x.sp)r+=sub3('髪と服の揺れ')+sel('揺れ','vrS',[['','あり'],['off','なし']])+(vr(c,'vrS')==='off'?'':numRow('硬さ',c,'vrK')+numRow('風の強さ',c,'vrW')+(hasKf(c,'vrW')||+vr(c,'vrW')>0?numRow('風の向き',c,'vrD'):''));
   return r;}
@@ -363,7 +365,10 @@ function sub3(t){return '<div class="fsub">'+t+'</div>';}
 function parRow(c){var L=P.clips.filter(function(x){return x.id!==c.id&&canParent(x)&&T(x.tr)&&T(x.tr).kind==='v'&&!loops(x,c.id,C);});
   var nm=function(x){var m=x.m&&M(x.m);return (x.type==='title'?String(x.label||'テロップ').split('\n')[0]:x.label||(m?m.n:''))||'クリップ';};
   L.sort(function(a,b){return !!b.nul-!!a.nul||a.start-b.start;});
-  return '<div class="fg"><span>親</span><select class="inp" data-in="par3" data-cid="'+c.id+'" aria-label="親"><option value="">なし</option>'+L.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.par?' selected':'')+'>'+h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')+'</option>';}).join('')+'</select></div>';}
+  return '<div class="fg"><span>親</span><select class="inp" data-in="par3" data-cid="'+c.id+'" aria-label="親"><option value="">なし</option>'+L.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.par?' selected':'')+'>'+h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')+'</option>';}).join('')+'</select></div>'+holdRow(c);}
+/* キャラクターの手などに付ける */
+function holdRow(c){var p=c.par&&C(c.par),L=p?holdBones(p,S.t.edit):[];if(!L.length&&!c.parb)return '';
+  return '<div class="fg"><span>付ける場所</span><select class="inp" data-in="hold3" data-cid="'+c.id+'" aria-label="付ける場所"><option value="">全体</option>'+L.map(function(x){return '<option value="'+h(x[0])+'"'+(x[0]===c.parb?' selected':'')+(p.md&&/^g\d/.test(x[0])?' data-noi18n':'')+'>'+h({leftHand:'左手',rightHand:'右手'}[x[0]]||x[1])+'</option>';}).join('')+'</select></div>'+(c.parb?'<div class="row" style="justify-content:flex-end;margin:0 0 4px">'+btn('この場所に合わせる','hold3',c.id,'s')+'</div>':'');}
 export function place3Form(c){var r=c.md?'':'<div class="fg"><span>3D にする</span><input type="checkbox" data-in="d3On" data-cid="'+c.id+'"'+(c.d3?' checked':'')+' aria-label="3D にする"></div>';if(!c.d3&&!c.md)return r;
   return r+parRow(c)+pathRow(c)+chk3(c,'カメラを向く','bbd',1)+(isSolid(c)||c.md?'':chk3(c,'裏側を隠す','d3s','f'))+numRow('横の拡大',c,'sxp')+numRow('縦の拡大',c,'syp')+
     sub3('回転の中心')+numRow('中心 X',c,'apx')+numRow('中心 Y',c,'apy')+numRow('中心 Z',c,'apz')+litRows(c);}
@@ -500,7 +505,7 @@ Object.assign(PROPS,FXN_PROPS);
 Object.assign(PROPS, { mtO: { min: 0, max: 100, step: 1, unit: '%', def: 100, dec: 0 }, mtG: { min: 0, max: 100, step: 1, unit: '%', def: 0, dec: 0 }, mtLW: { min: 0, max: 400, step: 5, unit: '%', def: 100, dec: 0 },
   mxS: { min: 0, max: 200, step: 1, unit: '%', def: 100, dec: 0 }, mnV: { min: 0, max: 100, step: 1, unit: '%', def: 0, dec: 0 }, msK: { min: 0, max: 400, step: 5, unit: '%', def: 100, dec: 0 }, msG: { min: -100, max: 200, step: 5, unit: '%', def: 0, dec: 0 }, msD: { min: 0, max: 200, step: 5, unit: '%', def: 100, dec: 0 }, msR: { min: 0, max: 300, step: 5, unit: '%', def: 100, dec: 0 } });
 ['mbX', 'mbY', 'mbZ'].forEach(function (k) { PROPS[k] = { min: -20, max: 20, step: 0.1, unit: '%', def: 0, dec: 1 }; }); ['mbA', 'mbB', 'mbC'].forEach(function (k) { [0, 1].forEach(function (i) { PROPS[k + i] = { min: -180, max: 180, step: 1, unit: '°', def: i ? 180 : -180, dec: 0 }; }); });
-Object.assign(PROPS,{vrX:{min:-45,max:45,step:1,unit:'°',def:0,dec:0},vrY:{min:-45,max:45,step:1,unit:'°',def:0,dec:0},vrK:{min:0,max:400,step:5,unit:'%',def:100,dec:0},vrW:{min:0,max:100,step:1,unit:'%',def:0,dec:0},vrD:{min:-180,max:180,step:5,unit:'°',def:0,dec:0}});
+Object.assign(PROPS,{vrO:{min:0,max:100,step:5,unit:'%',def:80,dec:0},vrX:{min:-45,max:45,step:1,unit:'°',def:0,dec:0},vrY:{min:-45,max:45,step:1,unit:'°',def:0,dec:0},vrK:{min:0,max:400,step:5,unit:'%',def:100,dec:0},vrW:{min:0,max:100,step:1,unit:'%',def:0,dec:0},vrD:{min:-180,max:180,step:5,unit:'°',def:0,dec:0}});
 exReg({ex:Object.keys(EX_NAMES)});
 R.edit=function(){
   var left;

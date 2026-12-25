@@ -3,6 +3,8 @@
    3D レイヤーのまとまりを描く（プレビュー）。engine.ts の drawTracks から使う。
    クリップの絵は、これまでと同じ描き方（色補正・エフェクト・テロップ）で、画面の大きさの透明な絵にしてから 3D に置く
    ================================================================ */
+import { holdRedraw } from './hold';
+import { newPace, pace } from '../../core/pace';
 import { C, M, P, cEnd, vTracks } from '../project';
 import { apply, camAxes, facing, isCam, moves3, num3, worldMat, BASE_H, D3_KEYS } from '../../core/scene3';
 import { hasMotionFx, layerClip, motionLayers } from '../fxMotion';
@@ -76,15 +78,19 @@ export function scene3(L, list, t, W, H, src, drawFlat, o) {
       q.forEach(function (p, k) { var it = place3(p, tt, W, H, tex[i], o.pre + i + (k ? '.' + k : ''), cam); if (it.op <= 0 || c.d3s === 'f' && !facing(it.mat, o.cam || cam)) return; if (first) it.from = first; else { first = it.key; it.keep = j > 0 && tex[i]._k === it.key; tex[i]._k = it.key; } if (LT.length) Object.assign(it, litOf(c, t)); items.push(it); });
     });
     out = render3(L, items, o.cam || cam, o.size ? o.size[0] : W, o.size ? o.size[1] : H, LT, o.cam ? null : lensPts(cc, cam, items, cc ? at(cc, j) : t, W, H, j, n, o.pre)); if (!out) return null;
-    if (n > 1) ax.drawImage(out, 0, 0);
+    if (n > 1) ax.drawImage(out, 0, 0, W, H);
   }
   return n > 1 ? ACC : out;
 }
 
 function sheet(i, W, H) { var v = POOLC[i] || (POOLC[i] = document.createElement('canvas')), x; if (v.width !== W || v.height !== H) { v.width = W; v.height = H; } x = v.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); return v; }
 /** まとまり list を cx に重ねる。描けないとき（読み込み中・WebGL が使えない）は false */
+var PACE = newPace();
+/* 再生中で、3D モデルがあるときだけ、遅ければ細かさを下げる */
+function sizeNow(W, H, list) { if (!E.playing || E.hq || !list.some(isModel)) { if (PACE.n || PACE.i) PACE = newPace(); return null; } var k = pace(PACE, performance.now()); return k < 1 ? [Math.round(W * k), Math.round(H * k)] : null; }
 export function draw3(cx, W, H, t, list, drawFlat, redraw, view) {
   var L = three(redraw); if (!L) return false;
-  var out = scene3(L, list, t, W, H, function (c, i) { var v = sheet(i, W, H); drawFlat(v.getContext('2d'), W, H, flat3(c), t); return v; }, drawFlat, { pre: 'p', view: view, redraw: redraw }); if (!out) return false;
+  holdRedraw(redraw);
+  var out = scene3(L, list, t, W, H, function (c, i) { var v = sheet(i, W, H); drawFlat(v.getContext('2d'), W, H, flat3(c), t); return v; }, drawFlat, { pre: 'p', view: view, redraw: redraw, size: sizeNow(W, H, list) }); if (!out) return false;
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over'; cx.drawImage(out, 0, 0, W, H); cx.restore(); return true;
 }

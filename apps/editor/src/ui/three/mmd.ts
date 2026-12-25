@@ -13,6 +13,7 @@ import { C } from '../project';
 import { inflateRaw } from '../scriptLink';
 import { chainsOf, setOut, sway, swayEdits } from './vrm';
 import { mmdName } from '../../core/motion';
+import { withLip } from './lip';
 import { blinks, faceOf, withMot } from './mots';
 
 var WHITE = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==';
@@ -211,7 +212,7 @@ export function driveMmd(L, q, r, c0, c, T, o) {
   W.fill(0); swayEdits(ms, o.md);
   if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, cm); sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w, t) { put(mm, withMot(w, t, mm.rig, null, 1)); }); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
   /* 表情 */
-  var mw = faceOf(cm, x.ex), V = exWeights(o.md, x.ex, function (n) { return Math.max(+c[exKey(n)] || 0, (mw[n] || 0) * 100); }); Object.keys(V).forEach(function (n) { if (mm.at[n] != null) W[mm.at[n]] = V[n]; });
+  var mw = faceOf(cm, x.ex), V = exWeights(o.md, x.ex, withLip(c, T, x.ex, function (n) { return Math.max(+c[exKey(n)] || 0, (mw[n] || 0) * 100); })); Object.keys(V).forEach(function (n) { if (mm.at[n] != null) W[mm.at[n]] = V[n]; });
   if (x.bl && vr(c, 'vrB') !== 'off' && !blinks(cm)) W[mm.at[x.bl]] = Math.max(W[mm.at[x.bl]], blinkAt(String(c0.id || ''), s));
   mm.sub.forEach(function (i, n) { mm.mesh.morphTargetInfluences[n] = W[i]; });
   /* 視線：目は少ししか動かないので、向きを控えめに移す */

@@ -125,7 +125,14 @@ export function visAt(c, T) {
 var WB = new WeakMap();
 function bytes(w) { var b = WB.get(w); if (!b) { b = waveBytes(w); WB.set(w, b); } return b; }
 /** 時刻 T の音の大きさ（実効値。0〜1）。音声トラックのクリップの波形から求める */
-export function levelAt(tr, T) {
+/** 素材の「いつもの大きい声」の大きさ（声のある所の、上から 1〜2 割目あたり）。小さく録った声でも、口が同じように開くようにする */
+var REF = new WeakMap();
+export function voiceRef(w) {
+  var r = REF.get(w); if (r) return r; var by = bytes(w), L = [], st = Math.max(1, Math.round(0.06 * w.r));
+  for (var i = 0; i < w.n; i += st) { var sq = 0, k = 0; for (var j = i; j < Math.min(w.n, i + st); j++) for (var ch = 0; ch < w.ch; ch++) { var v = by[(j * w.ch + ch) * 3 + 2] / 255; sq += v * v; k++; } var q = k ? Math.sqrt(sq / k) : 0; if (q > 0.012) L.push(q); }
+  L.sort(function (a, b) { return a - b; }); r = Math.max(0.03, L.length ? L[Math.floor(L.length * 0.85)] : 1); REF.set(w, r); return r;
+}
+export function levelAt(tr, T, norm) {
   var lv = 0;
   P.clips.forEach(function (a) {
     if (a.type !== 'media' || T < a.start || T >= cEnd(a)) return;
@@ -133,7 +140,7 @@ export function levelAt(tr, T) {
     var m = M(a.m), w = m && m.wf; if (!w || !w.d) return;
     var by = bytes(w), s = a.in + (T - a.start) * (a.ms || 1), i0 = Math.max(0, Math.floor((s - 0.03) * w.r)), i1 = Math.min(w.n, Math.ceil((s + 0.03) * w.r)), sq = 0, k = 0;
     for (var i = i0; i < i1; i++) for (var ch = 0; ch < w.ch; ch++) { var r = by[(i * w.ch + ch) * 3 + 2] / 255; sq += r * r; k++; }
-    var v = k ? Math.sqrt(sq / k) : 0;
+    var v = k ? Math.sqrt(sq / k) : 0; if (norm) v /= voiceRef(w);
     if (v > lv) lv = v;
   });
   return lv;

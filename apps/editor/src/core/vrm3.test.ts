@@ -1,3 +1,4 @@
+import { mouthOf, mouthOpen } from './vrm3';
 import { describe, expect, it } from 'vitest';
 import { blinkAt, exKey, exLabel, exList, licOf, windAt } from './vrm3';
 
@@ -24,4 +25,9 @@ describe('VRM のキャラクター', () => {
     const L = licOf({ metaVersion: '0', title: 'x', author: '甲', allowedUserName: 'Everyone', commercialUssageName: 'Disallow', licenseName: 'CC_BY_NC' });
     expect(L).toContainEqual(['使用できる人', 'だれでも']); expect(L).toContainEqual(['商用利用', '禁止', 1]); expect(L).toContainEqual(['ライセンス', 'CC BY-NC', 1]); expect(licOf(null)).toEqual([]);
   });
+});
+
+describe('口の動き', () => {
+  it('口を開く表情を選ぶ', () => { expect(mouthOf(['happy', 'aa', 'ih'])).toBe('aa'); expect(mouthOf(['まばたき', 'い', 'あ'])).toBe('あ'); expect(mouthOf(['口_開き', 'x'])).toBe('口_開き'); expect(mouthOf(['まばたき', '笑い'])).toBe(''); });
+  it('小さい音では閉じ、大きい声で開く', () => { expect(mouthOpen(0)).toBe(0); expect(mouthOpen(0.1)).toBe(0); expect(mouthOpen(0.5)).toBeGreaterThan(0.4); expect(mouthOpen(2)).toBe(1); });
 });

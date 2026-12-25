@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { colorOf } from './color';
-import { aimOf, apply, bind3, release3, camAt, camAxes, camDist, facing, groups3, inv, is3d, isAux, isCam, layerMat, loops, moves3, mul, newCam, newNull, num3, parentOf, project, worldCam, worldMat } from './scene3';
+import { setBoneMat, snap3, aimOf, apply, bind3, release3, camAt, camAxes, camDist, facing, groups3, inv, is3d, isAux, isCam, layerMat, loops, moves3, mul, newCam, newNull, num3, parentOf, project, worldCam, worldMat } from './scene3';
 
 const A = 16 / 9;
 const clip = (o: object): any => ({ id: 'c', type: 'media', start: 2, in: 5, out: 9, d3: 1, ...o });
@@ -139,5 +139,16 @@ describe('親子付け・中心・カメラの方を向く', () => {
     expect(k.pari.length).toBe(12);
     near(worldMat(k, 4, A, get), w2);
     expect(bind3(all.p, 'p', 3, A, get)).toBe(false);
+  });
+});
+
+describe('ボーンに付ける', () => {
+  it('付けても見た目は変わらず、骨と一緒に動く。合わせると骨の位置に来る。解除しても見た目は変わらない', () => {
+    setBoneMat((_p, b, T) => (b === 'rightHand' ? [0, -1, 0, 100 + T * 10, 1, 0, 0, -50, 0, 0, 1, 20] : null));
+    const p = clip({ id: 'p', md: 'glb', x: 10, scale: 50 }), c = clip({ id: 'o', x: 5, y: 3, z: 30, ry: 20, scale: 80 }), get = (id: string) => (id === 'p' ? p : c), was = worldMat(c, 3, A, get);
+    expect(bind3(c, 'p', 3, A, get, 'rightHand')).toBe(true); expect(c.parb).toBe('rightHand'); near(worldMat(c, 3, A, get), was, 3); expect(Math.abs(worldMat(c, 4, A, get)[3] - was[3])).toBeCloseTo(5, 3); expect(moves3(c, get)).toBe(true);
+    const size = (m: number[]) => Math.hypot(m[0], m[4], m[8]), k = size(worldMat(c, 3, A, get)); expect(snap3(c, 3, A, get, -90)).toBe(true); const m = worldMat(c, 3, A, get), at = apply(worldMat(p, 3, A, get), [130, -50, 20]);
+    near([m[3], m[7], m[11]], at, 2); expect(size(m)).toBeCloseTo(k, 2); release3(c, 3, A, get); expect(c.parb).toBeUndefined(); near(worldMat(c, 3, A, get), m, 1);
+    const d = clip({ id: 'o', kf: { x: [{ t: 5, v: 0 }, { t: 7, v: 20 }] } }), g2 = (id: string) => (id === 'p' ? p : d); bind3(d, 'p', 3, A, g2, 'rightHand'); expect(snap3(d, 3, A, g2)).toBe(true); expect(d.kf.x.length).toBe(2); const n = worldMat(d, 3, A, g2); near([n[3], n[7], n[11]], at, 2); setBoneMat(null);
   });
 });

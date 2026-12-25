@@ -8,8 +8,9 @@
 import { exEnc } from './modelEdit';
 import { num3 } from './scene3';
 
-export const VR_DEF: Record<string, any> = { vrP: '', vrB: '', vrL: '', vrX: 0, vrY: 0, vrS: '', vrK: 100, vrW: 0, vrD: 0 };
-export const VR_KF: Record<string, string> = { vrX: '視線の左右', vrY: '視線の上下', vrK: '揺れの硬さ', vrW: '風の強さ', vrD: '風の向き' };
+//   vrM 声に合わせた口の動き（なし、on）・vrT 音声トラック（なし＝同じ時間の音声すべて）・vrO 口の大きさ（%）
+export const VR_DEF: Record<string, any> = { vrM: '', vrT: '', vrO: 80, vrP: '', vrB: '', vrL: '', vrX: 0, vrY: 0, vrS: '', vrK: 100, vrW: 0, vrD: 0 };
+export const VR_KF: Record<string, string> = { vrX: '視線の左右', vrY: '視線の上下', vrK: '揺れの硬さ', vrW: '風の強さ', vrD: '風の向き', vrO: '口の大きさ' };
 /** 決まった名前の表情 */
 export const EX_NAMES: Record<string, string> = {
   happy: '喜び', angry: '怒り', sad: '悲しみ', relaxed: 'リラックス', surprised: '驚き', aa: '口「あ」', ih: '口「い」', ou: '口「う」', ee: '口「え」', oh: '口「お」',
@@ -26,6 +27,11 @@ export function exList(names: string[]): string[] {
 }
 export function vr(c: any, k: string): any { const v = c && c[k]; return v == null || v === '' ? VR_DEF[k] : v; }
 export const vrNum = (c: any, k: string, T: number): number => num3(c, k, T, +vr(c, k));
+
+/** 口を開く表情。なければ '' */
+export const mouthOf = (ex: string[]): string => ['aa', 'あ', 'ア', 'ｱ', 'あ２', 'a', 'A'].find((n) => ex.indexOf(n) >= 0) || ex.find((n) => /^(あ|ア)|(口|mouth|vrc\.v_)[_ 「]?(あ|aa|open|開)/i.test(n)) || '';
+/** 声の大きさ（いつもの大きい声を 1 とする）から、口の開き（0〜1）を出す。小さい音では閉じる */
+export const mouthOpen = (lv: number): number => { const x = Math.max(0, Math.min(1, (lv - 0.14) / 0.76)); return Math.pow(x, 0.75); };
 
 /** 0〜1 のばらつき（同じ値なら、いつも同じ結果） */
 function rnd(seed: number, i: number): number {
