@@ -72,12 +72,15 @@ function material(L) {
 /* 画像の質感：縦横の比を保って面いっぱいに広げる */
 /* std：three.js の決まりの向きと色で使う（3D の物） */
 export function picture(L, id, std) { var key = id; if (std) id = id && 's:' + id; var m = key && M(key), e = m && m.url ? imgFor(m) : null; if (!e || !e.complete || !e.naturalWidth) return null; var q = IMG.get(id); if (!q || q.e !== e) q = { e: e, a: e.naturalWidth / e.naturalHeight, tex: std ? stdTex(L, e) : tex(L, new L.Texture(e)) }; return keep(IMG, id, q, 12, function (o) { o.tex.dispose(); }); }
+/* 面に貼るクリップの絵（scene.ts の skinOf が毎回描いたもの）。k：置き場所の名前 */
+var CLP = new Map();
+export function clipPic(L, sk, std) { if (!sk) return null; var id = (std ? 's:' : '') + sk.k, q = CLP.get(id); if (!q || q.e !== sk.v || q.w !== sk.v.width || q.h !== sk.v.height) { if (q) q.tex.dispose(); q = { e: sk.v, w: sk.v.width, h: sk.v.height, n: sk.n, a: sk.v.width / sk.v.height, tex: std ? stdTex(L, sk.v) : tex(L, new L.CanvasTexture(sk.v)) }; } else if (q.n !== sk.n) { q.n = sk.n; q.tex.needsUpdate = true; } return keep(CLP, id, q, 12, function (o) { o.tex.dispose(); }); }
 function stdTex(L, e) { var t = new L.Texture(e); t.colorSpace = L.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; }
 var PART = { front: ['F', 3], bevel: ['B', 2], side: ['S', 1], back: ['K', 0] };
-function dress(L, q, c, r, op, lt) {
+function dress(L, q, c, r, op, lt, skin) {
   var glass = false; Object.keys(PART).forEach(function (n) { if (exMat(c, PART[n][0]).o < 0.995) glass = true; });
   Object.keys(PART).forEach(function (n) {
-    var v = exMat(c, PART[n][0]), o = q.mesh[n], m = o.material, u = m.userData.u, pic = v.m === 'img' ? picture(L, v.i) : null, a = r.w / r.h;
+    var v = exMat(c, PART[n][0]), o = q.mesh[n], m = o.material, u = m.userData.u, pic = v.m === 'img' ? picture(L, v.i) : v.m === 'clip' ? clipPic(L, skin && skin(v.q, v.c)) : null, a = r.w / r.h;
     u.uA.value.set(v.c); u.uB.value.set(v.m === 'gr' ? v.d : v.c); u.uE.value = v.e; u.uU.value = lt && !lt.lit ? 1 : 0; q.cast[n].uniforms.op2.value = v.o * op;
     if (pic) { u.uM.value = 1; u.uT.value = pic.tex; u.uV.value = n === 'side' ? [1 / pic.a, 1, 0, 0] : a > pic.a ? [1, pic.a / a, 0, (1 - pic.a / a) / 2] : [a / pic.a, 1, (1 - a / pic.a) / 2, 0]; }
     else if (v.m === 'tex' || v.m === 'lit') { u.uM.value = v.m === 'tex' ? 2 : 1; u.uT.value = rasTex(L, r); u.uV.value = [1, 1, 0, 0]; }
@@ -106,7 +109,7 @@ export function solidItems(L, c0, t, W, H, drawFlat, o) {
   if (op <= 0) return []; if (o.post) it.mat = mul(it.mat, o.post);
   var g = solidOf(L, r, c), q = node(L, o.key); q.in.scale.set(xy, xy, 1); q.in.position.z = z;
   Object.keys(PART).forEach(function (n) { var on = !!g[n]; if (on) q.mesh[n].geometry = q.pre[n].geometry = g[n]; q.mesh[n].visible = on; });
-  dress(L, q, c, r, op, o.lit); Object.keys(PART).forEach(function (n) { if (!g[n]) q.pre[n].visible = false; });
+  dress(L, q, c, r, op, o.lit, o.skin); Object.keys(PART).forEach(function (n) { if (!g[n]) q.pre[n].visible = false; });
   var out = [Object.assign({ node: q.root, mat: it.mat, op: op, box: [2 * Math.max(r.ox, r.w - r.ox) / r.k * xy, 2 * Math.max(r.oy, r.h - r.oy) / r.k * xy, z, z + D] }, o.lit)];
   /* 影・光・ぼかしなど、輪郭の外にはみ出す部分は、厚みの真ん中に平らな絵として残す */
   if (r.soft && +ev(c, 'exG')) { var m = it.mat, cx = (r.w / 2 - r.ox) / r.k * xy, cy = (r.h / 2 - r.oy) / r.k * xy, cz = z + D / 2, n = m.slice(); [0, 4, 8].forEach(function (i) { n[i + 3] = m[i] * cx + m[i + 1] * cy + m[i + 2] * cz + m[i + 3]; }); out.unshift({ key: 'g' + o.key, tex: r.cv, w: r.w / r.k * xy, h: r.h / r.k * xy, mat: n, op: op * 0.997 }); }

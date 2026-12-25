@@ -3167,5 +3167,10 @@
  "古い形式の FBX です。FBX 7.4 以降で書き出してください": "This is an old FBX format. Export it as FBX 7.4 or later",
  "FBX に動きが入っていません": "The FBX contains no animation",
  "FBX の中身を読めませんでした": "Couldn’t read the FBX file",
- "圧縮されたモデルを開くための部品を読み込めませんでした。ネットワークの接続を確認してください": "Couldn’t load the component for opening compressed models. Check your network connection"
+ "圧縮されたモデルを開くための部品を読み込めませんでした。ネットワークの接続を確認してください": "Couldn’t load the component for opening compressed models. Check your network connection",
+ "貼るクリップ": "Clip to show",
+ "下地の色": "Background color",
+ "画面にも表示": "Also show on screen",
+ "映像・画像・テロップのクリップをタイムラインに置くと、ここで選べます。": "Place a video, image or title clip on the timeline to choose it here.",
+ "このクリップと同じ時間に映るように、貼るクリップを並べてください。": "Place the clip so that it appears at the same time as this one."
 }

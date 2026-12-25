@@ -5383,7 +5383,12 @@ const en = {
   "古い形式の FBX です。FBX 7.4 以降で書き出してください": "This is an old FBX format. Export it as FBX 7.4 or later",
   "FBX に動きが入っていません": "The FBX contains no animation",
   "FBX の中身を読めませんでした": "Couldn’t read the FBX file",
-  "圧縮されたモデルを開くための部品を読み込めませんでした。ネットワークの接続を確認してください": "Couldn’t load the component for opening compressed models. Check your network connection"
+  "圧縮されたモデルを開くための部品を読み込めませんでした。ネットワークの接続を確認してください": "Couldn’t load the component for opening compressed models. Check your network connection",
+  "貼るクリップ": "Clip to show",
+  "下地の色": "Background color",
+  "画面にも表示": "Also show on screen",
+  "映像・画像・テロップのクリップをタイムラインに置くと、ここで選べます。": "Place a video, image or title clip on the timeline to choose it here.",
+  "このクリップと同じ時間に映るように、貼るクリップを並べてください。": "Place the clip so that it appears at the same time as this one."
 };
 var LANGS$1 = [["ja", "日本語", null], ["en", "English", en]];
 var I18N = { lang: "ja", t: null };
@@ -11234,7 +11239,7 @@ function orthoDist(cam) {
 const MODELS = [["box", "立方体"], ["sph", "球"], ["cyl", "円柱"], ["cone", "円すい"], ["tor", "ドーナツ形"], ["pln", "平面"]];
 const isModelFile = (n) => /\.(glb|gltf|vrm|pmx|pmd|zip|fbx|obj|stl)$/i.test(String(n || ""));
 const TRI_WARN = 3e5;
-const MD_DEF = { mdW: 400, mdH: 400, mdD: 400, mdK: 110, mdS: 600, mdM: "", mdC: "#c9ced6", mdI: "", mdR: 45, mdT: 0, mdE: 0, mdO: 100, mdA: 0, mdL: "loop", mdV: 100, mdF: 0 };
+const MD_DEF = { mdW: 400, mdH: 400, mdD: 400, mdK: 110, mdS: 600, mdM: "", mdC: "#c9ced6", mdI: "", mdQ: "", mdR: 45, mdT: 0, mdE: 0, mdO: 100, mdA: 0, mdL: "loop", mdV: 100, mdF: 0 };
 const isModel = (c) => !!c && !!c.md && (c.type === "title" || c.type === "media");
 const isPrim = (c) => isModel(c) && c.type === "title";
 function mv$1(c, k) {
@@ -15403,6 +15408,101 @@ function instValue(c, k) {
   var o = c.fxx && c.fxx[k.slice(0, i)];
   return o ? o[k.slice(i + 1)] : null;
 }
+const EX_PARTS = [["F", "前面"], ["S", "側面"], ["B", "角"], ["K", "背面"]];
+const EX_MODES = {
+  F: [["tex", "もとの色のまま"], ["lit", "もとの色＋光"], ["col", "単色"], ["gr", "グラデーション"], ["img", "画像"], ["clip", "クリップ"]],
+  S: [["col", "単色"], ["gr", "グラデーション"], ["img", "画像"], ["clip", "クリップ"]],
+  B: [["same", "側面と同じ"], ["lit", "もとの色＋光"], ["col", "単色"], ["gr", "グラデーション"], ["img", "画像"], ["clip", "クリップ"]],
+  K: [["same", "側面と同じ"], ["lit", "もとの色＋光"], ["col", "単色"], ["gr", "グラデーション"], ["img", "画像"], ["clip", "クリップ"]]
+};
+const EX_BEVELS = [["none", "なし"], ["cham", "面取り"], ["round", "丸"], ["step", "段"], ["cove", "くぼみ"]];
+const EX_BASES = [["f", "手前"], ["m", "中央"], ["b", "奥"]];
+const EX_DEF = { exD: 80, exB: "m", exS: 100, exT: 50, exG: 1, exOl: 1, exK: "none", exW: 8, exH: 8, exN: 6, exBk: 0 };
+EX_PARTS.forEach(([p]) => Object.assign(EX_DEF, {
+  ["ex" + p + "m"]: p === "F" ? "tex" : p === "S" ? "col" : "same",
+  ["ex" + p + "c"]: "#8b95a3",
+  ["ex" + p + "d"]: "#2b3038",
+  ["ex" + p + "i"]: "",
+  ["ex" + p + "q"]: "",
+  ["ex" + p + "r"]: 55,
+  ["ex" + p + "t"]: 0,
+  ["ex" + p + "e"]: 0,
+  ["ex" + p + "o"]: 100
+}));
+function ev(c, k) {
+  const v = c && c[k];
+  return v == null || v === "" ? EX_DEF[k] : v;
+}
+function isSolid(c) {
+  return !!c && c.type === "title" && !!c.d3 && !!c.ex && c.st !== "credit";
+}
+function exMat(c, p) {
+  if (ev(c, "ex" + p + "m") === "same") p = "S";
+  const g2 = (k) => ev(c, "ex" + p + k);
+  return { m: g2("m"), c: g2("c"), d: g2("d"), i: g2("i"), q: g2("q"), r: +g2("r") / 100, t: +g2("t") / 100, e: +g2("e") / 100, o: +g2("o") / 100 };
+}
+const all = (o, ps2 = ["F", "S", "B", "K"]) => {
+  const r = {};
+  ps2.forEach((p) => Object.keys(o).forEach((k) => r["ex" + p + k] = o[k]));
+  return r;
+};
+const EX_PRESETS = [
+  { id: "base", name: "もとの色＋灰色の側面", v: { exOl: 1, exK: "none", ...all({ m: "same" }), ...all({ m: "col", c: "#8b95a3", r: 55, t: 0, e: 0, o: 100 }, ["S"]), exFm: "tex" } },
+  { id: "matte", name: "マット", v: { exOl: 0, exK: "round", exW: 5, exH: 5, ...all({ m: "col", c: "#e8e4dc", r: 95, t: 0, e: 0, o: 100 }) } },
+  { id: "plastic", name: "プラスチック", v: { exOl: 0, exK: "round", exW: 9, exH: 9, ...all({ m: "col", c: "#e23b3b", r: 18, t: 0, e: 0, o: 100 }) } },
+  { id: "metal", name: "金属", v: { exOl: 0, exK: "cham", exW: 8, exH: 8, ...all({ m: "col", c: "#d5dae0", r: 22, t: 100, e: 0, o: 100 }) } },
+  { id: "gold", name: "金", v: { exOl: 0, exK: "cham", exW: 9, exH: 9, ...all({ m: "col", c: "#f2b93b", r: 20, t: 100, e: 0, o: 100 }) } },
+  { id: "glass", name: "ガラス風", v: { exOl: 0, exK: "round", exW: 7, exH: 7, ...all({ m: "col", c: "#bfe6f5", r: 5, t: 0, e: 0, o: 38 }) } },
+  { id: "neon", name: "ネオン", v: { exOl: 0, exK: "none", ...all({ m: "gr", c: "#19e0ff", d: "#3a0f7a", r: 60, t: 0, e: 25, o: 100 }), ...all({ m: "col", c: "#e9fdff", r: 60, t: 0, e: 100, o: 100 }, ["F"]) } }
+];
+function applyExPreset(c, id2) {
+  const p = EX_PRESETS.find((x) => x.id === id2);
+  if (p) Object.assign(c, p.v);
+}
+function exOn(c) {
+  c.d3 = 1;
+  c.ex = 1;
+  if (c.exD == null) {
+    c.exD = EX_DEF.exD;
+    if (!c.rx && !c.ry && !(c.kf && (c.kf.rx || c.kf.ry))) {
+      c.rx = -12;
+      c.ry = 24;
+    }
+  }
+}
+function exOff(c) {
+  delete c.ex;
+}
+function skinIds(c) {
+  const o = [], add2 = (id2) => {
+    if (id2 && id2 !== c.id && o.indexOf(id2) < 0) o.push(id2);
+  };
+  if (!c) return o;
+  if (isModel(c)) {
+    if (mv$1(c, "mdM") === "clip") add2(mv$1(c, "mdQ"));
+  } else if (isSolid(c)) ["F", "S", "B", "K"].forEach((p) => {
+    const m = exMat(c, p);
+    if (m.m === "clip") add2(m.q);
+  });
+  return o;
+}
+function canSkin(c, media) {
+  if (!c || is3d(c) || isAux(c)) return false;
+  if (c.type === "title") return true;
+  const m = c.type === "media" ? media(c.m) : null;
+  return !!m && !m.glb && !m.mot && (m.k === "映像" || m.k === "画像");
+}
+function hidden3(clips) {
+  const o = {}, show2 = [];
+  clips.forEach((c) => skinIds(c).forEach((id2) => {
+    if (+c.skV) show2.push(id2);
+    else o[id2] = 1;
+  }));
+  show2.forEach((id2) => {
+    delete o[id2];
+  });
+  return o;
+}
 const COLORS$4 = [
   ["白", "#ffffff"],
   ["黄", "#ffe14d"],
@@ -16255,11 +16355,11 @@ function editable(c) {
   return c && (c.type === "media" || c.type === "title" && c.st !== "credit") && !locked(c);
 }
 function layers(t2) {
-  var out = [];
+  var out = [], HD2 = hidden3(P.clips);
   vTracks().forEach(function(tr) {
     if (tr.hide) return;
     P.clips.forEach(function(c) {
-      if (c.tr === tr.id && t2 >= c.start - 1e-9 && t2 < cEnd(c) && (c.type === "media" || c.type === "title")) out.push(c);
+      if (c.tr === tr.id && !HD2[c.id] && t2 >= c.start - 1e-9 && t2 < cEnd(c) && (c.type === "media" || c.type === "title")) out.push(c);
     });
   });
   return out;
@@ -17937,70 +18037,6 @@ function bakeMotion(clips, fps, asp2) {
   });
   return out;
 }
-const EX_PARTS = [["F", "前面"], ["S", "側面"], ["B", "角"], ["K", "背面"]];
-const EX_MODES = {
-  F: [["tex", "もとの色のまま"], ["lit", "もとの色＋光"], ["col", "単色"], ["gr", "グラデーション"], ["img", "画像"]],
-  S: [["col", "単色"], ["gr", "グラデーション"], ["img", "画像"]],
-  B: [["same", "側面と同じ"], ["lit", "もとの色＋光"], ["col", "単色"], ["gr", "グラデーション"], ["img", "画像"]],
-  K: [["same", "側面と同じ"], ["lit", "もとの色＋光"], ["col", "単色"], ["gr", "グラデーション"], ["img", "画像"]]
-};
-const EX_BEVELS = [["none", "なし"], ["cham", "面取り"], ["round", "丸"], ["step", "段"], ["cove", "くぼみ"]];
-const EX_BASES = [["f", "手前"], ["m", "中央"], ["b", "奥"]];
-const EX_DEF = { exD: 80, exB: "m", exS: 100, exT: 50, exG: 1, exOl: 1, exK: "none", exW: 8, exH: 8, exN: 6, exBk: 0 };
-EX_PARTS.forEach(([p]) => Object.assign(EX_DEF, {
-  ["ex" + p + "m"]: p === "F" ? "tex" : p === "S" ? "col" : "same",
-  ["ex" + p + "c"]: "#8b95a3",
-  ["ex" + p + "d"]: "#2b3038",
-  ["ex" + p + "i"]: "",
-  ["ex" + p + "r"]: 55,
-  ["ex" + p + "t"]: 0,
-  ["ex" + p + "e"]: 0,
-  ["ex" + p + "o"]: 100
-}));
-function ev(c, k) {
-  const v = c && c[k];
-  return v == null || v === "" ? EX_DEF[k] : v;
-}
-function isSolid(c) {
-  return !!c && c.type === "title" && !!c.d3 && !!c.ex && c.st !== "credit";
-}
-function exMat(c, p) {
-  if (ev(c, "ex" + p + "m") === "same") p = "S";
-  const g2 = (k) => ev(c, "ex" + p + k);
-  return { m: g2("m"), c: g2("c"), d: g2("d"), i: g2("i"), r: +g2("r") / 100, t: +g2("t") / 100, e: +g2("e") / 100, o: +g2("o") / 100 };
-}
-const all = (o, ps2 = ["F", "S", "B", "K"]) => {
-  const r = {};
-  ps2.forEach((p) => Object.keys(o).forEach((k) => r["ex" + p + k] = o[k]));
-  return r;
-};
-const EX_PRESETS = [
-  { id: "base", name: "もとの色＋灰色の側面", v: { exOl: 1, exK: "none", ...all({ m: "same" }), ...all({ m: "col", c: "#8b95a3", r: 55, t: 0, e: 0, o: 100 }, ["S"]), exFm: "tex" } },
-  { id: "matte", name: "マット", v: { exOl: 0, exK: "round", exW: 5, exH: 5, ...all({ m: "col", c: "#e8e4dc", r: 95, t: 0, e: 0, o: 100 }) } },
-  { id: "plastic", name: "プラスチック", v: { exOl: 0, exK: "round", exW: 9, exH: 9, ...all({ m: "col", c: "#e23b3b", r: 18, t: 0, e: 0, o: 100 }) } },
-  { id: "metal", name: "金属", v: { exOl: 0, exK: "cham", exW: 8, exH: 8, ...all({ m: "col", c: "#d5dae0", r: 22, t: 100, e: 0, o: 100 }) } },
-  { id: "gold", name: "金", v: { exOl: 0, exK: "cham", exW: 9, exH: 9, ...all({ m: "col", c: "#f2b93b", r: 20, t: 100, e: 0, o: 100 }) } },
-  { id: "glass", name: "ガラス風", v: { exOl: 0, exK: "round", exW: 7, exH: 7, ...all({ m: "col", c: "#bfe6f5", r: 5, t: 0, e: 0, o: 38 }) } },
-  { id: "neon", name: "ネオン", v: { exOl: 0, exK: "none", ...all({ m: "gr", c: "#19e0ff", d: "#3a0f7a", r: 60, t: 0, e: 25, o: 100 }), ...all({ m: "col", c: "#e9fdff", r: 60, t: 0, e: 100, o: 100 }, ["F"]) } }
-];
-function applyExPreset(c, id2) {
-  const p = EX_PRESETS.find((x) => x.id === id2);
-  if (p) Object.assign(c, p.v);
-}
-function exOn(c) {
-  c.d3 = 1;
-  c.ex = 1;
-  if (c.exD == null) {
-    c.exD = EX_DEF.exD;
-    if (!c.rx && !c.ry && !(c.kf && (c.kf.rx || c.kf.ry))) {
-      c.rx = -12;
-      c.ry = 24;
-    }
-  }
-}
-function exOff(c) {
-  delete c.ex;
-}
 function edt1(f2, d, v, z, n) {
   let k = 0;
   v[0] = 0;
@@ -18742,6 +18778,21 @@ function picture(L2, id2, std) {
     o.tex.dispose();
   });
 }
+var CLP = /* @__PURE__ */ new Map();
+function clipPic(L2, sk, std) {
+  if (!sk) return null;
+  var id2 = (std ? "s:" : "") + sk.k, q2 = CLP.get(id2);
+  if (!q2 || q2.e !== sk.v || q2.w !== sk.v.width || q2.h !== sk.v.height) {
+    if (q2) q2.tex.dispose();
+    q2 = { e: sk.v, w: sk.v.width, h: sk.v.height, n: sk.n, a: sk.v.width / sk.v.height, tex: std ? stdTex(L2, sk.v) : tex(L2, new L2.CanvasTexture(sk.v)) };
+  } else if (q2.n !== sk.n) {
+    q2.n = sk.n;
+    q2.tex.needsUpdate = true;
+  }
+  return keep$2(CLP, id2, q2, 12, function(o) {
+    o.tex.dispose();
+  });
+}
 function stdTex(L2, e) {
   var t2 = new L2.Texture(e);
   t2.colorSpace = L2.SRGBColorSpace;
@@ -18750,13 +18801,13 @@ function stdTex(L2, e) {
   return t2;
 }
 var PART$1 = { front: ["F", 3], bevel: ["B", 2], side: ["S", 1], back: ["K", 0] };
-function dress$1(L2, q2, c, r, op, lt) {
+function dress$1(L2, q2, c, r, op, lt, skin) {
   var glass = false;
   Object.keys(PART$1).forEach(function(n) {
     if (exMat(c, PART$1[n][0]).o < 0.995) glass = true;
   });
   Object.keys(PART$1).forEach(function(n) {
-    var v = exMat(c, PART$1[n][0]), o = q2.mesh[n], m = o.material, u = m.userData.u, pic2 = v.m === "img" ? picture(L2, v.i) : null, a = r.w / r.h;
+    var v = exMat(c, PART$1[n][0]), o = q2.mesh[n], m = o.material, u = m.userData.u, pic2 = v.m === "img" ? picture(L2, v.i) : v.m === "clip" ? clipPic(L2, skin && skin(v.q, v.c)) : null, a = r.w / r.h;
     u.uA.value.set(v.c);
     u.uB.value.set(v.m === "gr" ? v.d : v.c);
     u.uE.value = v.e;
@@ -18831,7 +18882,7 @@ function solidItems(L2, c0, t2, W2, H2, drawFlat, o) {
     if (on2) q2.mesh[n2].geometry = q2.pre[n2].geometry = g2[n2];
     q2.mesh[n2].visible = on2;
   });
-  dress$1(L2, q2, c, r, op, o.lit);
+  dress$1(L2, q2, c, r, op, o.lit, o.skin);
   Object.keys(PART$1).forEach(function(n2) {
     if (!g2[n2]) q2.pre[n2].visible = false;
   });
@@ -18901,7 +18952,7 @@ function charItems(L2, c, p, ci, t2, tt, W2, H2, drawFlat, o) {
     var v = V2[i], m = charMat(v, [(r[0] + r[2] / 2 - W2 / 2) * k, (r[1] + r[3] / 2 - H2 / 2) * k], asp2);
     if (v.op <= 0) return;
     if (solid) {
-      out = out.concat(solidItems(L2, Object.assign({}, c, { ch3: 0, _ch: i }), t2, W2, H2, drawFlat, { c: p, t: tt, cam: o.cam, lit: o.lit, key: o.key + "#" + i, post: m, op: v.op }));
+      out = out.concat(solidItems(L2, Object.assign({}, c, { ch3: 0, _ch: i }), t2, W2, H2, drawFlat, { c: p, t: tt, cam: o.cam, lit: o.lit, skin: o.skin, key: o.key + "#" + i, post: m, op: v.op }));
       return;
     }
     var g2 = r[3] * 0.5 + 48 / k;
@@ -19296,9 +19347,56 @@ function subs(c) {
 function modelFail(m, e) {
   toast("3D モデル「" + m.n + "」を読み込めませんでした：" + (e && e.message || e));
 }
-var ACC = null, POOLC = [];
+function skinAt(id2, t2) {
+  var c = id2 && C(id2), tr = c && vTracks().filter(function(x) {
+    return x.id === c.tr;
+  })[0];
+  return c && tr && !tr.hide && t2 >= c.start - 1e-9 && t2 < cEnd(c) && canSkin(c, M$1) ? c : null;
+}
+var SKIN = /* @__PURE__ */ new Map(), SN = 0;
+function skinOf(t2, W2, H2, pre, src2) {
+  var made = {};
+  return function(id2, col) {
+    var k = pre + id2 + col;
+    if (k in made) return made[k];
+    var c = skinAt(id2, t2), e = c && src2(c, "sk" + id2);
+    if (!e) return made[k] = null;
+    var q2 = SKIN.get(k);
+    if (!q2) q2 = { k, v: document.createElement("canvas") };
+    SKIN.delete(k);
+    SKIN.set(k, q2);
+    while (SKIN.size > 12) SKIN.delete(SKIN.keys().next().value);
+    if (q2.v.width !== W2 || q2.v.height !== H2) {
+      q2.v.width = W2;
+      q2.v.height = H2;
+    }
+    var x = q2.v.getContext("2d");
+    x.globalCompositeOperation = "copy";
+    x.fillStyle = col;
+    x.fillRect(0, 0, W2, H2);
+    x.globalCompositeOperation = "source-over";
+    if (e.data) {
+      var b4 = tmpOf(e);
+      x.drawImage(b4, 0, 0, W2, H2);
+    } else x.drawImage(e, 0, 0, W2, H2);
+    q2.n = ++SN;
+    return made[k] = q2;
+  };
+}
+var TMP$2 = null;
+function tmpOf(e) {
+  TMP$2 = TMP$2 || document.createElement("canvas");
+  if (TMP$2.width !== e.width || TMP$2.height !== e.height) {
+    TMP$2.width = e.width;
+    TMP$2.height = e.height;
+  }
+  TMP$2.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(e.data.buffer || e.data, e.data.byteOffset || 0, e.width * e.height * 4), e.width, e.height), 0, 0);
+  return TMP$2;
+}
+var ACC = null, POOLC = {};
 function scene3(L2, list2, t2, W2, H2, src2, drawFlat, o) {
   var cc = o.std ? null : camClip(t2, o.view), n = o.cam ? 1 : subs(cc), fr2 = frameSec(), tex2 = [], out = null, LT = o.std ? [] : lights3(t2, W2 / H2, o.view);
+  var skin = skinOf(t2, W2, H2, o.pre, src2);
   if (o.std) list2 = list2.map(plain2);
   if (!o.cam) list2.forEach(function(c) {
     n = Math.max(n, subs(c));
@@ -19327,19 +19425,19 @@ function scene3(L2, list2, t2, W2, H2, src2, drawFlat, o) {
       }).reverse() : [c];
       if (isModel(c)) {
         q2.forEach(function(p, k) {
-          items2 = items2.concat(modelItems(L2, c, t2, W2, H2, { c: p, t: tt, cam, lit: LT.length ? litOf(c, t2) : null, key: o.pre + c.id + (k ? "." + k : ""), redraw: o.redraw, fail: modelFail }));
+          items2 = items2.concat(modelItems(L2, c, t2, W2, H2, { c: p, t: tt, cam, lit: LT.length ? litOf(c, t2) : null, skin, key: o.pre + c.id + (k ? "." + k : ""), redraw: o.redraw, fail: modelFail }));
         });
         return;
       }
       if (isChar3(c)) {
         q2.forEach(function(p, k) {
-          items2 = items2.concat(charItems(L2, c, p, i, t2, tt, W2, H2, drawFlat, { cam, see: o.cam || cam, lit: LT.length ? litOf(c, t2) : null, key: o.pre + c.id + (k ? "." + k : "") }));
+          items2 = items2.concat(charItems(L2, c, p, i, t2, tt, W2, H2, drawFlat, { cam, see: o.cam || cam, lit: LT.length ? litOf(c, t2) : null, skin, key: o.pre + c.id + (k ? "." + k : "") }));
         });
         return;
       }
       if (isSolid(c)) {
         q2.forEach(function(p, k) {
-          items2 = items2.concat(solidItems(L2, c, t2, W2, H2, drawFlat, { c: p, t: tt, cam, lit: LT.length ? litOf(c, t2) : null, key: o.pre + c.id + (k ? "." + k : "") }));
+          items2 = items2.concat(solidItems(L2, c, t2, W2, H2, drawFlat, { c: p, t: tt, cam, lit: LT.length ? litOf(c, t2) : null, skin, key: o.pre + c.id + (k ? "." + k : "") }));
         });
         return;
       }
@@ -32437,7 +32535,7 @@ function uses3() {
 function plan3(from2, to, fps) {
   var f2 = function(s) {
     return Math.round(s * fps);
-  }, a = f2(from2), b4 = f2(to), cut2 = {}, out = [], open2 = {};
+  }, a = f2(from2), b4 = f2(to), cut2 = {}, out = [], open2 = {}, HD2 = hidden3(P.clips);
   var vis = {};
   P.tracks.forEach(function(x) {
     if (x.kind === "v" && !x.hide) vis[x.id] = 1;
@@ -32467,11 +32565,17 @@ function plan3(from2, to, fps) {
       return x.kind === "v";
     });
     var put2 = function(o) {
+      o.skin = [];
+      o.list.forEach(function(c) {
+        skinIds(c).forEach(function(id2) {
+          if (o.skin.indexOf(id2) < 0 && skinAt(id2, mid)) o.skin.push(id2);
+        });
+      });
       o.a = A2;
       o.b = B2;
       var key2 = [o.tr, o.side || "", o.pair ? "x" : "", o.own ? 1 : 0].concat(o.list.map(function(c) {
         return c.id;
-      })).join("|"), was2 = open2[key2];
+      }), "+", o.skin).join("|"), was2 = open2[key2];
       if (was2 && was2.b === A2) {
         was2.b = B2;
         o = was2;
@@ -32507,7 +32611,7 @@ function plan3(from2, to, fps) {
         P.clips.forEach(function(c0) {
           if (c0.tr !== tr.id || c0.type === "trans" || q2 && (c0 === q2.a || c0 === q2.b)) return;
           var c = view2 ? view2(c0) : c0;
-          if (!c || mid < c.start || mid >= cEnd(c) || isAux(c)) return;
+          if (!c || mid < c.start || mid >= cEnd(c) || isAux(c) || HD2[c.id]) return;
           if (!is3d(c)) {
             flush2();
             return;
@@ -32563,8 +32667,11 @@ async function bake3(req2, fps, io, draw2, each) {
   for (var si = 0; si < S2.length; si++) {
     var s = S2[si], lay = [];
     free3("x");
-    for (var i = 0; i < s.list.length; i++) {
-      var c = s.list[i], m = c.type === "media" ? M$1(c.m) : null;
+    var all2 = s.list.concat(s.skin.map(C).filter(function(c2) {
+      return s.list.indexOf(c2) < 0;
+    }));
+    for (var i = 0; i < all2.length; i++) {
+      var c = all2[i], m = c.type === "media" ? M$1(c.m) : null;
       if (isModel(c)) {
         if (m) {
           await modelReady(L2, m);
@@ -32643,9 +32750,9 @@ async function bake3(req2, fps, io, draw2, each) {
     made.push({ s, path: await io.done(si) });
   }
   free3("x");
-  var drop2 = {}, cutx = {};
+  var drop2 = {}, cutx = {}, HD2 = hidden3(P.clips);
   P.clips.forEach(function(c2) {
-    if ((is3d(c2) || isAux(c2)) && T$3(c2.tr)) drop2[c2.id] = 1;
+    if ((is3d(c2) || isAux(c2) || HD2[c2.id]) && T$3(c2.tr)) drop2[c2.id] = 1;
   });
   S2.forEach(function(s2) {
     if (s2.pair) cutx[s2.pair.b.id] = 1;
@@ -37923,8 +38030,8 @@ function dropNode(q2) {
     });
   });
 }
-function dress(L2, q2, c, op, lt) {
-  var mode = mv$1(c, "mdM"), pic2 = mode === "img" ? picture(L2, mv$1(c, "mdI"), true) : null, a = Math.max(0, Math.min(1, +mv$1(c, "mdO") / 100)) * op, dark = !!(lt && !lt.lit);
+function dress(L2, q2, c, op, lt, skin) {
+  var mode = mv$1(c, "mdM"), pic2 = mode === "img" ? picture(L2, mv$1(c, "mdI"), true) : mode === "clip" ? clipPic(L2, skin && skin(mv$1(c, "mdQ"), mv$1(c, "mdC")), true) : null, a = Math.max(0, Math.min(1, +mv$1(c, "mdO") / 100)) * op, dark = !!(lt && !lt.lit);
   q2.list.forEach(function(x) {
     var use = x.own;
     if (x.ln) x.o.visible = mode === "own" && !dark && x.own.some(function(m2) {
@@ -38047,7 +38154,7 @@ function modelItems(L2, c0, t2, W2, H2, o) {
   if (o.ids != null && !p) idDress(L2, q2, r, o.ids, function(n) {
     return idMat(L2, n);
   });
-  else dress(L2, q2, c, op, o.lit);
+  else dress(L2, q2, c, op, o.lit, o.skin);
   var pad = r && motsOf(c).length ? 2.4 : q2.now || r && (r.vrm || r.mm || r.gb) ? 1.6 : 1;
   return [Object.assign({ node: q2.root, mat: it.mat, op, box: [s[0] * pad, s[1] * pad, -s[2] / 2 * pad, s[2] / 2 * pad] }, o.lit)];
 }
@@ -42517,6 +42624,22 @@ function exSel(c, label2, key2, list2) {
     return '<option value="' + x[0] + '"' + (x[0] === v ? " selected" : "") + ">" + h(x[1]) + "</option>";
   }).join("") + "</select></div>";
 }
+function skinRows(c, v, key2, col) {
+  var L2 = P.clips.filter(function(x) {
+    return x !== c && canSkin(x, M$1);
+  }), on2 = function(x) {
+    return x.start < cEnd(c) && cEnd(x) > c.start;
+  }, q2 = v && C(v), nm = function(x) {
+    var m = x.m && M$1(x.m);
+    return (x.type === "title" ? String(x.label || t("テロップ")).split("\n")[0] : x.label || (m ? m.n : "")) || t("クリップ");
+  }, opt = function(x) {
+    return '<option value="' + x.id + '"' + (x.id === v ? " selected" : "") + ">" + h(x.tr + "　" + nm(x) + "　" + tc(x.start)) + "</option>";
+  };
+  L2.sort(function(a, b4) {
+    return (on2(b4) ? 1 : 0) - (on2(a) ? 1 : 0) || a.start - b4.start;
+  });
+  return '<div class="fg"><span>貼るクリップ</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="' + key2 + '" aria-label="貼るクリップ" data-noi18n><option value="">' + h(t("（選ぶ）")) + "</option>" + L2.map(opt).join("") + "</select></div>" + colorRow("下地の色", c, col) + '<div class="fg"><span>画面にも表示</span><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="skV"' + (+c.skV ? " checked" : "") + ' aria-label="画面にも表示" style="justify-self:start"></div>' + (!L2.length ? '<p class="note">映像・画像・テロップのクリップをタイムラインに置くと、ここで選べます。</p>' : q2 && !on2(q2) ? '<p class="note">このクリップと同じ時間に映るように、貼るクリップを並べてください。</p>' : "");
+}
 function exChk(c, label2, key2) {
   return '<div class="fg"><span>' + label2 + '</span><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="' + key2 + '"' + (+ev(c, key2) ? " checked" : "") + ' aria-label="' + label2 + '" style="justify-self:start"></div>';
 }
@@ -42540,6 +42663,7 @@ function solidForm(c) {
   if (m === "img") r += exSel(c, "画像", k + "i", [["", "（選ぶ）"]].concat(imgs.map(function(x) {
     return [x.id, x.n];
   }))) + pickBtn(c, k + "i");
+  if (m === "clip") r += skinRows(c, exMat(c, p).q, k + "q", k + "c");
   if (m !== "same") r += (m !== "tex" ? numRow("粗さ", c, k + "r") + numRow("金属感", c, k + "t") + numRow("発光", c, k + "e") : "") + numRow("不透明度", c, k + "o");
   return r + sub2("輪郭") + exChk(c, "縁取りを含む", "exOl") + numRow("しきい値", c, "exT") + exChk(c, "影と光を残す", "exG");
 }
@@ -42554,10 +42678,11 @@ function modelForm(c) {
   };
   if (p) r += sel22("形", "md", MODELS) + numRow("幅", c, "mdW") + numRow("高さ", c, "mdH") + (c.md === "tor" ? numRow("太さ", c, "mdK") : c.md === "pln" ? "" : numRow("奥行き", c, "mdD"));
   else r += numRow("大きさ", c, "mdS") + (g2 ? kv("三角形", triText(g2.tri)) + '<div class="fg"><span>材質</span>' + btn("モデルを編集", "mdeOpen", m.id, "s") + "</div>" : "");
-  r += sub3("質感") + sel22("種類", "mdM", (p ? [] : [["own", "もとのまま"]]).concat([["col", "単色"], ["img", "画像"]]));
+  r += sub3("質感") + sel22("種類", "mdM", (p ? [] : [["own", "もとのまま"]]).concat([["col", "単色"], ["img", "画像"], ["clip", "クリップ"]]));
   if (md === "img") r += sel22("画像", "mdI", [["", "（選ぶ）"]].concat(imgs.map(function(x) {
     return [x.id, x.n];
   }))) + pickBtn(c, "mdI");
+  if (md === "clip") r += skinRows(c, mv$1(c, "mdQ"), "mdQ", "mdC");
   if (md === "col") r += colorRow("色", c, "mdC");
   if (md !== "own") r += numRow("粗さ", c, "mdR") + numRow("金属感", c, "mdT") + numRow("発光", c, "mdE");
   r += numRow("不透明度", c, "mdO");
@@ -66776,6 +66901,7 @@ function drawTracks(cx, W2, H2, t2, skip2, L2, view2) {
     G3 = [];
     into3(cx, W2, H2, t2, g2, view2);
   };
+  var HD2 = hidden3(P.clips);
   L2.slice().reverse().forEach(function(tr) {
     if (tr.hide || MT2.use[tr.id]) return;
     var q2 = view2 ? null : pairAt(t2, tr.id);
@@ -66794,7 +66920,7 @@ function drawTracks(cx, W2, H2, t2, skip2, L2, view2) {
       if (!c || t2 < c.start - 1e-9 || t2 >= cEnd(c)) return;
       if (q2 && (c0 === q2.a || c0 === q2.b)) return;
       if (skip2 && skip2[c.id]) return;
-      if (isAux(c)) return;
+      if (isAux(c) || HD2[c.id]) return;
       if (is3d(c)) {
         if (!blendOp(c.bm)) {
           G3.push(c);
@@ -66884,10 +67010,11 @@ function matteCanvas(i, W2, H2) {
 function drawOne(x, W2, H2, t2, tr, view2, skip2) {
   var q2 = view2 ? null : pairAt(t2, tr.id);
   if (q2) drawPair(x, W2, H2, q2, t2);
+  var HD2 = hidden3(P.clips);
   P.clips.forEach(function(c0) {
     if (c0.tr !== tr.id || c0.type === "trans" || c0.type === "adj") return;
     var c = view2 ? view2(c0) : c0;
-    if (!c || t2 < c.start - 1e-9 || t2 >= cEnd(c) || q2 && (c0 === q2.a || c0 === q2.b) || skip2 && skip2[c.id]) return;
+    if (!c || t2 < c.start - 1e-9 || t2 >= cEnd(c) || q2 && (c0 === q2.a || c0 === q2.b) || skip2 && skip2[c.id] || HD2[c.id]) return;
     if (is3d(c)) {
       into3(x, W2, H2, t2, [c], view2);
       return;
@@ -67837,13 +67964,13 @@ function idleRedraw() {
 }
 var AFTER = [];
 function topTitles(t2) {
-  var L2 = vTracks(), out = [], MT2 = mattesAt(t2);
+  var L2 = vTracks(), out = [], MT2 = mattesAt(t2), HD2 = hidden3(P.clips);
   for (var i = 0; i < L2.length; i++) {
     var tr = L2[i];
     if (tr.hide || MT2.use[tr.id]) continue;
     if (MT2.on[tr.id]) break;
     var cs = P.clips.filter(function(c) {
-      return c.tr === tr.id && t2 >= c.start - 1e-9 && t2 < cEnd(c);
+      return c.tr === tr.id && !HD2[c.id] && t2 >= c.start - 1e-9 && t2 < cEnd(c);
     });
     if (!cs.length) continue;
     if (cs.every(function(c) {
@@ -72019,7 +72146,7 @@ function init$d() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.57.0（ブラウザ版）"], ["更新日時", "2026/12/25 12:23"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.57.0（ブラウザ版）"], ["更新日時", "2026/12/25 12:28"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {

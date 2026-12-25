@@ -37,7 +37,7 @@ export function charItems(L, c, p, ci, t, tt, W, H, drawFlat, o) {
   if (Q.bg) flat(-1, [0, 0, W, H], solid ? mul(base.mat, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, D / 2 + 2]) : base.mat, base.op * fade, back);
   Q.list.forEach(function (r, i) {
     if (!String(r[4]).trim()) return; var v = V[i], m = charMat(v, [(r[0] + r[2] / 2 - W / 2) * k, (r[1] + r[3] / 2 - H / 2) * k], asp); if (v.op <= 0) return;
-    if (solid) { out = out.concat(solidItems(L, Object.assign({}, c, { ch3: 0, _ch: i }), t, W, H, drawFlat, { c: p, t: tt, cam: o.cam, lit: o.lit, key: o.key + '#' + i, post: m, op: v.op })); return; }
+    if (solid) { out = out.concat(solidItems(L, Object.assign({}, c, { ch3: 0, _ch: i }), t, W, H, drawFlat, { c: p, t: tt, cam: o.cam, lit: o.lit, skin: o.skin, key: o.key + '#' + i, post: m, op: v.op })); return; }
     var g = r[3] * 0.5 + 48 / k; flat(i, [r[0] - g, r[1] - g, r[2] + g * 2, r[3] + g * 2], mul(base.mat, m), base.op * v.op * fade);
   });
   if (Q.bg && out[0] && out[0].push) out[0].under = out.length - 1;

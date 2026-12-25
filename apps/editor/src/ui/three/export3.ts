@@ -5,7 +5,8 @@
    ================================================================ */
 import { C, M, P, T, cEnd } from '../project';
 import { is3d, isAux } from '../../core/scene3';
-import { flat3, scene3 } from './scene';
+import { flat3, scene3, skinAt } from './scene';
+import { hidden3, skinIds } from '../../core/skin3';
 import { isSolid } from '../../core/solid';
 import { threeReady } from './load';
 import { modelReady } from './model';
@@ -24,7 +25,7 @@ export function uses3() { return P.clips.some(is3d); }
  *     side トランジションのオブジェクトの a・b と、その範囲 s・e（秒）, pair つなぎ目のトランジション }
  */
 export function plan3(from, to, fps) {
-  var f = function (s) { return Math.round(s * fps); }, a = f(from), b = f(to), cut = {}, out = [], open = {};
+  var f = function (s) { return Math.round(s * fps); }, a = f(from), b = f(to), cut = {}, out = [], open = {}, HD = hidden3(P.clips);
   var vis = {}; P.tracks.forEach(function (x) { if (x.kind === 'v' && !x.hide) vis[x.id] = 1; });
   var add = function (s) { var n = f(s); if (n > a && n < b) cut[n] = 1; };
   cut[a] = cut[b] = 1; P.clips.forEach(function (c) { if (!vis[c.tr]) return; add(c.start); add(cEnd(c)); if (c.xin) { var q = pairAt(c.start, c.tr); if (q) { add(q.w0); add(q.w1); } } });
@@ -32,7 +33,8 @@ export function plan3(from, to, fps) {
   for (var i = 0; i + 1 < k.length; i++) {
     var A = k[i], B = k[i + 1], mid = (A + B) / 2 / fps, now = {}, obj = transAt(mid), MT = mattesAt(mid), L = obj ? obj.L : P.tracks.filter(function (x) { return x.kind === 'v'; });
     var put = function (o) {
-      o.a = A; o.b = B; var key = [o.tr, o.side || '', o.pair ? 'x' : '', o.own ? 1 : 0].concat(o.list.map(function (c) { return c.id; })).join('|'), was = open[key];
+      o.skin = []; o.list.forEach(function (c) { skinIds(c).forEach(function (id) { if (o.skin.indexOf(id) < 0 && skinAt(id, mid)) o.skin.push(id); }); });
+      o.a = A; o.b = B; var key = [o.tr, o.side || '', o.pair ? 'x' : '', o.own ? 1 : 0].concat(o.list.map(function (c) { return c.id; }), '+', o.skin).join('|'), was = open[key];
       if (was && was.b === A) { was.b = B; o = was; } else out.push(o); now[key] = o;
     };
     var walk = function (tracks, side) {
@@ -44,7 +46,7 @@ export function plan3(from, to, fps) {
         if (q) { flush(); if (is3d(q.a) || is3d(q.b)) base({ tr: tr.id, list: [q.a, q.b], pair: q, own: [q.a, q.b].filter(function (c) { return mid >= c.start && mid < cEnd(c); })[0] }); }
         P.clips.forEach(function (c0) {
           if (c0.tr !== tr.id || c0.type === 'trans' || q && (c0 === q.a || c0 === q.b)) return; var c = view ? view(c0) : c0;
-          if (!c || mid < c.start || mid >= cEnd(c) || isAux(c)) return;
+          if (!c || mid < c.start || mid >= cEnd(c) || isAux(c) || HD[c.id]) return;
           if (!is3d(c)) { flush(); return; }
           if (mat || blendOp(c.bm)) { flush(); base({ tr: tr.id, list: [c0], own: c0 }); } else cur.push(c0);
         });
@@ -71,8 +73,10 @@ export async function bake3(req, fps, io, draw, each) {
   var L = await threeReady(), total = S.reduce(function (n, s) { return n + s.b - s.a; }, 0), done = 0, rn = 0, made = [];
   for (var si = 0; si < S.length; si++) {
     var s = S[si], lay = []; free3('x');
-    for (var i = 0; i < s.list.length; i++) {
-      var c = s.list[i], m = c.type === 'media' ? M(c.m) : null;
+    /* 面に貼るクリップ（s.skin）の絵も、いっしょに用意する。合わせ方の決まりは scene.ts の skinOf */
+    var all = s.list.concat(s.skin.map(C).filter(function (c) { return s.list.indexOf(c) < 0; }));
+    for (var i = 0; i < all.length; i++) {
+      var c = all[i], m = c.type === 'media' ? M(c.m) : null;
       if (isModel(c)) { if (m) { await modelReady(L, m); await motsReady(c); } lay.push({ c: c, s: 1 }); }
       else if (m && m.k === '映像') { await io.layer(++rn, c.id, s.a, s.b); lay.push({ c: c, n: rn }); }
       else if (isSolid(c)) lay.push({ c: c, s: 1 });
@@ -102,7 +106,7 @@ export async function bake3(req, fps, io, draw, each) {
   }
   free3('x');
   /* 3D のクリップとカメラ・ヌルを、できた映像に置き換える。相手が 3D のトランジションは、もう掛かっているので外す（できた映像を、同じトラックのいちばん上に重ねる） */
-  var drop = {}, cutx = {}; P.clips.forEach(function (c) { if ((is3d(c) || isAux(c)) && T(c.tr)) drop[c.id] = 1; }); S.forEach(function (s) { if (s.pair) cutx[s.pair.b.id] = 1; });
+  var drop = {}, cutx = {}, HD = hidden3(P.clips); P.clips.forEach(function (c) { if ((is3d(c) || isAux(c) || HD[c.id]) && T(c.tr)) drop[c.id] = 1; }); S.forEach(function (s) { if (s.pair) cutx[s.pair.b.id] = 1; });
   var root = function (c) { return String(c.id).split('~')[0]; };
   proj.clips = proj.clips.filter(function (c) { return !drop[root(c)]; }); proj.clips.forEach(function (c) { if (cutx[root(c)]) delete c.xin; });
   made.forEach(function (q, i) {

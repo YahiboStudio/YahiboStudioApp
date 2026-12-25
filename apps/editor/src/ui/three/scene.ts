@@ -20,6 +20,7 @@ import { isSolid } from '../../core/solid';
 import { modelItems } from './model';
 import { isModel, modelMoves } from '../../core/model3';
 import { vrmMoves } from './vrm';
+import { canSkin } from '../../core/skin3';
 import { isLight, lightAt, litOf } from '../../core/light3';
 
 var MOVE = ['x', 'y', 'scale', 'rot', 'op'];
@@ -56,7 +57,22 @@ function plain2(c) { if (isModel(c)) return c; var o = Object.assign({}, c); D3_
 /* モーションブラーの枚数（mbCount と同じ決め方に、奥行き・回転・親・カメラの動きを足したもの） */
 function subs(c) { return c && +c.mb > 0 && (hasMotionFx(c) || moves3(c, C) || charMoves(c) || modelMoves(c, c.m && (M(c.m) || {}).glb) || isModel(c) && vrmMoves(c, c.m && (M(c.m) || {}).glb)) ? Math.max(1, Math.min(MB_SUB, Math.round(MB_SUB * Math.min(360, +c.mb) / 360))) : 1; }
 function modelFail(m, e) { toast('3D モデル「' + m.n + '」を読み込めませんでした：' + (e && e.message || e)); }
-var ACC = null, POOLC = [];
+/** 時刻 t に、面に貼る絵として使えるクリップ（なければ null） */
+export function skinAt(id, t) { var c = id && C(id), tr = c && vTracks().filter(function (x) { return x.id === c.tr; })[0]; return c && tr && !tr.hide && t >= c.start - 1e-9 && t < cEnd(c) && canSkin(c, M) ? c : null; }
+var SKIN = new Map(), SN = 0;
+/* 面に貼るクリップの絵。透明なところは、面の色で埋める。1 回の描画（モーションブラーの何枚分か）で 1 度だけ描く */
+function skinOf(t, W, H, pre, src) {
+  var made = {}; return function (id, col) {
+    var k = pre + id + col; if (k in made) return made[k]; var c = skinAt(id, t), e = c && src(c, 'sk' + id); if (!e) return (made[k] = null);
+    var q = SKIN.get(k); if (!q) q = { k: k, v: document.createElement('canvas') }; SKIN.delete(k); SKIN.set(k, q); while (SKIN.size > 12) SKIN.delete(SKIN.keys().next().value);
+    if (q.v.width !== W || q.v.height !== H) { q.v.width = W; q.v.height = H; } var x = q.v.getContext('2d'); x.globalCompositeOperation = 'copy'; x.fillStyle = col; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over';
+    if (e.data) { var b = tmpOf(e); x.drawImage(b, 0, 0, W, H); } else x.drawImage(e, 0, 0, W, H);
+    q.n = ++SN; return (made[k] = q);
+  };
+}
+var TMP = null;
+function tmpOf(e) { TMP = TMP || document.createElement('canvas'); if (TMP.width !== e.width || TMP.height !== e.height) { TMP.width = e.width; TMP.height = e.height; } TMP.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(e.data.buffer || e.data, e.data.byteOffset || 0, e.width * e.height * 4), e.width, e.height), 0, 0); return TMP; }
+var ACC = null, POOLC = {};
 /**
  * まとまり list（下から上へ）を描いて canvas を返す（次に描くまで使える）。描けないときは null。プレビューと書き出しで共通
  *   src(c, i)：そのクリップの絵（位置・大きさなどを掛ける前）。drawFlat：立体の文字の絵を描くとき
@@ -64,6 +80,7 @@ var ACC = null, POOLC = [];
  */
 export function scene3(L, list, t, W, H, src, drawFlat, o) {
   var cc = o.std ? null : camClip(t, o.view), n = o.cam ? 1 : subs(cc), fr = frameSec(), tex = [], out = null, LT = o.std ? [] : lights3(t, W / H, o.view);
+  var skin = skinOf(t, W, H, o.pre, src);
   if (o.std) list = list.map(plain2); if (!o.cam) list.forEach(function (c) { n = Math.max(n, subs(c)); });
   var at = function (c, j) { return n < 2 ? t : t + ((j + 0.5) / n - 0.5) * subs(c) * fr / MB_SUB; };
   if (n > 1) { ACC = ACC || document.createElement('canvas'); if (ACC.width !== W || ACC.height !== H) { ACC.width = W; ACC.height = H; } var ax = ACC.getContext('2d'); ax.globalAlpha = 1; ax.globalCompositeOperation = 'source-over'; ax.clearRect(0, 0, W, H); ax.globalCompositeOperation = 'lighter'; ax.globalAlpha = 1 / n; }
@@ -71,9 +88,9 @@ export function scene3(L, list, t, W, H, src, drawFlat, o) {
     var cam = shotCam(cc, cc ? at(cc, j) : t, W / H, C), items = [];
     list.forEach(function (c, i) {
       var tt = n > 1 && subs(c) > 1 ? at(c, j) : t, q = hasMotionFx(c) ? motionLayers(c, tt, W / H).map(function (m) { return layerClip(c, m); }).reverse() : [c];
-      if (isModel(c)) { q.forEach(function (p, k) { items = items.concat(modelItems(L, c, t, W, H, { c: p, t: tt, cam: cam, lit: LT.length ? litOf(c, t) : null, key: o.pre + c.id + (k ? '.' + k : ''), redraw: o.redraw, fail: modelFail })); }); return; }
-      if (isChar3(c)) { q.forEach(function (p, k) { items = items.concat(charItems(L, c, p, i, t, tt, W, H, drawFlat, { cam: cam, see: o.cam || cam, lit: LT.length ? litOf(c, t) : null, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
-      if (isSolid(c)) { q.forEach(function (p, k) { items = items.concat(solidItems(L, c, t, W, H, drawFlat, { c: p, t: tt, cam: cam, lit: LT.length ? litOf(c, t) : null, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
+      if (isModel(c)) { q.forEach(function (p, k) { items = items.concat(modelItems(L, c, t, W, H, { c: p, t: tt, cam: cam, lit: LT.length ? litOf(c, t) : null, skin: skin, key: o.pre + c.id + (k ? '.' + k : ''), redraw: o.redraw, fail: modelFail })); }); return; }
+      if (isChar3(c)) { q.forEach(function (p, k) { items = items.concat(charItems(L, c, p, i, t, tt, W, H, drawFlat, { cam: cam, see: o.cam || cam, lit: LT.length ? litOf(c, t) : null, skin: skin, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
+      if (isSolid(c)) { q.forEach(function (p, k) { items = items.concat(solidItems(L, c, t, W, H, drawFlat, { c: p, t: tt, cam: cam, lit: LT.length ? litOf(c, t) : null, skin: skin, key: o.pre + c.id + (k ? '.' + k : '') })); }); return; }
       var first = null; if (!j) tex[i] = src(c, i); if (!tex[i]) return;
       q.forEach(function (p, k) { var it = place3(p, tt, W, H, tex[i], o.pre + i + (k ? '.' + k : ''), cam); if (it.op <= 0 || c.d3s === 'f' && !facing(it.mat, o.cam || cam)) return; if (first) it.from = first; else { first = it.key; it.keep = j > 0 && tex[i]._k === it.key; tex[i]._k = it.key; } if (LT.length) Object.assign(it, litOf(c, t)); items.push(it); });
     });

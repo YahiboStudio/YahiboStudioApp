@@ -13,7 +13,7 @@ export const isModelFile = (n: string): boolean => /\.(glb|gltf|vrm|pmx|pmd|zip|
 /** これより三角形が多いモデルは、重くなることを知らせる */
 export const TRI_WARN = 300000;
 
-export const MD_DEF: Record<string, any> = { mdW: 400, mdH: 400, mdD: 400, mdK: 110, mdS: 600, mdM: '', mdC: '#c9ced6', mdI: '', mdR: 45, mdT: 0, mdE: 0, mdO: 100, mdA: 0, mdL: 'loop', mdV: 100, mdF: 0 };
+export const MD_DEF: Record<string, any> = { mdW: 400, mdH: 400, mdD: 400, mdK: 110, mdS: 600, mdM: '', mdC: '#c9ced6', mdI: '', mdQ: '', mdR: 45, mdT: 0, mdE: 0, mdO: 100, mdA: 0, mdL: 'loop', mdV: 100, mdF: 0 };
 export const MD_KF = ['mdW', 'mdH', 'mdD', 'mdK', 'mdS', 'mdR', 'mdT', 'mdE', 'mdO'];
 
 export const isModel = (c: any): boolean => !!c && !!c.md && (c.type === 'title' || c.type === 'media');

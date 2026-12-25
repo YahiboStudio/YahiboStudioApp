@@ -11,7 +11,7 @@ import { fadeOp } from '../fxExtra';
 import { colsAt } from './hits';
 import { animAt, animOf, isPrim, modelSize, mv } from '../../core/model3';
 import { place3 } from './scene';
-import { picture } from './solid';
+import { clipPic, picture } from './solid';
 import { castMat, softShadows } from './lit';
 import { chainsOf, driveVrm, hasVrm, prepVrm } from './vrm';
 import { driveMmd, idMat, lineMat, parseMmd, preMat } from './mmd';
@@ -127,8 +127,8 @@ function node(L, id, src, r) {
 function dropNode(q) { if (q.mix) q.mix.stopAllAction(); if (q.uvg) { q.uvg.index = null; q.uvg.attributes = { uv: q.uvg.attributes.uv }; q.uvg.dispose(); } /* 共有している形は消さない */ q.list.forEach(function (x) { x.own.concat(x.over || [], x.flat || [], x.cast || [], x.pm || [], x.ids || []).forEach(function (m) { m.dispose(); }); }); }
 
 /** 見た目。own はファイルの質感のまま、col・img は 1 つの質感で塗る。光を受けないときは、色だけで描く */
-function dress(L, q, c, op, lt) {
-  var mode = mv(c, 'mdM'), pic = mode === 'img' ? picture(L, mv(c, 'mdI'), true) : null, a = Math.max(0, Math.min(1, +mv(c, 'mdO') / 100)) * op, dark = !!(lt && !lt.lit);
+function dress(L, q, c, op, lt, skin) {
+  var mode = mv(c, 'mdM'), pic = mode === 'img' ? picture(L, mv(c, 'mdI'), true) : mode === 'clip' ? clipPic(L, skin && skin(mv(c, 'mdQ'), mv(c, 'mdC')), true) : null, a = Math.max(0, Math.min(1, +mv(c, 'mdO') / 100)) * op, dark = !!(lt && !lt.lit);
   q.list.forEach(function (x) {
     var use = x.own; if (x.ln) x.o.visible = mode === 'own' && !dark && x.own.some(function (m) { return m.visible; }); else x.o.visible = true;
     if (mode !== 'own') {
@@ -161,7 +161,7 @@ export function modelItems(L, c0, t, W, H, o) {
   if (p) { q.list[0].o.geometry = prim(L, c, s); if (c.md === 'tor') q.in.scale.set(s[0], s[1], Math.min(s[0], s[1])); else q.in.scale.set(s[0], s[1], s[2] || 1); }
   else { var k = s[0] / g.x || s[1] / g.y || s[2] / g.z || 1; q.in.scale.setScalar(k); if (r.vrm || r.mm) (r.mm ? driveMmd : driveVrm)(L, q, r, c0, c, o.t, { mat: it.mat, cam: o.cam, md: m, k: k, redraw: o.redraw, asp: W / H, exact: o.key[0] === 'x' || o.exact }); else driveBones(q, r, r.gb && r.gb.hu ? withMot(c, o.t, { hu: r.gb.hu, g: 1, j: {} }, o.redraw) : c, function () { pose(q, r, c, g, o.t); }); }
   if (!p) applyParts(L, q, r, m, o.solo);
-  if (o.ids != null && !p) idDress(L, q, r, o.ids, function (n) { return idMat(L, n); }); else dress(L, q, c, op, o.lit);
+  if (o.ids != null && !p) idDress(L, q, r, o.ids, function (n) { return idMat(L, n); }); else dress(L, q, c, op, o.lit, o.skin);
   /* 影を写す範囲には、動きで広がる分の余裕を持たせる */
   var pad = r && motsOf(c).length ? 2.4 : q.now || r && (r.vrm || r.mm || r.gb) ? 1.6 : 1;
   return [Object.assign({ node: q.root, mat: it.mat, op: op, box: [s[0] * pad, s[1] * pad, -s[2] / 2 * pad, s[2] / 2 * pad] }, o.lit)];

@@ -7,6 +7,7 @@
    - 選んでいるクリップの範囲を点線の枠で示す
    当たり判定は、クリップを 1 つだけ小さな絵に描いて、押した所が透明でないかで決める（形・回転・エフェクトに沿う）
    ================================================================ */
+import { hidden3 } from '../core/skin3';
 import { S } from './state';
 import { C, P, T, cEnd, vTracks } from './project';
 import { AFTER, E, GEOM, contentBox, cornerBase, drawClip, drawTitleClip, redrawProg } from './engine';
@@ -28,8 +29,8 @@ function editable(c) { return c && (c.type === 'media' || c.type === 'title' && 
 
 /** 時刻 t に見えているクリップ（上に重なっているものから） */
 function layers(t) {
-  var out = [];
-  vTracks().forEach(function (tr) { if (tr.hide) return; P.clips.forEach(function (c) { if (c.tr === tr.id && t >= c.start - 1e-9 && t < cEnd(c) && (c.type === 'media' || c.type === 'title')) out.push(c); }); });
+  var out = [], HD = hidden3(P.clips);
+  vTracks().forEach(function (tr) { if (tr.hide) return; P.clips.forEach(function (c) { if (c.tr === tr.id && !HD[c.id] && t >= c.start - 1e-9 && t < cEnd(c) && (c.type === 'media' || c.type === 'title')) out.push(c); }); });
   return out;
 }
 /** クリップだけを小さな絵に描いて、不透明度（1 画素 1 バイト）を返す。

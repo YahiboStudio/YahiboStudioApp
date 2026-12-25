@@ -23,6 +23,7 @@ import { valueAt } from '../core/keyframes';
 import { hasSpeed, mediaAt, rateAt } from '../core/speed';
 import { transView } from '../core/transObj';
 import { is3d, isAux } from '../core/scene3';
+import { hidden3 } from '../core/skin3';
 import { draw3 } from './three/scene';
 import { D3_KEYS } from '../core/scene3';
 import { blendOp } from '../core/blend';
@@ -174,11 +175,11 @@ function drawTracks(cx,W,H,t,skip,L,view){
   var MT=mattesAt(t);
   /* 3D レイヤー：続けて並んだものを 1 つのまとまりにして、同じ空間に描く。間に 3D でないクリップがあれば、そこで分かれる（書き出しの plan3 と同じ） */
   var G3=[],flush3=function(){if(!G3.length)return;var g=G3;G3=[];into3(cx,W,H,t,g,view);};
-  L.slice().reverse().forEach(function(tr){if(tr.hide||MT.use[tr.id])return;var q=view?null:pairAt(t,tr.id);
+  var HD=hidden3(P.clips);L.slice().reverse().forEach(function(tr){if(tr.hide||MT.use[tr.id])return;var q=view?null:pairAt(t,tr.id);
     if(MT.on[tr.id]){flush3();drawMatted(cx,W,H,t,tr,MT.on[tr.id],view,skip);return;}
     if(q){flush3();drawPair(cx,W,H,q,t);}
     P.clips.forEach(function(c0){if(c0.tr!==tr.id||c0.type==='trans')return;var c=view?view(c0):c0;if(!c||t<c.start-1e-9||t>=cEnd(c))return;if(q&&(c0===q.a||c0===q.b))return;if(skip&&skip[c.id])return;
-    if(isAux(c))return;if(is3d(c)){
+    if(isAux(c)||HD[c.id])return;if(is3d(c)){
       /* 合成モードの付いた 3D レイヤーは、それだけで描いてから重ねる（ほかの 3D とは交差しない） */
       if(!blendOp(c.bm)){G3.push(c);return;}flush3();var b3=blendLayer(W,H);into3(b3.getContext('2d'),W,H,t,[c],view);cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=blendOp(c.bm);cx.drawImage(b3,0,0);cx.restore();return;}flush3();
     /* 合成モード：クリップを透明な層に描いてから、その合成のしかたで重ねる（書き出しの blend と同じ） */
@@ -199,8 +200,8 @@ export function mattesAt(t){var L=vTracks().filter(function(x){return !x.hide;})
 var MTC=[];
 function matteCanvas(i,W,H){var v=MTC[i]=MTC[i]||document.createElement('canvas');if(v.width!==W||v.height!==H){v.width=W;v.height=H;}var x=v.getContext('2d');x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);return v;}
 /* 1 つのトラックだけを、透明な絵に描く */
-function drawOne(x,W,H,t,tr,view,skip){var q=view?null:pairAt(t,tr.id);if(q)drawPair(x,W,H,q,t);
-  P.clips.forEach(function(c0){if(c0.tr!==tr.id||c0.type==='trans'||c0.type==='adj')return;var c=view?view(c0):c0;if(!c||t<c.start-1e-9||t>=cEnd(c)||(q&&(c0===q.a||c0===q.b))||(skip&&skip[c.id]))return;if(is3d(c)){into3(x,W,H,t,[c],view);return;}mbDraw(c.type==='title'?drawTitleClip:drawClip,x,W,H,c,t);});}
+function drawOne(x,W,H,t,tr,view,skip){var q=view?null:pairAt(t,tr.id);if(q)drawPair(x,W,H,q,t);var HD=hidden3(P.clips);
+  P.clips.forEach(function(c0){if(c0.tr!==tr.id||c0.type==='trans'||c0.type==='adj')return;var c=view?view(c0):c0;if(!c||t<c.start-1e-9||t>=cEnd(c)||(q&&(c0===q.a||c0===q.b))||(skip&&skip[c.id])||HD[c.id])return;if(is3d(c)){into3(x,W,H,t,[c],view);return;}mbDraw(c.type==='title'?drawTitleClip:drawClip,x,W,H,c,t);});}
 function drawMatted(cx,W,H,t,tr,mt,view,skip){
   var a=matteCanvas(0,W,H),ax=a.getContext('2d'),b=matteCanvas(1,W,H),bx=b.getContext('2d');drawOne(ax,W,H,t,tr,view,skip);drawOne(bx,W,H,t,mt.m,view,null);
   if(mt.k==='l')runPix(b,bx,{pre:true,r:'0',g:'0',b:'0',a:'0.299*R(x,y)+0.587*G(x,y)+0.114*B(x,y)'},function(){return null;},{x:0,y:0,w:W,h:H});
@@ -470,8 +471,8 @@ export function idleRedraw(){if(!E.playing)redrawProg();}
 export var AFTER=[];
 /* テロップをくっきり描く：いちばん上に重なっているテロップ（その上に映像・調整レイヤーがないもの）は、プレビューの画質の canvas ではなく、
    その上に重ねた画面の細かさ（表示の大きさ × devicePixelRatio）の canvas に描く。書き出しは、これまでどおり書き出しの大きさで描く */
-export function topTitles(t){var L=vTracks(),out=[],MT=mattesAt(t);
-  for(var i=0;i<L.length;i++){var tr=L[i];if(tr.hide||MT.use[tr.id])continue;if(MT.on[tr.id])break;var cs=P.clips.filter(function(c){return c.tr===tr.id&&t>=c.start-1e-9&&t<cEnd(c);});if(!cs.length)continue;
+export function topTitles(t){var L=vTracks(),out=[],MT=mattesAt(t),HD=hidden3(P.clips);
+  for(var i=0;i<L.length;i++){var tr=L[i];if(tr.hide||MT.use[tr.id])continue;if(MT.on[tr.id])break;var cs=P.clips.filter(function(c){return c.tr===tr.id&&!HD[c.id]&&t>=c.start-1e-9&&t<cEnd(c);});if(!cs.length)continue;
     if(cs.every(function(c){return c.type==='title'&&!blendOp(c.bm)&&!is3d(c);}))out=cs.concat(out);else break;}
   return out;}
 /* プレビューの canvas の絵が実際に映っている範囲（object-fit: contain。枠が狭いと上下か左右に余白ができる）：[左, 上, 幅, 高さ]（レイアウトの px） */

@@ -8,17 +8,17 @@ export type ExPart = 'F' | 'B' | 'S' | 'K';
 export const EX_PARTS: [ExPart, string][] = [['F', '前面'], ['S', '側面'], ['B', '角'], ['K', '背面']];
 /** 質感の種類。tex もとの絵のまま（光の影響なし）・lit もとの絵に光を当てる・same 側面と同じ */
 export const EX_MODES: Record<ExPart, [string, string][]> = {
-  F: [['tex', 'もとの色のまま'], ['lit', 'もとの色＋光'], ['col', '単色'], ['gr', 'グラデーション'], ['img', '画像']],
-  S: [['col', '単色'], ['gr', 'グラデーション'], ['img', '画像']],
-  B: [['same', '側面と同じ'], ['lit', 'もとの色＋光'], ['col', '単色'], ['gr', 'グラデーション'], ['img', '画像']],
-  K: [['same', '側面と同じ'], ['lit', 'もとの色＋光'], ['col', '単色'], ['gr', 'グラデーション'], ['img', '画像']],
+  F: [['tex', 'もとの色のまま'], ['lit', 'もとの色＋光'], ['col', '単色'], ['gr', 'グラデーション'], ['img', '画像'], ['clip', 'クリップ']],
+  S: [['col', '単色'], ['gr', 'グラデーション'], ['img', '画像'], ['clip', 'クリップ']],
+  B: [['same', '側面と同じ'], ['lit', 'もとの色＋光'], ['col', '単色'], ['gr', 'グラデーション'], ['img', '画像'], ['clip', 'クリップ']],
+  K: [['same', '側面と同じ'], ['lit', 'もとの色＋光'], ['col', '単色'], ['gr', 'グラデーション'], ['img', '画像'], ['clip', 'クリップ']],
 };
 export const EX_BEVELS: [string, string][] = [['none', 'なし'], ['cham', '面取り'], ['round', '丸'], ['step', '段'], ['cove', 'くぼみ']];
 export const EX_BASES: [string, string][] = [['f', '手前'], ['m', '中央'], ['b', '奥']];
 
 export const EX_DEF: Record<string, any> = { exD: 80, exB: 'm', exS: 100, exT: 50, exG: 1, exOl: 1, exK: 'none', exW: 8, exH: 8, exN: 6, exBk: 0 };
 EX_PARTS.forEach(([p]) => Object.assign(EX_DEF, {
-  ['ex' + p + 'm']: p === 'F' ? 'tex' : p === 'S' ? 'col' : 'same', ['ex' + p + 'c']: '#8b95a3', ['ex' + p + 'd']: '#2b3038', ['ex' + p + 'i']: '',
+  ['ex' + p + 'm']: p === 'F' ? 'tex' : p === 'S' ? 'col' : 'same', ['ex' + p + 'c']: '#8b95a3', ['ex' + p + 'd']: '#2b3038', ['ex' + p + 'i']: '', ['ex' + p + 'q']: '',
   ['ex' + p + 'r']: 55, ['ex' + p + 't']: 0, ['ex' + p + 'e']: 0, ['ex' + p + 'o']: 100,
 }));
 export function ev(c: any, k: string): any { const v = c && c[k]; return v == null || v === '' ? EX_DEF[k] : v; }
@@ -28,7 +28,7 @@ export function isSolid(c: any): boolean { return !!c && c.type === 'title' && !
 export function exMat(c: any, p: ExPart) {
   if (ev(c, 'ex' + p + 'm') === 'same') p = 'S';
   const g = (k: string) => ev(c, 'ex' + p + k);
-  return { m: g('m') as string, c: g('c') as string, d: g('d') as string, i: g('i') as string, r: +g('r') / 100, t: +g('t') / 100, e: +g('e') / 100, o: +g('o') / 100 };
+  return { m: g('m') as string, c: g('c') as string, d: g('d') as string, i: g('i') as string, q: g('q') as string, r: +g('r') / 100, t: +g('t') / 100, e: +g('e') / 100, o: +g('o') / 100 };
 }
 
 const all = (o: Record<string, any>, ps: ExPart[] = ['F', 'S', 'B', 'K']) => { const r: Record<string, any> = {}; ps.forEach((p) => Object.keys(o).forEach((k) => (r['ex' + p + k] = o[k]))); return r; };
