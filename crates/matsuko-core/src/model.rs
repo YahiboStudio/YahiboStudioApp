@@ -283,6 +283,9 @@ pub struct Media {
     /// チームの素材から読み込んだ・チームの素材に追加した素材の元（{ pv, id, size }。保存のときに写しを作らず、これを参照する）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tmf: Option<serde_json::Value>,
+    /// Shigoro で作った曲の印（apps/editor/src/core/shigoro.ts）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "String::is_empty")]
+    pub shg: String,
 }
 
 /// 素材の元（素材サイトの名前・クレジットの書き方・ダウンロードしたページ・規約の写しの日時など）

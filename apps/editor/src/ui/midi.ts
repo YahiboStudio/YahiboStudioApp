@@ -199,7 +199,7 @@ export function midSection() {
 }
 export function midBtns(c) { return '<div class="row clpb" style="flex-wrap:wrap">' + btn('ピアノロールを開く', 'mdRoll', c.id, 's pri') + btn('音声に変換', 'mdBounce', c.id, 's') + btn('.mid で保存', 'mdSave', c.id, 's') + '</div>'; }
 /** クリップの右クリックに足す項目 */
-export function midMenu(c) { return [['ピアノロールを開く', 'mdRoll@' + c.id], ['名前を変更…', 'mdRen@' + c.id], ['音声に変換', 'mdBounce@' + c.id], ['.mid で保存…', 'mdSave@' + c.id]]; }
+export function midMenu(c) { return [['ピアノロールを開く', 'mdRoll@' + c.id], ['名前を変更…', 'mdRen@' + c.id], ['音声に変換', 'mdBounce@' + c.id], ['.mid で保存…', 'mdSave@' + c.id], ['Shigoro に送る', 'shgMidi']]; }
 function rename(id) {
   var c = C(id), d = document.getElementById('dlg'); if (!c) return;
   d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">クリップの名前</h2><input class="inp" data-in="mdName" value="' + h(midName(c)) + '" aria-label="名前" style="width:100%;margin:8px 0 14px"><div class="row" style="gap:8px;justify-content:flex-end">' + btn('キャンセル', 'dlgNo', '', 'sec') + btn('変更', 'mdRenGo', id, 'pri') + '</div></div>';

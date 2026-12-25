@@ -24,6 +24,8 @@ export interface Mark {
 export interface Media {
   /** クラウドのプロジェクトで、素材を別に置いた場所（ui/onedrive.ts の cmPrep。pv：od・gd、id：クラウドのファイルの ID、n：名前、size：大きさ） */
   cm?: { pv: string; id: string; n: string; size: number };
+  /** Shigoro で作った曲の印（core/shigoro.ts）。同じ印の曲が届いたら、素材を入れ替える */
+  shg?: string;
   /** 入れてあるビンの id */
   bin?: string;
   id: string;

@@ -24,6 +24,7 @@ import { cloudRelink } from './onedrive';
 import { HOST, saveNow, refreshRecent } from './desktop';
 import { DESK_SRC_KEY, parseDesk, deskPut, deskSd, deskDel, deskDirOf } from '../core/deskSrc';
 import { coKept } from './collab';
+import { sweepRetired } from './shigoroLink';
 
 export var WEB_KEY = 'matsuko.web.projects';
 export var LIB = null;
@@ -37,6 +38,7 @@ function newId() { var c = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Arra
 export function loadWeb() {
   return IDB.get('kv', 'project').then(function (o) {
     if (!o || !o.media) { draw(); historyReset(); return; }
+    sweepRetired(o);
     return Promise.all(o.media.map(function (m) { if (!m.file) return null; return IDB.get('files', m.id).then(function (b) { if (b) m.url = URL.createObjectURL(typed(b, m.f || '')); }); })).then(function () {
       o.media = o.media.filter(function (m) { return !m.file || m.url; }); setP(migrate(o));
       var ids = {}; P.media.forEach(function (m) { ids[m.id] = 1; }); var has = function (c) { return !c.m || ids[c.m]; }; P.clips = P.clips.filter(has); mapOthers(P, function (L) { return L.filter(has); });

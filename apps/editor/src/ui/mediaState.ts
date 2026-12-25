@@ -18,6 +18,7 @@ import { ACT } from './actions';
 import { mark, changed } from './store';
 import { btn, h } from './util';
 import { toast } from './menus';
+import { shgItems } from './shigoroLink';
 import { dlg, close, mbSites, mbShow, mbFind, mbOpen, REPL, rollText } from './mediaLink';
 import { addTitle } from './editOps';
 import { HOST } from './desktop';
@@ -111,7 +112,7 @@ export function reviewDlg() {
 var VIS = ['映像', '画像'], AUD = ['音声', 'テイク'];
 function sameGroup(a, b) { return (VIS.indexOf(a.k) >= 0 && VIS.indexOf(b.k) >= 0) || (AUD.indexOf(a.k) >= 0 && AUD.indexOf(b.k) >= 0); }
 export function mbItems(m) {
-  var o = [];
+  var o = shgItems(m);
   if (HOST && m.path) o.push(['Media Browser で表示', 'mbShow@' + m.id]);
   if (m.cred && /^https?:\/\//.test(m.cred.page || '')) o.push(['素材サイトのページを開く', 'credPage@' + m.id]);
   if (isUsed(m) && (VIS.indexOf(m.k) >= 0 || AUD.indexOf(m.k) >= 0)) o.push(['素材を差し替え…', 'mrep@' + m.id]);

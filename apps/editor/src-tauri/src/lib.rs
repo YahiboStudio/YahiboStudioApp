@@ -27,7 +27,6 @@ mod aicache;
 mod apps;
 mod asr;
 mod audio;
-mod midi;
 mod burn;
 mod cloud;
 mod color;
@@ -43,13 +42,14 @@ mod mbshot;
 mod media;
 mod mediabrowser;
 mod menu;
+mod midi;
+mod mmd;
 mod package;
 mod pkglock;
 mod player;
 mod plug;
 mod project;
 mod projmedia;
-mod mmd;
 mod psd;
 mod rec;
 mod script;
@@ -57,6 +57,7 @@ mod seg;
 #[cfg(target_os = "linux")]
 mod server;
 mod settings;
+mod shigoro;
 mod state;
 mod store;
 mod swsite;
@@ -145,6 +146,7 @@ pub fn run() {
         .manage(rec::Recorder::default())
         .manage(audio::AudioEngine::default())
         .setup(move |app| {
+            shigoro::register(app.handle());
             // 失敗（panic）の場所を、ログのフォルダーの crash.log に書く（落ちた原因を調べるため）
             if let Ok(dir) = app.path().app_log_dir() {
                 let _ = std::fs::create_dir_all(&dir);
@@ -253,6 +255,10 @@ pub fn run() {
             mediabrowser::mb_take_find,
             mediabrowser::mb_set_rename,
             mediabrowser::mb_take_sent,
+            shigoro::shg_has,
+            shigoro::shg_send,
+            shigoro::shg_take,
+            shigoro::shg_open,
             apps::app_open,
             apps::app_open_web,
             apps::app_open_scenario,

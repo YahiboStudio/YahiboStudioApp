@@ -15,6 +15,7 @@ import { psdFiles } from './psd';
 import { modelFiles } from './glb';
 import { motFiles } from './motion';
 import { midFiles } from './midi';
+import { tagSong } from './shigoroLink';
 
 /* ================================================================
    素材の読み込み
@@ -25,7 +26,7 @@ export function nextCode(k){var pre={'映像':'V-','音声':'ア-','画像':'G-'
 export function importFiles(list,each,done){var files=midFiles(motFiles(modelFiles(psdFiles(list,each,done,importFiles),each,done,importFiles),each,done)),bad=0,added=[];if(!files.length)return;
   files.forEach(function(f){var k=kindOf(f);if(!k){bad++;return;}f=typed(f,f.name);
     var m={id:uid('m'),n:f.name.replace(/\.[^.]+$/,''),k:k,d:k==='画像'?0:0,c:nextCode(k),r:'wn',sr:'—',f:f.name,size:f.size,res:'',px:-1,ho:'—',src:'読み込んだファイル',pm:'未入力',ex:'—',line:'—',rate:'未確認',file:1,url:URL.createObjectURL(f),col:['#3a4a5a','#2a3644'],loading:1,added:hm()};
-    if(each)each(m);P.media.push(m);added.push(m);IMP.total++;IDB.put('files',m.id,f);probe(m,f);});
+    if(each)each(m);P.media.push(m);added.push(m);IMP.total++;IDB.put('files',m.id,f);tagSong(m,f);probe(m,f);});
   if(bad)toast(bad+'件は対応していない形式のため読み込みませんでした');
   if(added.length){S.media=added[0].id;S.bin='all';toast(added.length+'件を読み込んでいます');saveP();draw();}
   if(done)done(added);}

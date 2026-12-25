@@ -1,6 +1,7 @@
 // @ts-nocheck
 /* オーディオページの音声タイムライン（docs/audio-timeline-plan.md の段階 B・E）：選択範囲の操作・範囲の再生・キー・マーカー。
    計算は core/rangeEdit.ts。描画は audioTl.ts、マウスは audioTlInput.ts */
+import { shgItems, shgPicItem } from './shigoroLink';
 import { C, M, P, T, progDur } from './project';
 import { S } from './state';
 import { HIST, changed, mark } from './store';
@@ -276,7 +277,7 @@ export function laneMenu(x, y, t, tid, cid) {
     var on = function (a) { return 'atlOnClip@' + a + '|' + c.id; };
     L.push({ h: h(c.nt ? midName(c) : (M(c.m) || {}).n || 'クリップ') }, it('クリップの範囲を選ぶ', 'atlSelClip@' + c.id, 'aSelClip'), it('再生ヘッドで分割', 'atlSplitHead', 'aSplitHead'), '-',
       it('切り取り', on('cut2'), 'aCut'), it('コピー', on('copy'), 'aCopy'), it('削除（すき間を残す）', on('delSel'), 'aDel'), it('削除して詰める', on('rdel'), 'aRdel'), '-');
-    if (c.nt) L = L.concat(midMenu(c)); else L.push(['ノーマライズ', on('weNorm')], ['逆再生', on('weRev'), '', !!c.rev]);
+    L = L.concat(shgItems(M(c.m), c.id)); if (c.nt) L = L.concat(midMenu(c)); else L.push(['ノーマライズ', on('weNorm')], ['逆再生', on('weRev'), '', !!c.rev]);
     if (c.sil && c.sil.length) L.push(['無音化を解除', on('weUnsil')]);
     if (c.env && c.env.length) L.push(['エンベロープを削除', on('weEnvClr')]);
     var cm = M(c.m);
@@ -290,7 +291,7 @@ export function laneMenu(x, y, t, tid, cid) {
   L.push(['ここに再生ヘッドを移動', 'atlHere@' + t.toFixed(3)]);
   if (T(tid) && T(tid).inst && !T(tid).lock) L.push(['MIDI クリップを追加', 'mdNew@' + tid + '|' + t.toFixed(3)]);
   if (S.clipboard) L.push(it('貼り付け', 'atlPaste', 'aPaste'));
-  L.push(it('全体を選ぶ', 'atlSelAll', 'aSelAll'), ['マーカーを追加', 'atlMkAdd@' + t.toFixed(3), keyOf('aMark')], it('再生ヘッドで分割', 'atlSplitHead', 'aSplitHead'));
+  L.push(it('全体を選ぶ', 'atlSelAll', 'aSelAll'), ['マーカーを追加', 'atlMkAdd@' + t.toFixed(3), keyOf('aMark')], it('再生ヘッドで分割', 'atlSplitHead', 'aSplitHead'), '-', shgPicItem);
   openCx(x, y, L);
 }
 

@@ -361,6 +361,11 @@ export interface Host {
   /** Media Browser のほかの保存先（クラウド・チーム）にある素材 */
   mbLibrary(): Promise<{ dests: unknown[]; items: unknown[] }>;
   mbTakeSent(): Promise<unknown[]>;
+  /** Shigoro との受け渡し（src-tauri/src/shigoro.rs） */
+  shgHas(): Promise<boolean>;
+  shgSend(item: unknown): Promise<void>;
+  shgTake(): Promise<unknown[]>;
+  shgOpen(): Promise<void>;
   /** Media Browser の「プロジェクト」からの頼みごと（projOps.ts） */
   pmTake(): Promise<{ id: string; ops: unknown[] }[]>;
   pmDone(id: string, err: string | null): Promise<unknown>;
@@ -591,6 +596,10 @@ const host: Host = {
   mbDownloads: () => invoke<MbRec[]>('mb_downloads'),
   mbLibrary: () => invoke<{ dests: unknown[]; items: unknown[] }>('mb_library'),
   mbTakeSent: () => invoke<unknown[]>('mb_take_sent'),
+  shgHas: () => invoke<boolean>('shg_has'),
+  shgSend: (item) => invoke('shg_send', { item }),
+  shgTake: () => invoke<unknown[]>('shg_take'),
+  shgOpen: () => invoke('shg_open'),
   pmTake: () => invoke<{ id: string; ops: unknown[] }[]>('pm_take'),
   pmDone: (id, err) => invoke('pm_done', { id, err }),
   onProjectOps: (fn) => listen('project-ops', () => fn()),
