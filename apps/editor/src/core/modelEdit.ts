@@ -8,13 +8,15 @@
 //   m.mct：ボーンを変える前の、モデルの置き場所の中心（変えたあとも同じ場所に表示するため）
 //   m['mh_' + 人型のボーンの名前] = { i ボーンの番号（-1 はなし） }
 //   m['ms_' + 揺れの束の始まりのボーンの番号] = { msO 揺らさない, msK 硬さ %, msG 重さ %, msD 抵抗 %, msR 当たりの大きさ % }
+//   m['mc_' + 体の当たりの番号] = { mcO 使わない, mcR 大きさ %, mcH 長さ %, mcX・mcY・mcZ 位置のずれ（モデルの高さの %） }
+//   m['mc_n' + 番号] = 追加した当たり { mcB ボーンの番号, mcV 半径, mcL 長さ（0 は球）, mcX・mcY・mcZ ボーンからの位置（どれもモデルの高さの %） }
 //   ボーンの番号は、もとのファイルの並び（編集しても変わらない）
 //   材質ごとに別の項目なので、同時編集では、別の材質の変更どうしが合わさる
 export type MatEdit = Record<string, any>;
 export const MT_KEYS: [string, string][] = [['mtN', '名前'], ['mtH', '表示'], ['mtD', '裏側も表示'], ['mtO', '不透明度'], ['mtP', '重ねる順番'], ['mtC', '色'], ['mtS', '影の色'], ['mtI', '画像'], ['mtT', 'トゥーン'], ['mtG', 'つや'], ['mtL', '輪郭線'], ['mtLC', '輪郭線の色'], ['mtLW', '輪郭線の太さ']];
 export const TOONS: [string, string][] = [['', 'もとのまま'], ['hard', 'くっきり'], ['soft', 'なめらか'], ['none', '影なし']];
 export const isMatKey = (k: string): boolean => /^mt\d+$/.test(k);
-export const isEditKey = (k: string): boolean => /^(mt\d+|m[bs]_\d+|mh_[A-Za-z]+|m[nx]_[A-Za-z0-9%_-]+)$/.test(k);
+export const isEditKey = (k: string): boolean => /^(mt\d+|m[bs]_\d+|mc_n?\d+|mh_[A-Za-z]+|m[nx]_[A-Za-z0-9%_-]+)$/.test(k);
 
 export const editOf = (m: any, i: number): MatEdit | null => (m && m['mt' + i]) || null;
 export const editedKeys = (m: any): string[] => Object.keys(m || {}).filter((k) => isEditKey(k) && m[k]);
@@ -93,5 +95,9 @@ export function rolesOf(m: any, hum: Record<string, number>, n: number): Record<
 export function structSig(m: any): string {
   return JSON.stringify(editedKeys(m).sort().map((k) => (/^mh_/.test(k) ? [k, m[k].i] : /^mb_/.test(k) ? [k, m[k].mbX || 0, m[k].mbY || 0, m[k].mbZ || 0, m[k].mbP == null ? '' : m[k].mbP] : null)).filter((x) => x && (x[0] as string)[1] + x.slice(1).join() !== 'b0,0,0,'));
 }
+/** 追加した当たり（番号の順） */
+export const newCols = (m: any): string[] => Object.keys(m || {}).filter((k) => /^mc_n\d+$/.test(k) && m[k]).sort((a, b) => +a.slice(4) - +b.slice(4));
+/** 当たりの位置のずれ（モデルの長さ） */
+export const colOff = (e: any, H: number): number[] => ['mcX', 'mcY', 'mcZ'].map((k) => ((+(e && e[k]) || 0) / 100) * H);
 /** 揺れの変更だけの印 */
-export const swaySig = (m: any): string => JSON.stringify(editedKeys(m).filter((k) => /^ms_/.test(k)).sort().map((k) => [k, m[k]]));
+export const swaySig = (m: any): string => JSON.stringify(editedKeys(m).filter((k) => /^m[sc]_/.test(k)).sort().map((k) => [k, m[k]]));

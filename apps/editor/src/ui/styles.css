@@ -1946,6 +1946,7 @@ body.mdeon #page{display:none}
 #mded .mdr.selr{background:var(--ac);color:#fff}#mded .mdr.selr .mdst{color:inherit}
 .mdeye{width:26px;height:26px;padding:0;border:0;background:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}.mdr.off .mdeye{opacity:.35}.mdr.off>.x{opacity:.6}
 .mdsw{width:20px;height:20px;border:1px solid var(--bd2);flex:none}.mdst{font-size:11px;color:var(--mu);flex:none}
+.mdh{margin:0;padding:10px 12px 6px;font-size:12px;border-bottom:1px solid var(--dv)}
 .mdft{flex:none;padding:10px 12px;border-top:1px solid var(--dv);font-size:12px}
 .mdtb{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--dv);white-space:nowrap;overflow:hidden}.mdtb select.inp,.mdtb .spk{width:112px;height:28px}.mdhint{overflow:hidden;text-overflow:ellipsis}
 .mdv{flex:1;min-height:0;position:relative;overflow:hidden;background:linear-gradient(#4b515b,#7b838f)}.mdv canvas{position:absolute;inset:0;width:100%;height:100%;outline:none;touch-action:none;cursor:grab}.mdv canvas:active{cursor:grabbing}

@@ -8,6 +8,7 @@ import { withMot } from './mots';
 import { M } from '../project';
 import { fxEval } from '../fxkf';
 import { fadeOp } from '../fxExtra';
+import { colsAt } from './hits';
 import { animAt, animOf, isPrim, modelSize, mv } from '../../core/model3';
 import { place3 } from './scene';
 import { picture } from './solid';
@@ -55,9 +56,9 @@ export function parseModel(L, buf, name, pick, md) {
     s.traverse(function (o) { if (!o.isMesh) return; var g = o.geometry; tri += Math.floor((g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3) * (o.isInstancedMesh ? o.count : 1); });
     if (r.fin) r.fin();
     var gb = r.vx ? null : prepBones(L, { root: box });
-    if (r.bones) { r.bones.ct = ct.toArray(); var jt = r.mm ? r.mm.phys : r.userData && r.userData.vrm && r.userData.vrm.springBoneManager, cs = jt ? chainsOf(Array.from(jt.joints)) : [], cn = {}; cs.forEach(function (i) { if (i >= 0) cn[i] = (cn[i] || 0) + 1; }); r.bones.sway = Object.keys(cn).map(function (i) { return [+i, cn[i]]; }); r.bones.ch = {}; if (jt) Array.from(jt.joints).forEach(function (j, n) { if (j.bone.userData.mbi != null) r.bones.ch[j.bone.userData.mbi] = cs[n]; }); }
+    if (r.bones) { r.bones.ct = ct.toArray(); var jt = r.mm ? r.mm.phys : r.userData && r.userData.vrm && r.userData.vrm.springBoneManager, cs = jt ? chainsOf(Array.from(jt.joints)) : [], cn = {}; cs.forEach(function (i) { if (i >= 0) cn[i] = (cn[i] || 0) + 1; }); r.bones.sway = Object.keys(cn).map(function (i) { return [+i, cn[i]]; }); r.bones.col = r.cols ? r.cols.list.map(function (x) { return { k: x.k, b: x.b, cap: !!x.c }; }) : []; r.bones.ch = {}; if (jt) Array.from(jt.joints).forEach(function (j, n) { if (j.bone.userData.mbi != null) r.bones.ch[j.bone.userData.mbi] = cs[n]; }); }
     var clips = (r.animations || []).filter(function (a) { return a.duration > 0; });
-    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, rig: r.rig || null, gb: gb, bones: r.bones || null, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
+    return { root: box, clips: clips, flip: e === 'obj' || e === 'stl', vrm: r.vx && r.userData ? r.userData.vrm : null, mm: r.mm, rig: r.rig || null, cols: r.cols || null, gb: gb, bones: r.bones || null, vx: r.vx, meta: Object.assign({ x: +sz.x.toPrecision(6), y: +sz.y.toPrecision(6), z: +sz.z.toPrecision(6), tri: tri, an: clips.map(function (a, i) { return { n: a.name || '動き ' + (i + 1), d: +a.duration.toFixed(4) }; }) }, r.vx ? { vrm: r.vx } : {}) };
   });
 }
 export function remember(id, r) { FILES[id] = { st: 'ok', sig: '[]', r: r, wait: Promise.resolve(r) }; }
@@ -90,6 +91,8 @@ export function modelBones(L, m) {
 }
 /** いまの計算役の、骨の位置（番号 → [x, y, z]。モデルの中心から、three.js の向き） */
 export function bonesNow(L, m) { var f = file(L, m), o = {}; if (f.st !== 'ok') return o; var R = f.r.root; R.updateWorldMatrix(true, true); var I = new L.Matrix4().copy(R.matrixWorld).invert(), v = new L.Vector3(); R.traverse(function (x) { if (x.userData.mbi != null) o[x.userData.mbi] = v.setFromMatrixPosition(x.matrixWorld).applyMatrix4(I).toArray(); }); return o; }
+/** いまの計算役の、体の当たりの場所（bonesNow と同じ座標） */
+export function hitsNow(L, m) { var f = file(L, m); if (f.st !== 'ok' || !f.r.ms) return []; var R = f.r.root; R.updateWorldMatrix(true, true); return colsAt(L, f.r.ms, new L.Matrix4().copy(R.matrixWorld).invert()); }
 /** キャラクターの骨組み（まだ読み込んでいなければ null。読み終えたら done） */
 /** 動きのファイルを使えるモデルか（キャラクターか、人の形の骨組みの GLB。読み終えるまでは false） */
 export function isHuman(m) { var f = m && FILES[m.id], r = f && f.st === 'ok' && f.r; return !!(r && (r.rig && r.rig.j.hips || r.gb && r.gb.hu)); }
@@ -120,7 +123,7 @@ function node(L, id, src, r) {
   });
   NODE.set(id, q); while (NODE.size > 40) { var k0 = NODE.keys().next().value; dropNode(NODE.get(k0)); NODE.delete(k0); } return q;
 }
-function dropNode(q) { if (q.mix) q.mix.stopAllAction(); q.list.forEach(function (x) { x.own.concat(x.over || [], x.flat || [], x.cast || [], x.pm || [], x.ids || []).forEach(function (m) { m.dispose(); }); }); }
+function dropNode(q) { if (q.mix) q.mix.stopAllAction(); if (q.uvg) { q.uvg.index = null; q.uvg.attributes = { uv: q.uvg.attributes.uv }; q.uvg.dispose(); } /* 共有している形は消さない */ q.list.forEach(function (x) { x.own.concat(x.over || [], x.flat || [], x.cast || [], x.pm || [], x.ids || []).forEach(function (m) { m.dispose(); }); }); }
 
 /** 見た目。own はファイルの質感のまま、col・img は 1 つの質感で塗る。光を受けないときは、色だけで描く */
 function dress(L, q, c, op, lt) {

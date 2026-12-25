@@ -124,10 +124,12 @@ export function aimBone(c: any, r: Rig, n: string, to: V): string {
   const p = r.j[n] && r.j[n].par; if (!p) return ''; const B = solve(c, r), a = sub(B[n].p, B[p].p), b = sub(to, B[p].p); if (len(a) < 1e-6 || len(b) < 1e-6) return '';
   setWorld(c, r, p, qm(between(a, b), B[p].q)); return p;
 }
+/** ボーン n の向き q を、動かせる範囲に収めたもの。範囲がないか、もう収まっているときは null */
+export type Lim = (n: string, q: Q) => Q | null;
 export const LIMB: Record<string, [string, string]> = { leftHand: ['leftUpperArm', 'leftLowerArm'], rightHand: ['rightUpperArm', 'rightLowerArm'], leftFoot: ['leftUpperLeg', 'leftLowerLeg'], rightFoot: ['rightUpperLeg', 'rightLowerLeg'] };
 export const isLimb = (r: Rig, n: string): boolean => !!LIMB[n] && !!r.j[n] && LIMB[n].every((x) => !!r.j[x]);
 /** 手・足首を to へ引っぱる（付け根と、ひじ・ひざの 2 つを回す）。keep：手・足首の向きを、モデルの中で保つ */
-export function pull(c: any, r: Rig, n: string, to: V, keep?: Q): void {
+export function pull(c: any, r: Rig, n: string, to: V, keep?: Q | null, lim?: Lim): void {
   const [u, l] = LIMB[n], B = solve(c, r), A = B[u].p, M = B[l].p, E = B[n].p, a = len(sub(M, A)), b = len(sub(E, M)), d0 = sub(to, A); if (a < 1e-6 || b < 1e-6 || len(d0) < 1e-6) return;
   const L = Math.max(Math.abs(a - b) * 1.001 + 1e-4 * (a + b), Math.min((a + b) * 0.9999, len(d0))), dir = unit(d0), e0 = unit(sub(E, A)), m = sub(M, A), arm = /Hand/.test(n);
   /* ひじ・ひざの出ている向き。伸びているほど、ひじは後ろ、ひざは前へ曲がるように寄せる（MMD のひざは、もとの形で少し横や後ろへずれていることがある） */
@@ -137,12 +139,17 @@ export function pull(c: any, r: Rig, n: string, to: V, keep?: Q): void {
   const cs = Math.max(-1, Math.min(1, (a * a + L * L - b * b) / (2 * a * L))), M2 = add(add(A, dir, a * cs), p, a * Math.sqrt(1 - cs * cs)), E2 = add(A, dir, L);
   setWorld(c, r, u, qm(between(m, sub(M2, A)), B[u].q));
   const C = solve(c, r); setWorld(c, r, l, qm(between(sub(C[n].p, C[l].p), sub(E2, C[l].p)), C[l].q));
+  /* 動かせる範囲があるとき：範囲に収めたうえで、届く所まで近づける */
+  if (lim) {
+    const cut = (x: string) => { const q = lim(x, boneOf(c, r, x)); if (q) setBone(c, x, q); return !!q; }, gap = () => len(sub(to, solve(c, r)[n].p));
+    if ([u, l].map(cut).some(Boolean)) { let best = gap(), s = [boneOf(c, r, u), boneOf(c, r, l)]; for (let i = 0; i < 24 && best > 1e-4 * (a + b); i++) { [l, u].forEach((x) => { const S = solve(c, r); setWorld(c, r, x, qm(between(sub(S[n].p, S[x].p), sub(to, S[x].p)), S[x].q)); cut(x); }); const g = gap(); if (g < best - 1e-7) { best = g; s = [boneOf(c, r, u), boneOf(c, r, l)]; } } setBone(c, u, s[0]); setBone(c, l, s[1]); }
+  }
   if (keep) setWorld(c, r, n, keep);
 }
 /** 腰を to へ動かす。feet：足の位置と向きを保つ */
-export function moveHips(c: any, r: Rig, to: V, feet: boolean): void {
+export function moveHips(c: any, r: Rig, to: V, feet: boolean, lim?: Lim): void {
   const B = solve(c, r), b = r.j.hips; setHips(c, sub(to, b.off).map((v) => v / (r.H || 1)) as V);
-  if (feet) ['leftFoot', 'rightFoot'].forEach((n) => { if (isLimb(r, n)) pull(c, r, n, B[n].p, B[n].q); });
+  if (feet) ['leftFoot', 'rightFoot'].forEach((n) => { if (isLimb(r, n)) pull(c, r, n, B[n].p, B[n].q, lim); });
 }
 
 /* ---------- ポーズの見本 ---------- */

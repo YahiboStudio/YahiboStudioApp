@@ -18,5 +18,5 @@ export { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 export { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 export { MMDLoader } from '@moeru/three-mmd';
 export { MMDSpringBonePhysics } from '@moeru/three-mmd-physics-springbone';
-export { VRMSpringBoneManager } from '@pixiv/three-vrm-springbone';
+export { VRMSpringBoneManager, VRMSpringBoneCollider, VRMSpringBoneColliderShapeSphere, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm-springbone';
 export { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';

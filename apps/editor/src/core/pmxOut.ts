@@ -2,7 +2,7 @@
 //   p は three-mmd が読んだ形（Z を裏返し、三角形の向きを入れ替えたもの）。書く前に flipPmx で、ファイルの向きに戻す。
 //   変えていない値はそのまま書くので、何も編集していない PMX は、もとのファイルと同じバイト列になる。
 //   PMX に入れられないもの：揺れの重さ（全体の重力しかない）、手で動かすときの範囲（アプリの中だけの設定）
-import { boneEd, drawOrder, editOf, editedKeys, exEnc, mixOf, mixes } from './modelEdit';
+import { boneEd, colOff, drawOrder, editOf, editedKeys, exEnc, mixOf, mixes, newCols } from './modelEdit';
 
 type Any = any;
 const F = { both: 1, ground: 2, cast: 4, take: 8, edge: 16 };
@@ -105,10 +105,23 @@ function sways(p: Any, m: Any, ch: Record<number, number>): void {
   p.joints.forEach((j: Any) => { const e = E[j.rigidbodyIndexB]; if (e && !+e.msO && e.msK != null) j.springRotation = j.springRotation.map((x: number) => (x * +e.msK) / 100); });
 }
 
-export interface OutOpt extends OutPics { hum: Record<string, number>; now: Record<string, number>; std: Record<string, string>; ch: Record<number, number> }
+/** 体の当たり：動かない剛体の大きさと位置を変え、追加した当たりは剛体にする。H：モデルの高さ */
+export function bodies(p: Any, m: Any, H: number): void {
+  const R = p.rigidBodies, put = (b: Any, e: Any) => { const d = colOff(e, H); b.shapePosition = b.shapePosition.map((v: number, i: number) => v + d[i]); };
+  R.forEach((b: Any, i: number) => {
+    const e = m['mc_' + i]; if (!e) return; if (+e.mcO) { b.collisionMask = 0; return; } const r = e.mcR == null ? 1 : +e.mcR / 100, l = e.mcH == null ? 1 : +e.mcH / 100, s = b.shapeSize; put(b, e);
+    if (b.shapeType === 1) { const k = s.indexOf(Math.max(...s)), o = Math.max(...s.filter((_: number, j: number) => j !== k)); b.shapeSize = s.map((v: number, j: number) => (j === k ? (v - o) * l + o * r : v * r)); } else b.shapeSize = [s[0] * r, s[1] * (b.shapeType === 2 ? l : 1), s[2]];
+  });
+  const add = newCols(m).filter((k) => p.bones[+m[k].mcB]); if (!add.length) return;
+  /* どの揺れる剛体とも当たるグループを選ぶ */
+  const dy = R.filter((b: Any) => b.physicsMode); let g = 0, best = -1; for (let i = 0; i < 16; i++) { const n = dy.filter((b: Any) => b.collisionMask & (1 << i)).length; if (n > best) { best = n; g = i; } }
+  add.forEach((k, n) => { const e = m[k], len = Math.max(0, +e.mcL || 0) / 100 * H, b: Any = { name: '当たり' + (n + 1), englishName: '', boneIndex: +e.mcB, collisionGroup: g, collisionMask: 0xffff, shapeType: len ? 2 : 0, shapeSize: [(Math.max(0, e.mcV == null ? 4 : +e.mcV) / 100) * H, len, 0], shapePosition: p.bones[+e.mcB].position.slice(), shapeRotation: [0, 0, 0], mass: 1, linearDamping: 0.5, angularDamping: 0.5, repulsion: 0, friction: 0.5, physicsMode: 0 }; put(b, e); R.push(b); });
+}
+
+export interface OutOpt extends OutPics { hum: Record<string, number>; now: Record<string, number>; std: Record<string, string>; ch: Record<number, number>; H?: number }
 /** 編集を p に当てる（ボーンの位置と親は、先に当ててあるもの）。p は画面の向きのまま */
 export function applyToPmx(p: Any, m: Any, o: OutOpt): void {
-  const K = editedKeys(m); morphs(p, m); materials(p, m, o); sways(p, m, o.ch); names(p, m, o.hum, o.now, o.std); if (K.some((k) => /^mb_/.test(k) && m[k].mbP != null)) layers(p);
+  const K = editedKeys(m); morphs(p, m); materials(p, m, o); sways(p, m, o.ch); bodies(p, m, o.H || 1); names(p, m, o.hum, o.now, o.std); if (K.some((k) => /^mb_/.test(k) && m[k].mbP != null)) layers(p);
 }
 /** PMX に入らない変更（書き出す前に知らせる） */
 export function notInPmx(m: Any): string[] {

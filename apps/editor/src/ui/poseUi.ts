@@ -39,11 +39,12 @@ export function isChara(c) { return !!(c && c.type === 'media' && isModel(c) && 
 /** 骨のあるモデルか（キャラクターのほかに、骨の入った GLB。GLB は、読み終えるまでは分からない） */
 export function canPose(c) { return isChara(c) || !!(c && c.type === 'media' && isModel(c) && hasBones(M(c.m))); }
 /* 「モデルを編集」で決めた、ボーンの動かせる範囲に収める */
-function limit(c, r, was, w) {
-  var m = M(c.m); if (!m || !r) return; poseKeys(w).forEach(function (k) { var n = k.slice(3), i = r.g ? +n.slice(1) : r.ix && r.ix[n], e = i == null ? null : boneEd(m, i); if (k === 'bp_hips' || !e || !e.mbL || w[k] === was[k]) return;
-    var a = toAngles(n, w[k]), b = a.map(function (v, j) { var lo = e['mb' + 'ABC'[j] + 0], hi = e['mb' + 'ABC'[j] + 1]; lo = lo == null ? -180 : +lo; hi = hi == null ? 180 : +hi; return Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), v)); });
-    if (a.some(function (v, j) { return Math.abs(v - b[j]) > 0.01; })) setBone(w, n, fromAngles(n, b)); });
+function limOf(c, r) {
+  var m = M(c.m); return function (n, q) { var i = r.g ? +n.slice(1) : r.ix && r.ix[n], e = i == null || !m ? null : boneEd(m, i); if (!e || !e.mbL) return null;
+    var a = toAngles(n, q), b = a.map(function (v, j) { var lo = e['mb' + 'ABC'[j] + 0], hi = e['mb' + 'ABC'[j] + 1]; lo = lo == null ? -180 : +lo; hi = hi == null ? 180 : +hi; return Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), v)); });
+    return a.some(function (v, j) { return Math.abs(v - b[j]) > 0.01; }) ? fromAngles(n, b) : null; };
 }
+function limit(c, r, was, w) { if (!r) return; var f = limOf(c, r); poseKeys(w).forEach(function (k) { if (k === 'bp_hips' || w[k] === was[k]) return; var q = f(k.slice(3), w[k]); if (q) setBone(w, k.slice(3), q); }); }
 function rig(c, done) { var L = three(done); return L && canPose(c) ? modelRig(L, M(c.m), done, c, now(c)) : null; }
 /* ポーズを付ける時刻：再生ヘッド（クリップの外にあるときは、クリップの端） */
 function now(c) { return Math.max(c.start, Math.min(cEnd(c) - 1e-3, S.t.edit)); }
@@ -99,7 +100,7 @@ export function poseDrag(p, e, a) {
   if (a.g) { var G = solve(w0, r)[n].q, ax = [0, 0, 0]; ax[a.i] = 1; ax = rot(G, ax); return spin(p, e, a.g.O, a.g.ax[a.i], a.g.R, function (deg) { move(function (w) { setWorld(w, r, n, qm(axisQ(ax, deg * Math.PI / 180), G)); }); }); }
   var ik = v3s().ik !== false, B = solve(w0, r), O = sp.to(B[n].p); v3s().bone = n; redrawProg();
   dragPlane(p, e, O, function (d) {
-    var to = sp.from(plus(O, d)); move(function (w) { if (n === 'hips') moveHips(w, r, to, ik); else if (ik && isLimb(r, n)) pull(w, r, n, to, /Foot/.test(n) ? B[n].q : null); else if (!/UpperLeg|lowerBody|spine/.test(n)) aimBone(w, r, n, to); });
+    var to = sp.from(plus(O, d)); move(function (w) { if (n === 'hips') moveHips(w, r, to, ik, limOf(c, r)); else if (ik && isLimb(r, n)) pull(w, r, n, to, /Foot/.test(n) ? B[n].q : null, limOf(c, r)); else if (!/UpperLeg|lowerBody|spine/.test(n)) aimBone(w, r, n, to); });
   }, 'grabbing', { click: sel });
 }
 

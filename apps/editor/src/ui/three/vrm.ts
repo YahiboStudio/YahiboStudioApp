@@ -6,6 +6,7 @@
 import { C } from '../project';
 import { exWeights, swaySig } from '../../core/modelEdit';
 import { blinkAt, exKey, exList, licOf, vr, vrNum, windAt } from '../../core/vrm3';
+import { prepCols, putCols } from './hits';
 import { worldMat } from '../../core/scene3';
 import { BONES, I, STAND, boneOf, hipsOf, isExtra, isPk, parentIn, poseKeys, poseSig, qi, qm, qn, rot, sub } from '../../core/pose3';
 import { boneKeys, evalPose } from '../../core/boneKf';
@@ -52,7 +53,7 @@ function tie(v) { v.humanoid.update(); v.scene.updateMatrixWorld(true); if (v.no
 export function prepVrm(L, gltf, hum) {
   var v = gltf.userData.vrm; if (!v) throw new Error('VRM の情報を読めませんでした');
   L.VRMUtils.rotateVRM0(v); L.VRMUtils.removeUnnecessaryVertices(v.scene); L.VRMUtils.combineSkeletons(v.scene);
-  if (v.lookAt) v.lookAt.autoUpdate = false; gltf.rig = rigVrm(L, v); if (v.humanoid) { gltf.rig.H = Math.max(1e-3, gltf.rig.j.hips ? gltf.rig.j.hips.off[1] : 1); } gltf.rig.ix = Object.assign({}, hum); if (v.humanoid && v.springBoneManager) { v.humanoid.resetNormalizedPose(); tie(v); addExtras(L, gltf.rig, Array.from(v.springBoneManager.joints), BONES.map(function (b) { return [v.humanoid.getRawBoneNode(b[0]), b[0]]; }).filter(function (x) { return x[0]; }), function (b) { return b.name; }); } stand(v, gltf.rig, {}); v.scene.updateMatrixWorld(true);
+  if (v.lookAt) v.lookAt.autoUpdate = false; gltf.rig = rigVrm(L, v); if (v.humanoid) { gltf.rig.H = Math.max(1e-3, gltf.rig.j.hips ? gltf.rig.j.hips.off[1] : 1); } gltf.rig.ix = Object.assign({}, hum); if (v.humanoid && v.springBoneManager) { v.humanoid.resetNormalizedPose(); tie(v); addExtras(L, gltf.rig, Array.from(v.springBoneManager.joints), BONES.map(function (b) { return [v.humanoid.getRawBoneNode(b[0]), b[0]]; }).filter(function (x) { return x[0]; }), function (b) { return b.name; }); gltf.cols = prepCols(L, v.scene, v.springBoneManager.colliders.map(function (o, i) { return [i, o]; })); } stand(v, gltf.rig, {}); v.scene.updateMatrixWorld(true);
   var ex = v.expressionManager, sb = v.springBoneManager;
   return { v: v.meta && v.meta.metaVersion === '0' ? '0' : '1', ex: exList(ex ? ex.expressions.map(function (e) { return e.expressionName; }) : []), look: v.lookAt ? 1 : 0, sp: sb ? sb.joints.size : 0, lic: licOf(v.meta) };
 }
@@ -62,12 +63,12 @@ function master(L, r) {
   out.matrixAutoUpdate = false; out.add(r.root); r.root.traverse(function (o) { all.push(o); });
   /* 当たり判定の球と、その親（刻みごとに置き場所を合わせる。合わせないと、刻みのまとめ方で揺れが変わる） */
   var hit = new Set(); if (v.springBoneManager) v.springBoneManager.colliders.forEach(function (o) { for (; o && o !== out; o = o.parent) hit.add(o); });
-  return (r.ms = { v: v, out: out, J: J, all: all, hit: all.filter(function (o) { return hit.has(o); }), set: J.map(function (j) { var s = j.settings; return { k: s.stiffness, g: s.gravityDir.clone().multiplyScalar(s.gravityPower), d: s.dragForce, r: s.hitRadius }; }), ch: chainsOf(J), sim: {}, pose: null, q: new L.Vector3(), M: new L.Matrix4() });
+  return (r.ms = { L: L, cols: r.cols, v: v, out: out, J: J, all: all, hit: all.filter(function (o) { return hit.has(o); }), set: J.map(function (j) { var s = j.settings; return { k: s.stiffness, g: s.gravityDir.clone().multiplyScalar(s.gravityPower), d: s.dragForce, r: s.hitRadius }; }), ch: chainsOf(J), sim: {}, pose: null, q: new L.Vector3(), M: new L.Matrix4() });
 }
 /** 揺れの束：つながって揺れる骨を 1 つにまとめる。[始まりの骨の番号, …]（骨の番号は userData.mbi） */
 export function chainsOf(J) { var S = new Set(J.map(function (j) { return j.bone; })); return J.map(function (j) { var b = j.bone; while (b.parent && S.has(b.parent)) b = b.parent; return b.userData.mbi == null ? -1 : b.userData.mbi; }); }
 /** 揺れの変更（core/modelEdit.ts の ms_〜）を入れる */
-export function swayEdits(ms, m) { var s = swaySig(m); if (ms.sw === s) return; ms.sw = s; ms.se = ms.ch.map(function (i) { return m && m['ms_' + i] || null; });
+export function swayEdits(ms, m) { var s = swaySig(m); if (ms.sw === s) return; ms.sw = s; putCols(ms.L, ms, m); ms.se = ms.ch.map(function (i) { return m && m['ms_' + i] || null; });
   ms.J.forEach(function (j, i) { var e = ms.se[i] || {}, b = ms.set[i]; j.settings.dragForce = Math.max(0, Math.min(1, b.d * (e.msD == null ? 100 : e.msD) / 100)); j.settings.hitRadius = b.r * (e.msR == null ? 100 : e.msR) / 100; }); }
 /* 空間での置き方：向きと、モデルの大きさを 1 としたときの位置（拡大・縮小は入れない。揺れの計算は m が基準） */
 export function setOut(L, ms, m, k) {

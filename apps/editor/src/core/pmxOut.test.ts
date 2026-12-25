@@ -47,5 +47,9 @@ describe('編集', () => {
     const q = await run({ ms_2: { msK: 50, msR: 200, msD: 50 } }); expect(q.joints[0].springRotation).toEqual([5, 10, 15]); expect(q.rigidBodies[1].shapeSize).toEqual([1, 2, 0]); expect(q.rigidBodies[2].shapeSize).toEqual([1, 2, 0]); expect(q.rigidBodies[0].shapeSize).toEqual([0.5, 1, 0]); expect(1 - Math.pow(1 - q.rigidBodies[1].angularDamping, 1 / 60)).toBeCloseTo((1 - Math.pow(0.5, 1 / 60)) / 2, 6);
     expect((await run({ ms_2: { msO: 1 } })).rigidBodies.map((b: any) => b.physicsMode)).toEqual([0, 0, 0]); expect(notInPmx({ ms_2: { msG: 10 }, mb_1: { mbL: 1 } })).toEqual(['揺れの重さ', 'ボーンの動かせる範囲']); expect(notInPmx({ mt0: { mtN: 'a' } })).toEqual([]);
   });
+  it('体の当たり：大きさ・位置・使わない・追加', async () => {
+    const q = await run({ mc_0: { mcR: 200, mcH: 50, mcX: 10, mcZ: 10 }, mc_n1: { mcB: 1, mcV: 5, mcY: 10 }, mc_n2: { mcB: 1, mcL: 20 } }, { H: 10 }), R = q.rigidBodies; expect(R.length).toBe(5); expect(R[0].shapeSize).toEqual([1, 0.5, 0]); expect(R[0].shapePosition).toEqual([1, 1, 1.5]);
+    expect([R[3].shapeType, R[3].boneIndex, R[3].physicsMode, R[4].shapeType, R[4].shapeSize[1]]).toEqual([0, 1, 0, 2, 2]); expect(R[3].shapeSize[0]).toBeCloseTo(0.5); expect(R[3].shapePosition).toEqual([0, 2, 0]); expect(R[1].collisionMask & (1 << R[3].collisionGroup)).toBeTruthy(); expect((await run({ mc_0: { mcO: 1 } })).rigidBodies[0].collisionMask).toBe(0);
+  });
   it('影の絵', () => { const b = toonBmp('hard'); expect(b.length).toBe(54 + 32 * 96); expect(b[54]).toBe(178); expect(b[b.length - 1]).toBe(255); });
 });

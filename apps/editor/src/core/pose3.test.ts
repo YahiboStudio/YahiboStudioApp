@@ -28,6 +28,8 @@ describe('ポーズ', () => {
   it('手足を引っぱると、届く所ではその位置へ、届かない所ではその向きへ伸びる', () => {
     const r = rig();
     for (const [n, t] of [['leftHand', [0.3, 1.2, 0.3]], ['rightHand', [-0.2, 1.6, 0.2]], ['leftFoot', [0.15, 0.3, 0.2]]] as [string, V][]) { const c: any = {}; pull(c, r, n, t); near(solve(c, r)[n].p, t, 3); }
+    /* 範囲があっても、届く範囲で近づく */
+    { const lim = (n: string, q: any) => { if (n !== 'leftLowerArm') return null; const v = toAngles(n, q), w = [Math.max(0, Math.min(60, v[0])), Math.max(-5, Math.min(5, v[1])), Math.max(-5, Math.min(5, v[2]))]; return w.some((x, i) => Math.abs(x - v[i]) > 0.01) ? fromAngles(n, w) : null; }; const e: any = {}, t: V = [0.35, 1.25, 0.3]; pull(e, r, 'leftHand', t, null, lim); expect(lim('leftLowerArm', boneOf(e, r, 'leftLowerArm'))).toBe(null); const p = solve(e, r).leftHand.p; expect(Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2])).toBeLessThan(0.06); }
     const c: any = {}; pull(c, r, 'leftHand', [5, 1.4, 0]); near(solve(c, r).leftHand.p, [0.65, 1.4, 0], 2);
     const k: any = {}; pull(k, r, 'leftFoot', [0.1, 0.4, 0]); expect(solve(k, r).leftLowerLeg.p[2]).toBeGreaterThan(0.1);
     const e: any = {}; pull(e, r, 'leftHand', [0.45, 1.4, 0]); expect(solve(e, r).leftLowerArm.p[2]).toBeLessThan(-0.05);

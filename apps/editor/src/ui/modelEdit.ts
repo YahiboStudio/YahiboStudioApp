@@ -16,10 +16,10 @@ import { changed, mark } from './store';
 import { draw } from './render';
 import { triText } from './glb';
 import { three, threeReady } from './three/load';
-import { bonesNow, modelBones, modelItems, modelParts } from './three/model';
+import { bonesNow, hitsNow, modelBones, modelItems, modelParts } from './three/model';
 import { render3 } from './three/render';
 import { BASE_H, camDist, layerMat, mul } from '../core/scene3';
-import { MT_KEYS, TOONS, boneName, drawOrder, editHost, editOf, editedKeys, exEnc, exNameOf, isMix, matHost, mixOf, mixes, rolesOf, structSig, under } from '../core/modelEdit';
+import { MT_KEYS, TOONS, boneName, drawOrder, editHost, editOf, editedKeys, exEnc, exNameOf, isMix, matHost, mixOf, mixes, newCols, rolesOf, structSig, under } from '../core/modelEdit';
 import { exKey, exLabel } from '../core/vrm3';
 import { packZip } from '../core/mmd3';
 import { notInPmx } from '../core/pmxOut';
@@ -46,14 +46,14 @@ function other(m, k) {
   if (t === 'mx') { var nm = decodeURIComponent(k.slice(3)); base = { mxN: exLabel(nm), mxS: 100 }; }
   else if (t === 'mn') base = { mnN: '新しい表情' };
   else if (t === 'mb') { var L = three(), b = L && modelBones(L, m), i = +k.slice(3); if (!b || !b.list[i]) return null; base = { mbN: b.list[i].n || 'ボーン ' + (i + 1), mbP: b.list[i].p, mbX: 0, mbY: 0, mbZ: 0, mbL: 0, mbA0: -180, mbA1: 180, mbB0: -180, mbB1: 180, mbC0: -180, mbC1: 180 }; var hb = editHost(m, k, id, base); return new Proxy(hb, { set: function (o, p, v) { pin(m, b); o[p] = v; return true; } }); }
-  else if (t === 'ms') base = { msO: 0, msK: 100, msG: 0, msD: 100, msR: 100 }; else return null;
+  else if (t === 'ms') base = { msO: 0, msK: 100, msG: 0, msD: 100, msR: 100 }; else if (/^mc_n/.test(k)) { if (!m[k]) return null; base = { mcV: 4, mcL: 0, mcX: 0, mcY: 0, mcZ: 0 }; } else if (t === 'mc') base = { mcO: 0, mcR: 100, mcH: 100, mcX: 0, mcY: 0, mcZ: 0 }; else return null;
   return editHost(m, k, id, base);
 }
 
 /* ---------- 開く・閉じる ---------- */
 export function openModelEdit(id) {
   var m = M(id); if (!m || !m.glb) return;
-  S.mde = { m: id, tab: 'mat', sel: 0, xs: '', bs: -1, ws: -1, q: '', ry: VIEWS[1][2], rx: VIEWS[1][3], v: 'quarter', z: 1, px: 0, py: 0, solo: false, ex: '' }; TH.key = ''; U = null; draw();
+  S.mde = { m: id, tab: 'mat', sel: 0, xs: '', bs: -1, ws: -1, cs: '', q: '', ry: VIEWS[1][2], rx: VIEWS[1][3], v: 'quarter', z: 1, px: 0, py: 0, solo: false, ex: '' }; TH.key = ''; U = null; draw();
   threeReady().then(function () { if (S.mde) full(); }, function () { toast('この環境では 3D を表示できません（WebGL が使えません）'); });
 }
 export function closeModelEdit() { if (!S.mde) return; stop(); S.mde = null; U = null; draw(); }
@@ -101,7 +101,17 @@ function rows2(m) {
   if (v.tab === 'ex') { var X = mixes(m).concat(x && x.ex || []); return X.length ? X.filter(function (n) { return ok(exN(m, n) + '\n' + n); }).map(function (n) { return row2('mdeX', n, v.xs === n, exN(m, n), exNameOf(m, n) || exLabel(n) === n, isMix(n) ? '追加した表情' : m['mx_' + exEnc(n)] ? '変更あり' : ''); }).join('') : none('このモデルには、表情が入っていません。'); }
   if (!b) return none(parts(m) ? 'このモデルには、ボーンが入っていません。' : '読み込み中…');
   if (v.tab === 'bone') return tree(b).filter(function (t) { return ok(boneName(m, b.list, t[0]) + '\n' + b.list[t[0]].n); }).map(function (t) { return row2('mdeB', t[0], v.bs === t[0], boneName(m, b.list, t[0]), 1, m['mb_' + t[0]] || roleCh(m, b, t[0]) ? '変更あり' : '', q ? 0 : Math.min(t[1], 12) * 10); }).join('');
-  return b.sway && b.sway.length ? b.sway.filter(function (s) { return ok(boneName(m, b.list, s[0])); }).map(function (s) { var e = m['ms_' + s[0]]; return row2('mdeW', s[0], v.ws === s[0], boneName(m, b.list, s[0]), 1, e ? (+e.msO ? '揺れない' : '変更あり') : ''); }).join('') : none('このモデルには、揺れる部分がありません。');
+  var H = hitRows(m, b).filter(function (y) { return ok(y.n); }); return (H.length ? '<h4 class="mdh">揺れる部分</h4>' : '') + (b.sway && b.sway.length ? b.sway.filter(function (s) { return ok(boneName(m, b.list, s[0])); }).map(function (s) { var e = m['ms_' + s[0]]; return row2('mdeW', s[0], !v.cs && v.ws === s[0], boneName(m, b.list, s[0]), 1, e ? (+e.msO ? '揺れない' : '変更あり') : ''); }).join('') : none('このモデルには、揺れる部分がありません。')) + (H.length ? '<h4 class="mdh">体の当たり</h4>' + H.map(function (y) { return row2('mdeC', y.k, v.cs === y.k, y.n, 1, y.s); }).join('') : '');
+}
+/* 体の当たりの一覧：もとからあるものと、追加したもの */
+function hitRows(m, b) {
+  if (!b.sway || !b.sway.length) return []; var n = {}, nm = function (i) { var s = b.list[i] ? boneName(m, b.list, i) : ''; n[i] = (n[i] || 0) + 1; return s + (n[i] > 1 ? ' ' + n[i] : ''); };
+  return (b.col || []).map(function (y) { var e = m[y.k]; return { k: y.k, b: y.b, cap: y.cap, n: nm(y.b), s: e ? (+e.mcO ? '当たらない' : '変更あり') : '' }; }).concat(newCols(m).map(function (k) { return { k: k, b: +m[k].mcB, nw: 1, n: nm(+m[k].mcB), s: '追加' }; }));
+}
+function hitForm(m, b) {
+  var y = hitRows(m, b).filter(function (q) { return q.k === S.mde.cs; })[0], c = y && other(m, y.k); if (!c) return none('モデルか、左の一覧から当たりを選んでください。'); var pos = numRow('左右', c, 'mcX') + numRow('上下', c, 'mcY') + numRow('前後', c, 'mcZ');
+  if (y.nw) return fsec('mdeCA', '体の当たり', null, '<div class="fg"><span>ボーン</span><select class="inp" data-in="mdeCb" data-k="mcB" data-cid="' + h(c.id) + '" aria-label="ボーン">' + tree(b).filter(function (t) { return b.ch[t[0]] == null; }).map(function (t) { return '<option data-noi18n value="' + t[0] + '"' + (t[0] === y.b ? ' selected' : '') + '>' + h(boneName(m, b.list, t[0])) + '</option>'; }).join('') + '</select></div>' + numRow('半径', c, 'mcV') + numRow('長さ', c, 'mcL')) + fsec('mdeCB', '位置', null, pos + note('モデルの高さを 100% とした、ボーンからの位置です。')) + foot([btn('この当たりを削除', 'mdeRst', y.k, 's')]);
+  return fsec('mdeCA', '体の当たり', null, chkRow(c, '髪や服が当たる', 'mcO', 1) + (+c.mcO ? '' : numRow('大きさ', c, 'mcR') + (y.cap ? numRow('長さ', c, 'mcH') : ''))) + (+c.mcO ? '' : fsec('mdeCB', '位置', null, pos + note('モデルの高さを 100% とした、もとの位置からの差です。'))) + (m[y.k] ? foot([btn('この当たりを元に戻す', 'mdeRst', y.k, 's')]) : '');
 }
 function roleCh(m, b, i) { return !!b.hum && Object.keys(m).some(function (k) { return /^mh_/.test(k) && m[k] && (m[k].i === i || b.hum[k.slice(3)] === i); }); }
 function nameRow(c, k) { return '<div class="fg"><span>名前</span><input class="inp" data-in="mdeName" data-k="' + k + '" data-cid="' + h(c.id) + '" value="' + h(c[k]) + '" aria-label="名前" maxlength="60" data-noi18n></div>'; }
@@ -125,7 +135,7 @@ function form2(m) {
     if (!R || role) r += fsec('mdeBC', '動かせる範囲', null, chkRow(c, '範囲を決める', 'mbL') + (+c.mbL ? [['曲げ', 'mbA'], ['ひねり', 'mbB'], [/^(left|right)/.test(role) ? '開き' : '傾き', 'mbC']].map(function (y) { return numRow(y[0] + '（最小）', c, y[1] + '0') + numRow(y[0] + '（最大）', c, y[1] + '1'); }).join('') : '') + note('ポーズを付けるときの範囲です。'));
     return r + (m['mb_' + i] || roleCh(m, b, i) ? foot([btn('このボーンを元に戻す', 'mdeRst', 'mb_' + i, 's')]) : '');
   }
-  var s = (b.sway || []).filter(function (y) { return y[0] === v.ws; })[0]; if (!s) return b.sway && b.sway.length ? none('モデルか、左の一覧から揺れる部分を選んでください。') : ''; c = other(m, 'ms_' + s[0]);
+  if (v.cs) return hitForm(m, b); var s = (b.sway || []).filter(function (y) { return y[0] === v.ws; })[0]; if (!s) return b.sway && b.sway.length ? none('モデルか、左の一覧から揺れる部分を選んでください。') : ''; c = other(m, 'ms_' + s[0]);
   return fsec('mdeWA', '揺れ', null, chkRow(c, '揺れる', 'msO', 1) + (+c.msO ? '' : numRow('硬さ', c, 'msK') + numRow('重さ', c, 'msG') + numRow('抵抗', c, 'msD') + numRow('当たりの大きさ', c, 'msR')) + kv('ボーンの数', String(s[1]))) + (m['ms_' + s[0]] ? foot([btn('この揺れを元に戻す', 'mdeRst', 'ms_' + s[0], 's')]) : '');
 }
 /* モデルに重ねる骨の線 */
@@ -135,13 +145,20 @@ function drawBones(x, L, m, k) {
   Object.keys(P).forEach(function (i) { if (w && b.ch[i] == null) return; var p = [P[i][0] * q.k, -P[i][1] * q.k, -P[i][2] * q.k], r = function (n) { return M4[n] * p[0] + M4[n + 1] * p[1] + M4[n + 2] * p[2] + M4[n + 3]; }, z = r(8) + q.z; if (z > 1) at[i] = [q.W / 2 + r(0) * q.f / z, q.H / 2 + r(4) * q.f / z]; });
   var on = function (i) { return w ? b.ch[i] === sel : +i === sel; }, line = function (i, pass) { var a = at[i], p = at[b.par[i]]; if (!a || on(i) !== pass) return; if (p) { x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(a[0], a[1]); x.stroke(); } };
   x.save(); x.lineCap = 'round'; [0, 1].forEach(function (s) { x.strokeStyle = s ? '#ff9d2e' : 'rgba(160,210,255,.8)'; x.lineWidth = (s ? 2.5 : 1.25) * k; Object.keys(at).forEach(function (i) { line(i, !!s); }); });
-  Object.keys(at).sort(function (a, c) { return on(a) - on(c); }).forEach(function (i) { var s = on(i); x.beginPath(); x.arc(at[i][0], at[i][1], (s ? 4.5 : 2.6) * k, 0, 7); x.fillStyle = s ? '#ff9d2e' : '#fff'; x.fill(); x.lineWidth = k; x.strokeStyle = '#1c2733'; x.stroke(); DOTS.push([at[i][0] / q.W, at[i][1] / q.H, w ? b.ch[i] : +i]); }); x.restore();
+  Object.keys(at).sort(function (a, c) { return on(a) - on(c); }).forEach(function (i) { var s = on(i); x.beginPath(); x.arc(at[i][0], at[i][1], (s ? 4.5 : 2.6) * k, 0, 7); x.fillStyle = s ? '#ff9d2e' : '#fff'; x.fill(); x.lineWidth = k; x.strokeStyle = '#1c2733'; x.stroke(); DOTS.push([at[i][0] / q.W, at[i][1] / q.H, w ? b.ch[i] : +i]); });
+  /* 体の当たり：球は円、カプセルは両端の円と、その間の線 */
+  if (w) hitsNow(L, m).forEach(function (c) {
+    var pr = function (P0) { var p = [P0[0] * q.k, -P0[1] * q.k, -P0[2] * q.k], r = function (n) { return M4[n] * p[0] + M4[n + 1] * p[1] + M4[n + 2] * p[2] + M4[n + 3]; }, z = r(8) + q.z; return z > 1 ? [q.W / 2 + r(0) * q.f / z, q.H / 2 + r(4) * q.f / z, c.r * q.k * q.f / z] : null; }, a = pr(c.a), e = c.c && pr(c.c), s = v.cs === c.k; if (!a || c.c && !e) return;
+    x.globalAlpha = c.on ? 1 : 0.35; x.strokeStyle = s ? '#ff9d2e' : 'rgba(120,230,160,.75)'; x.lineWidth = (s ? 2.5 : 1.25) * k; [a, e].forEach(function (y) { if (y) { x.beginPath(); x.arc(y[0], y[1], Math.max(1, y[2]), 0, 7); x.stroke(); } });
+    if (e) { var dx = e[0] - a[0], dy = e[1] - a[1], l = Math.hypot(dx, dy) || 1; [1, -1].forEach(function (g) { x.beginPath(); x.moveTo(a[0] - dy / l * a[2] * g, a[1] + dx / l * a[2] * g); x.lineTo(e[0] - dy / l * e[2] * g, e[1] + dx / l * e[2] * g); x.stroke(); }); }
+    var mx = e ? (a[0] + e[0]) / 2 : a[0], my = e ? (a[1] + e[1]) / 2 : a[1]; if (s) { x.beginPath(); x.arc(mx, my, 3 * k, 0, 7); x.fillStyle = '#ff9d2e'; x.fill(); } DOTS.push([mx / q.W, my / q.H, c.k]);
+  }); x.restore();
 }
 function nearBone(e, cv) { var r = cv.getBoundingClientRect(), best = -1, d = 14; DOTS.forEach(function (p) { var l = Math.hypot(r.left + p[0] * r.width - e.clientX, r.top + p[1] * r.height - e.clientY); if (l <= d) { d = l; best = p[2]; } }); return best; }
 function html(m, ps) {
-  var g = m.glb, x = g.vrm, p = ps && ps.list[S.mde.sel], e = p && editOf(m, p.i), v = S.mde, ex = exs(m), mt = v.tab === 'mat', tn = TABS.find(function (t) { return t[0] === v.tab; })[1], bl = bones(m), sn = v.tab === 'ex' ? v.xs && exN(m, v.xs) : v.tab === 'bone' ? bl && bl.list[v.bs] && boneName(m, bl.list, v.bs) : v.tab === 'sway' ? bl && v.ws >= 0 && boneName(m, bl.list, v.ws) : '';
+  var g = m.glb, x = g.vrm, p = ps && ps.list[S.mde.sel], e = p && editOf(m, p.i), v = S.mde, ex = exs(m), mt = v.tab === 'mat', tn = TABS.find(function (t) { return t[0] === v.tab; })[1], bl = bones(m), sn = v.tab === 'ex' ? v.xs && exN(m, v.xs) : v.tab === 'bone' ? bl && bl.list[v.bs] && boneName(m, bl.list, v.bs) : v.tab === 'sway' ? bl && (v.cs ? (hitRows(m, bl).filter(function (y) { return y.k === v.cs; })[0] || {}).n : v.ws >= 0 && boneName(m, bl.list, v.ws)) : '';
   return '<div class="mdbar"><b>モデルを編集</b><span class="x" data-noi18n>' + h(m.n) + '</span><span class="mu">もとのファイルは変更されません</span>' + (noMod(m) ? '<span class="t-wn">改変が禁止されているモデルです。利用条件を確認してください</span>' : '') + '<span class="grow"></span>' + (x ? btn('利用条件', 'mdeLic', '', 's') : '') + (x && /^pm/.test(x.v) ? btn('PMX を書き出し', 'mdeOut', '', 's' + (ps && !OUT ? '' : ' dis')) : '') + btn('すべて元に戻す', 'mdeAll', '', 's' + (editedKeys(m).length ? '' : ' dis')) + btn('完了', 'mdeDone', '', 's pri') + '</div>' +
-    '<div class="mdbody"><div class="pn l mdl"><div class="mdtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === v.tab) + '"' + A('mdeTab', t[0]) + '>' + t[1] + '</button>'; }).join('') + '</div><div style="padding:8px"><input class="inp" type="search" placeholder="' + tn + 'を検索" aria-label="' + tn + 'を検索" data-in="mdeQ" value="' + h(v.q) + '" style="width:100%"></div><div class="scroll" data-mdrows>' + (!mt ? rows2(m) : ps ? rowsHtml(m, ps) : '') + '</div>' + (v.tab === 'ex' && x && x.ex && x.ex.length ? '<div style="padding:8px">' + btn('新しい表情を作成', 'mdeNew', '', 's') + '</div>' : '') + '<div class="mdft mu">' + (ps ? '材質 ' + ps.list.length : '') + (bl ? '　ボーン ' + bl.list.length : '') + (x && x.ex && x.ex.length ? '　表情 ' + x.ex.length : '') + '　三角形 ' + triText(g.tri) + '</div></div>' +
+    '<div class="mdbody"><div class="pn l mdl"><div class="mdtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === v.tab) + '"' + A('mdeTab', t[0]) + '>' + t[1] + '</button>'; }).join('') + '</div><div style="padding:8px"><input class="inp" type="search" placeholder="' + tn + 'を検索" aria-label="' + tn + 'を検索" data-in="mdeQ" value="' + h(v.q) + '" style="width:100%"></div><div class="scroll" data-mdrows>' + (!mt ? rows2(m) : ps ? rowsHtml(m, ps) : '') + '</div>' + (v.tab === 'ex' && x && x.ex && x.ex.length ? '<div style="padding:8px">' + btn('新しい表情を作成', 'mdeNew', '', 's') + '</div>' : v.tab === 'sway' && bl && bl.sway && bl.sway.length ? '<div style="padding:8px">' + btn('体の当たりを追加', 'mdeHit', '', 's') + '</div>' : '') + '<div class="mdft mu">' + (ps ? '材質 ' + ps.list.length : '') + (bl ? '　ボーン ' + bl.list.length : '') + (x && x.ex && x.ex.length ? '　表情 ' + x.ex.length : '') + '　三角形 ' + triText(g.tri) + '</div></div>' +
     '<div class="pc mdc"><div class="mdtb"><select class="inp" data-in="mdeView" aria-label="向き">' + (v.v ? '' : '<option value="" selected>自由な向き</option>') + VIEWS.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === v.v ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select>' + btn('全体を表示', 'mdeFit', '', 's') + (mt ? '<button class="b s' + (v.solo ? ' on' : '') + '" aria-pressed="' + v.solo + '"' + A('mdeSolo') + '>選んだ材質だけ表示</button>' : v.tab === 'sway' && bl && bl.sway && bl.sway.length ? btn(PL ? '停止' : '揺れを確認', 'mdePlay', '', 's') : '') + '<span class="grow"></span><span class="mu mdhint">モデルをクリックして選択／ドラッグで回転／ホイールで拡大</span></div>' +
     '<div class="mdv" data-mdv><canvas data-mdcv tabindex="0" aria-label="モデル"></canvas>' + (ps ? p ? (mt || sn ? '<span class="mdbg">選択中：<span' + (mt ? noT(p, e) : ' data-noi18n') + '>' + h(mt ? e && e.mtN || p.n : sn) + '</span></span>' : '') : '' : '<span class="mdbg">' + (m.missing ? 'ファイルが見つかりません' : '読み込み中…') + '</span>') + '</div>' +
     (ex.length ? '<div class="mdex"><span class="mu">表情の確認</span>' + [''].concat(ex).map(function (n) { return '<button class="mdth' + (v.ex === n ? ' on' : '') + '" aria-pressed="' + (v.ex === n) + '"' + A('mdeEx', n) + '><canvas width="240" height="150" data-mdth="' + h(n) + '"></canvas><span' + (n && (exNameOf(m, n) || exLabel(n) === n) ? ' data-noi18n' : '') + '>' + (n ? h(exN(m, n)) : 'ふつう') + '</span></button>'; }).join('') + '</div>' : '') + '</div>' +
@@ -219,7 +236,7 @@ function wire(el) {
     DOWN = true; var cv = e.target.closest('[data-mdcv]'); if (!cv || e.button > 2) return; e.preventDefault(); cv.focus(); var x0 = e.clientX, y0 = e.clientY, v = S.mde, a = [v.ry, v.rx, v.px, v.py], mv = false, pan = e.button > 0 || e.shiftKey, id = e.pointerId; try { cv.setPointerCapture(id); } catch (x) {}
     var go = function (ev) { if (ev.pointerId !== id || !S.mde) return; var dx = ev.clientX - x0, dy = ev.clientY - y0; if (!mv && Math.hypot(dx, dy) < 4) return; mv = true;
       if (pan) { var k = BASE_H / v.z / cv.clientHeight; v.px = a[2] + dx * k; v.py = a[3] + dy * k; } else { v.ry = a[0] - dx * 0.5; v.rx = Math.max(-89, Math.min(89, a[1] - dy * 0.4)); if (v.v) { v.v = ''; } } paint(); };
-    var up = function (ev) { if (ev.pointerId !== id) return; DOWN = false; cv.removeEventListener('pointermove', go); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); if (!S.mde) return; if (!mv && ev.type === 'pointerup' && !pan) { if (S.mde.tab === 'mat') { var i = hit(ev, cv); if (i >= 0) setSel(i); } else { var j = nearBone(ev, cv); if (j >= 0) pickRow(S.mde.tab === 'bone' ? 'bs' : 'ws', j); } } else full(); };
+    var up = function (ev) { if (ev.pointerId !== id) return; DOWN = false; cv.removeEventListener('pointermove', go); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); if (!S.mde) return; if (!mv && ev.type === 'pointerup' && !pan) { if (S.mde.tab === 'mat') { var i = hit(ev, cv); if (i >= 0) setSel(i); } else { var j = nearBone(ev, cv); if (typeof j === 'string') pickRow('cs', j); else if (j >= 0) { if (S.mde.tab === 'sway') pickW(j); else pickRow('bs', j); } } } else full(); };
     cv.addEventListener('pointermove', go); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   });
   el.addEventListener('contextmenu', function (e) { if (e.target.closest('[data-mdcv]')) e.preventDefault(); });
@@ -229,6 +246,7 @@ function wire(el) {
     var d = e.target.dataset, c = d.cid && MATHOST.get(d.cid);
     if (d.in === 'mdeView') { var q = VIEWS.find(function (x) { return x[0] === e.target.value; }); if (q) { S.mde.v = q[0]; S.mde.ry = q[2]; S.mde.rx = q[3]; full(); } }
     else if (d.in === 'mdeName' && c) { var nk = d.k || 'mtN'; if (e.target.value.trim() !== c[nk]) { mark(); c[nk] = e.target.value.trim(); changed(); } }
+    else if (d.in === 'mdeCb' && c) { mark(); c.mcB = +e.target.value; changed(); }
     else if (d.in === 'mdePar' && c) { mark(); c.mbP = +e.target.value; changed(); }
     else if (d.in === 'mdeRole') setRole(+d.i, e.target.value);
     else if (d.in === 'mdeAdd' && e.target.value) { var ah = other(med(), 'mn_' + S.mde.xs.slice(1) + '|' + encodeURIComponent(e.target.value)); mark(); ah.mnV = 50; changed(); }
@@ -238,6 +256,7 @@ function wire(el) {
 }
 /* 表情・ボーン・揺れ */
 function pickRow(k, v) { if (S.mde[k] === v) return; S.mde[k] = v; full(); var r = document.querySelector('#mded .mdr.selr'); if (r) r.scrollIntoView({ block: 'nearest' }); }
+function pickW(j) { if (S.mde.cs) { S.mde.cs = ''; S.mde.ws = -1; } pickRow('ws', j); }
 function setRole(i, role) {
   var L = three(), m = med(), b = L && m && modelBones(L, m); if (!b || !b.hum) return; var R = rolesOf(m, b.hum, b.list.length), n = Object.assign({}, R), par = function (r) { return parentIn(function () { return true; }, r) || null; };
   Object.keys(n).forEach(function (r) { if (n[r] === i) delete n[r]; }); if (role) n[role] = i;
@@ -264,11 +283,12 @@ export var MDE_ACT = {
     var m = med(), no = notInPmx(m), t = ['もとの画像や説明の文書といっしょに、ZIP に保存します。もとのファイルは変わりません。', Object.keys(m).some(function (k) { return /^mb_/.test(k) && m[k] && m[k].mbN || /^mh_/.test(k) && m[k]; }) ? '人型の部位に割り当てたボーンは、MMD の標準の名前になります。' : ''].concat(no.map(function (n) { return '「' + n + '」は PMX に入れられないため、含まれません。'; }), noMod(m) ? '改変が禁止されているモデルです。' : '', '配布や利用の前に、モデルの利用条件を確認してください。').filter(Boolean);
     ask('編集したモデルを PMX で書き出し', t.join(''), '書き出し', outPmx); var q = document.querySelector('#dlg p'); if (q) q.innerHTML = t.map(function (x) { return '<span>' + h(x) + '</span>'; }).join(''); /* 文ごとに分けて、英語にも訳せるようにする */
   },
-  mdeTab: function (v) { if (S.mde.tab === v) return; stop(); S.mde.tab = v; S.mde.q = ''; full(); }, mdeX: function (v) { pickRow('xs', v); }, mdeB: function (v) { pickRow('bs', +v); }, mdeW: function (v) { pickRow('ws', +v); },
+  mdeTab: function (v) { if (S.mde.tab === v) return; stop(); S.mde.tab = v; S.mde.q = ''; full(); }, mdeX: function (v) { pickRow('xs', v); }, mdeB: function (v) { pickRow('bs', +v); }, mdeW: function (v) { pickW(+v); }, mdeC: function (v) { pickRow('cs', v); },
+  mdeHit: function () { var m = med(), L = three(), b = L && modelBones(L, m), n = 1; if (!b) return; while (m['mc_n' + n]) n++; var a = S.mde.cs && hitRows(m, b).filter(function (y) { return y.k === S.mde.cs; })[0], i = a ? a.b : b.hum && b.hum.head != null ? b.hum.head : tree(b)[0][0]; mark(); m['mc_n' + n] = { mcB: i, mcV: 4 }; S.mde.cs = 'mc_n' + n; changed(); },
   mdeNew: function (v) { var m = med(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), w = {}; if (v) w[v] = 100; mark(); m['mn_' + id] = { mnN: '新しい表情 ' + (mixes(m).length + 1), mnW: w }; S.mde.xs = '*' + id; changed(); },
   mdeCut: function (v) { var m = med(), k = 'mn_' + S.mde.xs.slice(1), w = Object.assign({}, (m[k] || {}).mnW); mark(); delete w[v]; m[k] = Object.assign({}, m[k], { mnW: w }); changed(); },
   mdeDel: function () { var m = med(), n = S.mde.xs; if (!isMix(n)) return; mark(); delete m['mn_' + n.slice(1)]; S.mde.xs = ''; if (S.mde.ex === n) S.mde.ex = ''; changed(); },
-  mdeRst: function (k) { var m = med(), i = +k.slice(3); mark(); delete m[k]; if (/^mb_/.test(k)) Object.keys(m).forEach(function (x) { var L = three(), b = L && modelBones(L, m); if (/^mh_/.test(x) && b && b.hum && (m[x].i === i || b.hum[x.slice(3)] === i)) delete m[x]; }); changed(); },
+  mdeRst: function (k) { var m = med(), i = +k.slice(3); mark(); delete m[k]; if (/^mc_n/.test(k)) S.mde.cs = ''; if (/^mb_/.test(k)) Object.keys(m).forEach(function (x) { var L = three(), b = L && modelBones(L, m); if (/^mh_/.test(x) && b && b.hum && (m[x].i === i || b.hum[x.slice(3)] === i)) delete m[x]; }); changed(); },
   mdePlay: function () { if (PL) stop(); else PL = performance.now(); full(); },
   mdeOpen: openModelEdit, mdeDone: closeModelEdit, mdeSel: function (v) { setSel(+v); },
   mdeEye: function (v) { var c = MATHOST.get('mt:' + S.mde.m + ':' + v); if (!c) return; mark(); c.mtH = +c.mtH ? 0 : 1; changed(); },

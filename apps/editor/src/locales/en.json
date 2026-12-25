@@ -3149,5 +3149,14 @@
  "表情を削除": "Delete Expression",
  "表情を保存できませんでした（保存できる量を超えた可能性があります）": "Couldn’t save the expression (storage may be full)",
  "このモデルには、合う表情がありません": "This model has no matching expression",
- "表情が付いていません。インスペクタの「表情」で調整してから保存してください": "No expression is set. Adjust it under Expressions in the Inspector, then save"
+ "表情が付いていません。インスペクタの「表情」で調整してから保存してください": "No expression is set. Adjust it under Expressions in the Inspector, then save",
+ "揺れる部分": "Swaying parts",
+ "体の当たり": "Body collision",
+ "当たらない": "No collision",
+ "体の当たりを追加": "Add Body Collision",
+ "髪や服が当たる": "Hair and clothes collide",
+ "この当たりを削除": "Delete This Collision",
+ "この当たりを元に戻す": "Reset This Collision",
+ "モデルか、左の一覧から当たりを選んでください。": "Choose a collision shape on the model or from the list on the left.",
+ "モデルの高さを 100% とした、ボーンからの位置です。": "Position from the bone, where 100% is the model’s height."
 }
