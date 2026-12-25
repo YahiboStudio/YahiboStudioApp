@@ -7,6 +7,7 @@ import { I, add, axisQ, between, boneOf, hipsOf, isFinger, legsFree, parentIn, p
 import { blinkAt, exKey, vr, vrNum } from '../../core/vrm3';
 import { blinkOf, decodeJa, finder, isMmdFile, isReadme, limitsOf, morphList, baseOf, zipFiles } from '../../core/mmd3';
 import { exWeights, offOf, parentsOf, rolesOf } from '../../core/modelEdit';
+import { applyToPmx, toonBmp, writePmx } from '../../core/pmxOut';
 import { worldMat } from '../../core/scene3';
 import { C } from '../project';
 import { inflateRaw } from '../scriptLink';
@@ -31,6 +32,24 @@ function read(L, bytes, man) {
 }
 /** モデルが使う画像の名前（1 つだけ選んだ PMX を、画像といっしょにまとめるとき） */
 export function mmdRefs(L, bytes) { return read(L, bytes, new L.LoadingManager()).then(function (r) { return r.p.textures.slice(); }); }
+
+/** 編集した結果の PMX と、いっしょに入れるファイル：{ name, list: [{ p, b }] }。ch：揺れるボーン → 束、pics：差し替えた画像 { 素材の id: { n 名前, b } } */
+export function editedPmx(L, buf, m, ch, pics) {
+  var files = zipFiles(new Uint8Array(buf)), pick = m.glb.vrm.f, mf = files.filter(function (f) { return f.p === pick; })[0] || files.filter(function (f) { return isMmdFile(f.p); })[0]; if (!mf) return Promise.reject(new Error('ZIP の中に PMX・PMD が見つかりません'));
+  var dir = mf.p.slice(0, mf.p.lastIndexOf('/') + 1), base = baseOf(mf.p).replace(/\.[^.]+$/, '') + '_編集', add = {}, man = function () { return new L.LoadingManager(); };
+  var free = function (n) { var s = n, i = 2; while (files.some(function (f) { return f.p.toLowerCase() === (dir + s).toLowerCase(); })) s = n.replace(/(\.[^.]+)$/, '_' + i++ + '$1'); return s; };
+  return unpack(mf.e).then(function (b) { return read(L, b, man()); }).then(function (r) {
+    var p = r.p, bo = editBones(p, m);
+    applyToPmx(p, m, { hum: bo.hum, now: bo.now, std: NAMES(), ch: ch, pic: function (id) { var q = pics[id]; if (!q) return ''; if (!q.f) { q.f = free(q.n); add[q.f] = q.b; } return q.f; }, toon: function (k) { var n = free('toon_edit_' + k + '.bmp'); add[n] = toonBmp(k); return n; } });
+    var out = writePmx(p), n = [p.vertices, p.indices, p.materials, p.bones, p.morphs, p.rigidBodies, p.joints].map(function (x) { return x.length; }).join();
+    /* 書いたものを読み直して、数が合うことを確かめてから渡す */
+    return read(L, out, man()).then(function (x) { var q = x.p; if ([q.vertices, q.indices, q.materials, q.bones, q.morphs, q.rigidBodies, q.joints].map(function (y) { return y.length; }).join() !== n) throw new Error('書き出した PMX を読み直した結果が、もとと合いませんでした');
+      var list = [{ p: dir + free(base + '.pmx'), b: out }].concat(Object.keys(add).map(function (k) { return { p: dir + k, b: add[k] }; })), seq = Promise.resolve();
+      files.forEach(function (f) { if (!isMmdFile(f.p)) seq = seq.then(function () { return unpack(f.e); }).then(function (b) { list.push({ p: f.p, b: b }); }); });
+      return seq.then(function () { return { name: base, list: list }; });
+    });
+  });
+}
 
 /* ---------- 質感 ---------- */
 /* SDEF（関節がやせない曲げ方）の計算を、ほかの質感にも付ける。トゥーンの質感が持つ書き換えを、頂点の側だけ借りる */

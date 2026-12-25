@@ -21,6 +21,10 @@ import { render3 } from './three/render';
 import { BASE_H, camDist, layerMat, mul } from '../core/scene3';
 import { MT_KEYS, TOONS, boneName, drawOrder, editHost, editOf, editedKeys, exEnc, exNameOf, isMix, matHost, mixOf, mixes, rolesOf, structSig, under } from '../core/modelEdit';
 import { exKey, exLabel } from '../core/vrm3';
+import { packZip } from '../core/mmd3';
+import { notInPmx } from '../core/pmxOut';
+import { editedPmx } from './three/mmd';
+import { saveJob } from './exporter';
 import { roleErr } from '../core/gltfBones';
 import { BONES, boneLabel, parentIn } from '../core/pose3';
 
@@ -136,7 +140,7 @@ function drawBones(x, L, m, k) {
 function nearBone(e, cv) { var r = cv.getBoundingClientRect(), best = -1, d = 14; DOTS.forEach(function (p) { var l = Math.hypot(r.left + p[0] * r.width - e.clientX, r.top + p[1] * r.height - e.clientY); if (l <= d) { d = l; best = p[2]; } }); return best; }
 function html(m, ps) {
   var g = m.glb, x = g.vrm, p = ps && ps.list[S.mde.sel], e = p && editOf(m, p.i), v = S.mde, ex = exs(m), mt = v.tab === 'mat', tn = TABS.find(function (t) { return t[0] === v.tab; })[1], bl = bones(m), sn = v.tab === 'ex' ? v.xs && exN(m, v.xs) : v.tab === 'bone' ? bl && bl.list[v.bs] && boneName(m, bl.list, v.bs) : v.tab === 'sway' ? bl && v.ws >= 0 && boneName(m, bl.list, v.ws) : '';
-  return '<div class="mdbar"><b>モデルを編集</b><span class="x" data-noi18n>' + h(m.n) + '</span><span class="mu">もとのファイルは変更されません</span>' + (noMod(m) ? '<span class="t-wn">改変が禁止されているモデルです。利用条件を確認してください</span>' : '') + '<span class="grow"></span>' + (x ? btn('利用条件', 'mdeLic', '', 's') : '') + btn('すべて元に戻す', 'mdeAll', '', 's' + (editedKeys(m).length ? '' : ' dis')) + btn('完了', 'mdeDone', '', 's pri') + '</div>' +
+  return '<div class="mdbar"><b>モデルを編集</b><span class="x" data-noi18n>' + h(m.n) + '</span><span class="mu">もとのファイルは変更されません</span>' + (noMod(m) ? '<span class="t-wn">改変が禁止されているモデルです。利用条件を確認してください</span>' : '') + '<span class="grow"></span>' + (x ? btn('利用条件', 'mdeLic', '', 's') : '') + (x && /^pm/.test(x.v) ? btn('PMX を書き出し', 'mdeOut', '', 's' + (ps && !OUT ? '' : ' dis')) : '') + btn('すべて元に戻す', 'mdeAll', '', 's' + (editedKeys(m).length ? '' : ' dis')) + btn('完了', 'mdeDone', '', 's pri') + '</div>' +
     '<div class="mdbody"><div class="pn l mdl"><div class="mdtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (t[0] === v.tab) + '"' + A('mdeTab', t[0]) + '>' + t[1] + '</button>'; }).join('') + '</div><div style="padding:8px"><input class="inp" type="search" placeholder="' + tn + 'を検索" aria-label="' + tn + 'を検索" data-in="mdeQ" value="' + h(v.q) + '" style="width:100%"></div><div class="scroll" data-mdrows>' + (!mt ? rows2(m) : ps ? rowsHtml(m, ps) : '') + '</div>' + (v.tab === 'ex' && x && x.ex && x.ex.length ? '<div style="padding:8px">' + btn('新しい表情を作成', 'mdeNew', '', 's') + '</div>' : '') + '<div class="mdft mu">' + (ps ? '材質 ' + ps.list.length : '') + (bl ? '　ボーン ' + bl.list.length : '') + (x && x.ex && x.ex.length ? '　表情 ' + x.ex.length : '') + '　三角形 ' + triText(g.tri) + '</div></div>' +
     '<div class="pc mdc"><div class="mdtb"><select class="inp" data-in="mdeView" aria-label="向き">' + (v.v ? '' : '<option value="" selected>自由な向き</option>') + VIEWS.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === v.v ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select>' + btn('全体を表示', 'mdeFit', '', 's') + (mt ? '<button class="b s' + (v.solo ? ' on' : '') + '" aria-pressed="' + v.solo + '"' + A('mdeSolo') + '>選んだ材質だけ表示</button>' : v.tab === 'sway' && bl && bl.sway && bl.sway.length ? btn(PL ? '停止' : '揺れを確認', 'mdePlay', '', 's') : '') + '<span class="grow"></span><span class="mu mdhint">モデルをクリックして選択／ドラッグで回転／ホイールで拡大</span></div>' +
     '<div class="mdv" data-mdv><canvas data-mdcv tabindex="0" aria-label="モデル"></canvas>' + (ps ? p ? (mt || sn ? '<span class="mdbg">選択中：<span' + (mt ? noT(p, e) : ' data-noi18n') + '>' + h(mt ? e && e.mtN || p.n : sn) + '</span></span>' : '') : '' : '<span class="mdbg">' + (m.missing ? 'ファイルが見つかりません' : '読み込み中…') + '</span>') + '</div>' +
@@ -241,7 +245,25 @@ function setRole(i, role) {
   if (er.length) { var x = er[0], a = boneLabel(x[1]); toast(x[0] === 'none' ? '「' + a + '」に対応するボーンがなくなるため、変更できません' : '「' + a + '」のボーンは、「' + boneLabel(x[2]) + '」のボーンより先にある必要があります'); full(); return; }
   mark(); pin(m, b); Object.keys(Object.assign({}, b.hum, n)).forEach(function (r) { var o = b.hum[r]; if (n[r] === o) delete m['mh_' + r]; else m['mh_' + r] = { i: n[r] == null ? -1 : n[r] }; }); changed();
 }
+/* 編集した結果を、新しい PMX にする。画像と説明の文書もいっしょに ZIP に入れる（もとのファイルは変えない） */
+var OUT = false;
+function picOf(id) {
+  var q = M(id), x = q && (q.f || q.n || '').match(/\.(png|jpe?g|bmp)$/i), n = q && String(q.n || 'image').replace(/\.[a-z0-9]+$/i, '').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40); if (!q || !q.url) return Promise.reject(new Error('差し替えた画像が見つかりません'));
+  if (x) return fetch(q.url).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return { n: n + '.' + x[1].toLowerCase(), b: new Uint8Array(b) }; });
+  return new Promise(function (ok, no) { var i = new Image(); i.crossOrigin = 'anonymous'; i.onload = function () { var v = document.createElement('canvas'); v.width = i.naturalWidth; v.height = i.naturalHeight; v.getContext('2d').drawImage(i, 0, 0); v.toBlob(function (b) { b ? b.arrayBuffer().then(function (a) { ok({ n: n + '.png', b: new Uint8Array(a) }); }) : no(new Error('差し替えた画像を読めませんでした')); }, 'image/png'); }; i.onerror = function () { no(new Error('差し替えた画像を読めませんでした')); }; i.src = q.url; });
+}
+function outPmx() {
+  var m = med(), L = three(), b = m && L && modelBones(L, m); if (!b || OUT) return; if (!m.url) return toast('ファイルが見つかりません'); OUT = true; full(); toast('PMX を書き出しています…');
+  var ids = {}, pics = {}, seq = Promise.resolve(); editedKeys(m).forEach(function (k) { var i = m[k].mtI; if (i && i !== '-') ids[i] = 1; }); Object.keys(ids).forEach(function (i) { seq = seq.then(function () { return picOf(i); }).then(function (q) { pics[i] = q; }); });
+  return seq.then(function () { return fetch(m.url); }).then(function (r) { return r.arrayBuffer(); }).then(function (f) { return editedPmx(L, f, m, b.ch || {}, pics); })
+    .then(function (r) { var z = new Blob(packZip(r.list), { type: 'application/zip' }), n = r.name + '.zip', u = URL.createObjectURL(z); saveJob({ n: n, blob: z, url: u }); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); })
+    .catch(function (e) { toast('PMX を書き出せませんでした：' + (e && e.message || e)); }).then(function () { OUT = false; if (S.mde) full(); });
+}
 export var MDE_ACT = {
+  mdeOut: function () {
+    var m = med(), no = notInPmx(m), t = 'もとの画像や説明の文書といっしょに、ZIP に保存します。もとのファイルは変わりません。' + (Object.keys(m).some(function (k) { return /^mb_/.test(k) && m[k] && m[k].mbN || /^mh_/.test(k) && m[k]; }) ? '人型の部位に割り当てたボーンは、MMD の標準の名前になります。' : '') + (no.length ? '「' + no.join('」「') + '」は PMX に入れられないため、含まれません。' : '') + (noMod(m) ? '改変が禁止されているモデルです。' : '') + '配布や利用の前に、モデルの利用条件を確認してください。';
+    ask('編集したモデルを PMX で書き出し', t, '書き出し', outPmx);
+  },
   mdeTab: function (v) { if (S.mde.tab === v) return; stop(); S.mde.tab = v; S.mde.q = ''; full(); }, mdeX: function (v) { pickRow('xs', v); }, mdeB: function (v) { pickRow('bs', +v); }, mdeW: function (v) { pickRow('ws', +v); },
   mdeNew: function (v) { var m = med(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), w = {}; if (v) w[v] = 100; mark(); m['mn_' + id] = { mnN: '新しい表情 ' + (mixes(m).length + 1), mnW: w }; S.mde.xs = '*' + id; changed(); },
   mdeCut: function (v) { var m = med(), k = 'mn_' + S.mde.xs.slice(1), w = Object.assign({}, (m[k] || {}).mnW); mark(); delete w[v]; m[k] = Object.assign({}, m[k], { mnW: w }); changed(); },

@@ -3113,5 +3113,11 @@
  "カメラにする": "Turn into camera",
  "キャラクターに付ける": "Apply to character",
  "ダブルクリックでカメラにする": "Double-click to turn into a camera",
- "ダブルクリックでキャラクターに付ける": "Double-click to apply to a character"
+ "ダブルクリックでキャラクターに付ける": "Double-click to apply to a character",
+ "PMX を書き出し": "Export PMX",
+ "PMX を書き出しています…": "Exporting PMX…",
+ "編集したモデルを PMX で書き出し": "Export Edited Model as PMX",
+ "PMX を書き出せませんでした：{0}": "Couldn’t export PMX: {0}",
+ "差し替えた画像が見つかりません": "The replacement image can’t be found",
+ "差し替えた画像を読めませんでした": "The replacement image couldn’t be read"
 }
