@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { SECS, SwDoc, blankSecs, diffText, shiftPos } from './swDoc';
+import { SECS, SwDoc, blankSecs, diffText, shiftPos, decCur, encCur } from './swDoc';
 
 const mk = () => {
   const log: string[] = [];
@@ -53,6 +53,18 @@ describe('swDoc', () => {
     expect(d.read('cast').map((x: any) => x.id)).toEqual(['c1', 'c2']);
     expect(log).toContain('d:cast');
     expect(log).toContain('c:cast');
+  });
+  it('カーソルの知らせ', () => {
+    const { d } = mk(), out: Uint8Array[] = [];
+    d.load(blankSecs('あ番組')); d.on = true; d.opened({ send: (b) => { out.push(b); }, close() {} }); d.on = true; out.length = 0;
+    const me = { name: '佐藤', cur: { sec: 'plan', id: null, f: 'title', a: d.rel('plan', '', 'title', 1) } };
+    d.setMe(me); expect(out.length).toBe(0); // 1 人のあいだは送らない
+    d.receive(encCur([[4294967290, 1, { name: '田中' }]]));
+    expect(d.peers.get(4294967290)?.st.name).toBe('田中');
+    expect(decCur(out[0])).toEqual([[d.doc.clientID, 1, JSON.parse(JSON.stringify(me))]]);
+    d.edit(() => (d.doc.getMap('plan').get('title') as Y.Text)?.insert?.(0, 'XY'));
+    d.receive(encCur([[4294967290, 2, null]])); expect(d.peers.size).toBe(0);
+    d.receive(new Uint8Array([1, 200, 5])); expect(d.peers.size).toBe(0);
   });
   it('書けない部分は変えない', () => {
     const { d } = mk();

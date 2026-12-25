@@ -52,6 +52,27 @@ function dec(b: Uint8Array, at: number): [Uint8Array, number] {
   return [b.subarray(i, i + n), i + n];
 }
 
+/* 可変長の数・文字列（lib0 と同じ） */
+const num = (o: number[], n: number) => { while (n > 127) { o.push((n % 128) | 128); n = Math.floor(n / 128); } o.push(n); };
+/** カーソルの知らせ（y-protocols の awareness と同じ形）：[番号, 時計, 状態（なければ null）] の並び */
+export function encCur(L: [number, number, unknown][]): Uint8Array {
+  const o: number[] = [];
+  num(o, L.length);
+  for (const [id, clock, st] of L) { const t = new TextEncoder().encode(JSON.stringify(st)); num(o, id); num(o, clock); num(o, t.length); for (const x of t) o.push(x); }
+  const h = [1];
+  num(h, o.length);
+  return new Uint8Array(h.concat(o));
+}
+export function decCur(b: Uint8Array): [number, number, any][] {
+  let i = 1;
+  const g = () => { let n = 0, k = 1; for (;;) { const c = b[i++]; if (c === undefined) throw new Error('短すぎます'); n += (c & 127) * k; if (c < 128) return n; k *= 128; } };
+  g();
+  const o: [number, number, any][] = [];
+  for (let n = g(); n > 0; n--) { const id = g(), clock = g(), z = g(); o.push([id, clock, JSON.parse(new TextDecoder().decode(b.subarray(i, i + z)))]); i += z; }
+  return o;
+}
+export interface Peer { clock: number; st: any; at: number }
+
 export interface Sock { send(d: Uint8Array): void; close(): void }
 export interface Hooks {
   /** ほかのメンバーの変更・元に戻す操作で、文書が変わった */
@@ -61,6 +82,8 @@ export interface Hooks {
   /** 断られた（perm：ロールで書けない、big：大きすぎる）。文書を作り直して、つなぎ直す */
   denied(why: string): void;
   phase(on: boolean): void;
+  /** ほかのメンバーのカーソルが変わった */
+  cursors?(): void;
 }
 
 export class SwDoc {
@@ -70,6 +93,10 @@ export class SwDoc {
   ready = false;
   on = false;
   write: string[] = [];
+  /** 同じ台本を開いているほかのメンバー（カーソルを使う画面だけ） */
+  peers = new Map<number, Peer>();
+  private mine: any = null;
+  private clock = 0;
   private sock: Sock | null = null;
   private up = false;
   constructor(private h: Hooks) {
@@ -90,12 +117,13 @@ export class SwDoc {
   }
 
   opened(s: Sock) { this.sock = s; this.up = false; s.send(enc(0, Y.encodeStateVector(this.doc))); }
-  closed() { this.sock = null; this.up = this.on = false; this.h.phase(false); }
+  closed() { this.sock = null; this.up = this.on = false; if (this.peers.size) { this.peers.clear(); this.h.cursors?.(); } this.h.phase(false); }
   stop() { const s = this.sock; this.sock = null; this.up = this.on = false; s?.close(); }
 
   receive(b: Uint8Array) {
     if (b[0] === 100) return this.h.denied(new TextDecoder().decode(dec(b, 1)[0]));
-    if (b[0] !== 0) return; // カーソルの知らせは使わない
+    if (b[0] === 1) return this.gotCur(b);
+    if (b[0] !== 0) return;
     const [u] = dec(b, 2);
     if (b[1] === 0) {
       // 切れていたあいだの手元の変更を送る。書けないとき・まだ何もないときは送らない
@@ -106,6 +134,26 @@ export class SwDoc {
     Y.applyUpdate(this.doc, u, 'remote');
     if (b[1] === 1 && !this.on) { this.ready = this.on = true; this.h.phase(true); }
   }
+
+  private gotCur(b: Uint8Array) {
+    let L: [number, number, any][] = [], add = false;
+    try { L = decCur(b); } catch { return; }
+    for (const [id, clock, st] of L) {
+      if (id === this.doc.clientID) continue;
+      const p = this.peers.get(id);
+      if (p && clock < p.clock) continue;
+      if (st) { if (!p) add = true; this.peers.set(id, { clock, st, at: Date.now() }); } else this.peers.delete(id);
+    }
+    if (add && this.mine) this.beat(); // あとから来た人に、自分のいる場所を知らせる
+    this.h.cursors?.();
+  }
+  /** 自分の名前とカーソル。ほかのメンバーがいるときだけ送る（1 人のあいだは、サーバーを休ませる） */
+  setMe(st: any) { this.mine = st; if (this.peers.size) this.beat(); }
+  beat() { if (this.on && this.mine) this.sock?.send(encCur([[this.doc.clientID, ++this.clock, this.mine]])); }
+  private text(sec: string, id: string, f: string) { const v = this.map(sec, id)?.get(f); return v instanceof Y.Text ? v : null; }
+  /** 文の中の位置（ほかのメンバーが前の文を変えても、ずれない形） */
+  rel(sec: string, id: string, f: string, i: number): unknown { const t = this.text(sec, id, f); return t && Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(t, Math.min(i, t.length))); }
+  abs(j: any): number | null { try { const p = Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(j), this.doc); return p ? p.index : null; } catch { return null; } }
 
   /** 部屋を使えないとき：保存済みの写しから読む（閲覧だけ） */
   load(o: Record<string, unknown>) {

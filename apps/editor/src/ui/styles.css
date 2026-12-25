@@ -1896,6 +1896,10 @@ html.phone #page.ph-edit.ph-open>.pc>[data-pvh="editP"]>.mon>canvas[data-prog]{h
 .swck{display:flex;flex-wrap:wrap;gap:6px 16px}.swck label{display:inline-flex;align-items:center;gap:6px}
 .swcds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}
 .swcd{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--dv);background:var(--bg2);min-width:0}.swcd[aria-current=true]{border-color:var(--ac);outline:1px solid var(--ac)}
+.swcl{position:absolute;left:0;top:0;overflow:hidden;pointer-events:none;z-index:5}
+.swcb{position:absolute;box-sizing:border-box;border:1px solid}
+.swcc{position:absolute;width:2px}
+.swcn{position:absolute;transform:translateX(-100%);padding:0 5px;color:#fff;font-size:11px;font-weight:500;line-height:16px;white-space:nowrap}
 .swim{aspect-ratio:16/9;background:var(--bg0);border:1px solid var(--dv);overflow:hidden}.swim img{width:100%;height:100%;object-fit:contain;display:block}
 .sww{overflow-x:auto;border:1px solid var(--dv);background:var(--bg2)}
 .swt{width:100%;border-collapse:collapse}.swt th{text-align:left;padding:8px;background:var(--bg3);color:var(--tx2);font-weight:700}.swt td{padding:6px;border-bottom:1px solid var(--dv);vertical-align:top}.swt tr:last-child td{border-bottom:0}

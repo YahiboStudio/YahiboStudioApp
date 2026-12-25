@@ -5,7 +5,7 @@
    - 画面の配置・見出し・操作は Scenario Writer に合わせる（左のメニュー・中央・右の制作メモ）
    - Scenario Writer の同時編集の部屋に入り、変えた欄だけを送る（core/swDoc.ts）。形は Scenario Writer と同じ
    - 書ける部分は、サーバーが返すチケットの write に従う
-   - サーバーの使用量を抑える：カーソルなどは送らない。写し（D1 の sections）は 30 秒ごとに、自分が変えた部分だけ
+   - サーバーの使用量を抑える：写し（D1 の sections）は 30 秒ごとに、自分が変えた部分だけ。カーソルは swCursor.ts（1 人のあいだは送らない）
    ================================================================ */
 import { S } from './state';
 import { P } from './project';
@@ -20,6 +20,8 @@ import { scriptSettings, setScriptSetting } from './scriptLink';
 import { teamApi, teamBase, teamWho } from './onedrive';
 import { teamOk } from './teamScript';
 import { dlg } from './mediaLink';
+import { curDraw, curUse } from './swCursor';
+import { cardImg, dropImg, needImgs, putImg } from './swImg';
 import { sync as syncSel } from './spectrum';
 
 var TABS = [['link', 'クリップとの紐づけ'], ['plan', 'プロジェクト'], ['scenes', '構成'], ['cast', 'キャスト'], ['cards', '絵コンテ'], ['rows', '台本']];
@@ -63,7 +65,8 @@ export function initTeam(id, title, uid) {
 }
 function mkDoc(w) {
   var d = w.d = new SwDoc({
-    changed: function (s) { if (W === w && w.d === d) remote(s); },
+    changed: function (s) { if (W === w && w.d === d) { remote(s); curDraw(); } },
+    cursors: function () { if (W === w && w.d === d) curDraw(); },
     dirty: function (s) { s.forEach(function (k) { w.dirty[k] = 1; }); if (!w.timer) w.timer = setTimeout(function () { flush(w); }, FLUSH); status(); },
     denied: function (why) {
       if (W !== w || w.d !== d) return;
@@ -72,7 +75,7 @@ function mkDoc(w) {
       if (++w.denied > 4) { w.st = 'err'; w.err = '変更を保存できませんでした'; return paint(); }
       w.st = 'load'; paint(); connect(w);
     },
-    phase: function (on) { if (W !== w || w.d !== d) return; if (on) { w.wait = 1000; var first = w.st !== 'on'; w.st = 'on'; w.off = false; first ? paint() : status(); } else { w.off = true; status(); } },
+    phase: function (on) { if (W !== w || w.d !== d) return; if (on) { w.wait = 1000; var first = w.st !== 'on'; w.st = 'on'; w.off = false; first ? paint() : status(); curUse(w.d, w.me); } else { w.off = true; status(); } },
   });
 }
 function connect(w) {
@@ -94,7 +97,7 @@ function connect(w) {
     again();
   });
 }
-function shut() { var w = W; if (!w) return; flush(w); W = null; clearTimeout(w.re); if (w.d) w.d.stop(); }
+function shut() { var w = W; if (!w) return; flush(w); W = null; curUse(null); clearTimeout(w.re); if (w.d) w.d.stop(); }
 
 /** 変えた部分を、サーバーの写し（Portal・取り込み・変更履歴が読むもの）に保存する */
 function flush(w, bye) {
@@ -178,9 +181,11 @@ var V = {
   cards: function (d) {
     var L = d.read('cards'), sc = [['', '（シーン未割り当て）']].concat(sceneOpts(d.read('scenes'))), im = {};
     (P.script && P.script.cards || []).forEach(function (c) { if (c.img) im[c.id] = c.img; });
+    L.forEach(function (x) { var u = cardImg(W.id, x.id); if (u) im[x.id] = u; });
+    if (!W.ro) needImgs(W.id, L, function () { if (onPage() && tab() === 'cards') paint(); });
     return head2('絵コンテ', '', 'cards') + (L.length ? '<div class="swcds">' + L.map(function (x, i) {
       return '<div class="swcd" data-swid="' + h(x.id) + '" data-swpk="' + h(x.sceneId || '') + '"' + (x.sceneId && S.swSel === x.sceneId ? ' aria-current="true"' : '') + '><div class="swim">' + (im[x.id] ? '<img src="' + h(im[x.id]) + '" alt="">' : '') + '</div>' + (im[x.id] ? '' : '<div class="mu">画像は共有されていません</div>') +
-        (x.name ? '<div class="mu swnm" title="' + h(x.name) + '">' + h(x.name) + '</div>' : '') + fld('シーン', sel('cards', x, 'sceneId', 'シーン', sc)) + inp('cards', x, 'cap', 'カードのメモ', 'メモ（任意）') + acts('cards', x.id, i, L.length) + '</div>';
+        (x.name ? '<div class="mu swnm" title="' + h(x.name) + '">' + h(x.name) + '</div>' : '') + fld('シーン', sel('cards', x, 'sceneId', 'シーン', sc)) + inp('cards', x, 'cap', 'カードのメモ', 'メモ（任意）') + (can('cards') ? '<div>' + btn(im[x.id] ? '画像を変更…' : '画像を選ぶ…', 'swImg', x.id, 's') + '</div>' : '') + acts('cards', x.id, i, L.length) + '</div>';
     }).join('') + '</div>' : card('絵コンテはまだありません', 'mu')) + more('cards');
   },
   rows: function (d) {
@@ -221,7 +226,7 @@ function body(k) {
 }
 /** 台本ページ全体。link は、これまでの「クリップとの紐づけ」の画面 */
 export function swPage(link) {
-  var st = scriptSettings(), t = tab();
+  var st = scriptSettings(), t = tab(); curDraw();
   if (!teamOk() && !st.team) return link();
   var nav = '<nav class="swnv" aria-label="台本">' + TABS.map(function (x) { return '<button' + A('swTab', x[0]) + (t === x[0] ? ' aria-current="true"' : '') + '>' + x[1] + '</button>'; }).join('') + '</nav>';
   var wrap = function (x, r) { return '<div class="pc swpc"><div class="swbd0">' + nav + '<div class="swmn">' + x + '</div>' + (r || '') + '</div></div>'; };
@@ -243,6 +248,7 @@ function paint(focus) {
   b.scrollTop = top; status();
   var el = focus || k ? b.querySelector('[data-sw="' + CSS.escape(focus || k) + '"]') : null;
   if (el) { el.focus(focus ? undefined : { preventScroll: true }); if (!focus && p != null) try { el.setSelectionRange(p, q); } catch (e) { } }
+  curDraw();
 }
 /* 制作メモだけを描き直す。書きかけの文は保つ */
 function memos() {
@@ -364,9 +370,24 @@ function delGo() {
   var k = split(DEL || ''), d = W && W.d; document.getElementById('dlg').hidden = true; if (!d || !DEL) return; DEL = null;
   d.undo.stopCapturing();
   if (k[0] === 'rows') d.edit(function () { d.set('rows', k[1], 'deleted', true); d.set('rows', k[1], 'deletedAt', Date.now()); stamp(k[1]); });
-  else d.remove(k[0], k[1]);
+  else { d.remove(k[0], k[1]); if (k[0] === 'cards') { var u = dropImg(W.id, k[1]); if (u) GONE[k[1]] = { pj: W.id, u: u }; } }
   d.undo.stopCapturing(); paint();
 }
+/* 絵コンテのカードの画像を選ぶ。チームのメンバー全員に表示される */
+function img(id) {
+  var w = W, i = document.createElement('input'); if (!w || !can('cards')) return; i.type = 'file'; i.accept = 'image/*';
+  i.onchange = function () {
+    var f = i.files && i.files[0]; if (!f) return;
+    putImg(w.id, id, f, f.name).then(function () {
+      /* 画像のファイル名は、Scenario Writer と同じくカードの name に入れる（ほかのメンバーの画面も、これで画像を取りに行く） */
+      if (W === w && w.d.get('cards', id, 'name') !== f.name) w.d.set('cards', id, 'name', f.name);
+      if (onPage() && tab() === 'cards') paint();
+    }, function (e) { toast('画像を共有できませんでした：' + String(e && e.message || e)); });
+  };
+  i.click();
+}
+var GONE = {}; /* 削除したカードの画像（元に戻したときに入れ直す） */
+function back() { Object.keys(GONE).forEach(function (id) { if (!W || GONE[id].pj !== W.id || !W.d.get('cards', id, 'id')) return; var u = GONE[id].u; delete GONE[id]; putImg(W.id, id, u, W.d.get('cards', id, 'name')).then(function () { if (onPage() && tab() === 'cards') paint(); }, function () { }); }); }
 function memo() {
   var i = document.getElementById('swMi'), t = i && i.value.trim(); if (!t || !can('memos')) return;
   S.swMt = document.getElementById('swMt').value;
@@ -381,7 +402,7 @@ export function swUndo(redo) {
   if (!onPage()) return false;
   var u = W && W.st === 'on' && W.d.undo, L = u && (redo ? u.redoStack : u.undoStack);
   if (!L || !L.length) { toast(redo ? 'やり直せる操作はありません' : '元に戻せる操作はありません'); return true; }
-  redo ? u.redo() : u.undo(); toast(redo ? 'やり直しました' : '元に戻しました');
+  redo ? u.redo() : u.undo(); back(); toast(redo ? 'やり直しました' : '元に戻しました');
   return true;
 }
 /** メンバーやロールが変わったとき・紐づけを変えたとき：次に開くときに読み直す */
@@ -394,6 +415,7 @@ export function init() {
   var pk = function (e) { var t = e.target.closest && e.target.closest('#swBody [data-swpk]'); if (t) pick(t.dataset.swpk); };
   document.addEventListener('click', pk); document.addEventListener('focusin', pk);
   document.addEventListener('keydown', function (e) { if (e.target && e.target.id === 'swMi' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); memo(); } });
+  ACT.swImg = img;
   ACT.swRe = function () { shut(); draw(); };
   ACT.swAdd = add; ACT.swDel = del; ACT.swDelGo = delGo; ACT.swMemo = memo;
   ACT.swUp = function (v) { mv(v, -1); }; ACT.swDown = function (v) { mv(v, 1); };

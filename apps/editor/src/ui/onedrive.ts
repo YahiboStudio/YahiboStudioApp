@@ -14,6 +14,7 @@ import { shareNote } from './glb';
 import { pjLabel } from '../team/panel';
 import { putThumbNow, thumbSoon } from './projThumb';
 import { S } from './state';
+import { cmMerge } from './comments';
 import { SITE as SITE0 } from '../core/site';
 import { P } from './project';
 import { HOST, AFTER_UNPACK, importPaths, mediaUrl, queueJobs, projName, forDisk, saveNow, unpackProject } from './desktop';
@@ -413,6 +414,7 @@ export function odSave(asNew, force, nameIn) {
       if (!byId && (!coLive() || coLead())) take(it.name);
       afterCfg();
       if (!S.od.sh && b.id !== 'tm') attachShare();
+      if (b.id === 'tm') moved(S.od);
       AS.off = null; AS.bad = 0; AS.at = Date.now();
       toast(b.id === 'tm' ? '「' + TM.title() + '」のチームの保存先に「' + it.name + '」を保存しました' : J(b.name) + 'の「' + DIR + '」に「' + it.name + '」を保存しました');
     }).catch(function (e) {
@@ -697,7 +699,7 @@ var SHL = [];
 function shareStart() {
   var c = cur();
   if (!shareOk()) return toast(HOST ? 'Yahibo Studio でログインしてください' : 'Yahibo Studio にログインしてください');
-  if (c && c.sh && !c.sh.mine) return toast('ほかのメンバーのファイルは共有できません');
+  if (c && c.sh && !c.sh.mine) return moveOther(c);
   if (c && c.pv === 'tm') { dlg('チームに共有', '<p>「' + h(TM.titleOf(c.tm)) + '」のチームで共有しています。</p>', btn('招待コード…', 'teamMng', c.tm, 'sec') + btn('閉じる', 'dlgNo', '', 'pri'), 460); return; }
   if (c) PV = c.pv;
   dlg('チームに共有', '<p class="mu">読み込んでいます…</p>', btn('閉じる', 'dlgNo', '', 'sec'), 520);
@@ -707,7 +709,7 @@ function shareStart() {
     dlg('チームに共有', '<p class="mu">' + (c ? J(NM()) + '› ' + h(DIR) + ' › ' + h(c.name) : h(projName() || '無題のプロジェクト')) + '</p>' + (SHL.length ? '<div class="odl">' + SHL.map(function (p, i) {
       var on = c && c.sh && c.sh.pj === p.id;
       return '<div class="odr"><div class="odn"><b title="' + h(pjLabel(p)) + '">' + h(pjLabel(p) || '無題のプロジェクト') + '</b><span class="mu">' + h((p.roles || []).join('・')) + '・' + (p.members || 1) + '人' + (on ? '・共有中' : p.store ? '・チームの保存先に保存' : '') + '</span></div>' +
-        (on ? btn('共有をやめる', 'shareStop', String(i), 's') : '') + btn(on ? 'もう一度共有' : '共有', 'shareTo', String(i), p.id === def ? 'pri' : 'sec') + '</div>';
+        (on ? btn('共有をやめる', 'shareStop', String(i), 's') + (p.store ? btn('チームの保存先に移す…', 'shareMove', String(i), 's') : '') : '') + btn(on ? 'もう一度共有' : '共有', 'shareTo', String(i), p.id === def ? 'pri' : 'sec') + '</div>';
     }).join('') + '</div>' : '<p class="mu">チームのプロジェクトがありません</p>'), btn('チームの管理…', 'teamMng', '', 'sec') + btn('閉じる', 'dlgNo', '', SHL.length ? 'sec' : 'pri'), 520);
   }).catch(function (e) { dlg('チームに共有', '<p class="t-er">' + h(e.message) + '</p>', btn('閉じる', 'dlgNo', '', 'pri'), 480); });
 }
@@ -764,6 +766,40 @@ function shareTo(i, any) {
     if (isLoginErr(e)) { relogin(pv, function () { shareTo(i, any); }); return; }
     dlg('チームに共有', '<p class="t-er">共有できませんでした：' + h(e.message || e) + '</p>', btn('閉じる', 'dlgNo', '', 'pri'), 480);
   });
+}
+/* ---------- クラウドで共有しているファイルを、チームの保存先に移す（share-unify-plan.md の U2） ----------
+   写しを保存先に作ってから、コメントとロールを写し、前の共有をやめる。元のファイルは残す。変更履歴は元のファイルに残る */
+var MOVE = null;
+/** ほかのメンバーのファイル：管理者だけが移せる */
+function moveOther(c) {
+  var no = function () { toast('ほかのメンバーのファイルは共有できません'); };
+  tapi('projects').then(function (j) {
+    var p = (j.projects || []).filter(function (x) { return x && x.id === c.sh.pj; })[0];
+    if (!p || !p.store || (p.roles || []).indexOf('管理者') < 0 || S.od !== c) return no();
+    SHL = [p]; shareMove(0);
+  }).catch(no);
+}
+function shareMove(i) {
+  var p = SHL[+i], c = cur(); if (!p || !c || !c.sh) return;
+  if (c.ro) return toast('読み取り専用で開いているため、移せません');
+  if (coLive()) return toast('ほかのメンバーが開いています。全員がこのプロジェクトを閉じてから移してください');
+  dlg('チームの保存先に移す', '<p>「' + h(c.name.replace(/\.matsuko$/i, '')) + '」の写しを「' + h(p.name || '') + '」のチームの保存先に保存し、これからはそちらを共有します。クラウドに接続していないメンバーも開けるようになります。</p>' +
+    '<p class="mu">コメントと、メンバーごとのロールも移します。変更履歴は元のファイルに残ります。元のファイルは削除しませんが、共有は終了し、これからの変更は反映されません。</p>',
+    btn('キャンセル', 'dlgNo', '', 'sec') + btn('移す', 'shareMoveOk', String(i), 'pri'), 500);
+}
+function shareMoveOk(i) {
+  var p = SHL[+i], c = cur(); close(); if (!p || !c || !c.sh || c.ro || coLive()) return;
+  MOVE = { p: P, pj: p.id, sh: c.sh, at: Date.now() };
+  tmList(!tmCached().some(function (x) { return x.id === p.id && x.store; })).then(function () { return cloudSaveAs('tm:' + p.id, fname()); }).catch(function (e) { MOVE = null; toast('移せませんでした：' + (e && e.message || e)); });
+}
+/* 保存先に保存できたとき（odSave から） */
+function moved(c) {
+  var m = MOVE; MOVE = null; if (!m || m.p !== P || m.pj !== c.tm || Date.now() - m.at > 1800000) return;
+  shOp(m.sh, 'move', { to: c.id }).then(function () {
+    toast('チームの保存先に移しました。これからの変更は、チームの保存先に保存されます');
+    /* 先に読み込んだコメントの一覧に、移したコメントを足す */
+    setTimeout(function () { if (S.od === c || (S.od && S.od.id === c.id)) tapi('p/' + encodeURIComponent(c.tm) + '/edcm?prov=tm&fid=' + encodeURIComponent(c.id)).then(function (j) { cmMerge(j.cm); }).catch(function () { }); }, 1500);
+  }, function (e) { toast('チームの保存先に保存しましたが、コメントとロールを移せませんでした。前の共有も残っています：' + (e.message || e)); });
 }
 function shareStop(i) {
   var p = SHL[+i], c = cur(); if (!p || !c || !c.sh) return;
@@ -1127,7 +1163,7 @@ export function init(rerender) {
     odLogout: function () { PV = 'od'; odLogout().then(function () { afterCfg(); }); },
     teamShare: shareStart, shareAny: function (v) { shareTo(v, 'any'); }, shareConn: shareConn,
     shareStop: shareStop,
-    shareStopOk: shareStopOk,
+    shareStopOk: shareStopOk, shareMove: shareMove, shareMoveOk: shareMoveOk,
     cloudRo: function () { if (cur()) roDlg(); },
     shareTo: shareTo,
     shReload: shReload,

@@ -5,6 +5,7 @@
    - 読むだけ。サーバーの中身は変えない（GET /api/projects と GET /api/p/<id>/sync だけ）
    - 紐づけたプロジェクトは、プロジェクトの設定の script.team（id）と script.teamName に持つ
    - 監視：台本のページを開いているあいだ、1 分ごとに変わったか調べて、変わっていれば「取り込む」を目立たせる */
+import { allImgs } from './swImg';
 import { S } from './state';
 import { SITE } from '../core/site';
 import { P } from './project';
@@ -90,7 +91,8 @@ function fetchSnap(id) {
     });
     if (!Array.isArray(o.rows) || !Array.isArray(o.scenes)) throw new Error('台本がまだありません');
     VER[id] = j.ver || 0;
-    return o;
+    if (!j.member || !Array.isArray(o.cards) || !o.cards.length) return o;
+    return allImgs(id).then(function (m) { o.cards.forEach(function (c) { if (c && !c.img && m[c.id]) c.img = m[c.id]; }); return o; });
   });
 }
 /** 紐づけてあるチームのプロジェクトから、台本を読み直す */

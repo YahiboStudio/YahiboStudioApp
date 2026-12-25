@@ -3176,5 +3176,16 @@
  "3D で表示": "View in 3D",
  "動きなし": "No animation",
  "ドラッグで回転、ホイールで拡大・縮小": "Drag to rotate, scroll to zoom",
- "元の向きに戻す": "Reset view"
+ "元の向きに戻す": "Reset view",
+ "画像を選ぶ…": "Choose image…",
+ "画像を変更…": "Change image…",
+ "画像を共有できませんでした：{0}": "Couldn’t share the image: {0}",
+ "チームの保存先に移す…": "Move to team storage…",
+ "チームの保存先に移す": "Move to team storage",
+ "移す": "Move",
+ "読み取り専用で開いているため、移せません": "This file is open as read-only, so it can’t be moved",
+ "ほかのメンバーが開いています。全員がこのプロジェクトを閉じてから移してください": "Other members have this project open. Move it after everyone has closed it",
+ "移せませんでした：{0}": "Couldn’t move the project: {0}",
+ "チームの保存先に移しました。これからの変更は、チームの保存先に保存されます": "Moved to team storage. Changes are now saved there",
+ "コメントと、メンバーごとのロールも移します。変更履歴は元のファイルに残ります。元のファイルは削除しませんが、共有は終了し、これからの変更は反映されません。": "Comments and per-member roles are moved too. Version history stays with the original file. The original file is not deleted, but it is no longer shared and won’t receive further changes."
 }

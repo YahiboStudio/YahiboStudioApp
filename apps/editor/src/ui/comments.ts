@@ -44,6 +44,8 @@ function put(c) {
   var i = CM.list.findIndex(function (x) { return x.id === c.id; });
   if (i < 0) CM.list.push(c); else if ((c.up || 0) >= (CM.list[i].up || 0)) CM.list[i] = c;
 }
+/** あとから届いた一覧を足す（知らせは出さない） */
+export function cmMerge(L) { if (!CM || !Array.isArray(L)) return; L.forEach(put); drawWhenIdle(); }
 /** ほかの人が書いた・直した・削除した（collab.ts から） */
 export function cmGot(c) {
   if (!CM || !c) return;
