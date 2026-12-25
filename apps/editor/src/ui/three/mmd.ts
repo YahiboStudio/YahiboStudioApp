@@ -11,7 +11,7 @@ import { applyToPmx, toonBmp, writePmx } from '../../core/pmxOut';
 import { worldMat } from '../../core/scene3';
 import { C } from '../project';
 import { inflateRaw } from '../scriptLink';
-import { chainsOf, setOut, sway, swayEdits } from './vrm';
+import { addExtras, chainsOf, restExtras, setOut, sway, swayEdits } from './vrm';
 import { mmdName } from '../../core/motion';
 import { withLip } from './lip';
 import { blinks, faceOf, withMot } from './mots';
@@ -140,7 +140,8 @@ function finish(L, d, p, name, miss, txt, bo) {
     h.jointHelpers.concat(h.colliderHelpers).forEach(function (x) { if (x.dispose) x.dispose(); });
     if (jo.length) { var sm = new L.VRMSpringBoneManager(); jo.forEach(function (j) { sm.addJoint(j); }); mm.phys = sm; d.physics = { affectsIK: true, update: function () {} }; }
   }
-  mm.rig = rigMmd(L, mm, bi, p); put(mm, {}); d.afterPhysics(); mesh.updateMatrixWorld(true);
+  mm.rig = rigMmd(L, mm, bi, p); if (mm.rig && mm.phys) addExtras(L, mm.rig, Array.from(mm.phys.joints), Object.keys(mm.rig.no).map(function (n) { return [B[mm.rig.no[n]], n]; }), function (b) { return p.bones[b.userData.mbi].name; });
+  put(mm, {}); d.afterPhysics(); mesh.updateMatrixWorld(true);
 
   /* 輪郭線（材質ごとの色と太さ、頂点ごとの倍率） */
   var line = p.materials.map(function (m, i) { var o = mats[i].userData.outlineParameters; return lineMat(L, { c: o.color, a: o.visible ? o.alpha : 0, w: o.thickness * 300 * 0.032, sdef: mats[i].defines.MMD_USE_SDEF, toon: mats[i] }); }), scene = new L.Group(); scene.add(mesh);
@@ -210,7 +211,7 @@ var VEC = ['textureMultiplicativeColor', 'textureAdditiveColor', 'sphereTextureM
 export function driveMmd(L, q, r, c0, c, T, o) {
   var ms = master(L, r), mm = r.mm, cm = withMot(c, T, mm.rig, o.redraw, 1), W = mm.W, s = T - (c0.start || 0) + (c0.in || 0), x = r.vx, sv = null;
   W.fill(0); swayEdits(ms, o.md);
-  if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, cm); sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w, t) { put(mm, withMot(w, t, mm.rig, null, 1)); }); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
+  if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, cm); restExtras(ms, mm.rig, cm); sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w, t) { var g = withMot(w, t, mm.rig, null, 1); put(mm, g); restExtras(ms, mm.rig, g); }); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
   /* 表情 */
   var mw = faceOf(cm, x.ex), V = exWeights(o.md, x.ex, withLip(c, T, x.ex, function (n) { return Math.max(+c[exKey(n)] || 0, (mw[n] || 0) * 100); })); Object.keys(V).forEach(function (n) { if (mm.at[n] != null) W[mm.at[n]] = V[n]; });
   if (x.bl && vr(c, 'vrB') !== 'off' && !blinks(cm)) W[mm.at[x.bl]] = Math.max(W[mm.at[x.bl]], blinkAt(String(c0.id || ''), s));

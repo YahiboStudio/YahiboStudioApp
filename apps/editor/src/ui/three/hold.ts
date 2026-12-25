@@ -6,7 +6,7 @@ import { setBoneMat } from '../../core/scene3';
 import { modelSize } from '../../core/model3';
 import { evalPose } from '../../core/boneKf';
 import { motsOf } from '../../core/motion';
-import { add, boneLabel, isFinger, listOf, rot, solve } from '../../core/pose3';
+import { add, boneLabel, isExtra, isFinger, listOf, rot, solve } from '../../core/pose3';
 import { modelRig } from './model';
 import { withMot } from './mots';
 import { three } from './load';
@@ -25,4 +25,4 @@ setBoneMat(boneMat);
 /** 骨組みを読み終えたときに呼ぶ、描き直し */
 export function holdRedraw(f) { REDO = f; }
 /** 物を付けられるボーン：[名前, 表示名][]。骨がないモデル・読み終えていないときは空 */
-export function holdBones(p, T) { var r = p && p.type === 'media' && p.md ? rigOf(p, T) : null; if (!r) return []; var L = listOf(r).filter(function (x) { return r.j[x[0]] && !isFinger(x[0]); }).map(function (x) { return [x[0], r.list ? x[1] : boneLabel(x[0])]; }), top = ['rightHand', 'leftHand', 'head']; if (r.hu) L = top.filter(function (n) { return r.hu.o[n] != null; }).map(function (n) { return [n, boneLabel(n)]; }).concat(L.filter(function (x) { return top.every(function (n) { return 'g' + r.hu.o[n] !== x[0]; }); })); return L.sort(function (a, b) { var i = top.indexOf(a[0]), j = top.indexOf(b[0]); return (i < 0 ? 9 : i) - (j < 0 ? 9 : j); }); }
+export function holdBones(p, T) { var r = p && p.type === 'media' && p.md ? rigOf(p, T) : null; if (!r) return []; var L = listOf(r).filter(function (x) { return r.j[x[0]] && !isFinger(x[0]) && !isExtra(x[0]); }).map(function (x) { return [x[0], r.list ? x[1] : boneLabel(x[0])]; }), top = ['rightHand', 'leftHand', 'head']; if (r.hu) L = top.filter(function (n) { return r.hu.o[n] != null; }).map(function (n) { return [n, boneLabel(n)]; }).concat(L.filter(function (x) { return top.every(function (n) { return 'g' + r.hu.o[n] !== x[0]; }); })); return L.sort(function (a, b) { var i = top.indexOf(a[0]), j = top.indexOf(b[0]); return (i < 0 ? 9 : i) - (j < 0 ? 9 : j); }); }

@@ -7,7 +7,7 @@ import { C } from '../project';
 import { exWeights, swaySig } from '../../core/modelEdit';
 import { blinkAt, exKey, exList, licOf, vr, vrNum, windAt } from '../../core/vrm3';
 import { worldMat } from '../../core/scene3';
-import { BONES, STAND, boneOf, hipsOf, isPk, parentIn, poseSig, sub } from '../../core/pose3';
+import { BONES, I, STAND, boneOf, hipsOf, isExtra, isPk, parentIn, poseKeys, poseSig, qi, qm, qn, rot, sub } from '../../core/pose3';
 import { boneKeys, evalPose } from '../../core/boneKf';
 import { motsOf } from '../../core/motion';
 import { withLip } from './lip';
@@ -19,7 +19,7 @@ export function hasVrm(js) { var e = js.extensions || {}; return !!(e.VRMC_vrm |
 /* 姿勢：もとの姿勢（自然に立つ・T ポーズ）に、クリップのポーズ（core/pose3.ts）を重ねる。VRM 0.x の骨は後ろ向きに作られているので、X・Z を裏返す */
 function stand(v, rig, c) {
   var h = v.humanoid; if (!h) return; h.resetNormalizedPose(); var s = v.meta && v.meta.metaVersion === '0' ? -1 : 1;
-  Object.keys(rig.j).forEach(function (n) { var b = h.getNormalizedBoneNode(n), q = boneOf(c, rig, n); b.quaternion.set(q[0] * s, q[1], q[2] * s, q[3]); });
+  Object.keys(rig.j).forEach(function (n) { var b = h.getNormalizedBoneNode(n), q; if (!b) return; q = boneOf(c, rig, n); b.quaternion.set(q[0] * s, q[1], q[2] * s, q[3]); });
   var p = hipsOf(c), b = h.getNormalizedBoneNode('hips'); if (b) { b.position.x += p[0] * rig.H * s; b.position.y += p[1] * rig.H; b.position.z += p[2] * rig.H * s; }
   tie(v);
 }
@@ -28,6 +28,19 @@ function rigVrm(L, v) {
   var h = v.humanoid, at = {}, r = { H: 1, j: {}, z: {}, std: {}, raw: {} }; if (!h) return r; h.resetNormalizedPose(); v.scene.updateMatrixWorld(true);
   BONES.forEach(function (b) { var o = h.getNormalizedBoneNode(b[0]); if (o) at[b[0]] = o.getWorldPosition(new L.Vector3()).toArray(); });
   return rigFrom(at, r);
+}
+/** 揺れるボーン（髪・スカートなど）を、骨組みに足す。hum：人型のボーン [名前, 骨]。今の形を、もとの形とする */
+export function addExtras(L, r, J, hum, label) {
+  var by = new Map(hum), q = new L.Quaternion(), p = new L.Vector3(), s = new L.Vector3(), bones = J.map(function (j) { return j.bone; }), E = [], W = {}; r.x = {};
+  var set = new Set(bones.filter(function (b) { return b.userData.mbi != null && !by.has(b); })), wq = function (o) { if (!o) return I; o.matrixWorld.decompose(p, q, s); return qn(q.toArray()); }, at = function (o) { return o.getWorldPosition(new L.Vector3()).toArray(); };
+  var go = function (b) { var n = 'x' + b.userData.mbi, a = b.parent, pn = ''; if (r.j[n]) return n; while (a && !by.has(a) && !set.has(a)) a = a.parent; if (a) pn = set.has(a) ? go(a) : by.get(a); if (!pn || !r.j[pn]) return ''; W[n] = at(b);
+    var z = r.z[pn], o = sub(W[n], at(a)); r.j[n] = { par: pn, off: z ? rot(z, o) : o }; if (z) r.z[n] = z; r.x[n] = { wp: wq(b.parent), w: wq(b), z: z || I }; E.push([n, String(label(b) || '').replace(/-[0-9a-f]{8}-[0-9a-f-]{27}$/i, '') === (label(b) || '') ? label(b) || 'ボーン ' + (b.userData.mbi + 1) : label(b).slice(0, -37) + ' ' + (E.length + 1), pn]); if (r.ix) r.ix[n] = b.userData.mbi; return n; };
+  set.forEach(go); if (E.length) r.list = BONES.concat(E); return r;
+}
+/** 手で付けた向きを、揺れるボーンの「もとの向き」にする（そこから揺れる） */
+export function restExtras(ms, r, c) {
+  if (!r || !r.x) return; var K = poseKeys(c).filter(function (k) { return isExtra(k.slice(3)); }); if (!K.length && !ms.xr) return; ms.xr = K.length;
+  ms.J.forEach(function (j) { var n = 'x' + j.bone.userData.mbi, e = r.x[n]; if (!e) return; if (!j._q0) j._q0 = j._initialLocalRotation.clone(); if (c['bq_' + n]) j._initialLocalRotation.fromArray(qm(qm(qi(qm(e.z, e.wp)), boneOf(c, r, n)), qm(e.z, e.w))); else j._initialLocalRotation.copy(j._q0); j._initialLocalMatrix.compose(j.bone.position, j._initialLocalRotation, j.bone.scale); });
 }
 /** 骨の位置（T ポーズ）から骨組みを作る */
 export function rigFrom(at, r) {
@@ -39,7 +52,7 @@ function tie(v) { v.humanoid.update(); v.scene.updateMatrixWorld(true); if (v.no
 export function prepVrm(L, gltf, hum) {
   var v = gltf.userData.vrm; if (!v) throw new Error('VRM の情報を読めませんでした');
   L.VRMUtils.rotateVRM0(v); L.VRMUtils.removeUnnecessaryVertices(v.scene); L.VRMUtils.combineSkeletons(v.scene);
-  if (v.lookAt) v.lookAt.autoUpdate = false; gltf.rig = rigVrm(L, v); if (v.humanoid) { gltf.rig.H = Math.max(1e-3, gltf.rig.j.hips ? gltf.rig.j.hips.off[1] : 1); } gltf.rig.ix = hum || {}; stand(v, gltf.rig, {}); v.scene.updateMatrixWorld(true);
+  if (v.lookAt) v.lookAt.autoUpdate = false; gltf.rig = rigVrm(L, v); if (v.humanoid) { gltf.rig.H = Math.max(1e-3, gltf.rig.j.hips ? gltf.rig.j.hips.off[1] : 1); } gltf.rig.ix = Object.assign({}, hum); if (v.humanoid && v.springBoneManager) { v.humanoid.resetNormalizedPose(); tie(v); addExtras(L, gltf.rig, Array.from(v.springBoneManager.joints), BONES.map(function (b) { return [v.humanoid.getRawBoneNode(b[0]), b[0]]; }).filter(function (x) { return x[0]; }), function (b) { return b.name; }); } stand(v, gltf.rig, {}); v.scene.updateMatrixWorld(true);
   var ex = v.expressionManager, sb = v.springBoneManager;
   return { v: v.meta && v.meta.metaVersion === '0' ? '0' : '1', ex: exList(ex ? ex.expressions.map(function (e) { return e.expressionName; }) : []), look: v.lookAt ? 1 : 0, sp: sb ? sb.joints.size : 0, lic: licOf(v.meta) };
 }
@@ -103,8 +116,8 @@ export function sway(L, ms, c, k, asp, T, exact, put) {
 export function driveVrm(L, q, r, c0, c, T, o) {
   var ms = master(L, r), v = ms.v, p = vr(c, 'vrP') + poseSig(c), s = T - (c0.start || 0) + (c0.in || 0);
   /* 動きのファイルがあるときは、時刻ごとに姿勢が変わる */
-  var mo = motsOf(c).length, cm = mo ? withMot(c, T, r.rig, o.redraw) : c; swayEdits(ms, o.md); if (mo || ms.pose !== p) { stand(v, r.rig, cm); ms.pose = mo ? null : p; }
-  if (vr(c, 'vrS') !== 'off' && c0.id) { sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w, t) { stand(v, r.rig, withMot(w, t, r.rig)); }); if (ms.bk) stand(v, r.rig, cm); } else if (ms.J.length) { ms.out.matrix.identity(); v.springBoneManager.reset(); }
+  var mo = motsOf(c).length, cm = mo ? withMot(c, T, r.rig, o.redraw) : c; swayEdits(ms, o.md); if (mo || ms.pose !== p) { stand(v, r.rig, cm); restExtras(ms, r.rig, cm); ms.pose = mo ? null : p; }
+  if (vr(c, 'vrS') !== 'off' && c0.id) { sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w, t) { var g = withMot(w, t, r.rig); stand(v, r.rig, g); restExtras(ms, r.rig, g); }); if (ms.bk) { stand(v, r.rig, cm); restExtras(ms, r.rig, cm); } } else if (ms.J.length) { ms.out.matrix.identity(); v.springBoneManager.reset(); }
   var ex = v.expressionManager;
   if (ex) { ex.resetValues(); var mw = faceOf(cm, r.vx.ex), V = exWeights(o.md, r.vx.ex, withLip(c, T, r.vx.ex, function (n) { return Math.max(+c[exKey(n)] || 0, (mw[n] || 0) * 100); })); Object.keys(V).forEach(function (n) { ex.setValue(n, V[n]); if (V[n] > 1) ex.getExpression(n).weight = V[n]; });
     if (vr(c, 'vrB') !== 'off' && !blinks(cm) && ex.getExpression('blink')) ex.setValue('blink', Math.max(ex.getValue('blink') || 0, blinkAt(String(c0.id || ''), s))); }

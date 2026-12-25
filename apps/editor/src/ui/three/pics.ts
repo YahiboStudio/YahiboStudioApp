@@ -7,9 +7,12 @@ import { M } from '../project';
 import { E } from '../engine';
 import { three, threeReady } from './load';
 import { render3 } from './render';
-import { modelItems } from './model';
+import { modelItems, modelRig } from './model';
 import { poseById, poseFor } from '../poseUi';
-import { hipsOf, putPose } from '../../core/pose3';
+import { exprById } from '../exprUi';
+import { exKey } from '../../core/vrm3';
+import { modelSize } from '../../core/model3';
+import { hipsOf, putPose, solve } from '../../core/pose3';
 import { motOf } from './mots';
 import { BASE_H, camDist, layerMat, mul } from '../../core/scene3';
 import { lightAt, newLight } from '../../core/light3';
@@ -45,6 +48,11 @@ function paint(L, id, a, t, redraw) {
   } else if (id.slice(0, 3) === 'pz:') {
     var z = id.split(':'), zm = M(z.slice(2).join(':')), d = poseById(z[1]), n0; if (!zm || !zm.glb || !d) return null; var zc = { id: 'pic', type: 'media', md: 'glb', m: zm.id, mdS: 900, start: 0, in: 0, out: 9e5, vrB: 'off', vrS: 'off' }; n0 = zm.glb.vrm && /^pm/.test(zm.glb.vrm.v); putPose(zc, poseFor(d, function (n) { return n !== 'lowerBody' || n0; })); zc.y = hipsOf(zc)[1] * 42; /* しゃがんだ分だけ上げて、枠に収める */
     its = modelItems(L, zc, 0, W, H, { c: zc, t: 0, cam: CAM, lit: null, key: 'pic/g', redraw: redraw }); if (!its.length) return null; tilt = -6; y0 = 22;
+  } else if (id.slice(0, 3) === 'ez:') {
+    /* 表情：首から上だけを大きく描く */
+    var f = id.split(':'), fm = M(f.slice(2).join(':')), fe = fm && fm.glb && exprById(f[1], fm); if (!fe) return null; var fc = { id: 'pic', type: 'media', md: 'glb', m: fm.id, mdS: 900, start: 0, in: 0, out: 9e5, vrB: 'off', vrS: 'off' }; Object.keys(fe).forEach(function (n) { fc[exKey(n)] = fe[n]; });
+    var fr = modelRig(L, fm, redraw, fc, 0); if (!fr) return null; var fb = solve(fc, fr), nk = fb.neck || fb.head, hd = fb.head || fb.neck; if (!hd) return null; var g = fm.glb, top = g.y / 2, k0 = modelSize(fc, 0, g)[1] / g.y, hh = Math.max(g.y * 0.05, top - nk.p[1]), kk = 860 / hh; fc.mdS = 900 * kk / k0;
+    its = modelItems(L, fc, 0, W, H, { c: fc, t: 0, cam: CAM, lit: null, key: 'pic/g', redraw: redraw }); if (!its.length) return null; var fy = (top + nk.p[1]) / 2; its.forEach(function (it) { it.mat = it.mat.slice(); it.mat[3] -= hd.p[0] * kk; it.mat[7] += fy * kk; it.mat[11] += hd.p[2] * kk; }); tilt = 0; y0 = 12; a = Math.sin(a * Math.PI / 180) * 28;
   } else if (id.slice(0, 3) === 'mo:') {
     /* 動き：そのキャラクターが動くところ。カメラだけの動きは、カメラの絵 */
     var y = id.split(':'), ym = M(y[1]), cm = M(y[2]), mo = ym && motOf(ym.id, redraw); if (!mo) return null;

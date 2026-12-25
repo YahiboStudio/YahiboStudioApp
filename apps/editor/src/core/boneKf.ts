@@ -2,7 +2,7 @@
 //   キーフレームは、ほかの値と同じ c.kf に置く：c.kf.bq_〜 = [{ t 素材の秒, v: 0, q: [x, y, z, w], e 変わり方 }]、c.kf.bp_hips も同じ（q は 3 つ）。
 //   v は使わない（前のバージョンで開いたときに、数として読めるようにしておくだけ）
 import { KF_EPS, interpQ, kfList, repTime, setKf, srcTime, valueAt, type Kf } from './keyframes';
-import { isFinger, isPk, poseKeys } from './pose3';
+import { isExtra, isFinger, isPk, poseKeys } from './pose3';
 
 /** キーフレームのあるボーンの鍵 */
 export const boneKeys = (c: any): string[] => (c && c.kf ? Object.keys(c.kf).filter((k) => isPk(k) && c.kf[k] && c.kf[k].length).sort() : []);
@@ -37,11 +37,11 @@ export function commitPose(c: any, was: any, now: any, T: number, base: (k: stri
 
 /* ---------- 体の部分ごとのまとまり ---------- */
 export const POSE_ALL = '@pose';
-export const GROUPS: [string, string][] = [['@body', '体・頭'], ['@la', '左腕全体'], ['@ra', '右腕全体'], ['@lf', '左手の指'], ['@rf', '右手の指'], ['@ll', '左足全体'], ['@rl', '右足全体'], ['@bone', 'ボーン']];
+export const GROUPS: [string, string][] = [['@body', '体・頭'], ['@la', '左腕全体'], ['@ra', '右腕全体'], ['@lf', '左手の指'], ['@rf', '右手の指'], ['@ll', '左足全体'], ['@rl', '右足全体'], ['@x', '髪・服'], ['@bone', 'ボーン']];
 export const isGroup = (p: any): boolean => typeof p === 'string' && p[0] === '@';
 /** 鍵の入るまとまり */
 export function groupOf(k: string): string {
-  const n = k.slice(3), s = n.slice(0, 4) === 'left' ? 'l' : n.slice(0, 5) === 'right' ? 'r' : ''; if (/^g\d+$/.test(n)) return '@bone';
+  const n = k.slice(3), s = n.slice(0, 4) === 'left' ? 'l' : n.slice(0, 5) === 'right' ? 'r' : ''; if (/^g\d+$/.test(n)) return '@bone'; if (isExtra(n)) return '@x';
   return !s ? '@body' : isFinger(n) ? '@' + s + 'f' : /Leg|Foot|Toes/.test(n) ? '@' + s + 'l' : '@' + s + 'a';
 }
 /** まとまりに入る、キーフレームのあるボーン */

@@ -9,6 +9,8 @@ export interface Joint { par: string; off: V; }
 export interface Rig { H: number; j: Record<string, Joint>; z: Record<string, Q>; std: Record<string, Q>; raw: Record<string, Q>;
   /** 人型でないモデル（GLB）の骨：[名前, 表示名, 親]。親が先 */
   list?: [string, string, string][]; }
+/** 人型以外の、揺れるボーン（髪・スカートなど）。名前は 'x' ＋ もとのファイルの並び順 */
+export const isExtra = (n: string): boolean => /^x\d+$/.test(n);
 export const listOf = (r: Rig): [string, string, string][] => r.list || BONES;
 
 const FG: [string, string][] = [['Thumb', '親指'], ['Index', '人差し指'], ['Middle', '中指'], ['Ring', '薬指'], ['Little', '小指']];

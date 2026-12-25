@@ -3135,5 +3135,19 @@
  "「揺れの重さ」は PMX に入れられないため、含まれません。": "“Sway weight” can’t be stored in PMX and is not included. ",
  "「ボーンの動かせる範囲」は PMX に入れられないため、含まれません。": "“Bone movement range” can’t be stored in PMX and is not included. ",
  "改変が禁止されているモデルです。": "This model does not allow modification. ",
- "配布や利用の前に、モデルの利用条件を確認してください。": "Check the model’s terms of use before distributing or using it."
+ "配布や利用の前に、モデルの利用条件を確認してください。": "Check the model’s terms of use before distributing or using it.",
+ "髪・服": "Hair & clothes",
+ "髪や服のボーンも表示": "Also show hair and clothes bones",
+ "今の表情を保存": "Save Current Expression",
+ "今の表情を保存…": "Save current expression…",
+ "表情なし": "No expression",
+ "笑顔": "Smile",
+ "大笑い": "Laugh",
+ "穏やか": "Calm",
+ "ウィンク": "Wink",
+ "じと目": "Skeptical",
+ "表情を削除": "Delete Expression",
+ "表情を保存できませんでした（保存できる量を超えた可能性があります）": "Couldn’t save the expression (storage may be full)",
+ "このモデルには、合う表情がありません": "This model has no matching expression",
+ "表情が付いていません。インスペクタの「表情」で調整してから保存してください": "No expression is set. Adjust it under Expressions in the Inspector, then save"
 }
