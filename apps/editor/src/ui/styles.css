@@ -1957,3 +1957,7 @@ body.mdeon #page{display:none}
 
 /* ボーンのまとまりの行：開く・閉じる印 */
 [data-fxtl] .kfgt{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:-4px;margin-right:2px;flex:none;cursor:pointer}
+
+/* モデルを編集：タブ・組み合わせの行 */
+.mdtabs{display:flex;flex:none;border-bottom:1px solid var(--dv)}.mdtabs button{flex:1;height:38px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mu);font:inherit;cursor:pointer}.mdtabs button[aria-selected=true]{color:var(--tx);font-weight:600;border-bottom-color:var(--ac)}
+.mdmx{display:flex;align-items:center;gap:4px}.mdmx>.pr{flex:1;min-width:0}.mdmx>.b{flex:none}

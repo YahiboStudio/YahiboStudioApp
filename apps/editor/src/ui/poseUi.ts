@@ -22,6 +22,7 @@ import { hasBones, modelRig } from './three/model';
 import { clearKf, delKf, kfList, setKf, srcTime } from '../core/keyframes';
 import { GROUPS, POSE_ALL, boneKeys, commitPose, evalPose, groupKeys, groupOf, groupTimes, isGroup, keysAt, restore, snap } from '../core/boneKf';
 import { TRI, diamond } from './util';
+import { boneEd, structSig } from '../core/modelEdit';
 import { setProg } from './engine';
 import { cEnd } from './project';
 import { pic3 } from './three/pics';
@@ -35,6 +36,12 @@ import { LIMB, POSES, aimBone, boneLabel, boneOf, flipPose, fromAngles, hasPose,
 export function isChara(c) { return !!(c && c.type === 'media' && isModel(c) && ((M(c.m) || {}).glb || {}).vrm); }
 /** 骨のあるモデルか（キャラクターのほかに、骨の入った GLB。GLB は、読み終えるまでは分からない） */
 export function canPose(c) { return isChara(c) || !!(c && c.type === 'media' && isModel(c) && hasBones(M(c.m))); }
+/* 「モデルを編集」で決めた、ボーンの動かせる範囲に収める */
+function limit(c, r, was, w) {
+  var m = M(c.m); if (!m || !r) return; poseKeys(w).forEach(function (k) { var n = k.slice(3), i = r.g ? +n.slice(1) : r.ix && r.ix[n], e = i == null ? null : boneEd(m, i); if (k === 'bp_hips' || !e || !e.mbL || w[k] === was[k]) return;
+    var a = toAngles(n, w[k]), b = a.map(function (v, j) { var lo = e['mb' + 'ABC'[j] + 0], hi = e['mb' + 'ABC'[j] + 1]; lo = lo == null ? -180 : +lo; hi = hi == null ? 180 : +hi; return Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), v)); });
+    if (a.some(function (v, j) { return Math.abs(v - b[j]) > 0.01; })) setBone(w, n, fromAngles(n, b)); });
+}
 function rig(c, done) { var L = three(done); return L && canPose(c) ? modelRig(L, M(c.m), done, c, now(c)) : null; }
 /* ポーズを付ける時刻：再生ヘッド（クリップの外にあるときは、クリップの端） */
 function now(c) { return Math.max(c.start, Math.min(cEnd(c) - 1e-3, S.t.edit)); }
@@ -42,7 +49,7 @@ function now(c) { return Math.max(c.start, Math.min(cEnd(c) - 1e-3, S.t.edit)); 
 function at0(c) { return evalPose(c, now(c)); }
 function baseOf(c, r) { return function (k) { return k === 'bp_hips' ? [0, 0, 0] : (r && (c.vrP === 't' ? r.raw : r.std)[k.slice(3)]) || [0, 0, 0, 1]; }; }
 /* 今の時刻の姿勢を f で変える。キーフレームがあれば、その時刻に置く */
-function edit(c, r, f) { var was = at0(c), w = Object.assign({}, was); f(w); commitPose(c, was, w, now(c), baseOf(c, r)); if (w.vrP !== c.vrP && !boneKeys(c).length) { if (w.vrP) c.vrP = w.vrP; else delete c.vrP; } }
+function edit(c, r, f) { var was = at0(c), w = Object.assign({}, was); f(w); limit(c, r, was, w); commitPose(c, was, w, now(c), baseOf(c, r)); if (w.vrP !== c.vrP && !boneKeys(c).length) { if (w.vrP) c.vrP = w.vrP; else delete c.vrP; } }
 /** そのクリップにポーズを付けている最中か */
 export function poseOn(c) { return !!v3s().pose && canPose(c); }
 function bone(r) { var n = v3s().bone; return r && r.j[n] ? n : ''; }
@@ -101,7 +108,7 @@ function angles(c, r, n) { var q = boneOf(at0(c), r, n), s = c.id + '|' + n + '|
 function host(c, r, n) {
   return new Proxy({}, {
     get: function (_, k) { if (k === 'id') return 'bn:' + c.id + ':' + n; var i = KS.indexOf(k), j = HS.indexOf(k); return i >= 0 ? +angles(c, r, n)[i].toFixed(1) : j >= 0 ? +(hipsOf(at0(c))[j] * 100).toFixed(1) : undefined; },
-    set: function (_, k, v) { var i = KS.indexOf(k), j = HS.indexOf(k); if (i >= 0) { var a = angles(c, r, n).slice(); a[i] = +v; edit(c, r, function (w) { setBone(w, n, fromAngles(n, a)); }); ANG = { id: c.id + '|' + n + '|' + boneOf(at0(c), r, n).map(function (w) { return w.toFixed(4); }).join(), a: a }; } if (j >= 0) edit(c, r, function (w) { var u = hipsOf(w).slice(); u[j] = +v / 100; setHips(w, u); if (!w.bp_hips) w.bp_hips = [0, 0, 0]; }); return true; },
+    set: function (_, k, v) { var i = KS.indexOf(k), j = HS.indexOf(k); if (i >= 0) { var a = angles(c, r, n).slice(); a[i] = +v; edit(c, r, function (w) { setBone(w, n, fromAngles(n, a)); }); var bq = boneOf(at0(c), r, n), want = fromAngles(n, a); if (Math.abs(bq[0] * want[0] + bq[1] * want[1] + bq[2] * want[2] + bq[3] * want[3]) < 0.99999) { a = toAngles(n, bq); queueMicrotask(function () { sync(c); }); } /* 範囲で止めたときは、欄の数も合わせる */ ANG = { id: c.id + '|' + n + '|' + boneOf(at0(c), r, n).map(function (w) { return w.toFixed(4); }).join(), a: a }; } if (j >= 0) edit(c, r, function (w) { var u = hipsOf(w).slice(); u[j] = +v / 100; setHips(w, u); if (!w.bp_hips) w.bp_hips = [0, 0, 0]; }); return true; },
   });
 }
 /* ドラッグの間も、欄の数を合わせる */
@@ -111,8 +118,8 @@ function sync(c) { var r = rig(c); document.querySelectorAll('[data-cid^="bn:' +
 export function poseForm(c) {
   var man = isChara(c), on = poseOn(c), r = rig(c, function () { draw(); }), base = !man ? '' : '<div class="fg"><span>もとの姿勢</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="vrP" aria-label="もとの姿勢"><option value="">自然に立つ</option><option value="t"' + (c.vrP === 't' ? ' selected' : '') + '>' + (String(((M(c.m).glb || {}).vrm || {}).v).indexOf('pm') ? 'T ポーズ' : 'モデルのまま') + '</option></select></div>';
   if (!r) return base + '<p class="mu" style="margin:0">ポーズは、モデルの読み込みが終わると付けられます。</p>';
-  var n = bone(r), L = listOf(r).filter(function (b) { return r.j[b[0]]; }), kf = boneKeys(c), T = groupTimes(c, POSE_ALL), s = srcTime(c, now(c)), out = base + '<div class="fg"><span>プレビュー</span><button class="b s"' + A('poseOn') + ' aria-pressed="' + on + '" style="justify-self:start">' + (on ? '編集を終了' : 'ポーズを編集') + '</button></div>' +
-    '<div class="fg"><span>ボーン</span><select class="inp" data-in="poseBone" aria-label="ボーン"><option value="">選んでいません</option>' + L.map(function (b) { return '<option value="' + b[0] + '"' + (b[0] === n ? ' selected' : '') + '>' + b[1] + '</option>'; }).join('') + '</select></div>';
+  var n = bone(r), L = named(c, r).filter(function (b) { return r.j[b[0]]; }), kf = boneKeys(c), T = groupTimes(c, POSE_ALL), s = srcTime(c, now(c)), out = base + '<div class="fg"><span>プレビュー</span><button class="b s"' + A('poseOn') + ' aria-pressed="' + on + '" style="justify-self:start">' + (on ? '編集を終了' : 'ポーズを編集') + '</button></div>' +
+    '<div class="fg"><span>ボーン</span><select class="inp" data-in="poseBone" aria-label="ボーン"><option value="">選んでいません</option>' + L.map(function (b) { return '<option value="' + b[0] + '"' + (b[0] === n ? ' selected' : '') + '>' + h(b[1]) + '</option>'; }).join('') + '</select></div>';
   if (n) { var q = host(c, r, n), side = /^(left|right)/.test(n); out += numRow('曲げ', q, 'bnB') + numRow('ひねり', q, 'bnT') + numRow(side ? '開き' : '傾き', q, 'bnO') + (n === 'hips' ? numRow('左右', q, 'bnX') + numRow('上下', q, 'bnY') + numRow('前後', q, 'bnZ') : ''); }
   var nav = function (d, l, i, off) { return '<button class="b s" aria-label="' + l + '" title="' + l + '"' + A('poseKfGo', c.id + '|' + d) + (off ? ' disabled' : '') + '>' + i + '</button>'; }, has = groupAt(c, POSE_ALL), kl = '今の姿勢にキーフレームを追加／削除';
   out += '<div class="fg"><span>キーフレーム</span><span class="row" style="gap:4px">' + nav(-1, '前のキーフレーム', TRI.l, !T.some(function (t) { return t < s - 0.004; })) + '<button class="b s" aria-label="' + kl + '" title="' + kl + '" aria-pressed="' + has + '"' + A('poseKf', c.id) + '>' + diamond(has) + '</button>' + nav(1, '次のキーフレーム', TRI.r, !T.some(function (t) { return t > s + 0.004; })) + '</span></div>';
@@ -154,7 +161,9 @@ export function boneRows(c) {
   var K = boneKeys(c); if (!K.length && !canPose(c)) return []; var g = S.kfG || {}, O = LIST(c).map(function (b) { return 'bq_' + b[0]; }), ix = function (k) { return k === 'bp_hips' ? -1 : O.indexOf(k); };
   return [POSE_ALL].concat(GROUPS.reduce(function (o, x) { var L = groupKeys(c, x[0]); return L.length ? o.concat([x[0]], g[x[0]] ? L.sort(function (a, b) { return ix(a) - ix(b); }) : []) : o; }, []));
 }
-function LIST(c) { var r = c && rig(c); return r ? listOf(r) : []; }
+function LIST(c) { var r = c && rig(c); return r ? named(c, r) : []; }
+/* 骨の一覧。GLB の骨は、「モデルを編集」で付けた名前にする */
+function named(c, r) { var m = M(c.m); return r.g ? listOf(r).map(function (b) { var e = boneEd(m, +b[0].slice(1)); return e.mbN ? [b[0], e.mbN, b[2]] : b; }) : listOf(r); }
 /** 行の名前 */
 export function boneRowName(p, c) { if (p === POSE_ALL) return 'ポーズ全体'; if (p === 'bp_hips') return '腰の移動'; var g = GROUPS.filter(function (x) { return x[0] === p; })[0]; if (g) return g[1]; var n = p.slice(3), b = LIST(c).filter(function (x) { return x[0] === n; })[0]; return b ? b[1] : boneLabel(n) || n; }
 
@@ -163,7 +172,7 @@ var PTH = { k: '' };
 function around(o, c, r, sp, L, b) {
   var ts = groupTimes(c, POSE_ALL), T = now(c), s = srcTime(c, T); if (ts.length < 2) return; var tl = function (t) { return c.start + (t - c.in); };
   if (v3s().ghost) [[ts.filter(function (t) { return t < s - 0.004; }).pop(), '#7fb2ff'], [ts.filter(function (t) { return t > s + 0.004; })[0], '#ffa36b']].forEach(function (g) { if (g[0] == null) return; var B = solve(evalPose(c, tl(g[0])), r); L.forEach(function (n) { var q = r.j[n].par; if (q && B[q]) o.seg(sp.to(B[q].p), sp.to(B[n].p), g[1], 1.5); }); });
-  if (!b) return; var a = Math.max(ts[0], c.in), z = Math.min(ts[ts.length - 1], c.out), key = JSON.stringify([c.id, b, a, z, r.g ? T : 0, c.vrP, poseKeys(c).map(function (k) { return c[k]; }), boneKeys(c).map(function (k) { return [k, c.kf[k]]; })]);
+  if (!b) return; var a = Math.max(ts[0], c.in), z = Math.min(ts[ts.length - 1], c.out), key = JSON.stringify([c.id, structSig(M(c.m)), b, a, z, r.g ? T : 0, c.vrP, poseKeys(c).map(function (k) { return c[k]; }), boneKeys(c).map(function (k) { return [k, c.kf[k]]; })]);
   if (PTH.k !== key) { var n = Math.min(120, ts.length * 16), P0 = []; if (z > a) for (var i = 0; i <= n; i++) P0.push(solve(evalPose(c, tl(a + (z - a) * i / n)), r)[b].p); PTH = { k: key, l: P0, d: ts.filter(function (t) { return t >= a - 1e-6 && t <= z + 1e-6; }).map(function (t) { return solve(evalPose(c, tl(t)), r)[b].p; }) }; }
   var f = PTH.l[0]; if (!f || !PTH.l.some(function (q) { return Math.hypot(q[0] - f[0], q[1] - f[1], q[2] - f[2]) > 1e-3 * (r.H || 1); })) return;
   PTH.l.forEach(function (q, i) { if (i) o.seg(sp.to(PTH.l[i - 1]), sp.to(q), '#ffd21f', 1.25); }); PTH.d.forEach(function (q) { o.dot(sp.to(q), 2.5, '#ffd21f'); });

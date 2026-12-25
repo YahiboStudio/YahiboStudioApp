@@ -6,12 +6,14 @@
 import { animAt } from '../../core/model3';
 import { boneOf, poseKeys, qi, qm, qn, rot, sub } from '../../core/pose3';
 
-function list(o) { var L = []; o.traverse(function (x) { if (x.isBone) L.push(x); }); return L; }
+function list(o) { var L = []; o.traverse(function (x) { if (x.isBone) L.push(x); }); return L.every(function (x) { return x.userData.mbi != null; }) ? L.sort(function (a, b) { return a.userData.mbi - b.userData.mbi; }) : L; /* 番号は、もとのファイルの並び（親を変えても同じ） */ }
 /** 読み込んだときの用意。骨がなければ null */
 export function prepBones(L, r) {
   var B = list(r.root); if (!B.length) return null; r.root.updateMatrixWorld(true); var q = new L.Quaternion(), p = new L.Vector3(), s = new L.Vector3();
   var wq = function (o) { o.matrixWorld.decompose(p, q, s); return qn(q.toArray()); };
-  return { b: B.map(function (o, i) { var a = o.parent; while (a && B.indexOf(a) < 0) a = a.parent; return { n: 'g' + i, l: o.name || 'ボーン ' + (i + 1), p: a ? 'g' + B.indexOf(a) : '', w: wq(o), wp: o.parent ? wq(o.parent) : [0, 0, 0, 1], q: o.quaternion.toArray() }; }), one: null };
+  var b = B.map(function (o, i) { var a = o.parent; while (a && B.indexOf(a) < 0) a = a.parent; return { n: 'g' + i, l: o.name || 'ボーン ' + (i + 1), p: a ? 'g' + B.indexOf(a) : '', w: wq(o), wp: o.parent ? wq(o.parent) : [0, 0, 0, 1], q: o.quaternion.toArray() }; });
+  /* 計算する順（親が先） */
+  var ord = [], in1 = {}, go = function (i) { if (in1[i]) return; in1[i] = 1; if (b[i].p) go(+b[i].p.slice(1)); ord.push(i); }; b.forEach(function (_, i) { go(i); }); return { b: b, ord: ord, one: null };
 }
 /** 時刻 T の、ファイルの動きだけの姿勢（骨の位置と向き）。a：{ i 動きの番号, d 長さ } か null */
 export function rigBones(L, r, c, T, a) {
@@ -20,7 +22,7 @@ export function rigBones(L, r, c, T, a) {
   if (k.i !== i) { if (k.mix) k.mix.stopAllAction(); k.B.forEach(function (b, j) { b.quaternion.fromArray(g.b[j].q); }); k.i = i; k.now = i >= 0 && r.clips[i] ? k.mix.clipAction(r.clips[i]).play() : null; }
   if (k.now) { k.now.time = t; k.mix.update(0); } k.o.updateMatrixWorld(true);
   var q = new L.Quaternion(), p = new L.Vector3(), s = new L.Vector3(), W = {}, R = { H: 1, j: {}, z: {}, std: {}, raw: null, list: [], g: 1 };
-  g.b.forEach(function (b, j) { k.B[j].matrixWorld.decompose(p, q, s); var w = { p: p.toArray(), q: qn(qm(qn(q.toArray()), qi(b.w))) }, P = W[b.p]; W[b.n] = w;
+  g.ord.forEach(function (j) { var b = g.b[j]; k.B[j].matrixWorld.decompose(p, q, s); var w = { p: p.toArray(), q: qn(qm(qn(q.toArray()), qi(b.w))) }, P = W[b.p]; W[b.n] = w;
     R.j[b.n] = { par: b.p, off: P ? rot(qi(P.q), sub(w.p, P.p)) : w.p }; R.std[b.n] = P ? qm(qi(P.q), w.q) : w.q; R.list.push([b.n, b.l, b.p]); });
   R.raw = R.std; k.key = key; return (k.rig = R);
 }

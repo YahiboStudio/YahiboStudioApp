@@ -5,6 +5,7 @@
 //   vrB まばたき（なし＝自動、off）
 //   vrL 視線（なし＝正面、cam カメラ、man 向きを決める）・vrX 左右・vrY 上下（度）
 //   vrS 揺れ（なし＝あり、off）・vrK 硬さ（%）・vrW 風の強さ（%）・vrD 風の向き（度。0 は画面の左から右、90 は奥から手前）
+import { exEnc } from './modelEdit';
 import { num3 } from './scene3';
 
 export const VR_DEF: Record<string, any> = { vrP: '', vrB: '', vrL: '', vrX: 0, vrY: 0, vrS: '', vrK: 100, vrW: 0, vrD: 0 };
@@ -17,7 +18,7 @@ export const EX_NAMES: Record<string, string> = {
 const EX_ORDER = Object.keys(EX_NAMES);
 /** 視線の計算に使うもの（一覧には出さない） */
 const EX_SKIP = ['lookUp', 'lookDown', 'lookLeft', 'lookRight'];
-export const exKey = (n: string): string => 've' + encodeURIComponent(n).replace(/[!'()*.~]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+export const exKey = (n: string): string => 've' + exEnc(n);
 export const exLabel = (n: string): string => EX_NAMES[n] || n;
 export function exList(names: string[]): string[] {
   const at = (n: string) => { const i = EX_ORDER.indexOf(n); return i < 0 ? 99 : i; };
