@@ -126,6 +126,20 @@ fn build_live(p: &Project, dir: &Path) -> Mix {
     m
 }
 
+/// 今のプロジェクトで混ぜるものを作り直す（プラグインの遅れが変わったとき）
+pub fn rebuild(app: &AppHandle) {
+    let eng = app.state::<AudioEngine>();
+    let p = eng
+        .project
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .1
+        .clone();
+    if let Some(p) = p {
+        eng.push(build_live(&p, &pcm_dir(app)));
+    }
+}
+
 /// 1 つ作る。model はノイズ除去のモデル（はじめて要るときに開く）
 fn run_job(
     app: &AppHandle,

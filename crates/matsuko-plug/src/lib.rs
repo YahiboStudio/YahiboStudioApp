@@ -76,6 +76,10 @@ pub struct Edits {
     pub flush: std::sync::atomic::AtomicBool,
     /// 主なスレッドで呼んでほしい（CLAP の request_callback）
     pub callback: std::sync::atomic::AtomicBool,
+    /// 有効にし直してほしい（遅れが変わるときなど。CLAP の request_restart、VST3 の restartComponent）
+    pub restart: std::sync::atomic::AtomicBool,
+    /// 今の遅れ（サンプル）
+    pub latency: std::sync::atomic::AtomicU32,
 }
 
 impl Edits {

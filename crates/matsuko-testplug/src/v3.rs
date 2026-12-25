@@ -14,7 +14,7 @@ use std::{ptr, slice};
 
 use vst3::{uid, Class, ComPtr, ComRef, ComWrapper, Steinberg::Vst::*, Steinberg::*};
 
-use crate::LATENCY;
+use crate::lat_of;
 
 pub const PARAM_GAIN: u32 = 1;
 /// 0 dB にあたる割合
@@ -112,10 +112,8 @@ impl IComponentTrait for Proc {
     }
     unsafe fn setActive(&self, _state: TBool) -> tresult {
         let mut r = self.ring.lock().unwrap();
-        *r = (
-            [vec![0.0; LATENCY as usize], vec![0.0; LATENCY as usize]],
-            0,
-        );
+        let n = lat_of(db_of(f64::from_bits(self.gain.load(Ordering::Relaxed)))) as usize;
+        *r = ([vec![0.0; n], vec![0.0; n]], 0);
         kResultOk
     }
     unsafe fn setState(&self, state: *mut IBStream) -> tresult {
@@ -175,7 +173,7 @@ impl IAudioProcessorTrait for Proc {
         }
     }
     unsafe fn getLatencySamples(&self) -> u32 {
-        LATENCY
+        self.ring.lock().unwrap().0[0].len() as u32
     }
     unsafe fn setupProcessing(&self, _setup: *mut ProcessSetup) -> tresult {
         kResultOk
@@ -220,7 +218,7 @@ impl IAudioProcessorTrait for Proc {
                 let y = r.0[c][pos];
                 r.0[c][pos] = x;
                 out[i] = y;
-                pos = (pos + 1) % LATENCY as usize;
+                pos = (pos + 1) % r.0[c].len();
             }
         }
         r.1 = pos;
@@ -413,7 +411,12 @@ impl IEditControllerTrait for Ctrl {
         if id != PARAM_GAIN {
             return kInvalidArgument;
         }
-        *self.gain.lock().unwrap() = v;
+        let old = std::mem::replace(&mut *self.gain.lock().unwrap(), v);
+        if lat_of(db_of(old)) != lat_of(db_of(v)) {
+            if let Some(h) = self.handler.lock().unwrap().as_ref() {
+                h.restartComponent(RestartFlags_::kLatencyChanged as i32);
+            }
+        }
         kResultOk
     }
     unsafe fn setComponentHandler(&self, h: *mut IComponentHandler) -> tresult {

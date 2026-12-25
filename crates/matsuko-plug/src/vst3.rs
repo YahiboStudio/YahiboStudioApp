@@ -520,7 +520,14 @@ impl IComponentHandlerTrait for Handler {
     unsafe fn endEdit(&self, _id: ParamID) -> tresult {
         kResultOk
     }
-    unsafe fn restartComponent(&self, _flags: int32) -> tresult {
+    unsafe fn restartComponent(&self, flags: int32) -> tresult {
+        // 遅れが変わった・作り直してほしい：有効にし直す（idle で）
+        if flags & (RestartFlags_::kLatencyChanged | RestartFlags_::kReloadComponent) as int32 != 0
+        {
+            self.edits
+                .restart
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         kResultOk
     }
 }
@@ -1314,8 +1321,27 @@ impl Plugin {
         }
         true
     }
-    /// 止まっているときの頼みに応える（VST3 は画面の変更を IComponentHandler で受け取るので、することはない）
-    pub fn idle(&mut self) {}
+    /// 頼みに応える：遅れが変わったら、無効にして有効にし直す（主なスレッドから）
+    pub fn idle(&mut self) {
+        use std::sync::atomic::Ordering::Relaxed;
+        let e = self._handler.edits.clone();
+        if !e.restart.swap(false, Relaxed) {
+            return;
+        }
+        unsafe {
+            if self.processing {
+                self.proc_.setProcessing(0);
+                self.processing = false;
+            }
+            if self.active {
+                self.comp.setActive(0);
+                self.active = self.comp.setActive(1) == kResultOk;
+            }
+        }
+        // 有効にする途中でもう一度頼まれても、繰り返さない
+        e.restart.store(false, Relaxed);
+        e.latency.store(self.latency(), Relaxed);
+    }
     /// 音の続きを捨てる（再生の位置を飛ばしたとき）。処理をいったん止めて、始め直す
     pub fn reset(&mut self) {
         if self.processing {

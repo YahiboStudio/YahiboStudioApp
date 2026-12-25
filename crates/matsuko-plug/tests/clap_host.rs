@@ -152,7 +152,7 @@ fn plays_in_the_mixer_with_saved_state() {
         let (h, ctl) =
             matsuko_plug::fx::open_fx(s.plug.as_ref().unwrap(), SR as f64, Some(&mark)).unwrap();
         hs.push(h.clone());
-        Some((h, ctl.latency))
+        Some((h, ctl.latency()))
     });
     // 開き終わったら、印は消えている
     assert!(!mark.exists());
@@ -289,4 +289,32 @@ fn gui_returns_edits_and_resize() {
     // プラグインを閉じると、画面も閉じる
     drop(h);
     assert!(!ctl.gui_is_open());
+}
+
+/// 値で遅れが変わるプラグイン：頼みを受けて有効にし直し、新しい遅れを読む。開くときの値で変わるものは、はじめから新しい遅れ
+#[test]
+fn latency_change_restarts() {
+    let r = |pv| matsuko_audio::fx::PlugRef {
+        fmt: "clap".into(),
+        path: plugin().to_string_lossy().into(),
+        pid: ID.into(),
+        pv,
+        ..Default::default()
+    };
+    let (h, ctl) = matsuko_plug::fx::open_fx(&r(vec![]), 48_000.0, None).unwrap();
+    assert_eq!((ctl.latency(), ctl.wants_restart()), (32, false));
+    let low = -60.0;
+    ctl.set(1, low);
+    h.0.lock().unwrap().run(&mut [1.0f32; 64 * 2], 0.0);
+    assert!(ctl.wants_restart());
+    h.0.lock().unwrap().idle();
+    assert_eq!((ctl.latency(), ctl.wants_restart()), (96, false));
+    // 有効にし直したあとも、値はそのままで、新しい遅れで鳴る
+    let mut buf = vec![1.0f32; 256 * 2];
+    h.0.lock().unwrap().run(&mut buf, 0.0);
+    assert_eq!(buf[95 * 2], 0.0);
+    assert!((buf[96 * 2] - 0.001).abs() < 1e-5, "{}", buf[96 * 2]);
+    drop(h);
+    let (_h, ctl) = matsuko_plug::fx::open_fx(&r(vec![(1, low)]), 48_000.0, None).unwrap();
+    assert_eq!((ctl.latency(), ctl.wants_restart()), (96, false));
 }

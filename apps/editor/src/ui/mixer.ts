@@ -466,6 +466,7 @@ export function init() {
   document.addEventListener('change', onChange);
   document.addEventListener('input', onFxInput);
   document.addEventListener('input', onPlugInput);
+  if (HOST && HOST.sys && HOST.sys.onPlugLatency) HOST.sys.onPlugLatency(function () { plugRefresh(0); });
   if (HOST && HOST.audio && HOST.audio.onPrep) HOST.audio.onPrep(function (e) {
     if (e.error) { DN.err = 'ノイズ除去に失敗しました：' + e.error; DN.p = null; }
     else if (e.dn != null) { DN.p = e.dn; DN.err = ''; }

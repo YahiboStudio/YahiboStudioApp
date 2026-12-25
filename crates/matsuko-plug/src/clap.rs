@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use crate::{Edits, Gui, Info, ParamInfo, Parent};
@@ -141,7 +141,6 @@ pub fn scan(path: &Path) -> Result<Vec<Info>, String> {
 /// ホストの側：プラグインからの頼み（作り直し・処理・呼び戻し）を覚えておく
 struct HostData {
     raw: clap_host,
-    restart: AtomicBool,
     /// 画面からの変更・頼み（プラグインと分け合う）
     edits: Arc<Edits>,
 }
@@ -154,6 +153,8 @@ unsafe extern "C" fn h_ext(_: *const clap_host, id: *const c_char) -> *const c_v
         &HOST_GUI as *const _ as *const c_void
     } else if id == CLAP_EXT_PARAMS {
         &HOST_PARAMS as *const _ as *const c_void
+    } else if id == CLAP_EXT_LATENCY {
+        &HOST_LATENCY as *const _ as *const c_void
     } else {
         null()
     }
@@ -186,11 +187,16 @@ static HOST_PARAMS: clap_host_params = clap_host_params {
     clear: Some(hp_clear),
     request_flush: Some(hp_flush),
 };
+/// 遅れが変わった：有効にする途中で呼ばれる決まり。遅れは有効にし直したあとに読む
+unsafe extern "C" fn hl_changed(_: *const clap_host) {}
+static HOST_LATENCY: clap_host_latency = clap_host_latency {
+    changed: Some(hl_changed),
+};
 unsafe fn hd<'a>(h: *const clap_host) -> &'a HostData {
     &*((*h).host_data as *const HostData)
 }
 unsafe extern "C" fn h_restart(h: *const clap_host) {
-    hd(h).restart.store(true, Ordering::Relaxed);
+    hd(h).edits.restart.store(true, Ordering::Relaxed);
 }
 unsafe extern "C" fn h_process(_: *const clap_host) {}
 unsafe extern "C" fn h_callback(h: *const clap_host) {
@@ -445,7 +451,6 @@ impl Plugin {
                 request_process: Some(h_process),
                 request_callback: Some(h_callback),
             },
-            restart: AtomicBool::new(false),
             edits: Arc::new(Edits::default()),
         });
         host.raw.host_data = &*host as *const HostData as *mut c_void;
@@ -509,9 +514,15 @@ impl Plugin {
             let pl = unsafe { &*self.p };
             unsafe { pl.on_main_thread.map(|f| f(self.p)) };
         }
-        if self.host.restart.swap(false, Ordering::Relaxed) {
+        if self.host.edits.restart.swap(false, Ordering::Relaxed) {
             self.deactivate();
             let _ = self.activate();
+            // 有効にする途中でもう一度頼まれても、繰り返さない
+            self.host.edits.restart.store(false, Ordering::Relaxed);
+            self.host
+                .edits
+                .latency
+                .store(self.latency(), Ordering::Relaxed);
         }
         // 止まっているときに頼まれたら、変更を受け取る
         if self.host.edits.flush.swap(false, Ordering::Relaxed) {

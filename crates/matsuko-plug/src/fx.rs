@@ -95,8 +95,6 @@ impl Look for crate::vst3::Peek {
 pub struct Ctl {
     /// パラメーターの一覧（開いたときのもの）
     pub params: Vec<ParamInfo>,
-    /// 遅れ（サンプル。開いたときのもの）
-    pub latency: u32,
     /// 音のスレッドへ渡すパラメーターの変更
     queue: Mutex<Vec<(u32, f64)>>,
     /// 値と文字を読むもの（プラグインを閉じたら None）
@@ -220,6 +218,18 @@ impl Ctl {
         }
         l
     }
+    /// 今の遅れ（サンプル）
+    pub fn latency(&self) -> u32 {
+        self.edits
+            .latency
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+    /// 有効にし直してほしがっている（遅れが変わるとき。鳴らしている間も ExtFx::idle を呼んでほしい）
+    pub fn wants_restart(&self) -> bool {
+        self.edits
+            .restart
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
     /// 止まっているときに、プラグインが変更を渡したがっている（ExtFx::idle を呼んでほしい）
     pub fn wants_idle(&self) -> bool {
         self.edits.flush.load(std::sync::atomic::Ordering::Relaxed)
@@ -342,19 +352,23 @@ pub fn open_fx(
                 p.set_param(id, v);
             }
             p.flush_params();
-            let (params, latency, edits) = (p.params(), p.latency(), p.edits());
+            // 状態や値で遅れが変わるもの：音のない区間を 1 回渡し、頼みに応えてから遅れを読む
+            if st.is_some() || !r.pv.is_empty() {
+                let (mut a, mut b) = (vec![0.0; 64], vec![0.0; 64]);
+                p.process(&mut a, &mut b);
+                p.idle();
+                p.reset();
+            }
+            let (params, edits) = (p.params(), p.edits());
+            edits
+                .latency
+                .store(p.latency(), std::sync::atomic::Ordering::Relaxed);
             let look: Box<dyn Look> = Box::new(p.peek());
             let inst: Box<dyn Inst> = Box::new(p);
-            Ok((inst, look, params, latency, edits))
+            Ok((inst, look, params, edits))
         }};
     }
-    type Built = (
-        Box<dyn Inst>,
-        Box<dyn Look>,
-        Vec<ParamInfo>,
-        u32,
-        Arc<Edits>,
-    );
+    type Built = (Box<dyn Inst>, Box<dyn Look>, Vec<ParamInfo>, Arc<Edits>);
     let res: Result<Built, String> = (|| {
         if r.fmt == "vst3" {
             build!(vst3)
@@ -365,10 +379,9 @@ pub fn open_fx(
     if let Some(m) = marker {
         let _ = std::fs::remove_file(m);
     }
-    let (p, look, params, latency, edits) = res?;
+    let (p, look, params, edits) = res?;
     let ctl = Arc::new(Ctl {
         params,
-        latency,
         queue: Mutex::new(vec![]),
         auto: Mutex::new(Arc::new(vec![])),
         peek: Mutex::new(Some(look)),

@@ -20,7 +20,7 @@ use matsuko_audio::fx::{ExtHandle, PlugRef};
 use matsuko_audio::{Mix, SR};
 use matsuko_plug::fx::Ctl;
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// 開いている印・止めているものを置くフォルダー（アプリのデータ）
 static DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -130,7 +130,7 @@ pub fn attach_live(mix: &mut Mix) {
                     }
                     old.pa = r.pa.clone();
                 }
-                return Some((h.clone(), ctl.latency));
+                return Some((h.clone(), ctl.latency()));
             }
         }
         if g.failed.contains_key(&fail_key(r)) {
@@ -138,7 +138,8 @@ pub fn attach_live(mix: &mut Mix) {
         }
         match open(r) {
             Ok((h, ctl)) => {
-                let lat = ctl.latency;
+                let lat = ctl.latency();
+                start_restarts();
                 if let Some((_, old, _)) = g.on.insert(key.clone(), (r.clone(), h.clone(), ctl)) {
                     g.retired.push((Instant::now(), old));
                     close_gui_later(key);
@@ -174,7 +175,7 @@ pub fn attach_fresh(mix: &mut Mix) -> Vec<String> {
     mix.attach(|_, s| {
         let r = s.plug.as_ref()?;
         match open(r) {
-            Ok((h, ctl)) => Some((h, ctl.latency)),
+            Ok((h, ctl)) => Some((h, ctl.latency())),
             Err(e) => {
                 errs.push(format!("{}：{e}", r.path));
                 None
@@ -251,7 +252,7 @@ pub fn plug_params(key: String) -> Option<Params> {
                 }
             })
             .collect(),
-        latency: c.latency,
+        latency: c.latency(),
     })
 }
 
@@ -334,6 +335,54 @@ fn tick_all(app: &AppHandle) {
     for k in shut {
         close_gui(&k);
     }
+}
+
+/// 遅れを変えたいプラグインを有効にし直し、遅れが変わったら補正をやり直す（主なスレッドで。鳴らしている間も）
+fn restart_all(app: &AppHandle) {
+    let l: Vec<(ExtHandle, Arc<Ctl>)> = {
+        let Ok(g) = live().try_lock() else { return };
+        g.on.values()
+            .filter(|x| x.2.wants_restart())
+            .map(|x| (x.1.clone(), x.2.clone()))
+            .collect()
+    };
+    let mut moved = false;
+    for (h, ctl) in l {
+        let old = ctl.latency();
+        // 音のスレッドが処理しているときは、次の回に
+        if let Ok(mut g) = h.0.try_lock() {
+            g.idle();
+        }
+        moved |= ctl.latency() != old;
+    }
+    if moved {
+        let a = app.clone();
+        std::thread::spawn(move || {
+            crate::audio::rebuild(&a);
+            let _ = a.emit("plug-latency", ());
+        });
+    }
+}
+
+/// 作ったプラグインがある間、遅れを変えたいものがないかを見る
+fn start_restarts() {
+    static ON: OnceLock<()> = OnceLock::new();
+    let Some(app) = APP.get().cloned() else {
+        return;
+    };
+    if ON.set(()).is_err() {
+        return;
+    }
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(100));
+        let want = live()
+            .try_lock()
+            .is_ok_and(|g| g.on.values().any(|x| x.2.wants_restart()));
+        if want {
+            let a = app.clone();
+            let _ = app.run_on_main_thread(move || restart_all(&a));
+        }
+    });
 }
 
 fn start_ticker(app: &AppHandle) {

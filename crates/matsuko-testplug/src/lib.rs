@@ -28,6 +28,15 @@ pub mod v3;
 
 /// 決まった遅れ（サンプル）
 pub const LATENCY: u32 = 32;
+/// 音量がこれ以下のときの遅れ。変わるときは、有効にし直すことをホストに頼む
+pub const LATENCY2: u32 = 96;
+pub fn lat_of(db: f64) -> u32 {
+    if db <= -59.0 {
+        LATENCY2
+    } else {
+        LATENCY
+    }
+}
 pub const PARAM_GAIN: clap_id = 1;
 const ID: &CStr = c"jp.matsuko.test.gain";
 
@@ -102,7 +111,8 @@ unsafe extern "C" fn destroy(p: *const clap_plugin) {
 }
 unsafe extern "C" fn activate(p: *const clap_plugin, _sr: f64, _min: u32, _max: u32) -> bool {
     let m = me(p);
-    m.ring = [vec![0.0; LATENCY as usize], vec![0.0; LATENCY as usize]];
+    let n = lat_of(m.gain_db) as usize;
+    m.ring = [vec![0.0; n], vec![0.0; n]];
     m.pos = 0;
     true
 }
@@ -142,6 +152,9 @@ unsafe extern "C" fn process(
     let pr = &*pr;
     take_events(m, pr.in_events);
     send_edits(m, pr.out_events);
+    if lat_of(m.gain_db) as usize != m.ring[0].len() {
+        (*m.host).request_restart.unwrap()(m.host);
+    }
     let g = 10f32.powf(m.gain_db as f32 / 20.0);
     let n = pr.frames_count as usize;
     if pr.audio_inputs_count < 1 || pr.audio_outputs_count < 1 {
@@ -159,7 +172,7 @@ unsafe extern "C" fn process(
             let y = r[pos];
             r[pos] = x;
             *out.add(i) = y;
-            pos = (pos + 1) % LATENCY as usize;
+            pos = (pos + 1) % r.len();
         }
         m.pos = pos;
     }
@@ -193,8 +206,8 @@ static PORTS: clap_plugin_audio_ports = clap_plugin_audio_ports {
     get: Some(ports_get),
 };
 
-unsafe extern "C" fn lat_get(_: *const clap_plugin) -> u32 {
-    LATENCY
+unsafe extern "C" fn lat_get(p: *const clap_plugin) -> u32 {
+    me(p).ring[0].len() as u32
 }
 static LAT: clap_plugin_latency = clap_plugin_latency { get: Some(lat_get) };
 

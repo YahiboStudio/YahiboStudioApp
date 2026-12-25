@@ -265,6 +265,8 @@ export interface Host {
     cacheInfo(): Promise<{ k: string; bytes: number; path: string }[]>;
     cacheClear(k: string): Promise<number>;
     /** 鳴らしているプラグイン：止めているもの（落ちたことがある。場所）と、開けなかったもの（場所#id → 理由） */
+    /** プラグインが鳴らしている途中で遅れを変えた */
+    onPlugLatency(fn: () => void): Promise<unknown>;
     plugStatus(): Promise<{ blocked: string[]; failed: Record<string, string> }>;
     /** 止めているものを解除する（開けなかったものも、もう一度試す） */
     plugUnblock(path: string): Promise<void>;
@@ -500,6 +502,7 @@ const host: Host = {
     cacheInfo: () => invoke('cache_info'),
     cacheClear: (k) => invoke('cache_clear', { k }),
     plugStatus: () => invoke('plug_status'),
+    onPlugLatency: (fn) => listen('plug-latency', () => fn()),
     plugUnblock: (path) => invoke('plug_unblock', { path }),
     plugParams: (key) => invoke('plug_params', { key }),
     plugText: (key, id, v) => invoke('plug_text', { key, id, v }),
