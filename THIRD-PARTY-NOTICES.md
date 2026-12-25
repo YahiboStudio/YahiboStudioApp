@@ -17,6 +17,9 @@ Yahibo Studio（Matsuko Editor・Scenario Writer・Yahibo Media Browser）のソ
 | three-vrm（VRM のキャラクターの表示） | MIT（Copyright © 2019-2026 pixiv Inc.） | [pixiv/three-vrm](https://github.com/pixiv/three-vrm)。全文：`three-vrm-LICENSE.txt` |
 | three-mmd（MMD のキャラクターの表示） | MIT（Copyright © 2010-2024 three.js authors、Copyright © 2025 Moeru AI） | [moeru-ai/three-mmd](https://github.com/moeru-ai/three-mmd)。全文：`three-mmd-LICENSE.txt` |
 | babylon-mmd（PMX・PMD の読み取り。three-mmd に含まれる） | MIT（Copyright © 2024 noname） | [noname0310/babylon-mmd](https://github.com/noname0310/babylon-mmd)。全文：`babylon-mmd-LICENSE.txt` |
+| Draco（圧縮された 3D モデルの読み込み） | Apache 2.0（Copyright The Draco Authors） | [google/draco](https://github.com/google/draco)。three.js に付属のものを `public/decoders.js` に入れている。全文：リポジトリの `LICENSE` と同じ |
+| Basis Universal（圧縮された画像の読み込み） | Apache 2.0（Copyright © 2016-2026 Binomial LLC） | [BinomialLLC/basis_universal](https://github.com/BinomialLLC/basis_universal)。three.js に付属の WebAssembly を JavaScript に直して `public/decoders.js` に入れている。全文：リポジトリの `LICENSE` と同じ |
+| meshoptimizer（圧縮された 3D モデルの読み込み） | MIT（Copyright © 2016-2026 Arseny Kapoulkine） | [zeux/meshoptimizer](https://github.com/zeux/meshoptimizer)。`public/decoders.js` に入れている。全文：`meshoptimizer-LICENSE.txt` |
 | RNNoise（ブラウザ版のノイズ除去） | BSD 3-Clause（Copyright (c) 2017 Mozilla、2007-2017 Jean-Marc Valin、2005-2017 Xiph.Org Foundation、2003-2004 Mark Borgerding） | [xiph/rnnoise](https://github.com/xiph/rnnoise) を [@jitsi/rnnoise-wasm](https://github.com/jitsi/rnnoise-wasm)（Apache 2.0）が WebAssembly にしたもの（`rnnoise.wasm`）。全文：`rnnoise-COPYING.txt` |
 | Adobe Spectrum のデザイントークン（テーマ「モダン」） | Apache 2.0（Copyright 2026 Adobe） | [@adobe/spectrum-tokens](https://github.com/adobe/spectrum-design-data)。全文：`spectrum-tokens-LICENSE.txt` |
 
