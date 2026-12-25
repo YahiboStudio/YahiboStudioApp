@@ -31,7 +31,7 @@ export function rollTool() { return P0.tool; }
 export function roll() { return S.roll || null; }
 export function rollClip() { var r = S.roll, c = r && C(r.cid); return c && c.nt ? c : null; }
 export function rollGone() { if (S.roll && !rollClip()) S.roll = null; }
-var P0 = { grid: '16', snap: true, tool: 'sel', kh: 12, vel: 100, len: 0 };
+var P0 = { grid: '16', snap: true, tool: 'sel', kh: 12, vel: 100 };
 function pref() { if (!P0.on) { P0.on = 1; try { var o = JSON.parse(localStorage.getItem('matsuko.roll') || '{}'); ['grid', 'snap', 'kh'].forEach(function (k) { if (o[k] != null) P0[k] = o[k]; else if (k === 'kh' && touchUi()) P0.kh = 20; }); } catch (e) {} } return P0; }
 function savePref() { try { localStorage.setItem('matsuko.roll', JSON.stringify({ grid: P0.grid, snap: P0.snap, kh: P0.kh })); } catch (e) {} }
 
@@ -46,16 +46,27 @@ export function openRoll(id) {
 }
 function ro(c) { var t = c && T(c.tr); return !t || t.lock; }
 
+/* 音符の絵：全音符・2 分・4 分・8 分・16 分・32 分。3 連は右下に 3 を付ける（len：拍の数） */
+function noteIc(k, len) {
+  var tri = /t$/.test(k), b = tri ? len * 1.5 : len, f = Math.max(0, Math.round(-Math.log2(b))), i, x = tri ? 7.5 : 10;
+  var o = b >= 4 ? '<path fill-rule="evenodd" d="M' + (x - 6) + ' 14a6 4 0 1 0 12 0a6 4 0 1 0-12 0zM' + (x - 2.6) + ' 14a2.6 2.9 0 1 1 5.2 0a2.6 2.9 0 1 1-5.2 0z"/>'
+    : '<g transform="rotate(-22 ' + x + ' 18.5)"><path fill-rule="evenodd" d="M' + (x - 4.4) + ' 18.5a4.4 3.1 0 1 0 8.8 0a4.4 3.1 0 1 0-8.8 0z' + (b >= 2 ? 'M' + (x - 3.2) + ' 18.5a3.2 1.5 0 1 1 6.4 0a3.2 1.5 0 1 1-6.4 0z' : '') + '"/></g><path d="M' + (x + 2.7) + ' 2.5h1.5V17h-1.5z"/>';
+  for (i = 0; i < f; i++) o += '<path d="M' + (x + 4.2) + ' ' + (2.5 + i * 3.9) + 'c.4 2.7 4.8 3.4 4.3 7.6c-.9-2.3-2.5-3-4.3-3.3z"/>';
+  if (tri) o += '<text x="' + (x + 7) + '" y="23" font-size="10" font-weight="700" font-family="sans-serif">3</text>';
+  return '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + o + '</svg>';
+}
 /* ---- 組み立て ---- */
+var TBX = 0;
 export function rollPart(H) {
   pref(); rollGone(); var c = rollClip();
   if (!c) return '<div class="mu" style="padding:18px 16px">MIDI クリップをダブルクリックすると、ここにピアノロールが表示されます。</div>';
-  setTimeout(paintRoll, 0);
+  /* 描き直しても、道具の帯の横の位置を保つ */
+  setTimeout(function () { var q = document.querySelector('.prl-tb'); if (q) { q.scrollLeft = TBX; var on = q.querySelector('.prn .on'), o = on && on.getBoundingClientRect(), w = q.getBoundingClientRect(); if (o && o.right > w.right) q.scrollLeft += (o.right - w.right) * q.clientWidth / w.width + 24; q.onscroll = function () { TBX = q.scrollLeft; }; } paintRoll(); }, 0);
   var tb = function (k, i, l) { var on = P0.tool === k; return '<button class="ib' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + l + '" title="' + l + '"' + A('prTool', k) + '>' + ic(i) + '</button>'; };
   var tc = touchUi(), eb = function (a, i, l) { return ibtn(i, l, a); };
   return '<div class="prl" data-prl><div class="prl-tb"><b class="prl-nm">' + h(midName(c)) + '</b><span class="mu">' + h(c.tr) + '</span>' + (PHONE ? '' : tb('sel', 'select', '選択') + tb('pen', 'pen', '鉛筆') + (tc ? tb('rng', 'marq', '範囲選択') + '<span class="vsep"></span>' + eb('prDel', 'trash', '削除') + btn('複製', 'prDup', '', 's') + btn('コピー', 'prCopy', '', 's') + btn('貼り付け', 'prPaste', '', 's') : '') + '<span class="vsep"></span>') +
     '<button class="b s' + (P0.snap ? ' on' : '') + '" aria-pressed="' + !!P0.snap + '" title="Alt キーを押している間は、そろえずに動かせます"' + A('prSnap') + '>そろえる</button>' +
-    '<select class="inp" data-in="prGrid" aria-label="そろえる間隔" style="width:auto">' + GRIDS.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === P0.grid ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select>' +
+    '<span class="prn" role="group" aria-label="グリッド">' + GRIDS.map(function (g) { var on = g[0] === P0.grid; return '<button class="ib' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + g[1] + '" title="' + g[1] + '"' + A('prGrid', g[0]) + '>' + noteIc(g[0], g[2]) + '</button>'; }).join('') + '</span>' +
     (PHONE ? '' : btn('クオンタイズ', 'prQuant', '', 's')) + '<span class="vsep"></span><label class="row" style="gap:6px">ベロシティ<input class="inp" type="number" min="1" max="127" step="1" data-in="prVel" aria-label="ベロシティ" style="width:62px"></label>' +
     '<span class="mu" data-prinfo></span><span class="grow"></span>' + ibtn('zin', '拡大', 'prZin') + ibtn('zout', '縮小', 'prZout') + ibtn('zfit', '全体を表示', 'prFit') + '</div>' +
     '<div class="prl-v" data-prv tabindex="0" aria-label="ピアノロール"><canvas data-prc></canvas></div></div>';
@@ -90,10 +101,11 @@ export function paintRoll() {
     g.fillStyle = dv; g.fillRect(KW, y + kh - 1, W - KW, 1); if (p % 12 === 0) { g.fillStyle = mu; g.globalAlpha = .55; g.fillRect(KW, y + kh - 1, W - KW, 1); g.globalAlpha = 1; }
   }
   g.restore();
-  /* 拍の線：表示の間隔と、そろえる間隔の細かいほう */
-  var b = barSteps(m, r.pps), bar = barSec(m), be = beatSec(m), fine = P0.snap ? gridSec(P0.grid, m) : b.minor; if (fine * r.pps < 7) fine = b.minor;
+  /* 線の間隔は、選んだ音符の長さ。拍の線は、選んだ音符がちょうど拍に収まるときだけ強くする（2 分音符なら、1 拍ごとの線は出さない）。
+     縮小して細かくなりすぎるときは、2 倍ずつ間引く */
+  var b = barSteps(m, r.pps), bar = barSec(m), be = beatSec(m), fine = gridSec(P0.grid, m), fit = Math.abs(be / fine - Math.round(be / fine)) < 1e-6 && be / fine > .99; while (fine * r.pps < 6) fine *= 2;
   var lines = function (st0, a, w) { g.fillStyle = mu; g.globalAlpha = a; for (var i = Math.max(0, Math.floor(r.t0 / st0)); ; i++) { var x = xOf(i * st0); if (x > W) break; if (x >= KW) g.fillRect(Math.round(x), RH, w, H - RH); } g.globalAlpha = 1; };
-  lines(fine, .13, 1); if (be * r.pps > 5) lines(be, .22, 1); if (bar * r.pps > 5) lines(bar, .5, 1);
+  lines(fine, .24, 1); if (fit && be * r.pps > 5) lines(be, .26, 1); if (bar * r.pps > 5) lines(bar, .5, 1);
   /* クリップの外は暗く */
   g.fillStyle = lt ? 'rgba(0,0,0,.10)' : 'rgba(0,0,0,.42)'; var xa = xOf(c.start), xb = xOf(cEnd(c)); if (xa > KW) g.fillRect(KW, RH, xa - KW, H - RH); if (xb < W) g.fillRect(Math.max(KW, xb), RH, W, H - RH);
   /* ノート */
@@ -162,8 +174,9 @@ function tapN(n) { var c = rollClip(); if (!c) return; audioInit(); midiTap(c.tr
 function gripAt(c, n) { return xOf(c.start + n.t + n.d - c.in) + 11; }
 /* 指：つまみ → ノートの中 → 近くのノート（低い鍵盤でも押せるように、上下左右に余裕を見る） */
 function hitT(c, x, y) {
-  var best = null, bd = 22, kh = P0.kh; SEL.forEach(function (n) { var d = Math.hypot(gripAt(c, n) + 3 - x, yOf(n.p) + kh / 2 - y); if (d < bd) { bd = d; best = n; } }); if (best) return { n: best, side: 'r' };
-  var ht = hitN(c, x, y); if (ht) return { n: ht.n, side: '' };
+  var best = null, bd = 22, kh = P0.kh; SEL.forEach(function (n) { var d = Math.hypot(gripAt(c, n) + 3 - x, yOf(n.p) + kh / 2 - y); if (d < bd) { bd = d; best = n; } }); var ht = hitN(c, x, y); /* 短いノートでも動かせるように、選んだノートの上ではノートを優先する */
+  if (best && !(ht && SEL.indexOf(ht.n) >= 0)) return { n: best, side: 'r' };
+  if (ht) return { n: ht.n, side: '' };
   bd = 1; c.nt.forEach(function (n) { var a = xOf(c.start + n.t - c.in), b = a + n.d * S.roll.pps, dx = Math.max(a - x, x - b, 0) / 12, dy = Math.max(yOf(n.p) - y, y - yOf(n.p) - kh, 0) / Math.max(1, (30 - kh) / 2), d = Math.max(dx, dy); if (d < bd) { bd = d; best = n; } }); return best && { n: best, side: '' };
 }
 function hitN(c, x, y) {
@@ -194,7 +207,7 @@ function onDown(e) {
     D = { k: ht.side ? 'len' + ht.side : 'move', old: old, x0: x, y0: y, n: SEL[si], was: was, base: SEL.map(function (n) { return { p: n.p, t: n.t, d: n.d }; }), ni: si, moved: false, tol: tc ? 8 : 3, del: tc && dbl && !ht.side }; /* 指のダブルタップは、動かさずに離したときに削除する（続けてドラッグしたら移動） */ repaint(); return;
   }
   if ((P0.tool === 'pen' || dbl) && !lock) {
-    LAST = null; begin(c); var g = gridSec(P0.grid, meter()), n = { p: pOf(y), t: floorT(tOf(x), e) - of, d: P0.len || g, v: P0.vel }; c.nt.push(n); SEL = [n]; tapN(n);
+    LAST = null; begin(c); var g = gridSec(P0.grid, meter()), n = { p: pOf(y), t: floorT(tOf(x), e) - of, d: g, v: P0.vel }; c.nt.push(n); SEL = [n]; tapN(n);
     D = { k: 'lenr', old: old, x0: x, y0: y, n: n, base: [{ p: n.p, t: n.t, d: n.d }], ni: 0, moved: true, made: true }; repaint(); return;
   }
   if (tc) { D = { k: 'pan', x0: x, y0: y, t0: S.roll.t0, top: S.roll.top, moved: false }; return; }
@@ -234,7 +247,7 @@ function onUp(e) {
   if (d.k === 'keys' || d.k === 'head' || d.k === 'box') { repaint(); return; }
   if (!d.moved && d.del && e.isTrusted) { LAST = null; cancel(c, d.old); var dn = c.nt.find(function (n) { return n.p === d.n.p && n.t === d.n.t; }); if (dn) { SEL = [dn]; del(); } return; }
   if (!d.moved) { cancel(c, d.old); if (d.was && d.k === 'move' && SEL.length > 1) SEL = [d.old[d.old.length ? d.old.findIndex(function (n) { return n.p === d.n.p && n.t === d.n.t; }) : 0]].filter(Boolean); repaint(); return; }
-  if (d.k === 'lenr') P0.len = d.n.d; if (d.k === 'vel') P0.vel = d.n.v; commit(c);
+  if (d.k === 'vel') P0.vel = d.n.v; commit(c);
 }
 function onWheel(e) {
   if (!e.target.closest || !e.target.closest('[data-prv]') || !rollClip() || !S.roll.pps) return; e.preventDefault(); var r = S.roll, q = xy(e), dx = wheelPx(e, e.deltaX), dy = wheelPx(e, e.deltaY);
@@ -269,11 +282,12 @@ function onKey(e) {
   if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); f();
 }
 function onChange(e) {
-  var k = e.target.dataset && e.target.dataset.in; if (k === 'prGrid') { P0.grid = e.target.value; savePref(); repaint(); e.target.blur(); }
-  if (k === 'prVel') { var v = Math.max(1, Math.min(127, Math.round(+e.target.value) || 100)); P0.vel = v; if (SEL.length) edit(function () { SEL.forEach(function (n) { n.v = v; }); }); }
+  var k = e.target.dataset && e.target.dataset.in; if (k === 'prVel') { var v = Math.max(1, Math.min(127, Math.round(+e.target.value) || 100)); P0.vel = v; if (SEL.length) edit(function () { SEL.forEach(function (n) { n.v = v; }); }); }
 }
 export function rollActs() {
   return {
+    /* 音符を選ぶ：グリッドと、これから置くノートの長さがこの音符になる。細かくて見えないときは、見えるところまで拡大する */
+    prGrid: function (k) { P0.grid = k; P0.snap = true; savePref(); var r = S.roll, w = gridSec(k, meter()); if (r && r.pps && w * r.pps < 9) { r.pps = Math.min(3000, 10 / w); } draw(); },
     prTool: function (k) { P0.tool = k; draw(); }, prSnap: function () { P0.snap = !P0.snap; savePref(); draw(); }, prQuant: quant,
     prDel: del, prDup: dup, prCopy: function () { if (SEL.length) { copy(); toast('コピーしました'); } }, prPaste: paste, prShift: function (v) { shift(0, +v); }, prAll: function () { var c = rollClip(); if (c) { SEL = c.nt.slice(); repaint(); } },
     prClose: function () { if (S.phSheet === 'roll') S.phSheet = null; draw(); },

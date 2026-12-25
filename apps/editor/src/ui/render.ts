@@ -80,7 +80,7 @@ export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;va
   document.title='Matsuko Editor — '+D.pages.filter(function(p){return p[0]===S.page;})[0][1];syncNativeMenu();easeRefresh();modelEditDraw();}
 export function go(p){if(!R[p])return;S.mde=null;tipPage(p);stopAll(true);closeMenu();if(S.pvMax&&p!==S.page){S.pvMax=false;var pg=document.getElementById('page');if(pg)pg.classList.remove('pvmaxp');}S.page=p;persist();
   /* 対応する環境では、前の画面から新しい画面へ重ねて切り替える（ちらつかないように） */
-  var vt=document.startViewTransition&&p!==lastPage&&!matchMedia('(prefers-reduced-motion: reduce)').matches;if(vt){try{document.startViewTransition(function(){draw();});return;}catch(e){}}draw();}
+  var vt=document.startViewTransition&&!PHONE&&p!==lastPage&&!matchMedia('(prefers-reduced-motion: reduce)').matches;if(vt){try{document.startViewTransition(function(){draw();});return;}catch(e){}}draw();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){

@@ -85,7 +85,7 @@ function onDown(e) {
 }
 function onMove(e) {
   if (!DR) return;
-  if (!DR.on) { if (Math.abs(e.clientY - DR.y0) < 5) return; DR.on = true; document.body.classList.add('atl-drag'); }
+  if (!DR.on) { if (Math.abs(e.clientY - DR.y0) < (e.pointerType === 'touch' ? 12 : 5)) return; DR.on = true; document.body.classList.add('atl-drag'); }
   var R = rowsOf(DR.k); if (!R.length) return;
   var n = R.length, y = e.clientY;
   for (var i = 0; i < R.length; i++) { var r = R[i].getBoundingClientRect(); if (y < r.top + r.height / 2) { n = i; break; } }

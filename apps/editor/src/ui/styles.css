@@ -2056,3 +2056,12 @@ html.phone-l #page.ph-edit>.pc>[data-pvh="editP"]{bottom:0}
 html.phone-l #page:is(.ph-edit,.ph-fx) .tp{padding:0 2px;gap:0}html.phone-l #page:is(.ph-edit,.ph-fx) .tp .ib{min-width:0;width:32px;flex:0 1 32px}html.phone-l #page:is(.ph-edit,.ph-fx) .tp .tc{font-size:11px}
 html.phone-l #page.ph-open.ph-open:is(.ph-cut,.ph-export)>.pc>.mon{height:52vh!important}
 html.phone-l #page.ph-open:is(.ph-cut,.ph-export)>.pc{padding-right:calc(100% - var(--lv))}
+/* トラックの選択：名前の周りも押せる・ヘッダーのボタンを大きく */
+html.touch .atl-nm{align-self:stretch;align-items:center;min-height:28px;margin:-4px 0 -4px -8px;padding-left:8px}
+html.phone .atl-hd{cursor:pointer}
+/* ページを切り替える動きの間も、押した所の部品が反応するようにする */
+::view-transition{pointer-events:none}
+/* ピアノロール：グリッドの音符 */
+.prn{display:flex;gap:1px;flex:none}
+html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
+:root .prl .prl-tb .ib.on[aria-pressed="true"],:root .prl .prl-tb .ib.on[aria-pressed="true"]:hover{background:var(--ac);color:var(--act,#fff)}

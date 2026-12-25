@@ -124,7 +124,7 @@ function onUp(e) {
     /* クリックだけ：再生位置を移し、クリップを選ぶ（範囲は解除） */
     var had = !!atl().sel; atl().sel = null; atl().gainPop = false;
     var same = d.id ? S.sel.length === 1 && S.sel[0] === d.id : !S.sel.length;
-    if (d.id) { S.sel = [d.id]; S.mxSel = d.tid; S.fxSel = null; S.audRt = 'tr'; } else S.sel = [];
+    if (d.id) { S.sel = [d.id]; S.mxSel = d.tid; S.fxSel = null; S.audRt = 'tr'; } else { S.sel = []; if (d.tc && S.mxSel !== d.tid) { S.mxSel = d.tid; S.fxSel = null; S.audRt = 'tr'; same = false; } } /* 指：空いた所のタップでも、そのトラックを選ぶ */
     setProg(d.at);
     if (had || !same || S.mxSel !== d.tid) draw();
   }
@@ -182,11 +182,17 @@ function onCx(e) {
   mkMenu(e.clientX, e.clientY, mk ? +mk.dataset.atlmk : null, Math.max(0, tAt(e)));
 }
 
+/* トラックのヘッダーは、名前だけでなく、ボタンやつまみのない所のどこを押しても選べる */
+function onHdClick(e) {
+  if (S.page !== 'audio' || !e.target.closest) return; var hd = e.target.closest('.atl-hd'), nm = hd && hd.querySelector('.atl-nm'); if (!nm || e.target.closest('button,input,select')) return;
+  ACT.mxSel(nm.dataset.v);
+}
 /** 読み込んだときの準備（mixer.ts の init から） */
 export function initAtl() {
   document.addEventListener('pointerdown', onDown);
   document.addEventListener('pointermove', function (e) { if (MD) onMove(e); });
   document.addEventListener('pointerup', onUp);
+  document.addEventListener('click', onHdClick);
   document.addEventListener('pointercancel', onUp);
   document.addEventListener('wheel', onWheel, { passive: false });
   document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.dataset && t.dataset.atlhs != null) onHScroll(t); }, true);
