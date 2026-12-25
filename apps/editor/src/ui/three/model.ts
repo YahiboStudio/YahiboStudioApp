@@ -3,6 +3,8 @@
    3D の物を描く：基本の形と、読み込んだ 3D モデル（glTF・VRM・OBJ・STL）。値の意味は core/model3.ts。
    ファイルは素材ごとに 1 回だけ読み、クリップごとに写しを持つ（形と絵は共有する）。姿勢は時刻だけから決める
    ================================================================ */
+import { motsOf } from '../../core/motion';
+import { withMot } from './mots';
 import { M } from '../project';
 import { fxEval } from '../fxkf';
 import { fadeOp } from '../fxExtra';
@@ -89,6 +91,8 @@ export function modelBones(L, m) {
 /** いまの計算役の、骨の位置（番号 → [x, y, z]。モデルの中心から、three.js の向き） */
 export function bonesNow(L, m) { var f = file(L, m), o = {}; if (f.st !== 'ok') return o; var R = f.r.root; R.updateWorldMatrix(true, true); var I = new L.Matrix4().copy(R.matrixWorld).invert(), v = new L.Vector3(); R.traverse(function (x) { if (x.userData.mbi != null) o[x.userData.mbi] = v.setFromMatrixPosition(x.matrixWorld).applyMatrix4(I).toArray(); }); return o; }
 /** キャラクターの骨組み（まだ読み込んでいなければ null。読み終えたら done） */
+/** 動きのファイルを使えるモデルか（キャラクターか、人の形の骨組みの GLB。読み終えるまでは false） */
+export function isHuman(m) { var f = m && FILES[m.id], r = f && f.st === 'ok' && f.r; return !!(r && (r.rig && r.rig.j.hips || r.gb && r.gb.hu)); }
 /** 人型でないモデルに骨があるか（読み終えるまでは false） */
 export function hasBones(m) { var f = m && FILES[m.id]; return !!(f && f.st === 'ok' && f.r.gb); }
 export function modelRig(L, m, done, c, T) { var f = file(L, m); if (f.st === 'load' && done) f.wait.then(done, function () {}); if (f.st === 'ok' && f.r.gb) return rigBones(L, f.r, c, T, animOf(c, m.glb)); return f.st === 'ok' && f.r.rig && f.r.rig.j.hips ? f.r.rig : null; }
@@ -151,10 +155,10 @@ export function modelItems(L, c0, t, W, H, o) {
   var it = place3(o.c, o.t, W, H, null, o.key, o.cam), op = it.op * fadeOp(c0, t - c0.start, c0.out - c0.in); if (op <= 0) return [];
   var s = modelSize(c, o.t, g), q = node(L, o.key, p ? c.md : m.id, r);
   if (p) { q.list[0].o.geometry = prim(L, c, s); if (c.md === 'tor') q.in.scale.set(s[0], s[1], Math.min(s[0], s[1])); else q.in.scale.set(s[0], s[1], s[2] || 1); }
-  else { var k = s[0] / g.x || s[1] / g.y || s[2] / g.z || 1; q.in.scale.setScalar(k); if (r.vrm || r.mm) (r.mm ? driveMmd : driveVrm)(L, q, r, c0, c, o.t, { mat: it.mat, cam: o.cam, md: m, k: k, asp: W / H, exact: o.key[0] === 'x' || o.exact }); else driveBones(q, r, c, function () { pose(q, r, c, g, o.t); }); }
+  else { var k = s[0] / g.x || s[1] / g.y || s[2] / g.z || 1; q.in.scale.setScalar(k); if (r.vrm || r.mm) (r.mm ? driveMmd : driveVrm)(L, q, r, c0, c, o.t, { mat: it.mat, cam: o.cam, md: m, k: k, redraw: o.redraw, asp: W / H, exact: o.key[0] === 'x' || o.exact }); else driveBones(q, r, r.gb && r.gb.hu ? withMot(c, o.t, { hu: r.gb.hu, g: 1, j: {} }, o.redraw) : c, function () { pose(q, r, c, g, o.t); }); }
   if (!p) applyParts(L, q, r, m, o.solo);
   if (o.ids != null && !p) idDress(L, q, r, o.ids, function (n) { return idMat(L, n); }); else dress(L, q, c, op, o.lit);
   /* 影を写す範囲には、動きで広がる分の余裕を持たせる */
-  var pad = q.now || r && (r.vrm || r.mm || r.gb) ? 1.6 : 1;
+  var pad = r && motsOf(c).length ? 2.4 : q.now || r && (r.vrm || r.mm || r.gb) ? 1.6 : 1;
   return [Object.assign({ node: q.root, mat: it.mat, op: op, box: [s[0] * pad, s[1] * pad, -s[2] / 2 * pad, s[2] / 2 * pad] }, o.lit)];
 }

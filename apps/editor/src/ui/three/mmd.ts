@@ -11,6 +11,8 @@ import { worldMat } from '../../core/scene3';
 import { C } from '../project';
 import { inflateRaw } from '../scriptLink';
 import { chainsOf, setOut, sway, swayEdits } from './vrm';
+import { mmdName } from '../../core/motion';
+import { blinks, faceOf, withMot } from './mots';
 
 var WHITE = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==';
 /** ZIP の中の 1 つのファイルを取り出す */
@@ -109,7 +111,7 @@ function finish(L, d, p, name, miss, txt, bo) {
   Object.keys(NAMES()).forEach(function (r) { if (bo.now[r] !== bo.hum[r]) { if (bo.now[r] == null) delete bi[NAMES()[r]]; else bi[NAMES()[r]] = bo.now[r]; } });
   B.forEach(function (b, i) { b.matrixAutoUpdate = true; b.userData.mbi = i; });
   var bone = function (n) { return bi[n] == null ? null : B[bi[n]]; }, eyes = bone('両目') ? [bone('両目')] : [bone('左目'), bone('右目')].filter(Boolean);
-  var mm = { d: d, mesh: mesh, W: W, sub: sub, at: at, bm: bm, B: B, rest: B.map(function (b) { return b.position.clone(); }), eyes: eyes, head: bone('頭'), arm: [], key: null, phys: null };
+  var mm = { d: d, mesh: mesh, W: W, sub: sub, at: at, bm: bm, B: B, rest: B.map(function (b) { return b.position.clone(); }), eyes: eyes, head: bone('頭'), arm: [], key: null, phys: null, nm: p.bones.map(function (b) { return mmdName(b.name); }) };
   mesh.updateMatrixWorld(true);
   /* 自然に立つ：上腕を、下へ 68°まで下ろす */
   [['左', 1], ['右', -1]].forEach(function (s) { var a = bone(s[0] + '腕'), e = bone(s[0] + 'ひじ'); if (!a || !e) return; var u = a.getWorldPosition(new L.Vector3()), v = e.getWorldPosition(new L.Vector3()).sub(u), now = Math.atan2(v.y, v.x * s[1]), z = -68 * Math.PI / 180 - now; if (v.length() > 1e-6 && z < 0 && z > -1.9) mm.arm.push([a, z * s[1]]); });
@@ -156,15 +158,20 @@ function rigMmd(L, mm, bi, p) {
 }
 function zOf(r, n) { return r.z[n] || I; }
 function toCan(r, n, q) { return qm(qm(zOf(r, r.j[n].par), q), qi(zOf(r, n))); }
+/* VMD の値を、そのままボーンに入れる。手で付けたポーズがある腕では、捩りなどの補助のボーンは使わない */
+function rawIn(mm, c, w) {
+  if (!mm.nx) { mm.nx = {}; mm.nm.forEach(function (n, i) { if (mm.nx[n] == null) mm.nx[n] = i; }); }
+  Object.keys(w.b).forEach(function (n) { var i = mm.nx[n], b = i != null && mm.B[i]; if (!b) return; var s = n[0] === '左' ? 'left' : n[0] === '右' ? 'right' : ''; if (s && (/^.(肩C|腕捩)/.test(n) && c['bq_' + s + 'UpperArm'] || /^.手捩/.test(n) && c['bq_' + s + 'LowerArm'] || /^.肩P/.test(n) && c['bq_' + s + 'Shoulder'])) return; var v = w.b[n]; b.quaternion.fromArray(v.q); b.position.x += v.p[0]; b.position.y += v.p[1]; b.position.z += v.p[2]; });
+}
 function posed(mm, c) {
-  var r = mm.rig; if (!r) return; var free = legsFree(c); if (mm.free !== free) { mm.free = free; mm.ik.forEach(function (i) { if (mm.d.ikSolver.isEnabled(i) === free) mm.d.ikSolver.setEnabled(i, !free); }); }
+  var r = mm.rig, w = c._raw; if (w) rawIn(mm, c, w); if (!r) return; var free = legsFree(c); mm.ik.forEach(function (i) { var on = !free && (!w || w.ik(mm.nm[i])); if (mm.d.ikSolver.isEnabled(i) !== on) mm.d.ikSolver.setEnabled(i, on); });
   poseKeys(c).forEach(function (k) { var n = k.slice(3), b = r.j[n] && k !== 'bp_hips' && mm.B[r.no[n]]; if (b) b.quaternion.fromArray(qm(qm(qi(zOf(r, r.j[n].par)), boneOf(c, r, n)), zOf(r, n))); });
   if (c.bq_hips || c.bp_hips) { var o = mm.B[r.no.hips], h = hipsOf(c), m = sub(r.pv, rot(boneOf(c, r, 'hips'), r.pv)); o.position.x += h[0] * r.H + m[0]; o.position.y += h[1] * r.H + m[1]; o.position.z += h[2] * r.H + m[2]; }
 }
 function put(mm, c, look) {
   var raw = vr(c, 'vrP') === 't';
   var d = mm.d; d.beforeUpdate(); mm.B.forEach(function (b, i) { b.position.copy(mm.rest[i]); b.quaternion.set(0, 0, 0, 1); });
-  if (!raw) mm.arm.forEach(function (a) { a[0].rotation.z = a[1]; });
+  if (!raw && !(c._raw && c._raw.b['左腕'])) mm.arm.forEach(function (a) { a[0].rotation.z = a[1]; });
   posed(mm, c);
   if (!Q0) { Q0 = mm.B[0].quaternion.clone(); Q1 = Q0.clone(); }
   if (look !== undefined) mm.bm.forEach(function (x) { var w = mm.W[x[0]] * x[1]; if (!w) return; var m = x[2]; m.indices.forEach(function (b, n) { var o = mm.B[b]; if (!o) return; o.position.x += m.positions[n * 3] * w; o.position.y += m.positions[n * 3 + 1] * w; o.position.z -= m.positions[n * 3 + 2] * w; Q1.set(-m.rotations[n * 4], -m.rotations[n * 4 + 1], m.rotations[n * 4 + 2], m.rotations[n * 4 + 3]); o.quaternion.multiply(Q0.identity().slerp(Q1, w)); }); });
@@ -181,12 +188,12 @@ function master(L, r) {
 var VEC = ['textureMultiplicativeColor', 'textureAdditiveColor', 'sphereTextureMultiplicativeColor', 'sphereTextureAdditiveColor', 'toonTextureMultiplicativeColor', 'toonTextureAdditiveColor'];
 /** driveVrm と同じ役目（MMD のモデル用） */
 export function driveMmd(L, q, r, c0, c, T, o) {
-  var ms = master(L, r), mm = r.mm, W = mm.W, s = T - (c0.start || 0) + (c0.in || 0), x = r.vx, sv = null;
+  var ms = master(L, r), mm = r.mm, cm = withMot(c, T, mm.rig, o.redraw, 1), W = mm.W, s = T - (c0.start || 0) + (c0.in || 0), x = r.vx, sv = null;
   W.fill(0); swayEdits(ms, o.md);
-  if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, c); sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w) { put(mm, w); }); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
+  if (ms.J.length && vr(c, 'vrS') !== 'off' && c0.id) { put(mm, cm); sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w, t) { put(mm, withMot(w, t, mm.rig, null, 1)); }); sv = ms.J.map(function (j) { return j.bone.quaternion.clone(); }); }
   /* 表情 */
-  var V = exWeights(o.md, x.ex, function (n) { return +c[exKey(n)] || 0; }); Object.keys(V).forEach(function (n) { if (mm.at[n] != null) W[mm.at[n]] = V[n]; });
-  if (x.bl && vr(c, 'vrB') !== 'off') W[mm.at[x.bl]] = Math.max(W[mm.at[x.bl]], blinkAt(String(c0.id || ''), s));
+  var mw = faceOf(cm, x.ex), V = exWeights(o.md, x.ex, function (n) { return Math.max(+c[exKey(n)] || 0, (mw[n] || 0) * 100); }); Object.keys(V).forEach(function (n) { if (mm.at[n] != null) W[mm.at[n]] = V[n]; });
+  if (x.bl && vr(c, 'vrB') !== 'off' && !blinks(cm)) W[mm.at[x.bl]] = Math.max(W[mm.at[x.bl]], blinkAt(String(c0.id || ''), s));
   mm.sub.forEach(function (i, n) { mm.mesh.morphTargetInfluences[n] = W[i]; });
   /* 視線：目は少ししか動かないので、向きを控えめに移す */
   var l = vr(c, 'vrL'), look = null; if (mm.eyes.length) {
@@ -195,7 +202,9 @@ export function driveMmd(L, q, r, c0, c, T, o) {
       var v = ms.q.set(o.cam.pos[0] / o.k, -o.cam.pos[1] / o.k, -o.cam.pos[2] / o.k).sub(e).applyQuaternion((mm.head || mm.mesh).getWorldQuaternion(ms.t).invert()); yaw = Math.atan2(v.x, v.z) * 180 / Math.PI; up = Math.atan2(v.y, Math.hypot(v.x, v.z)) * 180 / Math.PI; }
     look = [-Math.max(-7.5, Math.min(7.5, up * 0.3)) * Math.PI / 180, Math.max(-12, Math.min(12, yaw * 0.35)) * Math.PI / 180];
   }
-  put(mm, c, look);
+  /* 動きに目の向きが入っているときは、それを使う */
+  if (l !== 'man' && l !== 'cam' && cm._raw && (cm._raw.b['両目'] || cm._raw.b['左目'])) look = null;
+  put(mm, cm, look);
   if (sv) ms.J.forEach(function (j, i) { j.bone.quaternion.copy(sv[i]); });
   mm.d.afterPhysics();
   if (!q.pairs) { q.pairs = []; var i = 0; q.obj.traverse(function (y) { if (y.userData.pre) return; q.pairs.push([ms.all[i++], y]); y.matrixAutoUpdate = true; }); }

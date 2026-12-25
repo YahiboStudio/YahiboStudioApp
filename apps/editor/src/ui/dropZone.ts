@@ -8,6 +8,7 @@
    行き先は、要素の data-dz（assetPanel.ts・pages/media.ts が付ける）と、タイムラインの印で見る。
    ブラウザ版は drag.ts、デスクトップ版は desktop.ts から呼ぶ
    ================================================================ */
+import { useMotion } from './motion';
 import { S } from './state';
 import { P, T, cEnd, v1End } from './project';
 import { HOST, importPaths } from './desktop';
@@ -99,6 +100,7 @@ function placer(z, ins) {
       if (L.some(function (m) { return m.loading && P.media.indexOf(m) >= 0; })) { setTimeout(wait, 200); return; }
       L = L.filter(function (m) { return P.media.indexOf(m) >= 0; });
       if (!L.length) return;
+      L.filter(function (m) { return m.mot; }).forEach(function (m) { useMotion(m, t, z.tr); }); L = L.filter(function (m) { return !m.mot; }); if (!L.length) return;
       if (!T(z.tr)) return toast('トラックがないため、タイムラインに追加できませんでした');
       mark(); var all = [];
       L.forEach(function (m) {

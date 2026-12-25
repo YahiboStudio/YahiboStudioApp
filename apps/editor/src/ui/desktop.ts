@@ -25,6 +25,7 @@ import { webUnsaved } from './webProjects';
 import { coKept } from './collab';
 import { psdPaths } from './psd';
 import { modelPaths } from './glb';
+import { motPaths } from './motion';
 
 /* ================================================================
    デスクトップ版（Tauri）：window.MatsukoHost があるときだけ使う。
@@ -77,7 +78,7 @@ export function queueJobs(m,force){if(!HOST||!m.file||m.missing||!m.path||!HOST.
 /* ファイルのパスから読み込む（ダイアログ・ドロップ） */
 /** 読み込んだあとに呼ぶもの（mediaLink.ts のダウンロード元の自動付けなど） */
 export var onImported=[];
-export function importPaths(paths,each,done){if(!paths||!paths.length)return;paths=modelPaths(psdPaths(paths,each,done,importPaths),each,done);if(!paths.length)return;var have={};P.media.forEach(function(m){if(m.path)have[m.path]=m;});
+export function importPaths(paths,each,done){if(!paths||!paths.length)return;paths=motPaths(modelPaths(psdPaths(paths,each,done,importPaths),each,done),each,done);if(!paths.length)return;var have={};P.media.forEach(function(m){if(m.path)have[m.path]=m;});
   var dup=paths.filter(function(p){return have[p];});paths=paths.filter(function(p){return !have[p];});
   if(!paths.length){S.media=have[dup[0]].id;draw();return toast('すでに読み込んである素材です');}
   IMP.total+=paths.length;IMP.cur=paths[0].split(/[\\/]/).pop();draw();

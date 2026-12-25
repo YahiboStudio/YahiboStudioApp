@@ -8,8 +8,9 @@ import { E } from '../engine';
 import { three, threeReady } from './load';
 import { render3 } from './render';
 import { modelItems } from './model';
-import { poseById } from '../poseUi';
+import { poseById, poseFor } from '../poseUi';
 import { hipsOf, putPose } from '../../core/pose3';
+import { motOf } from './mots';
 import { BASE_H, camDist, layerMat, mul } from '../../core/scene3';
 import { lightAt, newLight } from '../../core/light3';
 
@@ -42,8 +43,13 @@ function paint(L, id, a, t, redraw) {
     var m = M(id.slice(2)); if (!m || !m.glb) return null; var c = { id: 'pic', type: 'media', md: 'glb', m: m.id, mdS: 820, start: 0, in: 0, out: 9e5 };
     its = modelItems(L, c, t, W, H, { c: c, t: t, cam: CAM, lit: null, key: 'pic/g', redraw: redraw }); if (!its.length) return null; tilt = -10; y0 = 30;
   } else if (id.slice(0, 3) === 'pz:') {
-    var z = id.split(':'), zm = M(z.slice(2).join(':')), d = poseById(z[1]); if (!zm || !zm.glb || !d) return null; var zc = { id: 'pic', type: 'media', md: 'glb', m: zm.id, mdS: 900, start: 0, in: 0, out: 9e5, vrB: 'off', vrS: 'off' }; putPose(zc, d); zc.y = hipsOf(zc)[1] * 42; /* しゃがんだ分だけ上げて、枠に収める */
+    var z = id.split(':'), zm = M(z.slice(2).join(':')), d = poseById(z[1]), n0; if (!zm || !zm.glb || !d) return null; var zc = { id: 'pic', type: 'media', md: 'glb', m: zm.id, mdS: 900, start: 0, in: 0, out: 9e5, vrB: 'off', vrS: 'off' }; n0 = zm.glb.vrm && /^pm/.test(zm.glb.vrm.v); putPose(zc, poseFor(d, function (n) { return n !== 'lowerBody' || n0; })); zc.y = hipsOf(zc)[1] * 42; /* しゃがんだ分だけ上げて、枠に収める */
     its = modelItems(L, zc, 0, W, H, { c: zc, t: 0, cam: CAM, lit: null, key: 'pic/g', redraw: redraw }); if (!its.length) return null; tilt = -6; y0 = 22;
+  } else if (id.slice(0, 3) === 'mo:') {
+    /* 動き：そのキャラクターが動くところ。カメラだけの動きは、カメラの絵 */
+    var y = id.split(':'), ym = M(y[1]), cm = M(y[2]), mo = ym && motOf(ym.id, redraw); if (!mo) return null;
+    if (ym.mot.cam || !cm || !cm.glb) return paint(L, ym.mot.cam ? 'cam3' : 'null3', a, t, redraw);
+    var yc = { id: 'pic', type: 'media', md: 'glb', m: cm.id, mdS: 820, start: 0, in: 0, out: 9e5, vrS: 'off', mos: [{ id: 'p', m: ym.id, t: 0, p: 1 }] }, yt = Math.min(mo.d * 0.35, 6) + t; its = modelItems(L, yc, yt, W, H, { c: yc, t: yt, cam: CAM, lit: null, key: 'pic/g', redraw: redraw }); if (!its.length) return null; tilt = -6; y0 = 22; a = 0;
   } else { its = shapes(L, id); LT = lightsOf(id); if (LT) y0 = 0; }
   var spin = layerMat({ x: 0, y: 0, scale: 100, rot: 0, rx: tilt, ry: 0 }, 0, ASP), turn = layerMat({ x: 0, y: 0, scale: 100, rot: 0, rx: 0, ry: y0 + a }, 0, ASP), S = mul(spin, turn);
   its.forEach(function (it) { it.mat = mul(S, it.mat); });

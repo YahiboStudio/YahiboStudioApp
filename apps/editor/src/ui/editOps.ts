@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { useMotion } from './motion';
 import { MD_DEF, MODELS } from '../core/model3';
 import { coHeld } from './collab';
 import { defFont } from './fontPrefs';
@@ -61,7 +62,7 @@ export function placeMedia(m,tid,start,a,b,ins){var r=K.placeMedia(ctx(),m,tid,s
 /* V1 に挿入：選んだ V1 のクリップの後ろ、なければ V1 の最後 */
 export function insPoint(){var p=primary();return p&&p.tr==='V1'?cEnd(p):v1End();}
 export function insertSegs(m,segs,t0){var all=[],t=t0;segs.forEach(function(g){all=all.concat(placeMedia(m,'V1',t,g[0],g[1],true));t+=g[1]-g[0];});S.sel=all.map(function(c){return c.id;});return all;}
-export function addToTimeline(m){if(!m.url&&!m.sample)return;if(m.loading)return toast('読み込みが完了するまでお待ちください');
+export function addToTimeline(m){if(!m.url&&!m.sample)return;if(m.mot)return useMotion(m);if(m.loading)return toast('読み込みが完了するまでお待ちください');
   if(m.k==='音声'||m.k==='テイク'){var t=S.t.edit,len=m.d||5;if(!m.url)return toast('サンプル音声は配置できません');mark();var at=freeAudio(t,t+len);if(!at)return toast('音声トラックがありません');placeMedia(m,at,t,0,len,false);changed();toast('「'+m.n+'」を '+at+' の再生ヘッドの位置に置きました');return;}
   if(m.k!=='映像'&&m.k!=='画像')return toast('この種類の素材はタイムラインに置けません');
   if(T('V1')&&T('V1').lock)return toast('V1 がロックされています');

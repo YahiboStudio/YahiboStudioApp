@@ -112,7 +112,7 @@ export type Body = Record<string, { p: V; q: Q }>;
 /** すべての骨の、モデルの中での位置と向き */
 export function solve(c: any, r: Rig): Body {
   const o: Body = {};
-  listOf(r).forEach(([n]) => { const j = r.j[n]; if (!j) return; const q = boneOf(c, r, n), P = j.par && o[j.par]; if (!P) o[n] = { p: add(j.off, hipsOf(c), n === 'hips' ? r.H : 0), q }; else o[n] = { p: add(P.p, rot(P.q, j.off)), q: qm(P.q, q) }; });
+  listOf(r).forEach(([n]) => { const j = r.j[n]; if (!j) return; const q = boneOf(c, r, n), P = j.par && o[j.par]; if (!P) o[n] = { p: add(j.off, hipsOf(c), n === 'hips' ? r.H : 0), q }; else o[n] = { p: add(P.p, rot(P.q, j.off)), q: qm(P.q, q) }; if (c._hp && c._hp.n === n) o[n].p = add(o[n].p, c._hp.v); });
   return o;
 }
 /** モデルの中での向き g に合わせて、骨の回転を決める */

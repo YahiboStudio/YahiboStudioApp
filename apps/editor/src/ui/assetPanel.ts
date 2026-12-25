@@ -5,6 +5,7 @@
    - プロジェクト：検索・絞り込み・読み込む、種類とビンのチップ、種類ごとのまとまり（開閉）、サムネイル（大きさを変えられる）とリスト
    - サムネイル：記号・長さ・使用中・権利の点。マウスを乗せると映像の中身を見られ、＋で追加。ダブルクリックでも追加
    - 右クリック：cxmenu.ts の素材のメニュー（このファイルの assetCx を足す） */
+import { useMotion } from './motion';
 import { coText } from './collab';
 import { S } from './state';
 import { M, P, isUsed, uid } from './project';
@@ -75,6 +76,7 @@ function code(m) { return m.c && (!m.file || m.cSet) ? m.c : ''; }
 function rdot(m) { var r = D.rights[m.r] || ['—', '']; return '<span class="apdot ' + (m.r === 'wn' ? 'wn' : m.r === 'free' ? 'fr' : 'ok') + '" title="' + h(r[0]) + '"></span>'; }
 function dur(m) { return m.k === '画像' ? '' : mmss(m.d); }
 
+function addLab(m) { return !m.mot ? 'タイムラインに追加' : m.mot.cam ? 'カメラにする' : 'キャラクターに付ける'; }
 function card(m, cols) {
   var can = canUse(m), on = S.asel === m.id, wv = !m.thumb && (m.k === '音声' || m.k === 'テイク') && m.d ? '<span class="tbw">' + waveOf(m, 0, m.d, cols === 1 ? 260 : 120, m.k === 'テイク' ? '#c9b8f2' : '#9fe0b4') + '</span>' : '';
   var cd = code(m), d = dur(m);
@@ -82,7 +84,7 @@ function card(m, cols) {
     '<div class="apth" style="background:' + bg(m) + '"' + (m.k === '映像' && m.url ? ' data-scv="' + m.id + '"' : '') + '>' + coLab(m) + wv +
       (cd ? '<span class="apb tl">' + h(cd) + '</span>' : '') + (d ? '<span class="apb br">' + d + '</span>' : '') +
       (isUsed(m) ? '<span class="apu" title="使用中">' + SV('<path d="M5 12l5 5 9-10"/>').replace('width="16" height="16"', 'width="10" height="10"').replace('stroke-width="1.8"', 'stroke-width="3.2"') + '</span>' : '') +
-      (can ? '<button class="apadd" aria-label="「' + h(m.n) + '」をタイムラインに追加" title="タイムラインに追加"' + A('addtl', m.id) + '>' + ic('plus', 14) + '</button>' : '') +
+      (can ? '<button class="apadd" aria-label="' + (m.mot ? addLab(m) : '「' + h(m.n) + '」をタイムラインに追加') + '" title="' + addLab(m) + '"' + A('addtl', m.id) + '>' + ic('plus', 14) + '</button>' : '') +
     '</div><div class="apn">' + rdot(m) + '<span>' + h(m.n) + '</span></div></div>';
 }
 function row(m) {
@@ -179,6 +181,7 @@ function renameDlg(m) {
 function atHead(m, ins) {
   if (!canUse(m)) return;
   if (!m.url && !m.sample) return;
+  if (m.mot) return useMotion(m);
   var t = S.t.edit || 0;
   if (m.k === '音声' || m.k === 'テイク') {
     if (!m.url) return toast('サンプル音声は配置できません');

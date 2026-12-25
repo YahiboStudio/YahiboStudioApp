@@ -49,6 +49,7 @@ import { exNameOf, mixes } from '../../core/modelEdit';
 import { CAM_MOVES, CHAR_KEYS, CHAR_MOVES, CHAR_ORD, camFxKeys, curved, isChar3 } from '../../core/cam3';
 import { pathKeys, pathOf } from '../view3';
 import { poseSec } from '../poseUi';
+import { motSec } from '../motion';
 import { isPk } from '../../core/pose3';
 import { aux3Keys, canParent, is3d, isAux, isCam, isNull3, loops, num3 } from '../../core/scene3';
 import { AMB_DEF, FALLS, LIGHTS, isLight, lightKeys } from '../../core/light3';
@@ -276,7 +277,7 @@ export function shapeForm(c){var k=sv(c,'spK'),chk='<input type="checkbox" data-
 /* 図形のストロークの塗り：単色・グラデーション・画像（素材の画像） */
 /* 画像を選ぶ欄の下：ファイルから新しく読み込んで、そのまま選ぶ */
 export function pickBtn(c,key){return '<div class="fg"><span></span>'+btn('画像ファイルを読み込み','fxPick',key+'|'+c.id,'s')+'</div>';}
-function strokeRows(c){var t=sv(c,'spStT'),imgs=P.media.filter(function(m){return m.k==='画像'&&m.url&&!m.glb;}),opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+h(l)+'</option>';};
+function strokeRows(c){var t=sv(c,'spStT'),imgs=P.media.filter(function(m){return m.k==='画像'&&m.url&&!m.glb&&!m.mot;}),opt=function(v,l,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+h(l)+'</option>';};
   return '<div class="fg"><span>ストロークの塗り</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spStT" aria-label="ストロークの塗り">'+opt('color','単色',t)+opt('grad','グラデーション',t)+opt('image','画像',t)+'</select></div>'+
     (t==='grad'?colorRow('始まりの色',c,'spStroke')+colorRow('終わりの色',c,'spStroke2')+numRow('角度',c,'spStAng'):
      t==='image'?'<div class="fg"><span>画像</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="spStImg" aria-label="ストロークの画像">'+opt('','（選ぶ）',sv(c,'spStImg'))+imgs.map(function(m){return opt(m.id,m.n,sv(c,'spStImg'));}).join('')+'</select></div>'+pickBtn(c,'spStImg'):
@@ -321,7 +322,7 @@ export function titleAnimForm(c){var row=function(lb,key,list){var a=c[key]||{},
 function exSel(c,label,key,list){var v=ev(c,key);return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+h(x[1])+'</option>';}).join('')+'</select></div>';}
 function exChk(c,label,key){return '<div class="fg"><span>'+label+'</span><input type="checkbox" data-in="fxChk" data-cid="'+c.id+'" data-k="'+key+'"'+(+ev(c,key)?' checked':'')+' aria-label="'+label+'" style="justify-self:start"></div>';}
 export function solidForm(c){var on=isSolid(c),r='<div class="fg"><span>立体にする</span><input type="checkbox" data-in="exOn" data-cid="'+c.id+'"'+(on?' checked':'')+' aria-label="立体にする" style="justify-self:start"></div>';if(!on)return r;
-  var p=EX_PARTS.some(function(x){return x[0]===S.exPart;})?S.exPart:'F',k='ex'+p,m=ev(c,k+'m'),bv=ev(c,'exK'),imgs=P.media.filter(function(x){return x.k==='画像'&&x.url&&!x.glb;}),sub=function(t){return '<div class="fsub">'+t+'</div>';};
+  var p=EX_PARTS.some(function(x){return x[0]===S.exPart;})?S.exPart:'F',k='ex'+p,m=ev(c,k+'m'),bv=ev(c,'exK'),imgs=P.media.filter(function(x){return x.k==='画像'&&x.url&&!x.glb&&!x.mot;}),sub=function(t){return '<div class="fsub">'+t+'</div>';};
   r+='<div class="fg"><span>質感の見本</span><select class="inp" data-in="exPre" data-cid="'+c.id+'" aria-label="質感の見本"><option value="">選ぶ…</option>'+EX_PRESETS.map(function(x){return '<option value="'+x.id+'">'+h(x.name)+'</option>';}).join('')+'</select></div>'+
     sub('厚み')+numRow('厚さ',c,'exD')+exSel(c,'厚みの基準','exB',EX_BASES)+numRow('縦横の拡大',c,'exS')+
     sub('角')+exSel(c,'角の形','exK',EX_BEVELS)+(bv!=='none'?numRow('角の幅',c,'exW')+numRow('角の深さ',c,'exH')+(bv!=='cham'?numRow('なめらかさ',c,'exN'):'')+exChk(c,'背面も削る','exBk'):'')+
@@ -332,7 +333,7 @@ export function solidForm(c){var on=isSolid(c),r='<div class="fg"><span>立体�
   if(m!=='same')r+=(m!=='tex'?numRow('粗さ',c,k+'r')+numRow('金属感',c,k+'t')+numRow('発光',c,k+'e'):'')+numRow('不透明度',c,k+'o');
   return r+sub('輪郭')+exChk(c,'縁取りを含む','exOl')+numRow('しきい値',c,'exT')+exChk(c,'影と光を残す','exG');}
 /* 3D の物（core/model3.ts）：大きさ・質感・モデルの動き */
-export function modelForm(c){var p=isPrim(c),m=p?null:M(c.m),g=m&&m.glb,md=mv(c,'mdM'),an=g&&g.an||[],imgs=P.media.filter(function(x){return x.k==='画像'&&x.url&&!x.glb;}),r='',sel=function(label,key,list){var v=String(mv(c,key));return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(x){return '<option value="'+x[0]+'"'+(String(x[0])===v?' selected':'')+'>'+h(x[1])+'</option>';}).join('')+'</select></div>';};
+export function modelForm(c){var p=isPrim(c),m=p?null:M(c.m),g=m&&m.glb,md=mv(c,'mdM'),an=g&&g.an||[],imgs=P.media.filter(function(x){return x.k==='画像'&&x.url&&!x.glb&&!x.mot;}),r='',sel=function(label,key,list){var v=String(mv(c,key));return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(x){return '<option value="'+x[0]+'"'+(String(x[0])===v?' selected':'')+'>'+h(x[1])+'</option>';}).join('')+'</select></div>';};
   if(p)r+=sel('形','md',MODELS)+numRow('幅',c,'mdW')+numRow('高さ',c,'mdH')+(c.md==='tor'?numRow('太さ',c,'mdK'):c.md==='pln'?'':numRow('奥行き',c,'mdD'));
   else r+=numRow('大きさ',c,'mdS')+(g?kv('三角形',triText(g.tri))+'<div class="fg"><span>材質</span>'+btn('モデルを編集','mdeOpen',m.id,'s')+'</div>':'');
   r+=sub3('質感')+sel('種類','mdM',(p?[]:[['own','もとのまま']]).concat([['col','単色'],['img','画像']]));
@@ -441,7 +442,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
   if(v&&v.type==='media')h2+=fsec('motion','モーション・不透明度',null,motionForm(v),1);
   if(v&&v.type==='media'&&m&&m.psd)h2+=fsec('tachie','立ち絵',null,tachieForm(v),1);
-  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1)+(m&&m.glb&&m.glb.vrm?poseSec(v,fsec)+fsec('vrm3','キャラクター',null,vrmForm(v,m.glb.vrm),1)+exSecs(v,m.glb.vrm)+fsec('vrml','利用条件',null,licRows(m.glb.vrm)):m&&m.glb?poseSec(v,fsec):'');
+  if(v&&isModel(v))h2+=fsec('md3','3D モデル',null,modelForm(v),1)+(m&&m.glb&&m.glb.vrm?poseSec(v,fsec)+motSec(v,fsec)+fsec('vrm3','キャラクター',null,vrmForm(v,m.glb.vrm),1)+exSecs(v,m.glb.vrm)+fsec('vrml','利用条件',null,licRows(m.glb.vrm)):m&&m.glb?poseSec(v,fsec)+motSec(v,fsec):'');
   if(v&&v.type==='media'&&m&&(m.k==='映像'||m.k==='画像'))h2+=fsec('place3','3D',null,place3Form(v),1);
   if(v&&isCam(v))h2+=fsec('cam3','カメラ',null,camForm(v),1)+fsec('camdf','被写界深度',null,dofForm(v),1)+fsec('camsk','手ぶれ',null,shakeForm(v),1);
   if(v&&isNull3(v))h2+=fsec('null3','ヌル',null,nullForm(v),1);

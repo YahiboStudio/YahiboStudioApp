@@ -9,6 +9,8 @@ import { blinkAt, exKey, exList, licOf, vr, vrNum, windAt } from '../../core/vrm
 import { worldMat } from '../../core/scene3';
 import { BONES, STAND, boneOf, hipsOf, isPk, parentIn, poseSig, sub } from '../../core/pose3';
 import { boneKeys, evalPose } from '../../core/boneKf';
+import { motsOf } from '../../core/motion';
+import { blinks, faceOf, motSig, withMot } from './mots';
 
 /** glTF の JSON が VRM か */
 export function hasVrm(js) { var e = js.extensions || {}; return !!(e.VRMC_vrm || e.VRM); }
@@ -64,9 +66,9 @@ export function setOut(L, ms, m, k) {
 var DT = 1 / 60, SETTLE = 60, CP = 30, NEAR = 180;
 function save(ms) { var o = new Float64Array(ms.J.length * 10); ms.J.forEach(function (j, i) { var p = i * 10; j._currentTail.toArray(o, p); j._prevTail.toArray(o, p + 3); j.bone.quaternion.toArray(o, p + 6); }); return o; }
 function load(ms, a) { ms.J.forEach(function (j, i) { var p = i * 10; j._currentTail.fromArray(a, p); j._prevTail.fromArray(a, p + 3); j.bone.quaternion.fromArray(a, p + 6); j.bone.updateMatrix(); }); }
-var SIG = ['id', 'start', 'in', 'out', 'x', 'y', 'z', 'rot', 'rx', 'ry', 'scale', 'sxp', 'syp', 'apx', 'apy', 'apz', 'par', 'pari', 'kfRep', 'mdS', 'vrP', 'vrK', 'vrW', 'vrD', 'spd'];
+var SIG = ['id', 'start', 'in', 'out', 'x', 'y', 'z', 'rot', 'rx', 'ry', 'scale', 'sxp', 'syp', 'apx', 'apy', 'apz', 'par', 'pari', 'kfRep', 'mdS', 'vrP', 'vrK', 'vrW', 'vrD', 'spd', 'mos'];
 function sigOf(c, k, sw) {
-  var s = [k, poseSig(c), sw], n = 0; for (var q = c; q && n < 20; q = q.par ? C(q.par) : null, n++) { SIG.forEach(function (x) { s.push(q[x]); }); if (q.kf) Object.keys(q.kf).forEach(function (x) { if (SIG.indexOf(x) >= 0 || n || isPk(x)) s.push(x, q.kf[x]); }); } return JSON.stringify(s);
+  var s = [k, poseSig(c), sw, motSig(c)], n = 0; for (var q = c; q && n < 20; q = q.par ? C(q.par) : null, n++) { SIG.forEach(function (x) { s.push(q[x]); }); if (q.kf) Object.keys(q.kf).forEach(function (x) { if (SIG.indexOf(x) >= 0 || n || isPk(x)) s.push(x, q.kf[x]); }); } return JSON.stringify(s);
 }
 /* 刻みの時刻。分割した後ろのクリップは、切った所より前から計算して、揺れをつなげる */
 function tOf(c, n) { return c.start + Math.max(-(c.in || 0), n * DT); }
@@ -81,7 +83,7 @@ function step(L, ms, c, k, asp, n) {
 }
 /* ボーンのアニメーションがあるときは、刻みごとにその時刻の姿勢にする（髪や服が、体の動きに付いてくる） */
 export function sway(L, ms, c, k, asp, T, exact, put) {
-  ms.bk = put && boneKeys(c).length ? function (t) { put(evalPose(c, t)); } : null;
+  ms.bk = put && (boneKeys(c).length || motsOf(c).length) ? function (t) { put(evalPose(c, t), t); } : null;
   if (!ms.J.length) return; var n = Math.max(0, Math.floor((T - c.start) / DT + 1e-3)), s = ms.sim[c.id], sig = sigOf(c, k, ms.sw);
   if (!s || s.sig !== sig || exact && s.rough) { s = ms.sim[c.id] = { sig: sig, cp: {}, n: -1e9, a: null, rough: false }; var ids = Object.keys(ms.sim); if (ids.length > 24) delete ms.sim[ids[0]]; }
   var from = null, at = -1e9, first = -SETTLE - Math.round(Math.min(3, c.in || 0) * 60); if (s.a && s.n <= n) { from = s.a; at = s.n; }
@@ -98,11 +100,12 @@ export function sway(L, ms, c, k, asp, T, exact, put) {
     c0：クリップ、c：その時刻の値、o：{ mat 置き方, cam カメラ, k 1 の長さ（px）, asp, exact 書き出し } */
 export function driveVrm(L, q, r, c0, c, T, o) {
   var ms = master(L, r), v = ms.v, p = vr(c, 'vrP') + poseSig(c), s = T - (c0.start || 0) + (c0.in || 0);
-  swayEdits(ms, o.md); if (ms.pose !== p) { stand(v, r.rig, c); ms.pose = p; }
-  if (vr(c, 'vrS') !== 'off' && c0.id) { sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w) { stand(v, r.rig, w); }); if (ms.bk) stand(v, r.rig, c); } else if (ms.J.length) { ms.out.matrix.identity(); v.springBoneManager.reset(); }
+  /* 動きのファイルがあるときは、時刻ごとに姿勢が変わる */
+  var mo = motsOf(c).length, cm = mo ? withMot(c, T, r.rig, o.redraw) : c; swayEdits(ms, o.md); if (mo || ms.pose !== p) { stand(v, r.rig, cm); ms.pose = mo ? null : p; }
+  if (vr(c, 'vrS') !== 'off' && c0.id) { sway(L, ms, c0, o.k, o.asp, T, o.exact, function (w, t) { stand(v, r.rig, withMot(w, t, r.rig)); }); if (ms.bk) stand(v, r.rig, cm); } else if (ms.J.length) { ms.out.matrix.identity(); v.springBoneManager.reset(); }
   var ex = v.expressionManager;
-  if (ex) { ex.resetValues(); var V = exWeights(o.md, r.vx.ex, function (n) { return +c[exKey(n)] || 0; }); Object.keys(V).forEach(function (n) { ex.setValue(n, V[n]); if (V[n] > 1) ex.getExpression(n).weight = V[n]; });
-    if (vr(c, 'vrB') !== 'off' && ex.getExpression('blink')) ex.setValue('blink', Math.max(ex.getValue('blink') || 0, blinkAt(String(c0.id || ''), s))); }
+  if (ex) { ex.resetValues(); var mw = faceOf(cm, r.vx.ex), V = exWeights(o.md, r.vx.ex, function (n) { return Math.max(+c[exKey(n)] || 0, (mw[n] || 0) * 100); }); Object.keys(V).forEach(function (n) { ex.setValue(n, V[n]); if (V[n] > 1) ex.getExpression(n).weight = V[n]; });
+    if (vr(c, 'vrB') !== 'off' && !blinks(cm) && ex.getExpression('blink')) ex.setValue('blink', Math.max(ex.getValue('blink') || 0, blinkAt(String(c0.id || ''), s))); }
   if (v.lookAt) { var l = vr(c, 'vrL'), la = v.lookAt;
     if (l === 'cam' && o.cam) { setOut(L, ms, o.mat, o.k); ms.out.updateMatrixWorld(true); la.lookAt(ms.q.set(o.cam.pos[0] / o.k, -o.cam.pos[1] / o.k, -o.cam.pos[2] / o.k)); }
     else { la.yaw = l === 'man' ? vrNum(c, 'vrX', T) : 0; la.pitch = l === 'man' ? -vrNum(c, 'vrY', T) : 0; }
@@ -117,4 +120,4 @@ export function driveVrm(L, q, r, c0, c, T, o) {
     else { if (a.color) m.color.copy(a.color); if (a.emissive) m.emissive.copy(a.emissive); } }); });
 }
 /** 動いて見えるか（モーションブラーを掛けるか） */
-export function vrmMoves(c, g) { return !!(g && g.vrm && boneKeys(c).length) || !!(g && g.vrm && g.vrm.sp && vr(c, 'vrS') !== 'off' && (+vr(c, 'vrW') > 0 || c.kf)); }
+export function vrmMoves(c, g) { return !!(g && g.vrm && (boneKeys(c).length || motsOf(c).length)) || !!(g && g.vrm && g.vrm.sp && vr(c, 'vrS') !== 'off' && (+vr(c, 'vrW') > 0 || c.kf)); }

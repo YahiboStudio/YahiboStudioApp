@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { useMotion } from './motion';
 import { addPrim } from './editOps';
 import { setView, v3s, pathKeys, pathOf } from './view3';
 import { applyExPreset, exOff, exOn } from '../core/solid';
@@ -59,9 +60,9 @@ export function ghostAt(e){var g=document.querySelector('[data-ghost]'),i=dropIn
   var sb=snapBy([t,t+len],snapPts(sk));if(sb)t+=sb.d;S.dropT=t;g.hidden=false;g.style.cssText='left:'+(t*(S.pps||10))+'px;top:'+i.row.y+'px;width:'+Math.max(4,len*(S.pps||10))+'px;height:'+i.row.h+'px';}
 /* 素材ブラウザから：読み込んでから、落とした場所に置く */
 export function dropLib(e,key){var i=dropInfo(e),t=S.dropT!=null?S.dropT:i.t,row=i.row;if(!row)return;
-  libImport(key,function(m){if(!m)return;var go=function(){if(m.loading){setTimeout(go,300);return;}var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);if(!(b>a))return;mark();var made=placeMedia(m,row.id,t,a,b,false);if(!made.length){HIST.pop();return;}changed();};go();});}
+  libImport(key,function(m){if(!m)return;var go=function(){if(m.loading){setTimeout(go,300);return;}var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);if(!(b>a))return;if(m.mot)return useMotion(m,t,row.id);mark();var made=placeMedia(m,row.id,t,a,b,false);if(!made.length){HIST.pop();return;}changed();};go();});}
 export function dropMedia(e){var m=M(S.dragMedia),i=dropInfo(e),g=document.querySelector('[data-ghost]');if(g)g.hidden=true;if(!m||!i.row)return;if(m.loading)return toast('読み込みが完了するまでお待ちください');
-  var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);mark();var made=placeMedia(m,i.row.id,S.dropT!=null?S.dropT:i.t,a,b,e.ctrlKey||e.metaKey);if(!made.length){HIST.pop();return;}changed();}
+  var a=m.k==='画像'?0:(m.inP||0),b=m.k==='画像'?5:(m.outP!=null?m.outP:m.d);var at=S.dropT!=null?S.dropT:i.t;if(m.mot)return useMotion(m,at,i.row.id);mark();var made=placeMedia(m,i.row.id,at,a,b,e.ctrlKey||e.metaKey);if(!made.length){HIST.pop();return;}changed();}
 /* オーディオページ：素材を音声トラックのレーンに置く */
 export function atlGhostOff(){[].forEach.call(document.querySelectorAll('.atl-ghost'),function(x){x.remove();});}
 export function atlDropInfo(e){var m=M(S.dragMedia),id=trackAtY(e.clientY),tr=id&&T(id);if(!m||!tr)return null;

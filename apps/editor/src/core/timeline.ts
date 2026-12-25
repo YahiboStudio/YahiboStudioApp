@@ -32,9 +32,11 @@ export const activeAt = (p: Project, t: number): Clip[] => p.clips.filter((c) =>
 export const tracksOf = (p: Project, kind: TrackKind): Track[] => p.tracks.filter((t) => t.kind === kind);
 export const hasAudio = (m: Media | null | undefined): boolean => !!m && m.k === '映像' && !m.noAudio;
 /** 使っているか（すべてのシーケンス） */
-export const isUsed = (p: Project, m: Media): boolean => p.clips.some((c) => c.m === m.id) || (p.seqs || []).some((s) => (s.clips || []).some((c) => c.m === m.id));
+/* 素材そのものか、キャラクターの動き（core/motion.ts の c.mos）として使っているか */
+const usesM = (c: any, id: string): boolean => c.m === id || (Array.isArray(c.mos) && c.mos.some((e: any) => e && e.m === id));
+export const isUsed = (p: Project, m: Media): boolean => p.clips.some((c) => usesM(c, m.id)) || (p.seqs || []).some((s) => (s.clips || []).some((c) => usesM(c, m.id)));
 /** 開いているシーケンスで使っているか（クレジット・書き出しの記録） */
-export const isUsedHere = (p: Project, m: Media): boolean => p.clips.some((c) => c.m === m.id);
+export const isUsedHere = (p: Project, m: Media): boolean => p.clips.some((c) => usesM(c, m.id));
 /** 素材の中で使える範囲（テロップなどは制限なし） */
 /** クリップの秒で返す（再生速度を変えたクリップは、素材の秒から直す） */
 export const srcMin = (c: Clip): number => (c.type === 'media' ? clipAt(c as SpdClip, 0) : -1e9);

@@ -29,6 +29,8 @@ import { pic3 } from './three/pics';
 import { three } from './three/load';
 import { apply, inv, project } from '../core/scene3';
 import { isModel } from '../core/model3';
+import { fit, motsOf } from '../core/motion';
+import { withMot } from './three/mots';
 import { segment, unitAt } from '../core/view3d';
 import { LIMB, POSES, aimBone, boneLabel, boneOf, flipPose, fromAngles, hasPose, hipsOf, isFinger, isLimb, isPk, listOf, poseKeys, moveHips, poseKey, pull, putPose, qi, qm, axisQ, rot, setBone, setHips, setWorld, solve, takePose, toAngles } from '../core/pose3';
 
@@ -46,7 +48,9 @@ function rig(c, done) { var L = three(done); return L && canPose(c) ? modelRig(L
 /* ポーズを付ける時刻：再生ヘッド（クリップの外にあるときは、クリップの端） */
 function now(c) { return Math.max(c.start, Math.min(cEnd(c) - 1e-3, S.t.edit)); }
 /* その時刻の姿勢 */
-function at0(c) { return evalPose(c, now(c)); }
+function at0(c) { return evAt(c, now(c)); }
+/* 時刻 T の姿勢（動きのファイルの上に、手で付けた値を重ねたもの） */
+function evAt(c, T, r) { return motsOf(c).length ? withMot(evalPose(c, T), T, r || rig(c)) : evalPose(c, T); }
 function baseOf(c, r) { return function (k) { return k === 'bp_hips' ? [0, 0, 0] : (r && (c.vrP === 't' ? r.raw : r.std)[k.slice(3)]) || [0, 0, 0, 1]; }; }
 /* 今の時刻の姿勢を f で変える。キーフレームがあれば、その時刻に置く */
 function edit(c, r, f) { var was = at0(c), w = Object.assign({}, was); f(w); limit(c, r, was, w); commitPose(c, was, w, now(c), baseOf(c, r)); if (w.vrP !== c.vrP && !boneKeys(c).length) { if (w.vrP) c.vrP = w.vrP; else delete c.vrP; } }
@@ -135,6 +139,13 @@ function mine() { try { var L = JSON.parse(localStorage.getItem(KEY) || '[]'); r
 function store(L) { try { localStorage.setItem(KEY, JSON.stringify(L)); return true; } catch (e) { toast('ポーズを保存できませんでした（保存できる量を超えた可能性があります）'); return false; } }
 export function poseById(id) { var a = POSES.filter(function (x) { return x.k === id; })[0]; if (a) return a.d; var m = mine().filter(function (x) { return x.id === id; })[0]; return m ? m.d : null; }
 function target() { return S.sel.map(C).filter(function (c) { return isChara(c) && !locked(c); }); }
+/** ポーズを、そのモデルにあるボーンに合わせる（上半身と下半身が分かれていないモデルなど） */
+export function poseFor(d, has) { if (!d.b.bq_lowerBody || has('lowerBody')) return d; var q = {}; Object.keys(d.b).forEach(function (k) { if (k !== 'bp_hips') q[k.slice(3)] = d.b[k]; }); var f = fit(q, d.b.bp_hips || null, has), b = {}; Object.keys(f.q).forEach(function (n) { b['bq_' + n] = f.q[n]; }); if (f.p) b.bp_hips = f.p; return Object.assign({}, d, { b: b }); }
+/** ポーズのファイル（VPD）を、保存したポーズに加える。キャラクターを選んでいれば、そのまま付ける */
+export function addVpd(name, mo) {
+  var a = mo.at(0), b = {}, five = function (v) { return v.map(function (x) { return +x.toFixed(5); }); }; Object.keys(a.q).forEach(function (n) { b['bq_' + n] = five(a.q[n]); }); if (a.p && a.p.some(function (x) { return Math.abs(x) > 1e-5; })) b.bp_hips = five(a.p);
+  var L = mine(), d = { b: b }; L.push({ id: 'pz' + Date.now().toString(36) + L.length, name: name, d: d }); if (!store(L)) return; var t = target(); if (t.length) { mark(); t.forEach(function (c) { putOn(c, d); }); changed(); } else draw(); toast(t.length ? '「' + name + '」をポーズに追加して、選んでいるキャラクターに付けました' : '「' + name + '」をポーズに追加しました。編集ページの「3D」タブで使えます');
+}
 export function poseGallery() {
   var ms = P.media.filter(function (m) { return m.glb && m.glb.vrm; }); if (!ms.length) return ''; var c = S.sel.map(C).filter(isChara)[0], id = c ? c.m : ms[0].id;
   var one = function (k, n, my) { var key = 'pz:' + k + ':' + id; return '<button class="tsl" role="listitem"' + (my ? ' data-pz="' + h(k) + '" data-noi18n' : '') + ' title="' + h(n) + '" aria-label="' + h(n) + '"' + A('posePut', k) + '><span class="tsb p3" data-p3="' + h(key) + '">' + (pic3(key) ? '<img alt="" src="' + pic3(key) + '">' : '') + '</span><span class="tsn">' + h(n) + '</span></button>'; };
@@ -144,7 +155,7 @@ export function poseGallery() {
 /* 見本・コピーしたポーズを、今の時刻に入れる（そのモデルにない骨は除く）。
    アニメーションのあるクリップでは「もとの姿勢」は変えず、そのポーズに出てこない骨も、もとの姿勢に合わせて置く */
 function putOn(c, d) {
-  var r = rig(c), kf = boneKeys(c).length; edit(c, r, function (w) { var p = w.vrP; putPose(w, d); poseKeys(w).forEach(function (k) { var n = k === 'bp_hips' ? 'hips' : k.slice(3); if (r && !r.j[n]) delete w[k]; }); if (kf) { if (p) w.vrP = p; else delete w.vrP; } });
+  var r = rig(c), kf = boneKeys(c).length; if (r) d = poseFor(d, function (n) { return !!r.j[n]; }); edit(c, r, function (w) { var p = w.vrP; putPose(w, d); poseKeys(w).forEach(function (k) { var n = k === 'bp_hips' ? 'hips' : k.slice(3); if (r && !r.j[n]) delete w[k]; }); if (kf) { if (p) w.vrP = p; else delete w.vrP; } });
 }
 
 /* ---------- キーフレーム ---------- */
@@ -171,9 +182,9 @@ export function boneRowName(p, c) { if (p === POSE_ALL) return 'ポーズ全体'
 var PTH = { k: '' };
 function around(o, c, r, sp, L, b) {
   var ts = groupTimes(c, POSE_ALL), T = now(c), s = srcTime(c, T); if (ts.length < 2) return; var tl = function (t) { return c.start + (t - c.in); };
-  if (v3s().ghost) [[ts.filter(function (t) { return t < s - 0.004; }).pop(), '#7fb2ff'], [ts.filter(function (t) { return t > s + 0.004; })[0], '#ffa36b']].forEach(function (g) { if (g[0] == null) return; var B = solve(evalPose(c, tl(g[0])), r); L.forEach(function (n) { var q = r.j[n].par; if (q && B[q]) o.seg(sp.to(B[q].p), sp.to(B[n].p), g[1], 1.5); }); });
-  if (!b) return; var a = Math.max(ts[0], c.in), z = Math.min(ts[ts.length - 1], c.out), key = JSON.stringify([c.id, structSig(M(c.m)), b, a, z, r.g ? T : 0, c.vrP, poseKeys(c).map(function (k) { return c[k]; }), boneKeys(c).map(function (k) { return [k, c.kf[k]]; })]);
-  if (PTH.k !== key) { var n = Math.min(120, ts.length * 16), P0 = []; if (z > a) for (var i = 0; i <= n; i++) P0.push(solve(evalPose(c, tl(a + (z - a) * i / n)), r)[b].p); PTH = { k: key, l: P0, d: ts.filter(function (t) { return t >= a - 1e-6 && t <= z + 1e-6; }).map(function (t) { return solve(evalPose(c, tl(t)), r)[b].p; }) }; }
+  if (v3s().ghost) [[ts.filter(function (t) { return t < s - 0.004; }).pop(), '#7fb2ff'], [ts.filter(function (t) { return t > s + 0.004; })[0], '#ffa36b']].forEach(function (g) { if (g[0] == null) return; var B = solve(evAt(c, tl(g[0]), r), r); L.forEach(function (n) { var q = r.j[n].par; if (q && B[q]) o.seg(sp.to(B[q].p), sp.to(B[n].p), g[1], 1.5); }); });
+  if (!b) return; var a = Math.max(ts[0], c.in), z = Math.min(ts[ts.length - 1], c.out), key = JSON.stringify([c.id, structSig(M(c.m)), b, a, z, r.g ? T : 0, c.vrP, c.mos, poseKeys(c).map(function (k) { return c[k]; }), boneKeys(c).map(function (k) { return [k, c.kf[k]]; })]);
+  if (PTH.k !== key) { var n = Math.min(120, ts.length * 16), P0 = []; if (z > a) for (var i = 0; i <= n; i++) P0.push(solve(evAt(c, tl(a + (z - a) * i / n), r), r)[b].p); PTH = { k: key, l: P0, d: ts.filter(function (t) { return t >= a - 1e-6 && t <= z + 1e-6; }).map(function (t) { return solve(evAt(c, tl(t), r), r)[b].p; }) }; }
   var f = PTH.l[0]; if (!f || !PTH.l.some(function (q) { return Math.hypot(q[0] - f[0], q[1] - f[1], q[2] - f[2]) > 1e-3 * (r.H || 1); })) return;
   PTH.l.forEach(function (q, i) { if (i) o.seg(sp.to(PTH.l[i - 1]), sp.to(q), '#ffd21f', 1.25); }); PTH.d.forEach(function (q) { o.dot(sp.to(q), 2.5, '#ffd21f'); });
 }

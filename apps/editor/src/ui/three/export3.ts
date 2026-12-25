@@ -9,6 +9,7 @@ import { flat3, scene3 } from './scene';
 import { isSolid } from '../../core/solid';
 import { threeReady } from './load';
 import { modelReady } from './model';
+import { motsReady } from './mots';
 import { isModel } from '../../core/model3';
 import { flush3, free3, pixels3 } from './render';
 import { mattesAt, pairAt, transAt } from '../engine';
@@ -72,7 +73,7 @@ export async function bake3(req, fps, io, draw, each) {
     var s = S[si], lay = []; free3('x');
     for (var i = 0; i < s.list.length; i++) {
       var c = s.list[i], m = c.type === 'media' ? M(c.m) : null;
-      if (isModel(c)) { if (m) await modelReady(L, m); lay.push({ c: c, s: 1 }); }
+      if (isModel(c)) { if (m) { await modelReady(L, m); await motsReady(c); } lay.push({ c: c, s: 1 }); }
       else if (m && m.k === '映像') { await io.layer(++rn, c.id, s.a, s.b); lay.push({ c: c, n: rn }); }
       else if (isSolid(c)) lay.push({ c: c, s: 1 });
       else { var v = document.createElement('canvas'); v.width = W; v.height = H; lay.push({ c: c, v: v }); }
