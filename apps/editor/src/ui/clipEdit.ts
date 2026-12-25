@@ -36,8 +36,8 @@ export function xfMap() {
   var s = xfSig(); if (s === XF.sig) return XF.map;
   var map = {};
   P.clips.forEach(function (b) {
-    if (!(b.xa > 0) || b.type !== 'media') return;
-    var a = prevAudioClip(b); if (!a) return;
+    if (!(b.xa > 0) || b.type !== 'media' || b.nt) return;
+    var a = prevAudioClip(b); if (!a || a.nt) return;
     var d = xfLen(b); if (d <= 1e-4) return;
     (map[a.id] = map[a.id] || { xh: 0, xt: 0 }).xt = d / 2;
     (map[b.id] = map[b.id] || { xh: 0, xt: 0 }).xh = d / 2;

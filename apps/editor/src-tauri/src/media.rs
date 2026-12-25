@@ -31,7 +31,7 @@ const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", 
 /// 選べるが、調べる（probe）ことはせず、画面で読むもの（PSD・3D モデル）
 const PICK_ONLY_EXT: &[&str] = &[
     "psd", "glb", "gltf", "vrm", "pmx", "pmd", "zip", "fbx", "obj", "stl", "vrma", "vmd", "bvh",
-    "vpd",
+    "vpd", "mid", "midi", "kar",
 ];
 
 /// 素材を選ぶダイアログ。`multiple` が false なら1つだけ（リンクし直すとき）

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { midBtns, midName, notesSvg } from '../midi';
 import { MODELS, isModel, isPrim, mv } from '../../core/model3';
 import { triText } from '../glb';
 import { bar3, canvas3, monCls3 } from '../view3';
@@ -81,7 +82,7 @@ export function colorChips(c){return '<div class="row" style="gap:5px;flex-wrap:
 export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=0,tr=T(c.tr),x=c.start*pps,w=Math.max(2,cLen(c)*pps),
     st='left:'+x.toFixed(1)+'px;width:'+w.toFixed(1)+'px;top:'+r.y+'px;height:'+r.h+'px;',cls=(on?' on':'')+(tr.lock?' lkd':''),
     fx=(is3d(c)?'<span class="fxb d3b">3D</span>':'')+((c.type==='title'||r.kind==='v'&&c.type==='media'&&(hasFx(c)||m&&m.sample))?'<span class="fxb" style="width:16px;height:12px;line-height:12px">fx</span>':''),
-    nm=h(isPrim(c)?(MODELS.filter(function(x){return x[0]===c.md;})[0]||[0,'3D の物'])[1]:isShape(c)?(SHAPES.filter(function(x){return x[0]===(c.spK||'rect');})[0]||[0,'図形'])[1]:c.type==='title'?(String(c.label||'').split('\n')[0]||'テキストを入力'):c.type==='adj'?c.label:m?m.n:'（素材なし）'),
+    nm=h(isPrim(c)?(MODELS.filter(function(x){return x[0]===c.md;})[0]||[0,'3D の物'])[1]:isShape(c)?(SHAPES.filter(function(x){return x[0]===(c.spK||'rect');})[0]||[0,'図形'])[1]:c.type==='title'?(String(c.label||'').split('\n')[0]||'テキストを入力'):c.type==='adj'?c.label:c.nt?midName(c):m?m.n:'（素材なし）'),
     cc=clipColor(c),cst=cc?'background:'+cc+';border-color:'+cc+';':'',
     tip=' title="'+nm+'　'+tc(c.start)+'〜'+tc(cEnd(c))+(c.link?'（リンク）':'')+'"',tm=linkBadge(c)+'<span class="trim l"></span><span class="trim r"></span>';
   if(r.kind==='v'){
@@ -89,8 +90,8 @@ export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=
     if(c.type==='trans'){var tdef=transitionById(c.tk);return '<div class="ci trans'+cls+'" data-c="'+c.id+'" title="'+h(tdef?tdef.name:'トランジション')+'　'+tc(c.start)+'〜'+tc(cEnd(c))+'" style="'+st+cst+'line-height:'+(r.h-2)+'px">'+h(tdef?tdef.name:'トランジション')+tm+'</div>';}
     if(c.type==='adj')return '<div class="ci adj'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'line-height:'+(r.h-2)+'px">'+nm+tm+'</div>';
     return '<div class="ci video'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+(cc?'border-color:'+cc+';':'')+'"><div class="chd"'+(cc?' style="background:'+cc+';color:#1a1a1a"':'')+'>'+fx+nm+spdTag(c)+(c.link?'<span class="lnk" aria-hidden="true">⛓</span>':'')+'</div>'+(r.h>=40?'<div class="fm" style="'+filmStyle(m)+'"></div>':'')+tm+'</div>';}
-  var k=m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave',fill={wave:'#cfe9ff',bgm:'#c4f5e4',na:'#e4dafc'}[k];
-  return '<div class="ci '+k+' snd'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'">'+(m&&m.k!=='画像'?waveOf(m,mediaAt(c,c.in),mediaAt(c,c.out),Math.max(4,Math.round(w)),fill,waveOpt(c)):'')+'<span class="cl">'+nm+spdTag(c)+(c.vol?'　'+(c.vol>0?'+':'')+(+c.vol).toFixed(1)+' dB':'')+'</span>'+gainHtml(c,w,r.h-2,pps,tr.lock)+tm+'</div>';}
+  var k=c.nt?'midi':m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave',fill={wave:'#cfe9ff',bgm:'#c4f5e4',na:'#e4dafc'}[k];
+  return '<div class="ci '+k+' snd'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'">'+(c.nt?notesSvg(c,w,r.h):m&&m.k!=='画像'?waveOf(m,mediaAt(c,c.in),mediaAt(c,c.out),Math.max(4,Math.round(w)),fill,waveOpt(c)):'')+'<span class="cl">'+nm+spdTag(c)+(c.vol?'　'+(c.vol>0?'+':'')+(+c.vol).toFixed(1)+' dB':'')+'</span>'+gainHtml(c,w,r.h-2,pps,tr.lock)+tm+'</div>';}
 /* 波形に、音の編集（音量・エンベロープ・フェード・無音化・クロスフェード・チャンネル・逆再生）を映す */
 export function waveOpt(c){var L=cLen(c),x=xfMap()[c.id];return {gf:function(u){return clipLin(c,u*L);},gk:JSON.stringify([c.vol,c.fin,c.fout,c.fic,c.foc,c.env,c.sil,x,L]),ch:c.ch,rev:c.rev};}
 /* エンベロープ（黄色の線）と無音化の範囲（斜線） */
@@ -451,7 +452,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
     '<div class="row" style="gap:8px;padding-top:8px">'+btn('再生ヘッドへ移動','tToHead','','s')+btn('削除','delSel','','s')+'</div>')};
   if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('place3','3D',null,place3Form(c),1)+(c.d3?fsec('char3','文字の 3D アニメーション',null,charForm(c),1):'')+fsec('solid','立体化',null,solidForm(c),1)+tanimSec(c):'')};
   var m=c.m?M(c.m):null,a=pair?L.filter(function(x){return T(x.tr).kind==='a';})[0]:T(c.tr).kind==='a'?c:null,v=T(c.tr).kind==='v'?c:null;
-  var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'?kv('イン',tc(mediaAt(c,c.in)),'cinf-in')+kv('アウト',tc(mediaAt(c,c.out)),'cinf-out'):'')+kv('長さ',mmss(cLen(c)),'cinf-len')+
+  var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'&&!c.nt?kv('イン',tc(mediaAt(c,c.in)),'cinf-in')+kv('アウト',tc(mediaAt(c,c.out)),'cinf-out'):'')+kv('長さ',mmss(cLen(c)),'cinf-len')+
     '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+btn('再生ヘッドで分割','split','','s')+btn('削除','delSel','','s')+btn('リップル削除','rdel','','s')+(c.link||pair?btn('リンク解除','lnk','','s'):'')+'</div>';
   var h2=fsec('clip','クリップ',null,info);
   if(speedable(c)&&!(v&&v.type==='media'&&m&&m.k==='映像'))h2+=fsec('speed','再生速度',null,numRow('再生速度',c,'spd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('元に戻す','spdReset',c.id,'s')+'</div>',1);
@@ -467,6 +468,7 @@ function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   var tq=v&&trPairs().filter(function(q){return q.b===v;})[0];
   if(tq)h2+=fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===tq.k?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+trColorRow(v,tq.k)+numRow('長さ',v,'xd')+'<div class="row" style="justify-content:flex-end;padding-top:8px">'+btn('削除','trDel',v.id,'s')+'</div>');
   if(a)h2+=fsec('audio','音量',null,numRow('音量',a,'vol')+numRow('フェードイン',a,'fin')+numRow('フェードアウト',a,'fout'));
+  if(a&&a.nt)h2+=fsec('midi','MIDI',null,midBtns(a));
   h2+=scriptBox(c);
   return {name:m?m.n:c.label||'',html:h2};}
 export function ms1(s){var m=Math.floor(s/60),x=s-m*60;return m+':'+(x<10?'0':'')+x.toFixed(1);}

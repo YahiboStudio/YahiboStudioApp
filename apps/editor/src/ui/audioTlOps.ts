@@ -20,6 +20,8 @@ import { mediaAt } from '../core/speed';
 import { cEnd, pasteClips } from '../core/timeline';
 import { carveRange, clipsIn, copyRange, fadeRange, gainRange, normDb, reverseRange, rippleDelete, silenceRange, splitRange, trimToRange } from '../core/rangeEdit';
 import { parseTime } from '../core/timefmt';
+import { barSec, meterOf, parseBar } from '../core/midi';
+import { midMenu, midName } from './midi';
 import { frameSec } from './projectSettings';
 
 /** 選択範囲（なければ null） */
@@ -170,7 +172,7 @@ function HISTpop() { HIST.pop(); }
 /* 下の帯の数字（開始・終了・長さ）を書き換えたとき */
 export function onSelField(k, v) {
   var s = sel(); if (!s) return;
-  var t = parseTime(v, atl().fmt, 1 / (frameSec() || 1 / 30), 48000);
+  var t = atl().fmt === 'bar' ? parseBar(v, meterOf(P)) : parseTime(v, atl().fmt, 1 / (frameSec() || 1 / 30), 48000);
   if (t == null) { paintSel(); return toast('時間を読めませんでした'); }
   var d = progDur() + 600;
   if (k === 'atlSelA') s.a = Math.max(0, Math.min(t, s.b - 0.001));
@@ -271,9 +273,9 @@ export function laneMenu(x, y, t, tid, cid) {
   if (c) {
     if (S.sel.indexOf(c.id) < 0) { S.sel = [c.id]; draw(); }
     var on = function (a) { return 'atlOnClip@' + a + '|' + c.id; };
-    L.push({ h: h((M(c.m) || {}).n || 'クリップ') }, it('クリップの範囲を選ぶ', 'atlSelClip@' + c.id, 'aSelClip'), it('再生ヘッドで分割', 'atlSplitHead', 'aSplitHead'), '-',
-      it('切り取り', on('cut2'), 'aCut'), it('コピー', on('copy'), 'aCopy'), it('削除（すき間を残す）', on('delSel'), 'aDel'), it('削除して詰める', on('rdel'), 'aRdel'), '-',
-      ['ノーマライズ', on('weNorm')], ['逆再生', on('weRev'), '', !!c.rev]);
+    L.push({ h: h(c.nt ? midName(c) : (M(c.m) || {}).n || 'クリップ') }, it('クリップの範囲を選ぶ', 'atlSelClip@' + c.id, 'aSelClip'), it('再生ヘッドで分割', 'atlSplitHead', 'aSplitHead'), '-',
+      it('切り取り', on('cut2'), 'aCut'), it('コピー', on('copy'), 'aCopy'), it('削除（すき間を残す）', on('delSel'), 'aDel'), it('削除して詰める', on('rdel'), 'aRdel'), '-');
+    if (c.nt) L = L.concat(midMenu(c)); else L.push(['ノーマライズ', on('weNorm')], ['逆再生', on('weRev'), '', !!c.rev]);
     if (c.sil && c.sil.length) L.push(['無音化を解除', on('weUnsil')]);
     if (c.env && c.env.length) L.push(['エンベロープを削除', on('weEnvClr')]);
     var cm = M(c.m);
@@ -285,6 +287,7 @@ export function laneMenu(x, y, t, tid, cid) {
     return openCx(x, y, L);
   }
   L.push(['ここに再生ヘッドを移動', 'atlHere@' + t.toFixed(3)]);
+  if (T(tid) && T(tid).inst && !T(tid).lock) L.push(['MIDI クリップを追加', 'mdNew@' + tid + '|' + t.toFixed(3)]);
   if (S.clipboard) L.push(it('貼り付け', 'atlPaste', 'aPaste'));
   L.push(it('全体を選ぶ', 'atlSelAll', 'aSelAll'), ['マーカーを追加', 'atlMkAdd@' + t.toFixed(3), keyOf('aMark')], it('再生ヘッドで分割', 'atlSplitHead', 'aSplitHead'));
   openCx(x, y, L);

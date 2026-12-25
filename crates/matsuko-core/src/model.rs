@@ -208,6 +208,9 @@ pub struct Track {
     pub sends: Vec<Send>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub au: Option<Auto>,
+    /// MIDI トラック：内蔵音源の音色
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inst: Option<Inst>,
     /// エフェクト（上から順にかける。docs/audio-plan.md の段階 3）
     #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
     pub fx: Vec<Fx>,
@@ -333,6 +336,34 @@ pub struct Transition {
     pub d: f64,
 }
 
+/// MIDI のノート：高さ（0〜127）・始まり・長さ（秒）・強さ（1〜127）
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct MidiNote {
+    #[serde(deserialize_with = "nd")]
+    pub p: f64,
+    #[serde(deserialize_with = "nd")]
+    pub t: f64,
+    #[serde(deserialize_with = "nd")]
+    pub d: f64,
+    #[serde(deserialize_with = "nd")]
+    pub v: f64,
+}
+/// MIDI トラックの内蔵音源の音色（種類と、変えた項目。matsuko-audio の synth.rs）
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Inst {
+    #[serde(deserialize_with = "nd")]
+    pub k: String,
+    /// オクターブ・立ち上がり（秒）・余韻（秒）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub oct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub a: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r: Option<f64>,
+}
+
 /// クリップ
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -403,6 +434,9 @@ pub struct Clip {
     /// 無音にする範囲（in と同じ目盛りの秒）
     #[serde(deserialize_with = "nd", skip_serializing_if = "Vec::is_empty")]
     pub sil: Vec<[f64; 2]>,
+    /// MIDI クリップのノート（in と同じ目盛りの秒）。あれば、素材 m は持たない
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nt: Option<Vec<MidiNote>>,
     /// このクリップの頭（前のクリップとのつなぎ目）のトランジション
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xin: Option<Transition>,

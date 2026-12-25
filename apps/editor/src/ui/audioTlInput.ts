@@ -19,6 +19,8 @@ import { MAX_AH, MAX_PPS, MIN_AH, MIX_H, aTracks, atl, paintSel, atlOnHead, fitP
 import { clipDown, initClip, toolActs } from './audioTlClip';
 import { faderDb, stripVal } from '../core/mix';
 import { TIME_FMTS } from '../core/timefmt';
+import { initMidi } from './midi';
+import { initRoll } from './pianoRoll';
 import { wheelPx, wheelZoom } from './wheel';
 
 var MD = null, MKC = null;
@@ -188,6 +190,8 @@ export function initAtl() {
   initClip();
   initTracks();
   initOps();
+  initMidi();
+  initRoll();
   window.addEventListener('resize', function () { if (S.page === 'audio') paintAtl(); });
   E.onAtl = function (t, follow) {
     var a = atl();
@@ -205,7 +209,7 @@ export function atlActs() {
     atlStop: function () { var a = atl(), from = a.from; if (E.playing) progStop(); if (from != null) setProg(from); },
     atlFmt: function () {
       var el = document.querySelector('[data-a="atlFmt"]'), r = el ? el.getBoundingClientRect() : { left: 200, bottom: 200 };
-      openCx(r.left, r.bottom + 2, [{ h: '時間の表示' }].concat(TIME_FMTS.map(function (x) { return [x[1], 'atlFmtSet@' + x[0], '', atl().fmt === x[0]]; })));
+      openCx(r.left, r.bottom + 2, [{ h: '時間の表示' }].concat(TIME_FMTS.map(function (x) { return [x[1], 'atlFmtSet@' + x[0], '', atl().fmt === x[0]]; }), ['-', ['テンポと拍子…', 'mdTempo']]));
     },
     atlFmtSet: function (v) { atl().fmt = v; saveFmt(); draw(); },
     atlVmenu: function () {

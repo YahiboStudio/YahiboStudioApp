@@ -10,6 +10,7 @@ import { draw } from './render';
 import { HOST } from './desktop';
 import { bufFor } from './audioBuf';
 import { aiHas } from './aiParts';
+import { renderClip } from './midiPlay';
 import { clipLin, xfMap } from './clipEdit';
 import { mediaAt } from '../core/speed';
 import { AB_NB, Analyzer, blocksFrom } from '../core/analysis';
@@ -49,13 +50,22 @@ function analyzeMedia(m) {
     return loop();
   });
 }
+/* MIDI クリップ：内蔵音源の音を作って、素材と同じように解析する */
+function midAna(c) {
+  return renderClip(c, 48000, true).then(function (ch) {
+    var an = new Analyzer(ch, 48000);
+    var loop = function () { if (an.step(300)) return [c.id, { bl: an.out, sp: new Uint8Array(an.out.n) }]; return tick().then(loop); };
+    return loop();
+  });
+}
 /** 使っている素材をすべて解析する */
 function gather() {
   var ms = [], seen = {};
   audioClips().forEach(function (c) { var m = M(c.m); if (!seen[m.id]) { seen[m.id] = 1; ms.push(m); } });
   var i = 0, out = {};
+  var mids = P.clips.filter(function (c) { var t = T(c.tr); return c.nt && c.nt.length && t && t.kind === 'a'; });
   var next = function () {
-    if (i >= ms.length) return Promise.resolve(out);
+    if (i >= ms.length) return mids.length ? midAna(mids.shift()).then(function (a) { out['nt:' + a[0]] = a[1]; return next(); }) : Promise.resolve(out);
     var m = ms[i++]; say('解析中 ' + i + '/' + ms.length);
     return analyzeMedia(m).then(function (a) { if (a) out[m.id] = a; return next(); });
   };
@@ -67,7 +77,7 @@ function eachBlock(c, an, fn, noVol) {
   var L = cLen(c), x = xfMap()[c.id] || { xh: 0, xt: 0 }, ma = mediaAt(c, c.in), mb = mediaAt(c, c.out), r = an.bl.r, n = an.bl.n, vg = noVol ? dbGain(c.vol || 0) : 1;
   for (var k = Math.ceil((c.start - x.xh) * 10); k <= Math.floor((cEnd(c) + x.xt) * 10); k++) {
     var s = k / 10 - c.start; if (k < 0 || s < -x.xh || s > L + x.xt) continue;
-    var med = mediaAt(c, c.in + s); if (c.rev) med = ma + mb - med;
+    var med = mediaAt(c, c.in + s); if (c.nt) med = s; else if (c.rev) med = ma + mb - med;
     var bi = Math.floor(med * r); if (bi < 0 || bi >= n) continue;
     var g = clipLin(c, s) / vg; if (g > 0) fn(k, bi, g);
   }
@@ -75,7 +85,7 @@ function eachBlock(c, an, fn, noVol) {
 function trackSeries(tid, ans) {
   var se = newSeries(progDur() * 10 + 2);
   P.clips.forEach(function (c) {
-    if (c.tr !== tid) return; var an = ans[c.m]; if (!an || T(c.tr).kind !== 'a') return;
+    if (c.tr !== tid) return; var an = ans[c.nt ? 'nt:' + c.id : c.m]; if (!an || T(c.tr).kind !== 'a') return;
     eachBlock(c, an, function (k, bi, g) {
       if (k >= se.n) return; var g2 = g * g;
       se.ms[k] += an.bl.ms[bi] * g2;
@@ -102,7 +112,7 @@ var OPS = {
   match: function (ans) {
     var sel = audioClips().filter(function (c) { return S.sel.indexOf(c.id) >= 0; }), L = sel.length > 1 ? sel : audioClips(), by = {}, n = 0, RL = {};
     L.forEach(function (c) {
-      var t = T(c.tr), role = RL[t.id] || (RL[t.id] = roleOf(t, trackSeries(t.id, ans))); if (role !== 'v' && role !== 'm') return; var an = ans[c.m]; if (!an) return;
+      var t = T(c.tr), role = RL[t.id] || (RL[t.id] = roleOf(t, trackSeries(t.id, ans))); if (role !== 'v' && role !== 'm') return; var an = ans[c.nt ? 'nt:' + c.id : c.m]; if (!an) return;
       var ms = [], sp = [];
       eachBlock(c, an, function (k, bi, g) { ms.push(an.bl.ms[bi] * g * g); sp.push(an.sp[bi]); }, true);
       var nsp = sp.filter(Boolean).length, v = nsp > ms.length * 0.3 ? gatedLufs(ms, function (i) { return sp[i]; }) : gatedLufs(ms);

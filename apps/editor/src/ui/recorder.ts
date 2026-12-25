@@ -126,7 +126,7 @@ export function recWave(el, pps) {
 /* ---------- 録る ---------- */
 /** 録音するトラック（R）。選んでいなければ、名前が NA・ナレーションの音声トラック、なければ最初の音声トラック */
 export function armTrack() {
-  var L = P.tracks.filter(function (t) { return t.kind === 'a'; });
+  var L = P.tracks.filter(function (t) { return t.kind === 'a' && !t.inst; });
   if (S.recTr && L.some(function (t) { return t.id === S.recTr; })) return S.recTr;
   var na = L.filter(function (t) { return /^(NA|ナレーション)/.test(t.name || ''); })[0] || L[0];
   return na ? na.id : null;

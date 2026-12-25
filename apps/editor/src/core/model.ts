@@ -1,3 +1,5 @@
+import type { Meter, Note } from './midi';
+import type { Inst } from './synth';
 import type { Fx } from './fx';
 import type { Cred } from './credits';
 import type { Kf } from './keyframes';
@@ -99,6 +101,8 @@ export interface Track {
   view?: string;
   /** 3D のトラック：入れたクリップを 3D にする（1） */
   d3?: number;
+  /** MIDI トラック：内蔵音源の音色（core/synth.ts）。kind は 'a' のまま */
+  inst?: Inst;
   /** トラックのグループ（Project.tgroups の id）。同じグループのトラックは続けて並ぶ */
   grp?: string;
 }
@@ -128,6 +132,8 @@ export type ClipType = 'media' | 'title' | 'adj' | 'trans';
 
 /** クリップ */
 export interface Clip {
+  /** MIDI クリップのノート（core/midi.ts）。あれば、素材 m は持たない */
+  nt?: Note[];
   id: string;
   /** 置いているトラックの id */
   tr: string;
@@ -231,6 +237,8 @@ export interface ProjectSettings {
 
 /** プロジェクト */
 export interface Project {
+  /** テンポと拍子（core/midi.ts。なければ 120・4/4） */
+  mt?: Meter;
   v: 2;
   /** 見本プロジェクトなら 1 */
   sample: 0 | 1;
@@ -258,6 +266,7 @@ export interface Project {
 
 /** シーケンス。開いていないものは、中身（tracks・clips など）も持つ */
 export interface Seq extends Partial<Pick<Project, 'tracks' | 'clips' | 'tgroups' | 'pin' | 'pout' | 'buses' | 'master' | 'lufs' | 'marks'>> {
+  mt?: Meter;
   id: string;
   name: string;
   /** ロック：このメンバーだけが編集できる */

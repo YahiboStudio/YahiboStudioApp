@@ -8,6 +8,7 @@ import { C, M, P, T, cEnd, cLen, fadeAt, progDur, vTracks } from './project';
 import { S } from './state';
 import { tc } from './util';
 import { HOST } from './desktop';
+import { midiSync } from './midiPlay';
 import { bufFor, bufOn, bufPlay, stopOtherSrc } from './audioBuf';
 import { clipLin, revBuf, xfMap } from './clipEdit';
 import { syncPlayBtn } from './source';
@@ -147,7 +148,7 @@ export function sync(t,play){var want={},near=[];
     if(w.pre){if(!e.paused)e.pause();if(Math.abs(e.currentTime-w.lt)>0.05&&!e.seeking){try{e.currentTime=w.lt;}catch(x){}}return;}
     if(!play){seekTo(e,w.lt);if(e.playbackRate!==1)e.playbackRate=1;e._ema=null;}else{e._want=null;var ms=w.a&&!master;if(ms)master=e;driftFix(e,w.lt,ms,w.r);}
     if(play&&e.paused){e._grace=performance.now()+800;var pr=e.play();if(pr&&pr.catch)pr.catch(function(){});}if(!play&&!e.paused)e.pause();});
-  stopOtherSrc(srcKeep);
+  stopOtherSrc(srcKeep);midiSync(t,play);
   if(E.ctx&&!naOn())mixAt(t,play);
   Object.keys(E.els).forEach(function(id){if(id in want)return;var e=E.els[id],c=C(id);if(!e.paused)e.pause();if(!c||Math.min(Math.abs(c.start-t),Math.abs(cEnd(c)-t))>30)dropEl(id);});}
 /* E.idle：止まっているとき（トラックバーを動かしているときなど）に映像を描いた回数と、絵がなく「読み込み中」を出した回数（fb は代わりに前の絵・サムネイルを出した回数） */

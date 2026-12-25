@@ -2567,6 +2567,7 @@ dependencies = [
  "matsuko-core",
  "memmap2",
  "realfft",
+ "serde",
  "serde_json",
 ]
 

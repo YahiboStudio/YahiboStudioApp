@@ -16,7 +16,7 @@
 :root[data-skin="default"] .ov .dlg,:root[data-skin="default"] .ov .npd,:root[data-skin="default"] .ov .fdg,:root[data-skin="default"] .mpw{box-shadow:none}
 
 /* ----- 画面の区切りと明るさ（Ableton Live を参考にした、濃い線と面の差）。--gap で全体の太さが変わる。トラックの区切りと同じ 1px ----- */
-:root[data-skin="default"]{--gap:1px;--tk-v:#8fd3ee;--tk-wave:#4f9fe0;--tk-bgm:#2fbf98;--tk-na:#9a7be0}
+:root[data-skin="default"]{--gap:1px;--tk-v:#8fd3ee;--tk-wave:#4f9fe0;--tk-bgm:#2fbf98;--tk-na:#9a7be0;--tk-midi:#e59a2f}
 :root[data-skin="default"][data-theme="dark"]{--bar:#232323;--bg0:#1a1a1a;--bg1:#2d2d2d;--bg2:#363636;--bg3:#3e3e3e;--bg4:#4c4c4c;--ln:#121212;--dv:#212121;--bd:#646464;--bdh:#868686;--bdb:#505050;--bdbh:#707070;--tr:#6a6a6a;--tx:#e8e8e8;--tx2:#cecece;--mu:#b0b0b0;--chip:#444444;--page:#121212;--lane:#222222;--monbg:#191919;--mtr:#161616;--er:#e2636a;--lb:color-mix(in srgb,var(--ac) 45%,var(--lbm))}
 :root[data-skin="default"][data-theme="light"]{--bar:#d2d2d2;--bg0:#f7f7f7;--bg1:#e5e5e5;--bg2:#d9d9d9;--bg3:#cecece;--bg4:#bfbfbf;--ln:#979797;--dv:#c4c4c4;--bd:#9a9a9a;--bdh:#747474;--bdb:#ababab;--bdbh:#888888;--tr:#b2b2b2;--tx:#222222;--tx2:#3c3c3c;--mu:#555555;--chip:#cdcdcd;--page:#979797;--lane:#cfcfcf;--monbg:#c0c0c0;--mtr:#b3b3b3}
 :root[data-skin="default"] #page{gap:var(--gap)}
@@ -45,6 +45,7 @@
 :root[data-skin="default"] [data-tk="wave"]{--tk:var(--tk-wave)}
 :root[data-skin="default"] [data-tk="bgm"]{--tk:var(--tk-bgm)}
 :root[data-skin="default"] [data-tk="na"]{--tk:var(--tk-na)}
+:root[data-skin="default"] [data-tk="midi"]{--tk:var(--tk-midi)}
 :root[data-skin="default"] .hrow.tgt[data-tk],:root[data-skin="default"] .atl-hd.atl-cur[data-tk]{background:var(--bg4)}
 :root[data-skin="default"] .hrow b,:root[data-skin="default"] .atl-nm b{font-weight:700;color:var(--tx)}
 :root[data-skin="default"] .hrow[data-tk] b{width:24px}
@@ -78,7 +79,7 @@
 :root[data-skin="default"] .mxmt i{background:var(--mtr)}
 :root[data-skin="default"] .atl-c{border-color:color-mix(in srgb,var(--ck) 60%,var(--ln));background:color-mix(in srgb,var(--ck) 18%,transparent)}
 :root[data-skin="default"] .atl-c.on{border-color:var(--wt)}
-:root[data-skin="default"] .atl-c.wave{--ck:var(--tk-wave)}:root[data-skin="default"] .atl-c.bgm{--ck:var(--tk-bgm)}:root[data-skin="default"] .atl-c.na{--ck:var(--tk-na)}
+:root[data-skin="default"] .atl-c.wave{--ck:var(--tk-wave)}:root[data-skin="default"] .atl-c.midi{--ck:var(--tk-midi)}:root[data-skin="default"] .atl-c.bgm{--ck:var(--tk-bgm)}:root[data-skin="default"] .atl-c.na{--ck:var(--tk-na)}
 :root[data-skin="default"][data-theme="light"] .atl-time{background:var(--bg0);color:var(--tx)}
 /* オーディオ以外のタイムライン：トラックの面と隙間に明るさの差をつけ、下に見出しと同じ高さの線を引く */
 :root[data-skin="default"][data-theme="dark"]{--tlgap:#191919;--tllane:#282828}:root[data-skin="default"][data-theme="light"]{--tlgap:#bdbdbd;--tllane:#d6d6d6}

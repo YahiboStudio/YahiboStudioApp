@@ -57,4 +57,4 @@ export function gainFrac(db){return (GAIN_MAX-Math.max(GAIN_MIN,Math.min(GAIN_MA
 export function gainFromFrac(f){return GAIN_MAX-Math.max(0,Math.min(1,f))*(GAIN_MAX-GAIN_MIN);}
 
 /** トラックの見出しに付ける色の種類（最初のクリップで決める。音声は wave・bgm・na） */
-export function trackTint(tr){if(tr.kind==='v')return 'v';var c=P.clips.filter(function(x){return x.tr===tr.id;})[0],m=c&&c.m&&M(c.m);return m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave';}
+export function trackTint(tr){if(tr.kind==='v')return 'v';var c=P.clips.filter(function(x){return x.tr===tr.id;})[0];if(tr.inst||c&&c.nt)return 'midi';var m=c&&c.m&&M(c.m);return m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave';}

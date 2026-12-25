@@ -8,7 +8,7 @@ import type { Clip, Project, Seq, Track } from './model';
 import { defTracks } from './project';
 
 export const MAIN = 'S1';
-export const SEQ_KEYS = ['tracks', 'clips', 'tgroups', 'pin', 'pout', 'buses', 'master', 'lufs', 'marks'] as const;
+export const SEQ_KEYS = ['tracks', 'clips', 'tgroups', 'pin', 'pout', 'buses', 'master', 'lufs', 'marks', 'mt'] as const;
 export const SEQ_LISTS = ['tracks', 'clips', 'buses', 'tgroups'] as const;
 type Obj = Record<string, unknown>;
 

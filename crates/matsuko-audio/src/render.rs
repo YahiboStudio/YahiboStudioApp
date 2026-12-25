@@ -142,6 +142,7 @@ mod tests {
                 fi: 0.0,
                 fo: 0.0,
                 pcm,
+                midi: None,
                 ed: Default::default(),
             }],
             ..Default::default()

@@ -19,12 +19,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use matsuko_core::keyframes::{interp, Kf};
-use matsuko_core::model::{ClipType, Media, Project, TrackKind};
+use matsuko_core::model::{Clip, ClipType, Inst, Media, Project, TrackKind};
 use matsuko_core::timeline::audible;
 
 use crate::fx::{Chain, ExtHandle, Spec};
 use crate::pcm::{Pcm, SR};
 use crate::stretch::Wsola;
+use crate::synth::{add_note, tail, Note};
 
 /// フェーダーの下限（dB）。これ以下は無音
 pub const FADER_MIN: f64 = -60.0;
@@ -63,8 +64,58 @@ pub struct Item {
     pub fi: f64,
     pub fo: f64,
     pub pcm: Arc<Pcm>,
+    /// MIDI クリップ：内蔵音源で鳴らすノート（あれば pcm は使わない）
+    pub midi: Option<Arc<Midi>>,
     /// 段階 4 の編集
     pub ed: ClipEdit,
+}
+
+/// MIDI クリップの音色とノート（鳴り始めはクリップの頭からの秒。始まりの順）
+#[derive(Debug, Default)]
+pub struct Midi {
+    pub inst: Inst,
+    pub notes: Vec<Note>,
+    /// クリップの終わりより後ろに伸びる余韻（秒）
+    pub tail: f64,
+}
+impl Midi {
+    fn new(c: &Clip, inst: Option<&Inst>) -> Self {
+        let inst = inst.cloned().unwrap_or_default();
+        let mut notes: Vec<Note> = (c.nt.iter().flatten())
+            .filter_map(|n| {
+                let (a, b) = (n.t.max(c.src_in), (n.t + n.d).min(c.src_out));
+                (b - a > 1e-4).then(|| Note {
+                    p: n.p.clamp(0.0, 127.0) as i32,
+                    v: n.v,
+                    d: b - a,
+                    on: a - c.src_in,
+                })
+            })
+            .collect();
+        notes.sort_by(|a, b| a.on.total_cmp(&b.on).then(a.p.cmp(&b.p)));
+        let end = notes
+            .iter()
+            .map(|n| n.on + tail(&inst, n.p, n.d))
+            .fold(0.0, f64::max);
+        let tail = (end - c.len()).max(0.0);
+        Midi { inst, notes, tail }
+    }
+    /// クリップの頭から s 秒のところから、out（左右交互）に足す
+    fn add(&self, s: f64, out: &mut [f32]) {
+        let end = s + (out.len() / 2) as f64 / SR as f64;
+        for n in self.notes.iter().take_while(|n| n.on < end) {
+            if n.on + tail(&self.inst, n.p, n.d) > s {
+                add_note(&self.inst, n, s, out, SR as f64);
+            }
+        }
+    }
+}
+
+/// MIDI クリップの pcm（使わない）
+fn silent() -> Arc<Pcm> {
+    static S: std::sync::OnceLock<Arc<Pcm>> = std::sync::OnceLock::new();
+    S.get_or_init(|| Arc::new(Pcm::from_vec(vec![0.0; 2])))
+        .clone()
 }
 
 /// クリップの音の編集（段階 4）
@@ -477,18 +528,28 @@ impl Mix {
             if tr.kind != TrackKind::Audio || !audible(p, tr) || c.kind != ClipType::Media {
                 continue;
             }
-            let Some(m) = c.m.as_deref().and_then(|id| p.media(id)) else {
-                continue;
-            };
-            if !audible_media(m) || c.len() < 1e-4 {
+            if c.len() < 1e-4 {
                 continue;
             }
-            let Some(mut data) = pcm(m, denoise_of(tr)) else {
-                continue;
+            let midi =
+                (c.nt.is_some() && c.m.is_none()).then(|| Arc::new(Midi::new(c, tr.inst.as_ref())));
+            let mut data = if midi.is_some() {
+                silent()
+            } else {
+                let Some(m) = c.m.as_deref().and_then(|id| p.media(id)) else {
+                    continue;
+                };
+                if !audible_media(m) {
+                    continue;
+                }
+                let Some(d) = pcm(m, denoise_of(tr)) else {
+                    continue;
+                };
+                d
             };
             let (fi, fo) = c.fades();
             let mut ms = c.media_at(c.src_in);
-            if c.rev == 1 {
+            if c.rev == 1 && midi.is_none() {
                 // 逆さにした素材の、同じ範囲を前から読む
                 let dur = data.frames() as f64 / SR as f64;
                 ms = dur - (ms + c.len() * c.rate());
@@ -511,11 +572,12 @@ impl Mix {
                 start: c.start,
                 len: c.len(),
                 ms,
-                rate: c.rate(),
+                rate: if c.nt.is_some() { 1.0 } else { c.rate() },
                 gain: 10f64.powf(c.vol.unwrap_or(0.0) / 20.0) as f32,
                 fi,
                 fo,
                 pcm: data,
+                midi,
                 ed: ClipEdit {
                     env: c.env.iter().map(|k| (k.t - o, k.v)).collect(),
                     fic: Curve::parse(c.fic.as_deref()),
@@ -544,6 +606,9 @@ impl Mix {
                 continue;
             };
             let a = &items[ai];
+            if a.midi.is_some() || b.midi.is_some() {
+                continue;
+            }
             let a_tail = (a.pcm.frames() as f64 / sr - (a.ms + a.len * a.rate)) / a.rate;
             let b_head = b.ms / b.rate;
             let d = xfade_len(d, a.len, b.len, a_tail, b_head);
@@ -599,6 +664,8 @@ pub struct Mixer {
     rdl: Vec<Vec<(Vec<f32>, usize)>>,
     rbuf: Vec<f32>,
     post: Vec<f32>,
+    /// 内蔵音源の音を作る所
+    synth: Vec<f32>,
     peaks: Peaks,
     /// エフェクト（トラック・バスの id ごと）。マスター
     chains: HashMap<String, Chain>,
@@ -672,6 +739,7 @@ impl Mixer {
             rdl: vec![],
             rbuf: vec![],
             post: vec![],
+            synth: vec![],
             peaks: Peaks::default(),
             chains: HashMap::new(),
             mchain: Chain::default(),
@@ -798,7 +866,8 @@ impl Mixer {
         let mut used = vec![];
         for (idx, it) in mix.items.iter().enumerate() {
             let a = f0.max(((it.start - it.ed.xh) * sr).ceil() as i64);
-            let b = f1.min(((it.start + it.len + it.ed.xt) * sr).ceil() as i64);
+            let tail = it.midi.as_ref().map_or(0.0, |m| m.tail);
+            let b = f1.min(((it.start + it.len + it.ed.xt.max(tail)) * sr).ceil() as i64);
             if b <= a {
                 continue;
             }
@@ -812,7 +881,19 @@ impl Mixer {
                 }
                 None => &mut *out,
             };
-            if it.stretched() {
+            if let Some(m) = &it.midi {
+                self.synth.clear();
+                self.synth.resize(((b - a) * 2) as usize, 0.0);
+                m.add(a as f64 / sr - it.start, &mut self.synth);
+                for (f, x) in (a..b).zip(self.synth.chunks_exact(2)) {
+                    // 終わりより後ろの余韻は、終わりの音量のまま
+                    let g = it.gain_at((f as f64 / sr - it.start).min(it.len - 1e-6));
+                    let (l, r) = it.ed.ch.map(x[0], x[1]);
+                    let k = ((f - f0) * 2) as usize;
+                    dst[k] += l * g;
+                    dst[k + 1] += r * g;
+                }
+            } else if it.stretched() {
                 let v = self.voices.entry(idx).or_insert_with(|| Voice {
                     next: i64::MIN,
                     w: Wsola::new(&it.pcm, 0.0, it.rate),
@@ -1623,5 +1704,36 @@ mod tests {
         assert_eq!(out[(at - 1) * 2], 0.0);
         assert!((out[at * 2] - 2.0).abs() < 1e-6, "{}", out[at * 2]);
         assert!((out[(at + 3000) * 2] - 2.0).abs() < 1e-6);
+    }
+
+    /// MIDI クリップ：トラックの音色で鳴り、クリップの範囲・音量に従う。途中から鳴らしても同じ音
+    #[test]
+    fn midi_clips_play_the_built_in_synth() {
+        let p: Project = serde_json::from_value(serde_json::json!({
+            "tracks": [{"id":"A1","kind":"a","inst":{"k":"organ"}}],
+            "clips": [{"id":"c","tr":"A1","type":"media","start":1.0,"in":0.5,"out":1.5,
+                "nt":[{"p":60,"t":0.0,"d":1.0,"v":100},{"p":64,"t":1.0,"d":5.0,"v":100},{"p":67,"t":2.0,"d":1.0,"v":100}]}]
+        }))
+        .unwrap();
+        let mix = Arc::new(Mix::build(&p, |_, _| None));
+        assert_eq!(mix.items[0].midi.as_ref().unwrap().notes.len(), 2);
+        let mut m = Mixer::new(mix.clone());
+        let mut all = vec![0f32; SR as usize * 3 * 2];
+        for (i, b) in all.chunks_mut(960).enumerate() {
+            m.render_at(i as i64 * 480, b);
+        }
+        let rms = |a: f64, b: f64| {
+            let x = &all[(a * SR as f64) as usize * 2..(b * SR as f64) as usize * 2];
+            (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
+        };
+        assert_eq!(rms(0.0, 0.99), 0.0);
+        assert!(rms(1.1, 1.4) > 0.01 && rms(1.6, 1.9) > 0.01);
+        assert!(rms(2.2, 3.0) < 1e-6); // 余韻（0.06 秒）のあとは無音
+        let mut m = Mixer::new(mix);
+        let mut b = vec![0f32; 960];
+        m.render_at(1_333 * 48, &mut b);
+        for (i, v) in b.iter().enumerate() {
+            assert!((v - all[1_333 * 96 + i]).abs() < 1e-4);
+        }
     }
 }

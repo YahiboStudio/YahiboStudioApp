@@ -1,12 +1,13 @@
 // 時間の表示と読み取り（オーディオページの音声タイムライン。docs/audio-timeline-plan.md）
-// 形式：hms「00h00m13.20s」・tc「00:00:13:06」（タイムコード）・sec「13.200 秒」・smp「635904」（サンプル数）
+// 形式：hms「00h00m13.20s」・tc「00:00:13:06」（タイムコード）・sec「13.200 秒」・smp「635904」（サンプル数）・bar「2.1.00」（小節.拍。表示は core/midi.ts）
 
-export type TimeFmt = 'hms' | 'tc' | 'sec' | 'smp';
+export type TimeFmt = 'hms' | 'tc' | 'sec' | 'smp' | 'bar';
 export const TIME_FMTS: [TimeFmt, string][] = [
   ['hms', '時・分・秒'],
   ['tc', 'タイムコード'],
   ['sec', '秒'],
   ['smp', 'サンプル'],
+  ['bar', '小節・拍'],
 ];
 
 function p2(n: number): string {

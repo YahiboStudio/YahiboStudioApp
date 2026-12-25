@@ -1970,3 +1970,12 @@ body.mdeon #page{display:none}
 /* モデルを編集：タブ・組み合わせの行 */
 .mdtabs{display:flex;flex:none;border-bottom:1px solid var(--dv)}.mdtabs button{flex:1;height:38px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mu);font:inherit;cursor:pointer}.mdtabs button[aria-selected=true]{color:var(--tx);font-weight:600;border-bottom-color:var(--ac)}
 .mdmx{display:flex;align-items:center;gap:4px}.mdmx>.pr{flex:1;min-width:0}.mdmx>.b{flex:none}
+
+/* MIDI とピアノロール */
+.ci.midi{background:#8a5a14;border:1px solid #ffcf85;color:#fff3dc}.ci .mnt{position:absolute;left:0;right:0;top:15px;bottom:2px;height:auto;width:100%;height:calc(100% - 17px);pointer-events:none}.ci .mnt path{stroke:#ffd596;fill:none}
+.atl-c.midi:not(.on) .atl-ch{background:#ffd596}
+.atl-mxt.on{background:var(--bg3)}
+.prl{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
+.prl-tb{display:flex;align-items:center;gap:8px;padding:4px 10px;background:var(--bg1);border-bottom:1px solid var(--dv);flex:none;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.prl-tb>*{flex-shrink:0}.prl-tb .grow{flex:1}
+.prl-nm{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.prl-v{flex:1;min-height:0;position:relative;overflow:hidden;outline:none;touch-action:none}.prl-v canvas{display:block;position:absolute;left:0;top:0}

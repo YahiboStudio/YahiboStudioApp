@@ -27,6 +27,8 @@ import { openPrefs, PREF } from './prefs';
 import { plugKey } from './prefsDev';
 import { setPw } from './panels';
 import { clipActs, clipSection, initClip } from './clipPanel';
+import { instSection, midActs, midSection } from './midi';
+import { rollActs } from './pianoRoll';
 import { paintTrack, tAt, viewSel, yAt } from './audioTl';
 import { atlActs, initAtl } from './audioTlInput';
 import { opsActs } from './audioTlOps';
@@ -270,7 +272,7 @@ export function inspector() {
   if (kind === 'track') o += row('出力先', '<select class="inp" data-in="mxOut" data-id="' + h(id) + '" aria-label="' + h(id) + ' の出力先"><option value="">マスター</option>' + buses().map(function (b) { return '<option value="' + h(b.id) + '"' + (s.out === b.id ? ' selected' : '') + '>' + h(b.name || b.id) + '</option>'; }).join('') + '</select>');
   o += row('音量（dB）', numIn('mxVol', id, nowVal(s, 'vol').toFixed(1), FADER_MIN, FADER_MAX, 0.1));
   if (kind !== 'master') o += row('パン', numIn('mxPan', id, Math.round(nowVal(s, 'pan')), -100, 100, 1));
-  if (kind === 'track' && T(id)) o += row('表示', viewSel(T(id)));
+  if (kind === 'track' && T(id) && !T(id).inst) o += row('表示', viewSel(T(id)));
   if (kind === 'track') {
     o += '<div class="mxh2">センド</div>';
     (s.sends || []).forEach(function (x, i) {
@@ -285,7 +287,7 @@ export function inspector() {
     });
   }
   if (kind === 'bus') o += '<div style="padding:12px 16px">' + btn('バスを削除', 'busDel', id, 's') + '</div>';
-  return '<div class="ph"><span class="t">' + title + '</span><span class="x">' + sub + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + clipSection() + '</div>';
+  return '<div class="ph"><span class="t">' + title + '</span><span class="x">' + sub + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + (kind === 'track' ? instSection(T(id)) : '') + o + clipSection() + midSection() + '</div>';
 }
 
 /* ---------------- 上の帯・タイムライン ---------------- */
@@ -477,7 +479,7 @@ export function init() {
   /* ノイズ除去のモデルをインストールしたら、エンジンに渡し直して処理を始める */
   if (HOST && HOST.ai && HOST.ai.onJob) HOST.ai.onJob(function (e) { if (e && e.id === 'dfn' && e.state === 'done') { NA.sig = ''; setTimeout(function () { aiRefresh().then(function () { naSync(); if (S.page === 'audio') draw(); }); }, 300); } });
   initClip(); initAuto(); initAtl();
-  Object.assign(ACT, clipActs(), autoActs(), atlActs(), opsActs(), atActs(), {
+  Object.assign(ACT, clipActs(), autoActs(), atlActs(), opsActs(), atActs(), midActs(), rollActs(), {
     mxSel: function (v) { if (S.mxSel === v && !S.fxSel && S.audRt !== 'tk') return; S.mxSel = v; S.fxSel = null; S.audRt = 'tr'; draw(); },
     fxSel: function (v) { var q = v.split('|'); S.mxSel = q[0]; S.fxSel = { s: q[0], f: q[1] }; S.audRt = 'tr'; draw(); var f = fxOf(q[0], q[1]); if (f && f.k === 'plug') plugRefresh(); },
     fxAddMenu: function (id) {

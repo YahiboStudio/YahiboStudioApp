@@ -27,6 +27,9 @@ import { plugAutoBase, plugAutoName, plugAutoText } from './plugState';
 import { HOST } from './desktop';
 import { fmtTime, rulerStep, rulerText } from '../core/timefmt';
 import { seqBtn } from './seqs';
+import { hasMidi, midName, paintNotes, tempoBtn } from './midi';
+import { rollHead, rollPart } from './pianoRoll';
+import { barSteps, barText, meterOf } from '../core/midi';
 
 export var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS = 100000, MIX_H = 390;
 
@@ -34,7 +37,7 @@ export var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS =
 export function atl() {
   if (!S.atl) {
     var o = {}; try { o = JSON.parse(localStorage.getItem('matsuko.atl') || '{}') || {}; } catch (e) {}
-    S.atl = { t0: 0, pps: null, fmt: ['hms', 'tc', 'sec', 'smp'].indexOf(o.fmt) >= 0 ? o.fmt : 'hms', sel: null, loop: false, gainPop: false, gainDb: -6, tool: 'sel', envPt: null,
+    S.atl = { t0: 0, pps: null, fmt: ['hms', 'tc', 'sec', 'smp', 'bar'].indexOf(o.fmt) >= 0 ? o.fmt : 'hms', sel: null, loop: false, gainPop: false, gainDb: -6, tool: 'sel', envPt: null,
       wdb: !!o.wdb, vz: VZ.indexOf(o.vz) >= 0 ? o.vz : 1, snapTo: SNAPS.some(function (x) { return x[0] === o.snapTo; }) ? o.snapTo : 'edge' };
   }
   return S.atl;
@@ -51,7 +54,7 @@ export function snapBy(times, skip) {
   if (k === 'edge') { pts.push(0); P.clips.forEach(function (c) { if (!skip || !skip[c.id]) pts.push(c.start, cEnd(c)); }); }
   else if (k === 'head') pts.push(S.t.edit);
   else if (k === 'mark') (P.marks || []).forEach(function (m) { pts.push(m.t); });
-  var step = k === 'grid' ? rulerStep(a.pps) / 5 : 0;
+  var step = k === 'grid' ? a.fmt === 'bar' ? barSteps(meterOf(P), a.pps).minor : rulerStep(a.pps) / 5 : 0;
   times.forEach(function (t) {
     var L = step ? [Math.round(t / step) * step] : pts;
     L.forEach(function (p) { var d = p - t; if (Math.abs(d) <= lim && (best == null || Math.abs(d) < Math.abs(best))) best = d; });
@@ -66,7 +69,7 @@ export function ampH(v) {
 }
 export function aTracks() { return P.tracks.filter(function (t) { return t.kind === 'a'; }); }
 export function trH(tr) { return Math.max(MIN_AH, Math.min(MAX_AH, Math.round(tr.ah || DEF_AH))); }
-export function timeText(t) { var fps = 1 / (frameSec() || 1 / 30); return fmtTime(t, atl().fmt, fps, 48000); }
+export function timeText(t) { if (atl().fmt === 'bar') return barText(t, meterOf(P)); var fps = 1 / (frameSec() || 1 / 30); return fmtTime(t, atl().fmt, fps, 48000); }
 
 /* ---------------- 組み立て（draw のとき） ---------------- */
 var ATOOLS = [['sel', 'select', '選択（V）'], ['env', 'env', 'エンベロープ'], ['split', 'split', '分割（C）'], ['sil', 'mute2', '無音化']];
@@ -92,7 +95,7 @@ function toolbar() {
     '<span class="row" style="gap:4px"><button class="b s' + (S.snap ? ' on' : '') + '" aria-pressed="' + !!S.snap + '"' + A('snapT') + ' title="スナップ（N キー）">スナップ</button>' +
     '<select class="inp atl-snapto" data-in="atlSnapTo" aria-label="スナップの対象">' + SNAPS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === atl().snapTo ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></span>' +
     '<select class="inp mxauto" data-in="mxAuto" aria-label="オートメーション">' + autoChoices().map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === au ? ' selected' : '') + '>オートメーション：' + x[1] + '</option>'; }).join('') + '</select>' +
-    '<span class="grow"></span>' + seqBtn() +
+    '<span class="grow"></span>' + tempoBtn() + seqBtn() +
     '<label class="row" style="gap:5px;white-space:nowrap"><input type="checkbox" data-in="countin"' + (S.countin ? ' checked' : '') + (lv ? ' disabled' : '') + ' style="margin:0">カウントイン</label></div>';
 }
 function slider(k, id, pos, label, val, vk) {
@@ -102,10 +105,10 @@ function header(tr) {
   var H = trH(tr), v = stripVal(tr, 'vol', S.t.edit), p = stripVal(tr, 'pan', S.t.edit), sel = S.mxSel === tr.id;
   return '<div class="atl-hd' + (tr.lock ? ' lk' : '') + (audible(tr) ? '' : ' off') + (sel ? ' atl-cur' : '') + '" data-tk="' + trackTint(tr) + '" data-atlhd="' + h(tr.id) + '">' +
     '<div class="atl-hn"><button class="atl-nm"' + A('mxSel', tr.id) + ' title="' + h(tr.id + (tr.name ? ' ' + tr.name : '')) + '"><b>' + h(tr.id) + '</b><span>' + h(tr.name || '') + '</span></button>' +
-    '<span class="atl-hbt">' + tbtn('tarm', tr.id, armTrack() === tr.id, '録音するトラック', 'R', 'r') + tbtn('tmute', tr.id, tr.mute, 'ミュート', 'M', 'm') + tbtn('tsolo', tr.id, tr.solo, 'ソロ', 'S', 's') + tbtn('tlock', tr.id, tr.lock, tr.lock ? 'ロックを解除' : 'ロック', LOCK, 'l') + '</span></div>' +
+    '<span class="atl-hbt">' + (tr.inst ? '' : tbtn('tarm', tr.id, armTrack() === tr.id, '録音するトラック', 'R', 'r')) + tbtn('tmute', tr.id, tr.mute, 'ミュート', 'M', 'm') + tbtn('tsolo', tr.id, tr.solo, 'ソロ', 'S', 's') + tbtn('tlock', tr.id, tr.lock, tr.lock ? 'ロックを解除' : 'ロック', LOCK, 'l') + '</span></div>' +
     (H >= 64 ? slider('atlVol', tr.id, Math.round(faderPos(v) * 1000), '音量', dbText(v) + ' dB', 'vol') : '') +
     (H >= 84 ? slider('atlPan', tr.id, Math.round((p + 100) * 5), 'パン', panText(p), 'pan') : '') +
-    (H >= 110 ? '<label class="atl-sl"><span>表示</span>' + viewSel(tr) + '</label>' : '') +
+    (H >= 110 && !tr.inst ? '<label class="atl-sl"><span>表示</span>' + viewSel(tr) + '</label>' : '') +
     '<div class="mxmt atl-mt" data-meter="' + h(tr.id) + '"><span><i></i></span><span><i></i></span></div>' +
     '<div class="atl-rs" data-atlrs="' + h(tr.id) + '" role="separator" aria-orientation="horizontal" aria-label="' + h(tr.id) + ' の高さ" title="ドラッグで高さを変える"></div></div>';
 }
@@ -117,6 +120,12 @@ export function viewSel(tr) {
 function mixerPart() {
   var open = PHONE ? S.phSheet === 'mx' : !!pw('audMix'), H = pw('audMixH') || MIX_H;
   var sum = aTracks().map(function (t) { return h(t.id) + ' ' + dbText(stripVal(t, 'vol', S.t.edit)); }).join('　') + '　マスター ' + dbText(stripVal(P.master || {}, 'vol', S.t.edit));
+  /* MIDI を使っているときは、ミキサーとピアノロールを切り替える */
+  if (hasMidi() && !PHONE || S.roll && !PHONE) {
+    var low = S.audLow === 'roll' ? 'roll' : 'mx', tb = function (k, l) { var on = open && low === k; return '<button class="atl-mxt' + (on ? ' on' : '') + '"' + A('prLow', k) + ' aria-expanded="' + on + '">' + ic(on ? 'chevD' : 'chevR', 14) + '<b>' + l + '</b></button>'; };
+    return '<div class="atl-mxb">' + tb('mx', 'ミキサー') + tb('roll', 'ピアノロール') + (open ? '' : '<span class="mu atl-mxsum">' + sum + '</span>') + '</div>' +
+      (open ? '<div class="atl-mx" data-atlmx style="height:' + H + 'px"><div class="atl-mxrs" data-atlmxrs role="separator" aria-orientation="horizontal" aria-label="パネルの高さ" title="ドラッグで高さを変える"></div>' + (low === 'roll' ? rollPart(H) : '<div class="mxwrap">' + strips() + '</div>') + '</div>' : '');
+  }
   return '<div class="atl-mxb"><button class="atl-mxt"' + A('atlMix') + ' aria-expanded="' + open + '">' + ic(open ? 'chevD' : 'chevR', 14) + '<b>ミキサー</b></button>' + (open ? '' : '<span class="mu atl-mxsum">' + sum + '</span>') + '</div>' +
     (open ? '<div class="atl-mx" data-atlmx style="height:' + H + 'px"><div class="atl-mxrs" data-atlmxrs role="separator" aria-orientation="horizontal" aria-label="ミキサーの高さ" title="ドラッグで高さを変える"></div><div class="mxwrap">' + strips() + '</div></div>' : '');
 }
@@ -195,11 +204,11 @@ function paintAtlNoBar() {
 
 function paintRuler() {
   var el = document.querySelector('[data-atlrul]'); if (!el) return;
-  var a = atl(), W = G.W, step = rulerStep(a.pps), sub = step / 5, o = '', t1 = a.t0 + W / a.pps, d = progDur();
+  var a = atl(), W = G.W, bs = a.fmt === 'bar' && barSteps(meterOf(P), a.pps), step = bs ? bs.major : rulerStep(a.pps), sub = bs ? bs.minor : step / 5, o = '', t1 = a.t0 + W / a.pps, d = progDur();
   for (var t = Math.floor(a.t0 / sub) * sub; t <= t1; t += sub) {
     var x = xOf(t), major = Math.abs(t / step - Math.round(t / step)) < 1e-6;
     o += '<i class="' + (major ? 'mj' : 'mn') + '" style="left:' + x.toFixed(1) + 'px"></i>';
-    if (major) o += '<span style="left:' + x.toFixed(1) + 'px">' + rulerText(Math.round(t / step) * step, step) + '</span>';
+    if (major) o += '<span style="left:' + x.toFixed(1) + 'px">' + (bs ? barText(Math.round(t / step) * step, meterOf(P)).slice(0, -3).replace(/\.1$/, '') : rulerText(Math.round(t / step) * step, step)) + '</span>';
   }
   /* プログラムの終わりより後ろは暗く */
   var xe = xOf(d); if (xe < W) o += '<em style="left:' + Math.max(0, xe).toFixed(1) + 'px"></em>';
@@ -236,13 +245,14 @@ export function atlReveal(t) {
 }
 export function atlOnHead(t, follow) {
   if (!document.querySelector('[data-atlv]')) return;
+  rollHead(t, follow);
   var a = atl(), W = G.W || laneW();
   if (follow && PREF.follow && W > 0) { var x = xOf(t); if (x > W - 20 || x < 0) { a.t0 = Math.max(0, t - 40 / a.pps); paintAtl(); return; } }
   paintHead();
 }
 
 /* ---- レーン：波形（canvas）・クリップの箱・クロスフェード・オートメーション・録音中の帯 ---- */
-var KIND_COL = { wave: '#cfe9ff', bgm: '#c4f5e4', na: '#e4dafc' }, KIND_COL_LT = { wave: '#2f6fb5', bgm: '#1d8762', na: '#6a4fc2' };
+var KIND_COL = { wave: '#cfe9ff', bgm: '#c4f5e4', na: '#e4dafc', midi: '#ffd596' }, KIND_COL_LT = { wave: '#2f6fb5', bgm: '#1d8762', na: '#6a4fc2', midi: '#a8660c' };
 /** ライトのテーマか（波形の色を濃くする） */
 function lightUi() { try { return getComputedStyle(document.documentElement).colorScheme === 'light'; } catch (e) { return false; } }
 function kindOf(m) { return m && m.k === '音声' ? 'bgm' : m && m.k === 'テイク' ? 'na' : 'wave'; }
@@ -251,7 +261,7 @@ export function paintLane(tr, el) {
   var cs = P.clips.filter(function (c) { return c.tr === tr.id && cEnd(c) > t0 && c.start < t1; });
   var o = '<canvas data-atlcv width="' + Math.round(W * dpr) + '" height="' + Math.round(H * dpr) + '" style="width:' + W + 'px;height:' + H + 'px"></canvas>';
   cs.forEach(function (c) {
-    var m = c.m ? M(c.m) : null, x = xOf(c.start), w = Math.max(2, cLen(c) * a.pps), on = S.sel.indexOf(c.id) >= 0, nm = m ? m.n : '（素材なし）';
+    var m = c.m ? M(c.m) : null, x = xOf(c.start), w = Math.max(2, cLen(c) * a.pps), on = S.sel.indexOf(c.id) >= 0, nm = c.nt ? midName(c) : m ? m.n : '（素材なし）';
     var hd = '';
     if (!tr.lock && w >= 14) {
       var f = fades(c), fi = Math.min(w - 5, f[0] * a.pps), fo = Math.min(w - 5, f[1] * a.pps);
@@ -259,7 +269,7 @@ export function paintLane(tr, el) {
         '<i class="atl-fh" data-atlfh="in" style="left:' + Math.max(0, fi - 4).toFixed(1) + 'px" title="フェードイン ' + f[0].toFixed(2) + ' 秒"></i>' +
         '<i class="atl-fh" data-atlfh="out" style="right:' + Math.max(0, fo - 4).toFixed(1) + 'px" title="フェードアウト ' + f[1].toFixed(2) + ' 秒"></i>';
     }
-    o += '<div class="atl-c ' + kindOf(m) + (on ? ' on' : '') + '" data-atlc="' + h(c.id) + '" style="left:' + x.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px" title="' + h(nm) + '"><div class="atl-ch"><span>' + h(nm) + (c.vol ? '　' + (c.vol > 0 ? '+' : '') + (+c.vol).toFixed(1) + ' dB' : '') + '</span></div>' + hd + '</div>';
+    o += '<div class="atl-c ' + (c.nt ? 'midi' : kindOf(m)) + (on ? ' on' : '') + '" data-atlc="' + h(c.id) + '" style="left:' + x.toFixed(1) + 'px;width:' + w.toFixed(1) + 'px" title="' + h(nm) + '"><div class="atl-ch"><span>' + h(nm) + (c.vol ? '　' + (c.vol > 0 ? '+' : '') + (+c.vol).toFixed(1) + ' dB' : '') + '</span></div>' + hd + '</div>';
   });
   var xm = xfMap();
   cs.forEach(function (c) {
@@ -289,6 +299,7 @@ function paintClip(g, c, W, H) {
   var s0 = Math.max(0, a.t0 - c.start), s1 = Math.min(L, a.t0 + W / a.pps - c.start); if (s1 <= s0) return;
   var x0 = Math.round(xOf(c.start + s0)), x1 = Math.round(xOf(c.start + s1)), n = Math.max(1, x1 - x0), top = HB, wh = H - HB - 1;
   g.fillStyle = lt ? 'rgba(0,0,0,.04)' : 'rgba(255,255,255,.05)'; g.fillRect(x0, top, n, wh);
+  if (c.nt) { paintNotes(g, c, x0, x0 + n, top + 1, wh - 2, function (s) { return xOf(c.start + s); }, lt ? KIND_COL_LT.midi : KIND_COL.midi); paintMarks(g, c, s0, s1, L, top, wh); return; }
   if (!m || m.k === '画像') return;
   /* 素材の範囲（逆再生は後ろから） */
   var ma, mb;

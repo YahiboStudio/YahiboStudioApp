@@ -20,6 +20,7 @@ pub mod peaks;
 pub mod render;
 pub mod spec;
 pub mod stretch;
+pub mod synth;
 
 pub use mix::{Item, Mix, Mixer};
 pub use pcm::{Pcm, SR};

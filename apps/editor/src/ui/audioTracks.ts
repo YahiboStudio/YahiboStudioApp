@@ -62,7 +62,7 @@ function renameGo(id) {
 /** ヘッダーの右クリック */
 function menu(x, y, id) {
   var k = kindOf(id), L = k === 'b' ? buses() : aList(), i = L.indexOf(objOf(id));
-  var items = [['音声トラックを追加', 'atAddTrack'], ['バスを追加', 'atAddBus']];
+  var items = [['音声トラックを追加', 'atAddTrack'], ['MIDI トラックを追加', 'atAddMidi'], ['MIDI ファイルを読み込み…', 'mdImport'], ['バスを追加', 'atAddBus']];
   if (k) items.push('-', ['名前を変更…', 'atRen@' + id], ['上へ移動', 'atUp@' + id, '', false, i <= 0], ['下へ移動', 'atDn@' + id, '', false, i >= L.length - 1], '-', [id + ' を削除', 'atDel@' + id]);
   openCx(x, y, items);
 }
@@ -112,9 +112,9 @@ export function atActs() {
     atDel: function (v) { del(v); },
   };
 }
-/** トラックの一覧の下の「＋ トラック」「＋ バス」 */
+/** トラックの一覧の下の「＋ 音声」「＋ MIDI」「＋ バス」 */
 export function addRow() {
-  return '<div class="atl-add"><button class="b s"' + ' data-a="atAddTrack" title="音声トラックを追加">＋ トラック</button><button class="b s" data-a="atAddBus" title="バスを追加">＋ バス</button></div>';
+  return '<div class="atl-add"><button class="b s"' + ' data-a="atAddTrack" title="音声トラックを追加">＋ 音声</button><button class="b s" data-a="atAddMidi" title="MIDI トラックを追加">＋ MIDI</button><button class="b s" data-a="atAddBus" title="バスを追加">＋ バス</button></div>';
 }
 export function initTracks() {
   document.addEventListener('contextmenu', onCx, true);
