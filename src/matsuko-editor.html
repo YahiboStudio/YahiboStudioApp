@@ -598,6 +598,10 @@ body.cpkpicking .mon{cursor:crosshair}
 .mpwt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .mpwb{flex:1;min-height:0;background:#000;display:flex;align-items:center;justify-content:center}
 .mpwb video{width:100%;height:100%;object-fit:contain;background:#000}
+.mp3{width:100%;height:100%;background:#3a3d42;cursor:grab;touch-action:none;display:block}
+.mp3:active{cursor:grabbing}
+.mpc3 .mp3a{width:auto;max-width:180px}
+.mpc3 .mp3h{flex:1;min-width:0;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mpwb.aud{flex-direction:column;gap:10px;padding:14px;background:var(--bg1)}
 .mpwb.aud audio{width:100%}
 .mpwn{color:var(--tx2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5388,7 +5392,11 @@ const en = {
   "下地の色": "Background color",
   "画面にも表示": "Also show on screen",
   "映像・画像・テロップのクリップをタイムラインに置くと、ここで選べます。": "Place a video, image or title clip on the timeline to choose it here.",
-  "このクリップと同じ時間に映るように、貼るクリップを並べてください。": "Place the clip so that it appears at the same time as this one."
+  "このクリップと同じ時間に映るように、貼るクリップを並べてください。": "Place the clip so that it appears at the same time as this one.",
+  "3D で表示": "View in 3D",
+  "動きなし": "No animation",
+  "ドラッグで回転、ホイールで拡大・縮小": "Drag to rotate, scroll to zoom",
+  "元の向きに戻す": "Reset view"
 };
 var LANGS$1 = [["ja", "日本語", null], ["en", "English", en]];
 var I18N = { lang: "ja", t: null };
@@ -21075,6 +21083,15 @@ function paint$2(L2, id2, a, t2, redraw2) {
   });
   return render3(L2, its, CAM, W$3, H, LT);
 }
+function turn3(L2, m, v, redraw2) {
+  var c = { id: "pic", type: "media", md: "glb", m: m.id, mdS: 820, mdA: v.an, vrS: "off", start: 0, in: 0, out: 9e5 }, asp2 = v.w / v.h, its = modelItems(L2, c, v.t, v.w, v.h, { c, t: v.t, cam: CAM, lit: null, key: "pic/v", redraw: redraw2 });
+  if (!its.length) return null;
+  var S2 = mul(layerMat({ x: 0, y: 0, scale: 100 * v.z, rot: 0, rx: v.rx, ry: 0 }, 0, asp2), layerMat({ x: 0, y: 0, scale: 100, rot: 0, rx: 0, ry: v.ry }, 0, asp2));
+  its.forEach(function(it) {
+    it.mat = mul(S2, it.mat);
+  });
+  return render3(L2, its, CAM, v.w, v.h, null);
+}
 function turned(m, p) {
   return [0, 1, 2].map(function(i) {
     return m[i * 4] * p[0] + m[i * 4 + 1] * p[1] + m[i * 4 + 2] * p[2] + m[i * 4 + 3];
@@ -21270,7 +21287,7 @@ function drawPose(x, o, p, c, hot2) {
   });
   if (!r) return;
   var B2 = solve(at0(c), r), sp = space(c, p.cam), L2 = shown$2(r), at2 = {}, b4 = bone(r);
-  if (!E.playing) around(o, c, r, sp, L2, b4);
+  if (!E.playing) around(o, c, r, sp, L2, b4, hot2);
   L2.forEach(function(n) {
     at2[n] = sp.to(B2[n].p);
   });
@@ -21322,6 +21339,17 @@ function posePart(p, pt, slack, c) {
     }
   });
   if (best) return { k: "pb:" + best, n: best, c, pose: 1 };
+  if (PTH.on && PTH.id === c.id && PTH.b === bone(r)) {
+    var pi = -1, pd = tol;
+    PTH.d.forEach(function(q2, i) {
+      var s = project(p.cam, sp.to(q2)), e = s ? Math.hypot(s[0] - pt[0], s[1] - pt[1]) : 1e9;
+      if (e < pd) {
+        pd = e;
+        pi = i;
+      }
+    });
+    if (pi >= 0) return { k: "pd:" + pi, n: PTH.b, at: PTH.T[pi], c, pose: 1, cur: "move" };
+  }
   var g2 = gizmo(p, c, r, B2, sp), i0 = -1;
   d = tol;
   if (g2) {
@@ -21362,6 +21390,10 @@ function pick$3(n, c) {
   draw$1();
 }
 function poseDrag(p, e, a) {
+  if (a.at != null) {
+    setProg(a.at);
+    a = { k: "pb:" + a.n, n: a.n, c: a.c, pose: 1 };
+  }
   var c = a.c, r = rig(c);
   if (!r) return;
   if (!a.g && isExtra(a.n) && !isExtra(r.j[a.n].par)) a.sel = 1;
@@ -21673,7 +21705,8 @@ function boneRowName(p, c) {
   return b4 ? b4[1] : boneLabel(n) || n;
 }
 var PTH = { k: "" };
-function around(o, c, r, sp, L2, b4) {
+function around(o, c, r, sp, L2, b4, hot2) {
+  PTH.on = 0;
   var ts = groupTimes(c, POSE_ALL), T4 = now$4(c), s = srcTime(c, T4);
   if (ts.length < 2) return;
   var tl = function(t2) {
@@ -21704,7 +21737,9 @@ function around(o, c, r, sp, L2, b4) {
       return t2 >= a - 1e-6 && t2 <= z + 1e-6;
     }).map(function(t2) {
       return solve(evAt(c, tl(t2), r), r)[b4].p;
-    }) };
+    }), T: ts.filter(function(t2) {
+      return t2 >= a - 1e-6 && t2 <= z + 1e-6;
+    }).map(tl), b: b4, id: c.id };
   }
   var f2 = PTH.l[0];
   if (!f2 || !PTH.l.some(function(q2) {
@@ -21713,8 +21748,9 @@ function around(o, c, r, sp, L2, b4) {
   PTH.l.forEach(function(q2, i2) {
     if (i2) o.seg(sp.to(PTH.l[i2 - 1]), sp.to(q2), "#ffd21f", 1.25);
   });
-  PTH.d.forEach(function(q2) {
-    o.dot(sp.to(q2), 2.5, "#ffd21f");
+  PTH.on = 1;
+  PTH.d.forEach(function(q2, i2) {
+    o.dot(sp.to(q2), hot2 === "pd:" + i2 ? 5 : 3.5, hot2 === "pd:" + i2 ? "#fff" : "#ffd21f");
   });
 }
 var ASK$1 = {};
@@ -27631,8 +27667,11 @@ function bindPlayerCtl(root, el2) {
   upd();
 }
 var W$1 = null;
+function is3(m) {
+  return !!m && !!m.glb;
+}
 function canPreview(m) {
-  return !!m && !!m.url && !m.loading && (m.k === "映像" || m.k === "音声" || m.k === "テイク");
+  return !!m && !!m.url && !m.loading && (is3(m) || m.k === "映像" || m.k === "音声" || m.k === "テイク");
 }
 function closePlayer() {
   if (!W$1) return;
@@ -27642,11 +27681,13 @@ function closePlayer() {
     el2.removeAttribute("src");
     el2.load();
   }
+  if (W$1._end) W$1._end();
   W$1.remove();
   W$1 = null;
 }
 function togglePlayer() {
   var el2 = W$1 && W$1.querySelector("video,audio");
+  if (W$1 && W$1._tog) return W$1._tog();
   if (!el2) return;
   if (el2.paused) el2.play().catch(function() {
   });
@@ -27660,19 +27701,22 @@ function openPlayer(id2, key2) {
   stopAll();
   var pos = W$1 ? { l: W$1.style.left, t: W$1.style.top, w: W$1.style.width, h: W$1.style.height } : null;
   closePlayer();
-  var vid = m.k === "映像";
+  var md = is3(m), vid = md || m.k === "映像";
   W$1 = document.createElement("div");
   W$1.className = "mpw";
   W$1.dataset.mid = id2;
   W$1.setAttribute("role", "dialog");
-  W$1.setAttribute("aria-label", m.n + "の再生");
-  W$1.innerHTML = '<div class="mpwh"><span class="mpwt" title="' + h(m.n) + '">' + h(m.n) + '</span><button class="ib mpwx" aria-label="閉じる" title="閉じる（Esc）"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button></div><div class="mpwb' + (vid ? "" : " aud") + '">' + (vid ? "<video autoplay playsinline></video>" : '<div class="mpwn">♪ ' + h(m.n) + "</div><audio autoplay></audio>") + "</div>" + playerCtlHtml();
+  W$1.setAttribute("aria-label", md ? m.n : m.n + "の再生");
+  W$1.innerHTML = '<div class="mpwh"><span class="mpwt" title="' + h(m.n) + '">' + h(m.n) + '</span><button class="ib mpwx" aria-label="閉じる" title="閉じる（Esc）"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button></div><div class="mpwb' + (vid ? "" : " aud") + '">' + (md ? '<canvas class="mp3" tabindex="0" aria-label="3D モデル"></canvas>' : vid ? "<video autoplay playsinline></video>" : '<div class="mpwn">♪ ' + h(m.n) + "</div><audio autoplay></audio>") + "</div>" + (md ? ctl3(m) : playerCtlHtml());
   document.body.appendChild(W$1);
-  var el2 = W$1.querySelector("video,audio");
-  el2.src = m.url;
-  bindPlayerCtl(W$1, el2);
-  el2.play().catch(function() {
-  });
+  if (md) view3(W$1, m);
+  else {
+    var el2 = W$1.querySelector("video,audio");
+    el2.src = m.url;
+    bindPlayerCtl(W$1, el2);
+    el2.play().catch(function() {
+    });
+  }
   if (pos && pos.l) {
     W$1.style.left = pos.l;
     W$1.style.top = pos.t;
@@ -27703,6 +27747,130 @@ function openPlayer(id2, key2) {
     };
     addEventListener("pointermove", mv2);
     addEventListener("pointerup", up2);
+  });
+}
+var VIEW0 = { ry: 30, rx: -10, z: 1 };
+function ctl3(m) {
+  var an = m.glb.an || [];
+  return '<div class="mpc mpc3">' + (an.length ? '<button class="ib mpcp" aria-label="再生" title="再生（Space）">' + PC_IC.play + '</button><select class="inp mp3a" aria-label="モデルの動き"><option value="-1">動きなし</option>' + an.map(function(a, i) {
+    return '<option value="' + i + '"' + (i ? "" : " selected") + " data-noi18n>" + h(a.n) + "</option>";
+  }).join("") + "</select>" : "") + '<span class="mp3h">ドラッグで回転、ホイールで拡大・縮小</span><button class="btn s mp3r">元の向きに戻す</button></div>';
+}
+function view3(w, m) {
+  var cv = w.querySelector(".mp3"), an = m.glb.an || [], v = Object.assign({ an: an.length ? 0 : -1, t: 0 }, VIEW0), run2 = false, last2 = 0, ask2 = 0, L3 = null, P2 = /* @__PURE__ */ new Map(), gone = false;
+  var paint2 = function(now2) {
+    ask2 = 0;
+    if (gone || !L3) return;
+    if (run2) {
+      v.t += Math.min(0.1, (now2 - (last2 || now2)) / 1e3);
+      last2 = now2;
+      var d = an[v.an] && an[v.an].d;
+      if (d) v.t %= d;
+    }
+    var b4 = cv.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2), W0 = Math.max(2, Math.round(b4.width * k)), H0 = Math.max(2, Math.round(b4.height * k));
+    v.w = W0;
+    v.h = H0;
+    var o;
+    try {
+      o = turn3(L3, m, v, soon);
+    } catch (e) {
+      return;
+    }
+    if (cv.width !== W0 || cv.height !== H0) {
+      cv.width = W0;
+      cv.height = H0;
+    }
+    var x = cv.getContext("2d");
+    x.clearRect(0, 0, W0, H0);
+    if (o) x.drawImage(o, 0, 0, W0, H0);
+    if (run2) soon();
+  };
+  function soon() {
+    if (!ask2 && !gone) ask2 = requestAnimationFrame(paint2);
+  }
+  var pb = w.querySelector(".mpcp"), sel5 = w.querySelector(".mp3a"), tog = function(on2) {
+    if (v.an < 0) on2 = false;
+    run2 = on2;
+    last2 = 0;
+    if (pb) {
+      pb.innerHTML = run2 ? PC_IC.pause : PC_IC.play;
+      pb.setAttribute("aria-label", run2 ? "一時停止" : "再生");
+      pb.title = (run2 ? "一時停止" : "再生") + "（Space）";
+      pb.disabled = v.an < 0;
+    }
+    soon();
+  };
+  var gap = function() {
+    var q2 = Array.from(P2.values());
+    return q2.length > 1 ? Math.hypot(q2[0][0] - q2[1][0], q2[0][1] - q2[1][1]) : 0;
+  }, zoom = function(z) {
+    v.z = Math.max(0.3, Math.min(6, z));
+    soon();
+  };
+  cv.addEventListener("pointerdown", function(e) {
+    e.preventDefault();
+    cv.focus({ preventScroll: true });
+    cv.setPointerCapture(e.pointerId);
+    P2.set(e.pointerId, [e.clientX, e.clientY]);
+  });
+  cv.addEventListener("pointermove", function(e) {
+    var q2 = P2.get(e.pointerId);
+    if (!q2) return;
+    var g2 = gap(), dx = e.clientX - q2[0], dy = e.clientY - q2[1];
+    P2.set(e.pointerId, [e.clientX, e.clientY]);
+    if (P2.size > 1) {
+      if (g2) zoom(v.z * gap() / g2);
+      return;
+    }
+    v.ry += dx * 0.5;
+    v.rx = Math.max(-90, Math.min(90, v.rx - dy * 0.5));
+    soon();
+  });
+  ["pointerup", "pointercancel"].forEach(function(n) {
+    cv.addEventListener(n, function(e) {
+      P2.delete(e.pointerId);
+    });
+  });
+  cv.addEventListener("wheel", function(e) {
+    e.preventDefault();
+    zoom(v.z * Math.exp(-wheelPx(e, e.deltaY) * (e.ctrlKey ? 0.01 : 15e-4)));
+  }, { passive: false });
+  cv.addEventListener("keydown", function(e) {
+    var s = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key];
+    if (!s) return;
+    e.preventDefault();
+    e.stopPropagation();
+    v.ry += s[0];
+    v.rx = Math.max(-90, Math.min(90, v.rx + s[1]));
+    soon();
+  });
+  w.querySelector(".mp3r").addEventListener("click", function() {
+    Object.assign(v, VIEW0);
+    soon();
+  });
+  if (pb) pb.addEventListener("click", function() {
+    tog(!run2);
+  });
+  if (sel5) sel5.addEventListener("change", function() {
+    v.an = +sel5.value;
+    v.t = 0;
+    tog(v.an >= 0);
+  });
+  var ro = window.ResizeObserver ? new ResizeObserver(soon) : null;
+  if (ro) ro.observe(cv);
+  w._tog = function() {
+    tog(!run2);
+  };
+  w._end = function() {
+    gone = true;
+    if (ask2) cancelAnimationFrame(ask2);
+    if (ro) ro.disconnect();
+  };
+  threeReady().then(function(L2) {
+    L3 = L2;
+    if (!gone) tog(an.length > 0);
+  }, function() {
+    if (!gone) toast("この環境では 3D を表示できません（WebGL が使えません）");
   });
 }
 function init$S() {
@@ -37052,14 +37220,14 @@ function setTrs(n, m) {
   n.scale = s;
 }
 function bonesOf(js2) {
-  const N2 = js2.nodes || [], up2 = N2.map(() => -1), W2 = N2.map(() => ID$1), is3 = /* @__PURE__ */ new Set(), node2 = [], e = js2.extensions || {}, flip = !!(e.VRM && !e.VRMC_vrm), an = /* @__PURE__ */ new Set();
-  (js2.skins || []).forEach((s) => s.joints.forEach((j2) => is3.add(j2)));
+  const N2 = js2.nodes || [], up2 = N2.map(() => -1), W2 = N2.map(() => ID$1), is4 = /* @__PURE__ */ new Set(), node2 = [], e = js2.extensions || {}, flip = !!(e.VRM && !e.VRMC_vrm), an = /* @__PURE__ */ new Set();
+  (js2.skins || []).forEach((s) => s.joints.forEach((j2) => is4.add(j2)));
   (js2.animations || []).forEach((a) => a.channels.forEach((c) => {
     if (c.target.path !== "weights") an.add(c.target.node);
   }));
   const go2 = (i, w) => {
     W2[i] = mul4(w, trs(N2[i]));
-    if (is3.has(i)) node2.push(i);
+    if (is4.has(i)) node2.push(i);
     (N2[i].children || []).forEach((c) => {
       up2[c] = i;
       go2(c, W2[i]);
@@ -43418,7 +43586,7 @@ function init$A() {
         return '<option value="' + b4.id + '"' + (m.bin === b4.id ? " selected" : "") + ">" + h(b4.name) + "</option>";
       }).join("") + "</select>") + (m.size ? kv("サイズ", mb(m.size)) : "") + (m.px !== -1 || m.file ? kv("プロキシ", px) : "") + "</div>" + ph("権利情報", r ? '<span style="font-weight:400">' + stl(r[0], r[1]) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + kv("状態", '<select class="inp" aria-label="権利の状態" data-in="rights" style="height:26px;width:100%">' + [["ok", "許可済み"], ["wn", "要確認"], ["free", "フリー素材"], ["own", "自社収録"]].map(function(o) {
         return '<option value="' + o[0] + '"' + (m.r === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + (m.k !== "台本" ? '<div class="row" style="padding:6px 12px">' + btn("Media Browser で管理", "mbOpen", m.id, "on", "", "width:100%") + "</div>" : "") + "</div>" + (m.glb && !m.missing ? '<div class="row" style="padding:10px 12px;border-bottom:1px solid var(--dv)">' + btn("モデルを編集", "mdeOpen", m.id, "", "", "width:100%") + "</div>" : "") + (m.glb && m.glb.vrm ? ph("利用条件") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + licRows(m.glb.vrm) + "</div>" : "") + ph("ダウンロード元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + (!m.cred && credCandOf(m.id) ? kv("候補", h(credCandOf(m.id).name)) : "") + '<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">' + (!m.cred && credCandOf(m.id) ? btn("「" + h(credCandOf(m.id).name) + "」にする", "credCand", m.id, "pri") : "") + btn(m.cred ? "変更…" : credCandOf(m.id) ? "ほかを選ぶ…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + (m.k !== "台本" && m.k !== "テイク" ? btn("似た素材を探す", "mbFind", m.id) : "") + "</div></div>" + orgBox(m) + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
+      }).join("") + "</select>") + kv("権利者", h(m.ho)) + kv("出典", h(m.src)) + kv("許諾", h(m.pm)) + kv("期限", h(m.ex)) + (m.k !== "台本" ? '<div class="row" style="padding:6px 12px">' + btn("Media Browser で管理", "mbOpen", m.id, "on", "", "width:100%") + "</div>" : "") + "</div>" + (m.glb && !m.missing ? '<div class="row" style="padding:10px 12px;border-bottom:1px solid var(--dv)">' + btn("3D で表示", "mPlay", m.id, "", "", "flex:1") + btn("モデルを編集", "mdeOpen", m.id, "", "", "flex:1") + "</div>" : "") + (m.glb && m.glb.vrm ? ph("利用条件") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + licRows(m.glb.vrm) + "</div>" : "") + ph("ダウンロード元", m.cred ? '<span style="font-weight:400" class="mu">' + h(m.cred.name) + "</span>" : "") + '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">' + (m.cred ? kv("素材サイト", m.cred.su ? '<a href="' + h(m.cred.su) + '" target="_blank" rel="noopener">' + h(m.cred.name) + "</a>" : h(m.cred.name)) + (m.cred.page ? kv("ページ", '<a href="' + h(m.cred.page) + '" target="_blank" rel="noopener" title="' + h(m.cred.page) + '" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">' + h(m.cred.page) + "</a>") : "") + kv("クレジット", h(m.cred.credit || "—")) + kv("取得", m.cred.at ? h(ymd(m.cred.at)) : "—") + kv("規約の写し", m.cred.tat ? h(ymd(m.cred.tat)) : "—") : "") + (!m.cred && credCandOf(m.id) ? kv("候補", h(credCandOf(m.id).name)) : "") + '<div class="row" style="gap:8px;padding:6px 12px;flex-wrap:wrap">' + (!m.cred && credCandOf(m.id) ? btn("「" + h(credCandOf(m.id).name) + "」にする", "credCand", m.id, "pri") : "") + btn(m.cred ? "変更…" : credCandOf(m.id) ? "ほかを選ぶ…" : "素材サイトを選ぶ…", "credPick", m.id) + (m.cred ? btn("解除", "credOff", m.id) : "") + (m.k !== "台本" && m.k !== "テイク" ? btn("似た素材を探す", "mbFind", m.id) : "") + "</div></div>" + orgBox(m) + ph("関連") + '<div style="padding:6px 0">' + kv("台本行", h(m.line)) + kv("タイムライン", h(tlText(m))) + "</div></div>";
     }
     return '<div class="pn l" style="width:240px">' + ph("ビン") + '<div class="scroll">' + bins$1 + '</div></div><div class="pc' + (where$1() !== "proj" ? " mlibon" : "") + '" data-dz="' + h(where$1() !== "proj" ? cloudDz() : projDz(String(S.bin || "").indexOf("b:") === 0 ? S.bin.slice(2) : "")) + '"><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)"><input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="' + h(S.mq) + '" data-in="mq" style="width:150px"><select class="inp" aria-label="種別で絞り込み" data-in="mtype">' + [["", "すべての種別"], ["映像", "映像"], ["音声", "音声"], ["テイク", "テイク"], ["画像", "画像"], ["台本", "台本"]].map(function(o) {
       return '<option value="' + o[0] + '"' + (S.mtype === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
@@ -60520,10 +60688,10 @@ function chipsOf(L2) {
 function reviewDlg() {
   var D2 = dupSet(), L2 = reviewList();
   var rows3 = L2.map(function(m) {
-    var is3 = issuesOf(m, D2), cred = is3.some(function(x) {
+    var is4 = issuesOf(m, D2), cred = is4.some(function(x) {
       return x[0] === "cred";
     });
-    return '<div class="odr mrv"><div class="odn"><b>' + h(m.n) + '</b><span class="mis-r">' + chipsOf(is3) + '</span></div><span class="row mrv-b">' + btn(cred ? "ダウンロード元を設定" : "メディアで表示", "mrvMedia", m.id, "sec s") + btn("Media Browser で確認", "mrvMb", m.id, "sec s") + btn("タイムラインで表示", "mrvTl", m.id, "sec s") + btn("確認済み", "mrvAck", m.id, "s") + "</span></div>";
+    return '<div class="odr mrv"><div class="odn"><b>' + h(m.n) + '</b><span class="mis-r">' + chipsOf(is4) + '</span></div><span class="row mrv-b">' + btn(cred ? "ダウンロード元を設定" : "メディアで表示", "mrvMedia", m.id, "sec s") + btn("Media Browser で確認", "mrvMb", m.id, "sec s") + btn("タイムラインで表示", "mrvTl", m.id, "sec s") + btn("確認済み", "mrvAck", m.id, "s") + "</span></div>";
   }).join("");
   dlg$4("確認が必要な素材", rows3 ? '<p class="mu" style="margin:0 0 10px">書き出しはできます。内容を確かめたら「確認済み」をクリックしてください。</p><div class="odl">' + rows3 + "</div>" : '<p class="mu">ありません</p>', btn("閉じる", "dlgNo", "", "pri"), 760);
 }
@@ -72146,7 +72314,7 @@ function init$d() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.57.0（ブラウザ版）"], ["更新日時", "2026/12/25 12:28"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.57.0（ブラウザ版）"], ["更新日時", "2026/12/25 12:33"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
@@ -73362,7 +73530,7 @@ function canUse(m) {
 function mediaItems(id2) {
   var m = M$1(id2);
   if (!m) return null;
-  var o = (m.k === "映像" || m.k === "音声" || m.k === "テイク" ? [["再生", "mPlay@" + id2, "Space", "", !canPreview(m)], "-"] : []).concat([["タイムラインに追加", "addtl@" + id2, "", "", !canUse(m)]]);
+  var o = (m.glb ? [["3D で表示", "mPlay@" + id2, "Space", "", !canPreview(m)], "-"] : m.k === "映像" || m.k === "音声" || m.k === "テイク" ? [["再生", "mPlay@" + id2, "Space", "", !canPreview(m)], "-"] : []).concat([["タイムラインに追加", "addtl@" + id2, "", "", !canUse(m)]]);
   if (m.k === "映像" || m.k === "音声") o.push(["カットページのソースで開く", "cxSrc@" + id2]);
   if (S.page !== "media") o.push(["メディアページで見る", "cxMedia@" + id2]);
   var ex = assetCx(id2);
