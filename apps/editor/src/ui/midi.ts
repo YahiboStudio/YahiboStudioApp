@@ -219,6 +219,11 @@ export function midActs() {
   return {
     atAddMidi: addMidiTrack, mdImport: pick, mdTempo: tempoDlg, mdTempoGo: tempoGo, mdTap: tap,
     mdNew: function (v) { var q = String(v).split('|'), c = addMidiClip(q[0], +q[1]); if (c) openRoll(c.id); },
+    /* トラックから開く：再生位置のクリップ → いちばん近いクリップ → なければ、再生位置に作る */
+    mdTrk: function (id) {
+      var t = S.t.edit, far = function (c) { return Math.max(c.start - t, t - cEnd(c), 0); }, L = P.clips.filter(function (c) { return c.tr === id && c.nt; }).sort(function (a, b) { return far(a) - far(b); });
+      if (L[0]) return openRoll(L[0].id); if (T(id) && T(id).lock) return toast('ロックされたトラックは編集できません'); ACT.mdNew(id + '|' + t);
+    },
     mdRoll: function (id) { openRoll(id); }, mdBounce: toAudio, mdSave: saveMid, mdRen: rename,
     mdRenGo: function (id) { var c = C(id), el = document.querySelector('[data-in="mdName"]'), d = document.getElementById('dlg'), v = el && el.value.trim(); if (d) d.hidden = true; if (!c || !v || v === midName(c)) return; mark(); c.label = v; changed(); },
   };

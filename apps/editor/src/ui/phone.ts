@@ -145,7 +145,9 @@ function audioBar() {
   if (c && P.tracks.some(function (t) { return t.id === c.tr && t.kind === 'a'; })) return '<button class="phbk" data-a="phDesel" title="選択を解除" aria-label="選択を解除">' + phIc('back') + '</button>' +
     (c.nt ? tool('mdRoll', c.id, 'roll', 'ピアノロール') : '') + tool('atlSplitHead', null, 'split', '分割') + sheetTool('r', 'adj', '調整', 'audRt', 'tr') + tool('dup', null, 'dup', '複製') +
     tool('atlOnClip', on('copy'), 'copy', 'コピー') + tool('atlPaste', null, 'paste', '貼り付け') + tool('atlOnClip', on('delSel'), 'trash', '削除', 'dn');
-  return sheetTool('l', 'doc', '台本', 'audLt', 'sc') + sheetTool('l', 'audio', '音声', 'audLt', 'au') + sheetTool('r', 'track', 'トラック', 'audRt', 'tr') + sheetTool('r', 'mic', 'テイク', 'audRt', 'tk') +
+  /* MIDI トラックを選んでいるとき：クリップがなくても、ここからピアノロールを開ける（なければ作る） */
+  var mt = P.tracks.find(function (t) { return t.id === S.mxSel && t.inst; });
+  return (mt ? tool('mdTrk', mt.id, 'roll', 'ピアノロール') : '') + sheetTool('l', 'doc', '台本', 'audLt', 'sc') + sheetTool('l', 'audio', '音声', 'audLt', 'au') + sheetTool('r', 'track', 'トラック', 'audRt', 'tr') + sheetTool('r', 'mic', 'テイク', 'audRt', 'tk') +
     sheetTool('mx', 'mixer', 'ミキサー') + sheetTool('r', 'auto', '自動', 'audRt', 'au') + sheetTool('sb', 'range', '選択範囲') + sheetTool('lu', 'meter', '音量の目標');
 }
 function cutBar() { return sheetTool('l', 'media', '素材', 'ctab', 'media') + sheetTool('l', 'board', '絵コンテ', 'ctab', 'board') + sheetTool('r', 'info', '情報') + tool('imp', null, 'imp', '読み込み'); }
@@ -182,6 +184,8 @@ function barLayout(pg, ps) {
   pg.appendChild(tb);
   /* 描き直しても、道具バーの横の位置を保つ。選んでいる道具が隠れていれば見えるところまで送る */
   if (TBX.p !== S.page) { TBX.p = S.page; TBX.x = 0; }
+  /* 道具の先頭が変わったら（クリップやトラックを選んだときなど）、先頭から見せる */
+  var f1 = tb.querySelector('button'), hk = f1 ? f1.dataset.a : ''; if (TBX.h !== hk) { TBX.h = hk; TBX.x = 0; }
   tb.scrollLeft = TBX.x;
   var on = tb.querySelector('.pht.on');
   if (on) { if (on.offsetLeft + on.offsetWidth > tb.scrollLeft + tb.clientWidth) tb.scrollLeft = on.offsetLeft + on.offsetWidth - tb.clientWidth + 24; else if (on.offsetLeft < tb.scrollLeft) tb.scrollLeft = on.offsetLeft - 24; }
