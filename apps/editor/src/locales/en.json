@@ -3286,5 +3286,13 @@
  "ブラウザ版では、内蔵音源で鳴ります": "The browser version plays the built-in instrument instead",
  "ブラウザ版では、「{0}」の代わりに内蔵音源で鳴ります": "The browser version plays the built-in instrument instead of “{0}”",
  "バイパス中のため、内蔵音源で鳴ります": "Bypassed, so the built-in instrument plays",
- "「{0}」を開けないため、内蔵音源で鳴ります": "“{0}” can't be opened, so the built-in instrument plays"
+ "「{0}」を開けないため、内蔵音源で鳴ります": "“{0}” can't be opened, so the built-in instrument plays",
+ "ドラッグで回転、2 本指で拡大・縮小": "Drag to rotate, pinch to zoom",
+ "モデルをタップして選択／ドラッグで回転／2 本指で拡大・移動": "Tap to select, drag to rotate, pinch to zoom and move",
+ "範囲選択": "Range select",
+ "‹ 一覧": "‹ List",
+ "タイムラインに戻る": "Back to timeline",
+ "1 オクターブ上へ": "Up 1 octave",
+ "1 オクターブ下へ": "Down 1 octave",
+ "調整": "Adjust"
 }

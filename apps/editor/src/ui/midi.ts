@@ -141,7 +141,7 @@ var SIGS = ['2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '9/8', '12/8'], TAP = [];
 function tempoDlg() {
   closeMenu(); var m = meter(), d = document.getElementById('dlg'), sg = m.n + '/' + m.d, L = SIGS.indexOf(sg) < 0 ? SIGS.concat([sg]) : SIGS;
   d.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT">テンポと拍子</h2>' +
-    '<div class="fg"><span>テンポ（BPM）</span><input class="inp" type="number" min="20" max="400" step="0.01" data-in="mdBpm" value="' + m.bpm + '" aria-label="テンポ（BPM）" style="width:110px">' + btn('タップ', 'mdTap', '', 's') + '</div>' +
+    '<div class="fg"><span>テンポ（BPM）</span><input class="inp" type="number" min="20" max="400" step="0.01" data-in="mdBpm" value="' + m.bpm + '" aria-label="テンポ（BPM）" style="width:110px"><span></span><div>' + btn('タップ', 'mdTap', '', 's') + '</div></div>' +
     '<div class="fg"><span>拍子</span><select class="inp" data-in="mdSig" aria-label="拍子">' + L.map(function (x) { return '<option' + (x === sg ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
     '<p class="mu" style="margin:10px 0 14px">MIDI クリップの位置と長さは、新しいテンポの拍に合わせて変わります。音声と映像のクリップは変わりません。</p>' +
     '<div class="row" style="gap:8px;justify-content:flex-end">' + btn('キャンセル', 'dlgNo', '', 'sec') + btn('変更', 'mdTempoGo', '', 'pri') + '</div></div>';

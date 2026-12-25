@@ -6,7 +6,7 @@ import { S } from './state';
 import { keyOf } from './keys';
 import { h } from './util';
 import { t } from './i18n';
-import { PHONE } from './phone';
+import { PHONE, touchUi } from './phone';
 
 /* [ページ（all はどのページでも）, 文] */
 export var TIPS = [
@@ -110,7 +110,7 @@ function fill(src) {
 function pick(page) {
   var L = TIPS.filter(function (x) { return x[0] === page || x[0] === 'all'; });
   if (page && TIPS.some(function (x) { return x[0] === page; }) && Math.random() < 0.7) L = TIPS.filter(function (x) { return x[0] === page; });
-  for (var n = 0; n < 20; n++) { var x = L[Math.floor(Math.random() * L.length)], s = fill(x[1]); if (s) return s; }
+  for (var n = 0; n < 20; n++) { var x = L[Math.floor(Math.random() * L.length)], s = fill(x[1]); if (s && !(touchUi() && /<kbd>|キー|クリック|ホイール|Alt|Shift|Ctrl|⌘|マウス|key|click|wheel|mouse/i.test(s))) return s; }
   return null;
 }
 

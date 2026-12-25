@@ -5,7 +5,7 @@
    - 画面の状態は S.atl（t0：左端の秒、pps：1 秒あたりの px、fmt：時間の表示）。保存しない
    - ズーム・横の移動・トラックの高さは、ページ全体を描き直さず paintAtl() で描き直す
    マウスとキーは audioTlInput.ts */
-import { PHONE } from './phone';
+import { PHONE, touchUi } from './phone';
 import { M, P, T, cEnd, cLen, fades, gainFrac, progDur, trackTint } from './project';
 import { S } from './state';
 import { A, btn, filmStyle, h, ibtn, ic, playBtn, waveCols, chCols, revCols } from './util';
@@ -28,7 +28,7 @@ import { HOST } from './desktop';
 import { fmtTime, rulerStep, rulerText } from '../core/timefmt';
 import { seqBtn } from './seqs';
 import { hasMidi, midName, paintNotes, tempoBtn } from './midi';
-import { rollHead, rollPart } from './pianoRoll';
+import { rollHead, rollClip, rollPart } from './pianoRoll';
 import { barSteps, barText, meterOf } from '../core/midi';
 
 export var HDW = 176, DEF_AH = 72, HB = 18, MIN_AH = 40, MAX_AH = 400, MAX_PPS = 100000, MIX_H = 390;
@@ -88,7 +88,7 @@ function toolbar() {
   return '<div class="atl-tb">' +
     '<span class="atl-g">' + playBtn(E.playing) + ibtn('stop', '停止', 'atlStop') + rec + ibtn('toStart', '先頭へ（Home）', 'top') + ibtn('nextCut', '最後へ（End）', 'end') +
       '<button class="ib' + (atl().loop ? ' on' : '') + '" aria-pressed="' + !!atl().loop + '" aria-label="選択範囲をループ再生" title="選択範囲をループ再生"' + A('atlLoop') + '>' + ic('loop') + '</button></span>' +
-    '<span class="atl-g">' + ATOOLS.map(function (t) { var on = (atl().tool || 'sel') === t[0]; return '<button class="ib' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + t[2] + '" title="' + t[2] + '"' + A('atlTool', t[0]) + '>' + ic(t[1]) + '</button>'; }).join('') + '</span>' +
+    '<span class="atl-g">' + ATOOLS.concat(touchUi() ? [['rng', 'marq', '範囲選択']] : []).map(function (t) { var on = (atl().tool || 'sel') === t[0]; return '<button class="ib' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + t[2] + '" title="' + t[2] + '"' + A('atlTool', t[0]) + '>' + ic(t[1]) + '</button>'; }).join('') + '</span>' +
     '<span class="atl-g">' + ibtn('zin', '拡大', 'atlZin') + ibtn('zout', '縮小', 'atlZout') + ibtn('zfit', '全体を表示', 'atlZfit') + '</span>' +
     '<button class="atl-time" aria-label="時間の表示の形式" title="時間の表示の形式"' + A('atlFmt') + '><span data-atlt>' + timeText(S.t.edit) + '</span><small>▾</small></button>' +
     '<button class="b s" aria-label="波形の表示" title="波形の表示"' + A('atlVmenu') + '>' + (atl().wdb ? 'dB' : '直線') + (atl().vz > 1 ? ' ×' + atl().vz : '') + ' <small>▾</small></button>' +
@@ -118,6 +118,7 @@ export function viewSel(tr) {
   return '<select class="inp" data-in="atlView" data-id="' + h(tr.id) + '" aria-label="' + h(tr.id) + ' の表示">' + VIEWS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>';
 }
 function mixerPart() {
+  if (PHONE && S.phSheet === 'roll' && rollClip()) return '<div class="atl-roll">' + rollPart(0) + '</div>';
   var open = PHONE ? S.phSheet === 'mx' : !!pw('audMix'), H = pw('audMixH') || MIX_H;
   var sum = aTracks().map(function (t) { return h(t.id) + ' ' + dbText(stripVal(t, 'vol', S.t.edit)); }).join('　') + '　マスター ' + dbText(stripVal(P.master || {}, 'vol', S.t.edit));
   /* MIDI を使っているときは、ミキサーとピアノロールを切り替える */

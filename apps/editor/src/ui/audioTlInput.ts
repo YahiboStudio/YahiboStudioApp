@@ -16,7 +16,7 @@ import { naOn, naSync } from './nativeAudio';
 import { mixAt } from './webMix';
 import { moveFader, moveKnob, shiftProp } from './mixer';
 import { MAX_AH, MAX_PPS, MIN_AH, MIX_H, aTracks, atl, paintSel, atlOnHead, fitPps, laneW, minPps, onHScroll, paintAtl, paintTrack, saveFmt, snapBy, tAt, trH, trackAtY, VZ } from './audioTl';
-import { clipDown, initClip, toolActs } from './audioTlClip';
+import { clipDown, initClip, tool, toolActs } from './audioTlClip';
 import { faderDb, stripVal } from '../core/mix';
 import { TIME_FMTS } from '../core/timefmt';
 import { initMidi } from './midi';
@@ -62,7 +62,7 @@ function onDown(e) {
     if (clipDown(e, ln)) return;
     e.preventDefault();
     var cb = t.closest('[data-atlc]'), tid = ln.dataset.atlln;
-    MD = { k: 'lane', x0: e.clientX, id: cb ? cb.dataset.atlc : null, tid: tid, tid0: tid, anchor: tt, at: Math.max(0, tAt(e)), moved: false };
+    MD = { k: 'lane', x0: e.clientX, id: cb ? cb.dataset.atlc : null, tid: tid, tid0: tid, anchor: tt, at: Math.max(0, tAt(e)), moved: false, tc: e.pointerType === 'touch' && tool() !== 'rng', t0: a.t0 };
     /* Shift：今の範囲を、押したところまで伸ばす */
     if (e.shiftKey && a.sel) {
       var s = a.sel; MD.anchor = Math.abs(tt - s.a) < Math.abs(tt - s.b) ? s.b : s.a; MD.k = 'sel'; MD.moved = true; MD.v = s.v;
@@ -90,6 +90,11 @@ function onMove(e) {
     if (atl().snapTo !== 'mark') t0 += snapBy([t0]);
     m.t = Math.round(Math.max(0, t0) * 1000) / 1000; paintAtl(); return;
   }
+  /* 指：何もない所と、選んでいないクリップの上のドラッグは、タイムラインを左右に動かす */
+  if (MD.k === 'pan' || MD.k === 'lane' && MD.tc) {
+    var px = (e.clientX - MD.x0) / SCALE; if (MD.k === 'lane') { if (Math.abs(px) < 8) return; MD.k = 'pan'; }
+    atl().t0 = Math.max(0, MD.t0 - px / atl().pps); paintAtl(); return;
+  }
   if (MD.k === 'lane' || MD.k === 'sel' || MD.k === 'vsel') {
     if (!MD.moved && Math.abs(e.clientX - MD.x0) / SCALE < 3) return;
     MD.moved = true; if (MD.k === 'lane') MD.k = 'sel';
@@ -103,7 +108,7 @@ function onMove(e) {
   }
   if (MD.k === 'mx') { var H = Math.round(Math.max(240, Math.min(700, MD.h0 - dy))); MD.box.style.height = H + 'px'; MD.H = H; paintAtl(); }
 }
-function onUp() {
+function onUp(e) {
   if (!MD) return; var d = MD; MD = null; document.body.classList.remove('resizing');
   if (d.k === 'mk') { var m = P.marks && P.marks[d.i]; if (!d.moved) { HIST.pop(); MKC = { i: d.i, t: Date.now() }; if (m) setProg(m.t); return; } sortMarks(); changed(); return; }
   if (d.k === 'h') { if (!d.moved) { HIST.pop(); return; } if (d.tr.ah === 72) delete d.tr.ah; changed(); return; }
@@ -113,6 +118,8 @@ function onUp() {
     if (d.moved && s && s.b - s.a > 1e-3) { atl().gainPop = false; setProg(s.a); draw(); return; }
     atl().sel = null; setProg(d.anchor); draw(); return;
   }
+  /* 指：長押し・縦のスクロール・2 本指に変わったときは、押したことにしない（touch.ts が pointerup を送ってくる） */
+  if (d.k === 'pan' || d.k === 'lane' && d.tc && !e.isTrusted) return;
   if (d.k === 'lane') {
     /* クリックだけ：再生位置を移し、クリップを選ぶ（範囲は解除） */
     var had = !!atl().sel; atl().sel = null; atl().gainPop = false;

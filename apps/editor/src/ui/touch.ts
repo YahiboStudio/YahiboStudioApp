@@ -12,6 +12,11 @@ import { TOUCH } from './wheel';
 import { panPv, pinchTarget, pinchZoom } from './trackpad';
 import { overSel, rotGesture, scaleGesture } from './canvasEdit';
 import { glide3 } from './view3';
+import { rollAbort, rollPinch } from './pianoRoll';
+import { atl, paintAtl } from './audioTl';
+import { SCALE } from './fit';
+import { mdePinch } from './modelEdit';
+import { coarse } from './phone';
 import { unlockAudio } from './engine';
 
 var LONG_MS = 550, SLOP = 10;
@@ -81,15 +86,19 @@ function onNativeCx(e) { if (e.isTrusted && LP) { clearTimeout(LP.tm); LP = null
 
 /* ---------- 2 本指 ---------- */
 var PZ = null;
-function two(e) { var a = e.touches[0], b = e.touches[1]; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), a: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180 / Math.PI }; }
+function two(e) { var a = e.touches[0], b = e.touches[1]; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, sx: Math.abs(a.clientX - b.clientX), sy: Math.abs(a.clientY - b.clientY), d: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), a: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180 / Math.PI }; }
 function onTStart(e) {
   TOUCH.n = e.touches.length;
   if (e.touches.length !== 2) { if (e.touches.length > 2 && PZ) endPinch(); return; }
   if (LP) { clearTimeout(LP.tm); LP = null; } TAP = null;
   var g = pinchTarget(e.target); if (!g) return;
+  /* ピアノロール：1 本目の指で始まった操作は、なかったことにする */
+  if (g.k === 'roll') rollAbort();
   /* 1 本目の指で始まったドラッグ（クリップの移動など）は終わらせる */
   var a = e.touches[0]; endDrags({ pointerId: -1, pointerType: 'touch', isPrimary: true, clientX: a.clientX, clientY: a.clientY });
   var q = two(e); PZ = { g: g, q: q, a0: q.a, mode: null, s: 1 };
+  /* 触れている部品が、上の処理の描き直しで画面から消えると、動きが window まで届かない。消えた部品から直接受け取る */
+  Array.from(e.touches).forEach(function (o) { hold(o.target); });
   /* 選んでいるクリップの枠の上で始めたピンチは、クリップの大きさを変える */
   if (g.k === 'mon' && overSel(g.el, q.x, q.y)) PZ.obj = true;
 }
@@ -98,6 +107,8 @@ function onTMove(e) {
   e.preventDefault();
   var q = two(e), f = q.d / PZ.q.d, da = ((q.a - PZ.a0 + 540) % 360) - 180;
   PZ.s *= f;
+  /* ピアノロール：横に広げると時間、縦に広げると鍵盤の高さが変わる */
+  if (PZ.g.k === 'roll') { var ax = function (a, b) { return a > 40 && b > 40 ? a / b : 1; }; rollPinch(ax(q.sx, PZ.q.sx), ax(q.sy, PZ.q.sy), q.x, q.y, q.x - PZ.q.x, q.y - PZ.q.y); PZ.q = q; return; }
   /* 回す動きが先に大きくなったら回転（プレビューで選んでいるクリップ）、そうでなければ拡大・縮小と移動 */
   if (!PZ.mode) { if (PZ.g.k === 'mon' && Math.abs(da) > 10 && rotGesture('start')) PZ.mode = 'rot'; else if (PZ.obj && Math.abs(Math.log(PZ.s)) > 0.05 && scaleGesture('start')) PZ.mode = 'scale'; else if (!PZ.obj && (Math.abs(Math.log(PZ.s)) > 0.05 || Math.hypot(q.x - PZ.q.x, q.y - PZ.q.y) > 8)) PZ.mode = 'zoom'; }
   if (PZ.mode === 'rot') rotGesture('move', da);
@@ -106,15 +117,23 @@ function onTMove(e) {
     if (Math.abs(f - 1) > 1e-4) pinchZoom(PZ.g, f, q.x, q.y);
     var dx = q.x - PZ.q.x, dy = q.y - PZ.q.y;
     if (PZ.g.k === 'v3') glide3(PZ.g, 1, dx, dy);
+    else if (PZ.g.k === 'mde') mdePinch(1, q.x, q.y, dx, dy);
+    else if (PZ.g.k === 'atl') { var al = atl(), tr = document.querySelector('[data-atltrs]'); al.t0 = Math.max(0, al.t0 - dx / SCALE / al.pps); if (tr) tr.scrollTop -= dy / SCALE; paintAtl(); }
     else if (PZ.g.k === 'mon') panPv(PZ.g.el, -dx, -dy);
     else if (PZ.g.k === 'tl') { var bd = document.querySelector('[data-body]'); if (bd) { var k = bd.getBoundingClientRect().width / Math.max(1, bd.offsetWidth); bd.scrollLeft -= dx / k; bd.scrollTop -= dy / k; } }
   }
   PZ.q = q;
 }
+function hold(t) {
+  if (!t || t.__hold) return; t.__hold = 1;
+  t.addEventListener('touchmove', function (e) { if (!t.isConnected) onTMove(e); }, { passive: false });
+  ['touchend', 'touchcancel'].forEach(function (n) { t.addEventListener(n, function (e) { if (!t.isConnected) onTEnd(e); }); });
+}
 function endPinch() { if (PZ && PZ.mode === 'rot') rotGesture('end'); if (PZ && PZ.mode === 'scale') scaleGesture('end'); PZ = null; }
 function onTEnd(e) { TOUCH.n = e.touches.length; if (PZ && e.touches.length < 2) endPinch(); }
 
 export function init() {
+  if (coarse()) document.documentElement.classList.add('touch');
   addEventListener('pointerdown', onDown, true);
   addEventListener('pointermove', onMove, true);
   addEventListener('pointerup', onUp, true);

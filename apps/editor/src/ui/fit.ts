@@ -5,7 +5,7 @@ import { draw } from './render';
 import { applyDesign, buildMb } from './menus';
 import { PREF } from './prefs';
 import { HOST } from './desktop';
-import { PHONE, phoneNow, setPhone, viewSize } from './phone';
+import { PHONE, coarse, phoneNow, setPhone, viewSize } from './phone';
 
 /* 画面が小さいときは全体を縮小して表示する（横スクロールを出さない） */
 /* UI は等倍（環境設定の「表示サイズ」の倍率）で表示し、ウインドウが大きいときは広くなった分を作業スペースに使う。
@@ -23,12 +23,13 @@ export function fit(){
     a0.style.width=(w0/s0)+'px';a0.style.height=(h0/s0)+'px';a0.style.setProperty('--xh',Math.max(0,Math.round(h0/s0-BASE_H))+'px');a0.style.setProperty('--xw',Math.max(0,Math.round(w0/s0-BASE_W))+'px');
     if(Math.abs(s0-Z)>0.001){NZ=s0;Promise.resolve(HOST.zoom(s0)).catch(function(){});}if(window.MTB)window.MTB.zoom(s0);
     return;}
-  /* スマホ（縦の画面）：縮めずに等倍で出し、パネルを 1 つずつ切り替える（phone.ts） */
+  /* スマホと、縦のタブレット：縮めずに等倍で出し、パネルを 1 つずつ切り替える（phone.ts） */
   var ph=phoneNow(HOST);if(ph!==PHONE){setPhone(ph);draw();}
   if(ph){var a1=document.getElementById('app');['dd','cx','toast','dlg','drop'].forEach(function(id){var el=document.getElementById(id);if(el&&el.parentNode!==a1)a1.appendChild(el);});
     SCALE=1;a1.classList.add('fit');document.body.classList.add('fit');a1.style.zoom='';a1.style.transform='none';var v1=viewSize();a1.style.width=v1.w+'px';a1.style.height=v1.h+'px';
     a1.style.setProperty('--xh','0px');a1.style.setProperty('--xw','0px');document.documentElement.dataset.scale='phone';return;}
-  var a=document.getElementById('app'),w=innerWidth,hh=innerHeight,s=Math.min(typeof PREF!=='undefined'?PREF.ui:1,w/BASE_W,hh/BASE_H);
+  /* 指で操作する画面（タブレットの横）は、押しやすいように少し大きく出す */
+  var a=document.getElementById('app'),tc=coarse(),v2=tc?viewSize():{w:innerWidth,h:innerHeight},w=v2.w,hh=v2.h,s=Math.min((typeof PREF!=='undefined'?PREF.ui:1)*(tc?1.2:1),w/BASE_W,hh/BASE_H);
   ['dd','cx','toast','dlg','drop'].forEach(function(id){var el=document.getElementById(id);if(el&&el.parentNode!==a)a.appendChild(el);});
   SCALE=s;a.classList.add('fit');a.style.setProperty('--xh',Math.max(0,Math.round(hh/s-BASE_H))+'px');a.style.setProperty('--xw',Math.max(0,Math.round(w/s-BASE_W))+'px');document.body.classList.add('fit');a.style.width=(w/s)+'px';a.style.height=(hh/s)+'px';
   /* 拡大は CSS の zoom で行う（文字や部品をその大きさで描き直すので、ぼやけない）。

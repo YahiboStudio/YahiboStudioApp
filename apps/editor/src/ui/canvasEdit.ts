@@ -15,6 +15,7 @@ import { locked, selIds } from './editOps';
 import { setProp, propVal } from './pages/edit';
 import { changed, mark, saveP } from './store';
 import { draw } from './render';
+import { touchUi } from './phone';
 import { titleFont } from './titleStyles';
 import { relabel, runAt, setRun } from './richText';
 import { rsScale } from './deco';
@@ -153,7 +154,7 @@ function drawSel() {
 /** 押した所にあるつまみ：'s0'〜's7'（拡大・縮小）、'r'（回転）、'm'（真ん中の丸：移動）。なければ null */
 function handleAt(f) {
   var g = GEO; if (!g || g.d3) return null;
-  var near = function (q, r) { return Math.hypot((f.fx - q[0]) * f.bw, (f.fy - q[1]) * f.bh) <= r; };
+  var near = function (q, r) { return Math.hypot((f.fx - q[0]) * f.bw, (f.fy - q[1]) * f.bh) <= r * (touchUi() ? 1.8 : 1); };
   if (g.cor) for (var j = 0; j < 4; j++) if (near(g.cor.pts[j], 10)) return 'c' + j;
   if (near(g.rh, 9)) return 'r';
   for (var i = 0; i < 8; i++) if (near(g.pts[i], 9)) return 's' + i;

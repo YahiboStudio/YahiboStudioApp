@@ -13,6 +13,7 @@ import { PC_IC, playerCtlHtml, bindPlayerCtl } from './playerCtl';
 import { threeReady } from './three/load';
 import { turn3 } from './three/pics';
 import { wheelPx } from './wheel';
+import { touchUi } from './phone';
 
 /* デスクトップ版も、ブラウザ版と同じく画面の中のウィンドウで再生する（以前の別ウィンドウ（player.rs）は使わない） */
 
@@ -59,7 +60,7 @@ export function openPlayer(id, key) {
 var VIEW0 = { ry: 30, rx: -10, z: 1 };
 function ctl3(m) {
   var an = m.glb.an || []; return '<div class="mpc mpc3">' + (an.length ? '<button class="ib mpcp" aria-label="再生" title="再生（Space）">' + PC_IC.play + '</button><select class="inp mp3a" aria-label="モデルの動き"><option value="-1">動きなし</option>' + an.map(function (a, i) { return '<option value="' + i + '"' + (i ? '' : ' selected') + ' data-noi18n>' + h(a.n) + '</option>'; }).join('') + '</select>' : '') +
-    '<span class="mp3h">ドラッグで回転、ホイールで拡大・縮小</span><button class="btn s mp3r">元の向きに戻す</button></div>';
+    '<span class="mp3h">' + (touchUi() ? 'ドラッグで回転、2 本指で拡大・縮小' : 'ドラッグで回転、ホイールで拡大・縮小') + '</span><button class="btn s mp3r">元の向きに戻す</button></div>';
 }
 function view3(w, m) {
   var cv = w.querySelector('.mp3'), an = m.glb.an || [], v = Object.assign({ an: an.length ? 0 : -1, t: 0 }, VIEW0), run = false, last = 0, ask = 0, L3 = null, P = new Map(), gone = false;

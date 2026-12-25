@@ -1,6 +1,8 @@
 // @ts-nocheck
 /* ================================================================
-   スマホ（縦の画面）：ブラウザ版だけ
+   スマホと、縦に持ったタブレット：ブラウザ版だけ
+   - 形は 3 つ（html のクラス）：スマホの縦（phone）、スマホの横（phone phone-l：左に映像、右に中身、ページの切り替えは左端）、
+     タブレットの縦（phone phone-t：スマホの縦と同じ並びで、少し広く使う）。タブレットの横は PC と同じ配置（fit.ts）
    - 画面を縮めずに等倍で出す（fit.ts）
    - 上の帯：ホーム・プロジェクト名（下に保存の状態）・同時編集の人・☰（メニューバーの中身）・書き出し
    - いちばん下：ページの切り替え（どのページでも同じ場所。出力は上の「書き出し」）
@@ -9,17 +11,30 @@
    ================================================================ */
 import { S } from './state';
 import { h } from './util';
-import { C } from './project';
+import { C, P } from './project';
+import { rollTool } from './pianoRoll';
 import { redrawProg } from './engine';
 import { draw } from './render';
 
-export var PHONE = false;
+export var PHONE = '';
 /* 縦の画面で、幅が小さいとき（デスクトップ版は使わない） */
-export function phoneNow(host) { var v = viewSize(); return !host && v.w <= 600 && v.h > v.w; }
+export function phoneNow(host) {
+  if (host) return ''; var v = viewSize(), tc = coarse(), f = document.activeElement;
+  /* 文字を入力している間は、キーボードで画面の高さが変わっても形を変えない */
+  if (PHONE && PW === v.w && f && /^(INPUT|TEXTAREA)$/.test(f.tagName)) return PHONE;
+  PW = v.w;
+  if (v.h > v.w) return v.w <= 600 ? 'p' : tc && v.w <= 1100 ? 't' : '';
+  return tc && v.h <= 500 ? 'l' : '';
+}
+var PW = 0;
+/** 指で操作する画面か（スマホ・タブレット） */
+export function coarse() { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } }
+/** いま指で操作しているか（PC でも、画面に触ったあとは true） */
+export function touchUi() { return document.documentElement.classList.contains('touch'); }
 /** 画面の大きさ。起動した直後は PC 用の幅の配置がはみ出していて、スマホのブラウザは innerWidth を実際より大きく答えるので、
     はみ出しに左右されない documentElement の大きさを使う */
 export function viewSize() { var d = document.documentElement, w = d.clientWidth || innerWidth; return innerWidth > w + 20 ? { w: w, h: d.clientHeight || innerHeight } : { w: innerWidth, h: innerHeight }; }
-export function setPhone(v) { PHONE = v; document.documentElement.classList.toggle('phone', v); }
+export function setPhone(v) { PHONE = v; var c = document.documentElement.classList; c.toggle('phone', !!v); c.toggle('phone-l', v === 'l'); c.toggle('phone-t', v === 't'); }
 
 /* draw のあと：まん中だけを出し、道具バーと、開いているシートを付ける */
 export function phoneLayout() {
@@ -83,6 +98,12 @@ var IC = {
   web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>',
   queue: '<path d="M4 6h16M4 11h16M4 16h8M17 14v6M14 17h6"/>',
+  roll: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M8 4v16M8 9.3h13M8 14.6h13"/><path d="M11 7h4M14 12h5M10.5 17.3h5" stroke-width="2.6"/>',
+  hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11m0-1V4.5a1.5 1.5 0 0 1 3 0V11m0-4.5a1.5 1.5 0 0 1 3 0V14c0 4-2 7-6 7-3 0-4.5-1.5-6-4l-2-3.5c-.8-1.5 1-2.5 2-1.300z"/>',
+  pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+  marq: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M9 9h6v6H9z"/>',
+  quant: '<path d="M4 4v16M12 4v16M20 4v16"/><path d="M4 8h5M12 13h5M4 17h5" stroke-width="3"/>',
+  all: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M8 12l3 3 5-6"/>',
   out: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
 };
 export function phIc(n, sz) { sz = sz || 20; return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || '') + '</svg>'; }
@@ -120,6 +141,10 @@ function fxBar() {
     tool('ba', bf ? 'after' : 'before', 'ba', '適用前', bf ? 'on' : '') + tool('split', null, 'split', '分割');
 }
 function audioBar() {
+  var c = S.sel && S.sel.length ? C(S.sel[0]) : null, on = function (a) { return a + '|' + c.id; };
+  if (c && P.tracks.some(function (t) { return t.id === c.tr && t.kind === 'a'; })) return '<button class="phbk" data-a="phDesel" title="選択を解除" aria-label="選択を解除">' + phIc('back') + '</button>' +
+    (c.nt ? tool('mdRoll', c.id, 'roll', 'ピアノロール') : '') + tool('atlSplitHead', null, 'split', '分割') + sheetTool('r', 'adj', '調整', 'audRt', 'tr') + tool('dup', null, 'dup', '複製') +
+    tool('atlOnClip', on('copy'), 'copy', 'コピー') + tool('atlPaste', null, 'paste', '貼り付け') + tool('atlOnClip', on('delSel'), 'trash', '削除', 'dn');
   return sheetTool('l', 'doc', '台本', 'audLt', 'sc') + sheetTool('l', 'audio', '音声', 'audLt', 'au') + sheetTool('r', 'track', 'トラック', 'audRt', 'tr') + sheetTool('r', 'mic', 'テイク', 'audRt', 'tk') +
     sheetTool('mx', 'mixer', 'ミキサー') + sheetTool('r', 'auto', '自動', 'audRt', 'au') + sheetTool('sb', 'range', '選択範囲') + sheetTool('lu', 'meter', '音量の目標');
 }
@@ -133,6 +158,13 @@ function exportBar(ps) {
   var ln = L && /チャプター/.test(L.textContent) ? 'チャプター' : 'プリセット';
   return sheetTool('l', 'list', ln) + sheetTool('r', 'adj', '設定') + tool('qadd', null, 'queue', 'キューに追加') + tool('xrun', null, 'out', run ? run.textContent.trim() : '書き出し', 'go');
 }
+/* ピアノロールの道具（pianoRoll.ts） */
+function rollBar() {
+  var k = rollTool(), t = function (v, i, n) { return tool('prTool', v, i, n, k === v ? 'on' : ''); };
+  return '<button class="phbk" data-a="prClose" title="タイムラインに戻る" aria-label="タイムラインに戻る">' + phIc('back') + '</button>' + t('sel', 'hand', '選択') + t('pen', 'pen', '鉛筆') + t('rng', 'marq', '範囲選択') +
+    tool('undo', null, 'undo', '元に戻す') + tool('redo', null, 'redo', 'やり直し') + tool('prDel', null, 'trash', '削除', 'dn') + tool('prDup', null, 'dup', '複製') + tool('prCopy', null, 'copy', 'コピー') + tool('prPaste', null, 'paste', '貼り付け') +
+    tool('prQuant', null, 'quant', 'クオンタイズ') + tool('prAll', null, 'all', 'すべて選択');
+}
 var BAR = { edit: editBar, fx: fxBar, audio: audioBar, cut: cutBar, media: mediaBar, export: exportBar };
 
 var TBX = { p: '', x: 0 };
@@ -142,9 +174,11 @@ function barLayout(pg, ps) {
   pg.classList.add('ph-bar'); pg.classList.add('ph-' + S.page);
   [l, r].forEach(function (e) { if (e) e.classList.add('ph-off'); });
   if (S.page === 'audio') audioTop(l, c);
+  /* ピアノロール：タイムラインの代わりに、再生の列より下をぜんぶ使う */
+  var rl = sh === 'roll' && S.page === 'audio' && c.querySelector('.atl-roll'); if (rl) pg.classList.add('ph-roll');
   if (S.page === 'edit' || S.page === 'fx') playRow(c);
   var tb = document.createElement('div'); tb.id = 'phtb'; tb.setAttribute('role', 'toolbar'); tb.setAttribute('aria-label', 'ツール');
-  tb.innerHTML = BAR[S.page](ps);
+  tb.innerHTML = rl ? rollBar() : BAR[S.page](ps);
   pg.appendChild(tb);
   /* 描き直しても、道具バーの横の位置を保つ。選んでいる道具が隠れていれば見えるところまで送る */
   if (TBX.p !== S.page) { TBX.p = S.page; TBX.x = 0; }
@@ -154,6 +188,7 @@ function barLayout(pg, ps) {
   tb.addEventListener('scroll', function () { TBX.x = tb.scrollLeft; });
   var open = sh === 'l' ? l : sh === 'r' ? r : null, X = { mx: '.atl-mx', sb: '.atl-sb', lu: '.abar' };
   if (!open && S.page === 'audio' && X[sh]) { var part = c.querySelector(X[sh]); if (part) { open = document.createElement('div'); open.className = 'pn ph-x'; open.appendChild(part); pg.appendChild(open); } }
+  if (rl) return;
   if (!open) { S.phSheet = null; return; }
   open.classList.remove('ph-off'); open.classList.add('ph-sheet');
   var cur = tb.querySelector('.pht.on[data-a="phOpen"],.pht.on[data-a="phTool"]'), hd = document.createElement('div'); hd.className = 'phsh';
@@ -169,6 +204,8 @@ function barLayout(pg, ps) {
 var MONMIN = 96, SHMIN = 120;
 function sheetFit(pg, el) {
   pg = pg || document.getElementById('page'); el = el || pg && pg.querySelector('.ph-sheet'); if (!el) return;
+  /* 横の画面：映像は左にあるので、右の場所をぜんぶ使う（高さは変えない） */
+  if (PHONE === 'l') { var H0 = pg.querySelector('#phtb').getBoundingClientRect().top - pg.getBoundingClientRect().top; el.style.top = '0'; el.style.bottom = pg.querySelector('#phtb').getBoundingClientRect().height + 'px'; el.style.height = 'auto'; return { h: H0, h0: H0, max: H0 }; }
   var c = pg.querySelector('.pc'), mon = S.page === 'media' ? null : c.querySelector(':scope>.mon,:scope>[data-pvh="editP"]>.mon');
   if (mon) mon.style.removeProperty('height');
   var b = pg.getBoundingClientRect(), tb = pg.querySelector('#phtb').getBoundingClientRect(),
@@ -203,12 +240,14 @@ addEventListener('pointerdown', function (e) {
   var paint = function () { raf = 0; S.phH = want; sheetFit(); redrawProg(); };
   var mv = function (ev) { if (ev.pointerId !== e.pointerId) return;
     if (!moved && Math.abs(ev.clientY - y0) < 5) return; moved = true; el.classList.add('ph-drag');
+    if (PHONE === 'l') { want = f.h - (ev.clientY - y0) * 2; return; }
     want = Math.min(f.max, f.h - (ev.clientY - y0)); if (!raf) raf = requestAnimationFrame(paint); };
   var up = function (ev) { if (ev.pointerId !== e.pointerId) return;
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     if (raf) cancelAnimationFrame(raf); el.classList.remove('ph-drag');
     if (ev.type === 'pointercancel') S.phH = was;
     else if (moved && want < SHMIN - 20) { S.phH = was; S.phSheet = null; }
+    else if (PHONE === 'l') S.phH = was;
     else if (moved) S.phH = Math.abs(want - f.h0) < 12 ? null : Math.max(SHMIN, want);
     else S.phH = f.h > f.h0 + 12 ? null : f.max;
     draw(); };

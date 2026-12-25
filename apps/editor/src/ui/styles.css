@@ -1979,3 +1979,80 @@ body.mdeon #page{display:none}
 .prl-tb{display:flex;align-items:center;gap:8px;padding:4px 10px;background:var(--bg1);border-bottom:1px solid var(--dv);flex:none;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.prl-tb>*{flex-shrink:0}.prl-tb .grow{flex:1}
 .prl-nm{max-width:180px;overflow:hidden;text-overflow:ellipsis}
 .prl-v{flex:1;min-height:0;position:relative;overflow:hidden;outline:none;touch-action:none}.prl-v canvas{display:block;position:absolute;left:0;top:0}
+
+/* ===== 指の操作（スマホ・タブレット。touch.ts・phone.ts） ===== */
+.atl-v,.atl-v .atl-trs,.atl-ln{touch-action:pan-y}.atl-rul .atl-ln,.atl-vid .atl-ln,.atl-c.on .atl-ch,.atl-ed,.atl-fh,.atl-rs,.atl-mxrs,.atl:not([data-tool="sel"]) .atl-trs .atl-ln{touch-action:none}
+.atl[data-tool="rng"] .atl-ln{cursor:text}
+html.touch .atl-c:not(.on) .atl-ed,html.touch .atl-c:not(.on) .atl-fh{display:none}
+html.touch .atl-ed{width:18px}html.touch .atl-fh{width:16px;height:16px}html.touch .atl-fh::before{content:'';position:absolute;inset:-8px}
+html.touch .atl-rs{height:14px}html.touch .atl-mxrs{height:16px;top:-8px}
+html.touch .atl-sl .rg,html.touch .atl-hbt button{touch-action:manipulation}
+html.touch [data-fxtl] .kfh::before{content:'';position:absolute;inset:-12px}
+html.touch .kd::before{inset:-9px}
+html.touch input[type=range]{touch-action:pan-y}
+/* タブレットの横（PC と同じ配置）：ボタンを押しやすい大きさにする */
+html.touch:not(.phone) .atl-tb .ib,html.touch:not(.phone) .prl-tb .ib,html.touch:not(.phone) .v3i{width:36px;height:34px;flex:none}
+html.touch:not(.phone) .atl-tb .b.s,html.touch:not(.phone) .atl-tb .inp,html.touch:not(.phone) .prl-tb .b.s,html.touch:not(.phone) .prl-tb .inp,html.touch:not(.phone) .prl-tb .spk,html.touch:not(.phone) .atl-tb .spk{height:34px}
+html.touch:not(.phone) .v3bar{height:40px}html.touch:not(.phone) .v3bar .inp,html.touch:not(.phone) .v3bar .spk,html.touch:not(.phone) .v3bar .b.s{height:32px}
+html.touch:not(.phone) .atl-mxb{height:38px}html.touch:not(.phone) .atl-mxt{height:34px;padding:0 10px}
+html.touch:not(.phone) .atl-add .b{height:34px}
+html.touch:not(.phone) .mdbar .b.s,html.touch:not(.phone) .mdtb .b.s,html.touch:not(.phone) .mdtb .inp,html.touch:not(.phone) .mdtb .spk{height:34px}html.touch:not(.phone) .mdbar{height:48px}html.touch:not(.phone) .mdtb{height:46px}
+html.touch .mdr{height:44px}html.touch .mdeye{width:38px;height:38px}
+html.touch #cx .it,html.touch #dd .it{min-height:40px}
+/* お知らせは、下の道具バーに重ねない */
+html.phone #toast{bottom:136px}html.phone-l #toast{bottom:64px}
+
+/* ピアノロール（スマホ・タブレットの縦） */
+html.phone #page.ph-roll>.pc>.amini,html.phone #page.ph-roll .atl-v,html.phone #page.ph-roll>.pc>.abar{display:none!important}
+html.phone .atl-roll{flex:1;min-height:0;display:flex;flex-direction:column}
+html.phone #page.ph-roll .atl-tb>*{display:none}html.phone #page.ph-roll .atl-tb>:first-child,html.phone #page.ph-roll .atl-tb>.atl-time{display:flex}html.phone #page.ph-roll .atl-tb>:first-child{border:0}
+html.phone .prl-tb{gap:8px;padding:6px 10px}html.phone .prl-tb .b.s,html.phone .prl-tb .inp,html.phone .prl-tb .spk{height:36px}html.phone .prl-tb .ib{width:40px;height:36px}html.phone .prl-nm{max-width:110px}
+html.phone .prl-tb>.vsep,html.phone .prl-tb [data-a=prZin],html.phone .prl-tb [data-a=prZout]{display:none}
+
+/* モデルを編集（スマホ・タブレットの縦）：上に絵、下に一覧か設定 */
+.mdbx{display:contents}
+html.phone body.mdeon #phnav{display:none}
+html.phone .mdbar{height:auto;min-height:48px;gap:8px;padding:6px 10px}
+html.phone .mdbx{display:flex;align-items:center;gap:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}html.phone .mdbx>*{flex:none}html.phone .mdbx .grow,html.phone .mdbx>.mu,html.phone .mdbx>b{display:none}
+html.phone .mdbar .b.s,html.phone .mdtb .b.s,html.phone .mdtb .inp,html.phone .mdtb .spk{height:36px}
+html.phone .mdtb{height:48px;overflow-x:auto;scrollbar-width:none}html.phone .mdtb>*{flex:none}html.phone .mdhint{display:none}
+html.phone .mdbody{flex-direction:column;overflow:hidden}
+html.phone .mdc{order:-1;flex:none;height:46%;width:auto}
+html.phone .mdl,html.phone .mdr2{width:auto;flex:1;min-height:0;display:flex;flex-direction:column}html.phone .mdl .scroll,html.phone .mdr2 .scroll{flex:1;min-height:0;max-height:none;overflow-y:auto}
+html.phone .mdbody:not(.mdset) .mdr2,html.phone .mdbody.mdset .mdl{display:none}
+html.phone .mdr2>.ph{height:48px;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}html.phone .mdbk{height:36px;flex:none;margin-right:4px}
+html.phone .mdtabs button{height:44px;font-size:14px}
+html.phone .mdex{padding:6px 10px}html.phone .mdth canvas{width:72px;height:45px}
+
+/* タブレットの縦：左右に並べる・道具を真ん中に */
+html.phone-t .mdbody{flex-direction:row;flex-wrap:wrap}html.phone-t .mdc{width:100%;height:56%}html.phone-t .mdl{flex:0 0 40%;height:44%}html.phone-t .mdr2{flex:1 1 0;height:44%}
+html.phone-t .mdbody:not(.mdset) .mdr2,html.phone-t .mdbody.mdset .mdl{display:flex}html.phone-t .mdbk{display:none}
+html.phone-t #phtb{justify-content:safe center}html.phone-t .pht{min-width:78px}
+html.phone-t .atl-hd,html.phone-t .atl-add{width:200px}
+
+/* スマホの横：左端にページの切り替え、左に映像と再生、右に中身 */
+html.phone-l{--lv:40%}
+html.phone-l #app{display:grid!important;grid-template:44px minmax(0,1fr)/54px minmax(0,1fr)}
+html.phone-l #top{grid-column:1/-1;height:44px;width:auto}
+html.phone-l #phnav{grid-row:2;grid-column:1;flex-direction:column;border-top:0;border-right:1px solid var(--ln);padding:0;overflow-y:auto;scrollbar-width:none}
+html.phone-l #phnav button{flex:1 1 40px;min-height:38px;width:100%;height:auto;font-size:8.5px;gap:1px}html.phone-l #phnav button svg{width:18px;height:18px}
+html.phone-l #phnav button[aria-current]::before{top:50%;left:0;width:3px;height:24px;margin:-12px 0 0}
+html.phone-l #page,html.phone-l #mded{grid-row:2;grid-column:2;min-width:0;min-height:0}html.phone-l body.mdeon #mded{grid-column:1/-1}
+html.phone-l #phtb{height:50px;padding:0 2px}html.phone-l .pht{margin:2px 0;gap:2px;min-width:58px;font-size:10px}html.phone-l .phbk{margin:4px 4px 4px 0}
+html.phone-l #page:is(.ph-edit,.ph-fx,.ph-audio):not(.ph-roll)>.pc{position:relative;padding-left:var(--lv)}
+html.phone-l #page.ph-edit>.pc>[data-pvh="editP"],html.phone-l #page.ph-fx>.pc>:is([data-pvh="fxP"],.mon,.v3bar){position:absolute!important;left:0;top:0;width:var(--lv)}
+html.phone-l #page.ph-edit>.pc>[data-pvh="editP"],html.phone-l #page.ph-fx>.pc>:is([data-pvh="fxP"],.mon){bottom:44px;height:auto!important;display:flex;flex-direction:column}
+html.phone-l #page.ph-fx>.pc>.v3bar~.mon{top:40px}
+html.phone-l #page.ph-edit.ph-edit>.pc>[data-pvh="editP"]>.mon{flex:1 1 0!important;height:auto!important;min-height:0}
+html.phone-l #page:is(.ph-edit,.ph-fx)>.pc>.tp{position:absolute;left:0;bottom:0;width:var(--lv)!important;padding:0 4px;box-sizing:border-box}
+html.phone-l #page:is(.ph-edit,.ph-fx)>.pc>.tp .tc{font-size:11px}
+html.phone-l #page.ph-audio>.pc>.amini{position:absolute!important;left:0;top:0;bottom:0;width:var(--lv);height:auto!important}
+html.phone-l #page>.pn.ph-sheet{left:var(--lv)}
+html.phone-l #page:is(.ph-cut,.ph-export)>.pc>.mon{height:52vh!important}
+html.phone-l .atl-rul,html.phone-l .atl-vid{flex:none}
+html.phone-l .mdbody{flex-direction:row}html.phone-l .mdc{width:50%;height:auto}html.phone-l .mdex{display:none}
+html.phone-l .phsh{padding-top:8px}html.phone-l .phsh .phi{height:30px}
+html.phone-l #page.ph-edit>.pc>[data-pvh="editP"]{bottom:0}
+html.phone-l #page:is(.ph-edit,.ph-fx) .tp{padding:0 2px;gap:0}html.phone-l #page:is(.ph-edit,.ph-fx) .tp .ib{min-width:0;width:32px;flex:0 1 32px}html.phone-l #page:is(.ph-edit,.ph-fx) .tp .tc{font-size:11px}
+html.phone-l #page.ph-open.ph-open:is(.ph-cut,.ph-export)>.pc>.mon{height:52vh!important}
+html.phone-l #page.ph-open:is(.ph-cut,.ph-export)>.pc{padding-right:calc(100% - var(--lv))}

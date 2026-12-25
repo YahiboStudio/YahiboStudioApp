@@ -13,6 +13,10 @@ import { zoomTo } from './editOps';
 import { fxZoom } from './pages/fx';
 import { AFTER, redrawProg } from './engine';
 import { rotGesture, overSel, scaleGesture, wheelScale } from './canvasEdit';
+import { rollPinch } from './pianoRoll';
+import { mdePinch } from './modelEdit';
+import { atl, tAt } from './audioTl';
+import { zoomAtl } from './audioTlInput';
 import { glide3, pinch3, wheel3 } from './view3';
 import { TOUCH, wheelPx, wheelZoom } from './wheel';
 
@@ -91,6 +95,9 @@ export function pinchTarget(t) {
   var v3 = pinch3(t); if (v3) return v3;
   var mon = t.closest && t.closest('.mon');
   if (mon && mon.querySelector('canvas[data-prog]')) return { k: 'mon', el: mon };
+  if (t.closest && t.closest('[data-mdcv]')) return { k: 'mde' };
+  if (t.closest && t.closest('[data-prv]')) return { k: 'roll' };
+  if (t.closest && t.closest('[data-atlv]')) return { k: 'atl' };
   if (t.closest && t.closest('[data-body],[data-rul]')) return { k: 'tl' };
   if (t.closest && t.closest('[data-fxar],[data-fxtl]')) return { k: 'fx' };
   return null;
@@ -99,6 +106,9 @@ export function pinchTarget(t) {
 export function pinchZoom(g, f, x, y) {
   if (!g) return;
   if (g.k === 'v3') glide3(g, f, 0, 0);
+  else if (g.k === 'mde') mdePinch(f, x, y, 0, 0);
+  else if (g.k === 'roll') rollPinch(f, 1, x, y, 0, 0);
+  else if (g.k === 'atl') zoomAtl(atl().pps * f, tAt({ clientX: x }));
   else if (g.k === 'mon') zoomPv(g.el, f, x, y);
   else if (g.k === 'tl') { var bd = document.querySelector('[data-body]'); if (!bd) return; var r = bd.getBoundingClientRect(), k = r.width / Math.max(1, bd.offsetWidth), at = ((x - r.left) / k + bd.scrollLeft) / (S.pps || 10); zoomTo((S.pps || 10) * f, at); }
   else if (g.k === 'fx') { var ar = document.querySelector('[data-fxar]'); if (!ar) return; var r2 = ar.getBoundingClientRect(); fxZoom(f, Math.max(0, Math.min(1, (x - r2.left) / r2.width))); }

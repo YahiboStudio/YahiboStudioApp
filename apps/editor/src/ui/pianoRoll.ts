@@ -2,6 +2,8 @@
 /* ピアノロール（docs/plugin-plan.md の「MIDI」M3）。オーディオページの下のパネルで、ミキサーと切り替えて使う。
    - 左に鍵盤、上に小節・拍の目盛り、真ん中にノート、下にベロシティ。canvas に描く
    - S.roll … 開いているクリップと見えている範囲。保存しない
+   - 指の操作：何もない所のドラッグで移動、2 本指で拡大・縮小（横は時間、縦は鍵盤の高さ）、長押しでメニュー。選んだノートの右のつまみで長さ。
+     範囲選択は道具（rng）を使う。スマホでは、道具を下の道具バーに出す（phone.ts の rollBar）
    - 操作：何もない所をダブルクリック（鉛筆ならドラッグ）で追加、ドラッグで移動、端で長さ、Alt でそろえずに動かす */
 import { C, P, T, cEnd, cLen } from './project';
 import { S } from './state';
@@ -17,16 +19,20 @@ import { setPw, pw } from './panels';
 import { midiTap } from './midiPlay';
 import { midName, meter } from './midi';
 import { wheelPx, wheelZoom } from './wheel';
+import { keyOf } from './keys';
 import { t as tn } from './i18n';
+import { PHONE, touchUi } from './phone';
 import { GRIDS, barSec, barSteps, beatSec, cleanNote, gridSec, isBlack, noteName, sortNotes } from '../core/midi';
 import { INSTS, drumOf, isDrum } from '../core/synth';
 
 var KW = 64, RH = 20, VH = 54, SEL = [], CLIPB = null, D = null, FOCUS = false, REF = null, G = { W: 0, H: 0 };
+/** いまの道具（phone.ts の道具バー） */
+export function rollTool() { return P0.tool; }
 export function roll() { return S.roll || null; }
 export function rollClip() { var r = S.roll, c = r && C(r.cid); return c && c.nt ? c : null; }
 export function rollGone() { if (S.roll && !rollClip()) S.roll = null; }
 var P0 = { grid: '16', snap: true, tool: 'sel', kh: 12, vel: 100, len: 0 };
-function pref() { if (!P0.on) { P0.on = 1; try { var o = JSON.parse(localStorage.getItem('matsuko.roll') || '{}'); ['grid', 'snap', 'kh'].forEach(function (k) { if (o[k] != null) P0[k] = o[k]; }); } catch (e) {} } return P0; }
+function pref() { if (!P0.on) { P0.on = 1; try { var o = JSON.parse(localStorage.getItem('matsuko.roll') || '{}'); ['grid', 'snap', 'kh'].forEach(function (k) { if (o[k] != null) P0[k] = o[k]; else if (k === 'kh' && touchUi()) P0.kh = 20; }); } catch (e) {} } return P0; }
 function savePref() { try { localStorage.setItem('matsuko.roll', JSON.stringify({ grid: P0.grid, snap: P0.snap, kh: P0.kh })); } catch (e) {} }
 
 /** クリップを開く（オーディオページの下のパネル） */
@@ -35,7 +41,7 @@ export function openRoll(id) {
   pref(); var L = c.nt, lo = 127, hi = 0; L.forEach(function (n) { lo = Math.min(lo, n.p); hi = Math.max(hi, n.p); });
   if (lo > hi) { var dr = isDrum((T(c.tr) || {}).inst); lo = dr ? 36 : 55; hi = dr ? 51 : 76; }
   S.roll = { cid: id, t0: c.start, pps: null, top: Math.min(127, Math.round((lo + hi) / 2) + 11), fit: true }; SEL = []; REF = c.nt; FOCUS = true;
-  S.sel = [id]; S.mxSel = c.tr; S.audRt = 'tr'; S.audLow = 'roll'; setPw('audMix', 1);
+  S.sel = [id]; S.mxSel = c.tr; S.audRt = 'tr'; S.audLow = 'roll'; setPw('audMix', 1); if (PHONE) { S.phSheet = 'roll'; S.phPg = 'audio'; }
   if (S.page !== 'audio') go('audio'); else draw();
 }
 function ro(c) { var t = c && T(c.tr); return !t || t.lock; }
@@ -46,10 +52,11 @@ export function rollPart(H) {
   if (!c) return '<div class="mu" style="padding:18px 16px">MIDI クリップをダブルクリックすると、ここにピアノロールが表示されます。</div>';
   setTimeout(paintRoll, 0);
   var tb = function (k, i, l) { var on = P0.tool === k; return '<button class="ib' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + l + '" title="' + l + '"' + A('prTool', k) + '>' + ic(i) + '</button>'; };
-  return '<div class="prl" data-prl><div class="prl-tb"><b class="prl-nm">' + h(midName(c)) + '</b><span class="mu">' + h(c.tr) + '</span>' + tb('sel', 'select', '選択') + tb('pen', 'pen', '鉛筆') + '<span class="vsep"></span>' +
+  var tc = touchUi(), eb = function (a, i, l) { return ibtn(i, l, a); };
+  return '<div class="prl" data-prl><div class="prl-tb"><b class="prl-nm">' + h(midName(c)) + '</b><span class="mu">' + h(c.tr) + '</span>' + (PHONE ? '' : tb('sel', 'select', '選択') + tb('pen', 'pen', '鉛筆') + (tc ? tb('rng', 'marq', '範囲選択') + '<span class="vsep"></span>' + eb('prDel', 'trash', '削除') + btn('複製', 'prDup', '', 's') + btn('コピー', 'prCopy', '', 's') + btn('貼り付け', 'prPaste', '', 's') : '') + '<span class="vsep"></span>') +
     '<button class="b s' + (P0.snap ? ' on' : '') + '" aria-pressed="' + !!P0.snap + '" title="Alt キーを押している間は、そろえずに動かせます"' + A('prSnap') + '>そろえる</button>' +
     '<select class="inp" data-in="prGrid" aria-label="そろえる間隔" style="width:auto">' + GRIDS.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === P0.grid ? ' selected' : '') + '>' + g[1] + '</option>'; }).join('') + '</select>' +
-    btn('クオンタイズ', 'prQuant', '', 's') + '<span class="vsep"></span><label class="row" style="gap:6px">ベロシティ<input class="inp" type="number" min="1" max="127" step="1" data-in="prVel" aria-label="ベロシティ" style="width:62px"></label>' +
+    (PHONE ? '' : btn('クオンタイズ', 'prQuant', '', 's')) + '<span class="vsep"></span><label class="row" style="gap:6px">ベロシティ<input class="inp" type="number" min="1" max="127" step="1" data-in="prVel" aria-label="ベロシティ" style="width:62px"></label>' +
     '<span class="mu" data-prinfo></span><span class="grow"></span>' + ibtn('zin', '拡大', 'prZin') + ibtn('zout', '縮小', 'prZout') + ibtn('zfit', '全体を表示', 'prFit') + '</div>' +
     '<div class="prl-v" data-prv tabindex="0" aria-label="ピアノロール"><canvas data-prc></canvas></div></div>';
 }
@@ -70,7 +77,7 @@ function floorT(t, e) { if (!P0.snap || e && e.altKey) return Math.max(0, t); va
 export function paintRoll() {
   var box = document.querySelector('[data-prv]'), c = rollClip(); if (!box || !c) return;
   var cv = box.querySelector('canvas'), W = box.clientWidth, H = box.clientHeight, r = S.roll, dpr = Math.min(2, devicePixelRatio || 1); if (W < 100 || H < 60) return;
-  G.W = W; G.H = H; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  var tc = touchUi(); RH = tc ? 28 : 20; VH = H < 230 ? 40 : tc ? 72 : 54; G.W = W; G.H = H; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
   if (REF !== c.nt) { /* 元に戻す・共同編集で入れ替わったとき：同じノートを選び直す */ var ks = {}; SEL.forEach(function (n) { ks[n.p + '|' + n.t] = 1; }); SEL = c.nt.filter(function (n) { return ks[n.p + '|' + n.t]; }); REF = c.nt; }
   if (r.fit || !r.pps) { r.pps = Math.max(8, Math.min(1200, (W - KW - 16) / Math.max(cLen(c), 0.2))); r.t0 = c.start - 6 / r.pps; r.top = Math.round(r.top - 11 + gridH() / P0.kh / 2); r.fit = false; }
   clampView();
@@ -103,6 +110,8 @@ export function paintRoll() {
   g.fillStyle = bg1; g.fillRect(KW, bot, W - KW, VH); g.fillStyle = ln; g.fillRect(0, bot, W, 1);
   c.nt.forEach(function (n) { var x = xOf(c.start + n.t - c.in); if (x < KW - 6 || x > W) return; var on = SEL.indexOf(n) >= 0, vh = (VH - 8) * n.v / 127; g.fillStyle = on ? sel : col; g.fillRect(x, H - vh, 3, vh); g.fillRect(x - 1, H - vh - 2, 5, 4); });
   if (D && D.k === 'box' && D.x1 != null) { g.strokeStyle = tx; g.lineWidth = 1; g.globalAlpha = .8; g.strokeRect(Math.min(D.x0, D.x1) + .5, Math.min(D.y0, D.y1) + .5, Math.abs(D.x1 - D.x0), Math.abs(D.y1 - D.y0)); g.globalAlpha = 1; }
+  /* 指：選んだノートの右に、長さのつまみを出す */
+  if (tc) SEL.forEach(function (n) { var q = gripAt(c, n), y = yOf(n.p) + kh / 2; if (y < RH || y > bot || SEL.length > 40) return; g.fillStyle = sel; g.fillRect(q - 11, y - 1, 6, 2); g.beginPath(); g.arc(q, y, 7, 0, 7); g.fill(); g.strokeStyle = col; g.lineWidth = 2; g.stroke(); });
   g.restore();
   /* 鍵盤（ドラムは音の名前） */
   g.fillStyle = bg1; g.fillRect(0, 0, KW, H); g.save(); g.beginPath(); g.rect(0, RH, KW, bot - RH); g.clip();
@@ -149,36 +158,46 @@ function paste() { var c = rollClip(); if (!CLIPB || !c) return; put(CLIPB.L, Ma
 function dup() { if (!SEL.length) return; var keep = CLIPB, t0 = Math.min.apply(null, SEL.map(function (n) { return n.t; })); copy(); var g = gridSec(P0.grid, meter()), len = P0.snap ? Math.ceil(CLIPB.len / g - 1e-3) * g : CLIPB.len; put(CLIPB.L, t0 + len); CLIPB = keep; }
 function tapN(n) { var c = rollClip(); if (!c) return; audioInit(); midiTap(c.tr, n.p, n.v, Math.min(0.5, Math.max(0.12, n.d || 0.2))); }
 
+/* 長さのつまみの横の位置（指で操作するとき） */
+function gripAt(c, n) { return xOf(c.start + n.t + n.d - c.in) + 11; }
+/* 指：つまみ → ノートの中 → 近くのノート（低い鍵盤でも押せるように、上下左右に余裕を見る） */
+function hitT(c, x, y) {
+  var best = null, bd = 22, kh = P0.kh; SEL.forEach(function (n) { var d = Math.hypot(gripAt(c, n) + 3 - x, yOf(n.p) + kh / 2 - y); if (d < bd) { bd = d; best = n; } }); if (best) return { n: best, side: 'r' };
+  var ht = hitN(c, x, y); if (ht) return { n: ht.n, side: '' };
+  bd = 1; c.nt.forEach(function (n) { var a = xOf(c.start + n.t - c.in), b = a + n.d * S.roll.pps, dx = Math.max(a - x, x - b, 0) / 12, dy = Math.max(yOf(n.p) - y, y - yOf(n.p) - kh, 0) / Math.max(1, (30 - kh) / 2), d = Math.max(dx, dy); if (d < bd) { bd = d; best = n; } }); return best && { n: best, side: '' };
+}
 function hitN(c, x, y) {
   for (var i = c.nt.length - 1; i >= 0; i--) { var n = c.nt[i], a = xOf(c.start + n.t - c.in), b = a + Math.max(5, n.d * S.roll.pps), ny = yOf(n.p); if (x >= a - 2 && x <= b + 2 && y >= ny && y < ny + P0.kh) return { n: n, side: b - a > 14 ? (x > b - 6 ? 'r' : x < a + 5 ? 'l' : '') : x > b - 2 ? 'r' : '' }; }
   return null;
 }
-function hitV(c, x) { var best = null, bd = 7; c.nt.forEach(function (n) { var d = Math.abs(xOf(c.start + n.t - c.in) + 1.5 - x); if (d < bd || d === bd && SEL.indexOf(n) >= 0) { bd = d; best = n; } }); return best; }
+function hitV(c, x, w) { var best = null, bd = w || 7; c.nt.forEach(function (n) { var d = Math.abs(xOf(c.start + n.t - c.in) + 1.5 - x); if (d < bd || d === bd && SEL.indexOf(n) >= 0) { bd = d; best = n; } }); return best; }
 function xy(e) { var cv = document.querySelector('[data-prc]'), r = cv.getBoundingClientRect(), k = cv.clientWidth / Math.max(1, r.width); return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; }
 var LAST = null;
 function onDown(e) {
   var inn = e.target.closest && e.target.closest('[data-prl]'); FOCUS = !!inn; if (e.button !== 0 || !inn || !e.target.closest('[data-prv]')) return;
   var c = rollClip(); if (!c) return; e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  var q = xy(e), x = q[0], y = q[1], bot = G.H - VH, of = c.start - c.in, dbl = LAST && Date.now() - LAST.t < 420 && Math.abs(LAST.x - x) + Math.abs(LAST.y - y) < 7; LAST = { t: Date.now(), x: x, y: y };
+  var q = xy(e), x = q[0], y = q[1], bot = G.H - VH, of = c.start - c.in, dbl = LAST && Date.now() - LAST.t < 420 && Math.abs(LAST.x - x) + Math.abs(LAST.y - y) < (e.pointerType === 'touch' ? 26 : 7), tc = e.pointerType === 'touch'; LAST = { t: Date.now(), x: x, y: y };
   audioInit(); if (E.ctx && E.ctx.state === 'suspended') E.ctx.resume();
   if (x < KW) { if (y > RH && y < bot) { D = { k: 'keys', key: pOf(y) }; midiTap(c.tr, D.key, P0.vel, 0.5); repaint(); } return; }
   if (y < RH) { D = { k: 'head' }; setProg(Math.max(0, tOf(x))); return; }
   var lock = ro(c), old = c.nt;
   if (y >= bot) {
-    var vn = hitV(c, x); if (!vn || lock) return; if (SEL.indexOf(vn) < 0) SEL = [vn]; var vi = SEL.indexOf(vn); begin(c); D = { k: 'vel', old: old, y0: y, n: SEL[vi], v0: SEL.map(function (n) { return n.v; }), moved: false }; repaint(); return;
+    var vn = hitV(c, x, tc ? 18 : 0); if (!vn || lock) return; if (SEL.indexOf(vn) < 0) SEL = [vn]; var vi = SEL.indexOf(vn); begin(c); D = { k: 'vel', old: old, y0: y, n: SEL[vi], v0: SEL.map(function (n) { return n.v; }), moved: false }; repaint(); return;
   }
-  var ht = hitN(c, x, y), add = e.shiftKey || e.ctrlKey || e.metaKey;
+  if (P0.tool === 'rng' && !dbl) { D = { k: 'box', x0: x, y0: y, keep: [] }; SEL = []; repaint(); return; }
+  var ht = tc ? hitT(c, x, y) : hitN(c, x, y), add = e.shiftKey || e.ctrlKey || e.metaKey;
   if (ht) {
-    if (dbl && !lock) { SEL = [ht.n]; LAST = null; del(); return; }
+    if (dbl && !lock && !tc) { SEL = [ht.n]; LAST = null; del(); return; }
     if (add) { var i = SEL.indexOf(ht.n); if (i >= 0) SEL.splice(i, 1); else SEL.push(ht.n); repaint(); return; }
-    var was = SEL.indexOf(ht.n) >= 0; if (!was) SEL = [ht.n]; tapN(ht.n); if (lock) { repaint(); return; }
+    var was = SEL.indexOf(ht.n) >= 0; if (!was) SEL = [ht.n]; if (!ht.side || !tc) tapN(ht.n); if (lock) { repaint(); return; }
     var si = SEL.indexOf(ht.n); begin(c);
-    D = { k: ht.side ? 'len' + ht.side : 'move', old: old, x0: x, y0: y, n: SEL[si], was: was, base: SEL.map(function (n) { return { p: n.p, t: n.t, d: n.d }; }), ni: si, moved: false }; repaint(); return;
+    D = { k: ht.side ? 'len' + ht.side : 'move', old: old, x0: x, y0: y, n: SEL[si], was: was, base: SEL.map(function (n) { return { p: n.p, t: n.t, d: n.d }; }), ni: si, moved: false, tol: tc ? 8 : 3, del: tc && dbl && !ht.side }; /* 指のダブルタップは、動かさずに離したときに削除する（続けてドラッグしたら移動） */ repaint(); return;
   }
   if ((P0.tool === 'pen' || dbl) && !lock) {
     LAST = null; begin(c); var g = gridSec(P0.grid, meter()), n = { p: pOf(y), t: floorT(tOf(x), e) - of, d: P0.len || g, v: P0.vel }; c.nt.push(n); SEL = [n]; tapN(n);
     D = { k: 'lenr', old: old, x0: x, y0: y, n: n, base: [{ p: n.p, t: n.t, d: n.d }], ni: 0, moved: true, made: true }; repaint(); return;
   }
+  if (tc) { D = { k: 'pan', x0: x, y0: y, t0: S.roll.t0, top: S.roll.top, moved: false }; return; }
   D = { k: 'box', x0: x, y0: y, keep: add ? SEL.slice() : [], x: tOf(x) }; if (!add) SEL = []; repaint();
 }
 function onMove(e) {
@@ -186,11 +205,12 @@ function onMove(e) {
   var q = xy(e), x = q[0], y = q[1], of = c.start - c.in;
   if (D.k === 'keys') { var k = pOf(y); if (k !== D.key) { D.key = k; midiTap(c.tr, k, P0.vel, 0.4); repaint(); } return; }
   if (D.k === 'head') { setProg(Math.max(0, tOf(Math.max(KW, x)))); return; }
+  if (D.k === 'pan') { if (!D.moved && Math.hypot(x - D.x0, y - D.y0) < 6) return; D.moved = true; S.roll.t0 = D.t0 - (x - D.x0) / S.roll.pps; S.roll.top = D.top + (y - D.y0) / P0.kh; repaint(); return; }
   if (D.k === 'box') {
     D.x1 = Math.max(KW, x); D.y1 = Math.max(RH, Math.min(G.H - VH, y)); var a = tOf(Math.min(D.x0, x)) - of, b = tOf(Math.max(D.x0, x)) - of, hi = pOf(Math.min(D.y0, y)), lo = pOf(Math.max(D.y0, y));
     SEL = D.keep.concat(c.nt.filter(function (n) { return D.keep.indexOf(n) < 0 && n.t < b && n.t + n.d > a && n.p >= lo && n.p <= hi; })); repaint(); return;
   }
-  if (!D.moved && Math.abs(x - D.x0 || 0) < 3 && Math.abs(y - D.y0) < 3) return; D.moved = true;
+  var tol = D.tol || 3; if (!D.moved && Math.abs(x - D.x0 || 0) < tol && Math.abs(y - D.y0) < tol) return; D.moved = true;
   if (D.k === 'vel') { var dv = Math.round((D.y0 - y) / (VH - 8) * 127); SEL.forEach(function (n, i) { n.v = Math.max(1, Math.min(127, D.v0[i] + dv)); }); repaint(); return; }
   var dt = (x - D.x0) / S.roll.pps, b0 = D.base[D.ni], min = 0.01;
   if (D.k === 'move') {
@@ -208,9 +228,11 @@ function hover(e) {
   if (q[0] < KW) cu = 'pointer'; else if (q[1] > G.H - VH) cu = 'ns-resize'; else if (q[1] > RH) { var ht = hitN(c, q[0], q[1]); cu = ht ? ht.side ? 'ew-resize' : 'grab' : P0.tool === 'pen' ? 'crosshair' : ''; }
   v.style.cursor = cu;
 }
-function onUp() {
+function onUp(e) {
   if (!D) return; var d = D, c = rollClip(); D = null; if (!c) return;
+  if (d.k === 'pan') { if (!d.moved && e.isTrusted) SEL = []; repaint(); return; }
   if (d.k === 'keys' || d.k === 'head' || d.k === 'box') { repaint(); return; }
+  if (!d.moved && d.del && e.isTrusted) { LAST = null; cancel(c, d.old); var dn = c.nt.find(function (n) { return n.p === d.n.p && n.t === d.n.t; }); if (dn) { SEL = [dn]; del(); } return; }
   if (!d.moved) { cancel(c, d.old); if (d.was && d.k === 'move' && SEL.length > 1) SEL = [d.old[d.old.length ? d.old.findIndex(function (n) { return n.p === d.n.p && n.t === d.n.t; }) : 0]].filter(Boolean); repaint(); return; }
   if (d.k === 'lenr') P0.len = d.n.d; if (d.k === 'vel') P0.vel = d.n.v; commit(c);
 }
@@ -221,6 +243,20 @@ function onWheel(e) {
   if (e.shiftKey && !dx) { dx = dy; dy = 0; } r.t0 += dx / r.pps; r.top -= dy / P0.kh; repaint();
 }
 function zoom(k, at) { var r = S.roll; if (!r || !r.pps) return; if (at == null) at = S.t.edit >= tOf(KW) && S.t.edit <= tOf(G.W) ? S.t.edit : tOf((KW + G.W) / 2); var x = xOf(at) - KW; r.pps = Math.max(4, Math.min(3000, r.pps * k)); r.t0 = at - x / r.pps; repaint(); }
+/** 2 本指（touch.ts・trackpad.ts）：fx は時間、fy は鍵盤の高さの倍率。dx・dy は動いた量（画面の px） */
+export function rollPinch(fx, fy, cx, cy, dx, dy) {
+  var r = S.roll, cv = document.querySelector('[data-prc]'); if (!r || !r.pps || !cv) return; var b = cv.getBoundingClientRect(), k = cv.clientWidth / Math.max(1, b.width), x = Math.max(KW, (cx - b.left) * k), y = (cy - b.top) * k, t = tOf(x), p = r.top - (y - RH) / P0.kh;
+  r.pps = Math.max(4, Math.min(3000, r.pps * fx)); P0.kh = Math.max(6, Math.min(44, P0.kh * fy)); r.t0 = t - (x - KW + dx * k) / r.pps; r.top = p + (y - RH + dy * k) / P0.kh; clampView(); if (fy !== 1) savePref(); repaint();
+}
+/** 2 本目の指が触れたとき：1 本目で始まった編集を取り消す */
+export function rollAbort() { var d = D, c = rollClip(); D = null; LAST = null; if (d && d.old && c) { cancel(c, d.old); repaint(); } }
+/* 右クリック・長押しのメニュー */
+function onCx(e) {
+  if (!e.target.closest || !e.target.closest('[data-prv]')) return; e.preventDefault(); e.stopPropagation(); var c = rollClip(); if (!c || !S.roll.pps) return; var q = xy(e); if (q[0] < KW || q[1] < RH) return;
+  var ht = touchUi() ? hitT(c, q[0], q[1]) : hitN(c, q[0], q[1]); if (ht && SEL.indexOf(ht.n) < 0) { SEL = [ht.n]; repaint(); } if (P0.tool === 'pen' && touchUi()) return;
+  var L = SEL.length ? [['コピー', 'prCopy', keyOf('copy')], ['複製', 'prDup', keyOf('dup')], ['削除', 'prDel', 'Delete'], '-', ['1 オクターブ上へ', 'prShift@12'], ['1 オクターブ下へ', 'prShift@-12'], ['クオンタイズ', 'prQuant', 'Q'], '-'] : [];
+  if (CLIPB) L.push(['貼り付け', 'prPaste', keyOf('paste')]); L.push(['すべて選択', 'prAll', '']); openCx(e.clientX, e.clientY, L);
+}
 function onKey(e) {
   if (S.page !== 'audio' || !FOCUS || !rollClip() || !document.querySelector('[data-prv]')) return; var t = e.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return; if (!document.getElementById('dlg').hidden) return;
   var k = e.key, cm = e.ctrlKey || e.metaKey, g = gridSec(P0.grid, meter()), c = rollClip(), f = null, lk = k.toLowerCase();
@@ -239,12 +275,14 @@ function onChange(e) {
 export function rollActs() {
   return {
     prTool: function (k) { P0.tool = k; draw(); }, prSnap: function () { P0.snap = !P0.snap; savePref(); draw(); }, prQuant: quant,
+    prDel: del, prDup: dup, prCopy: function () { if (SEL.length) { copy(); toast('コピーしました'); } }, prPaste: paste, prShift: function (v) { shift(0, +v); }, prAll: function () { var c = rollClip(); if (c) { SEL = c.nt.slice(); repaint(); } },
+    prClose: function () { if (S.phSheet === 'roll') S.phSheet = null; draw(); },
     prZin: function () { zoom(1.4); }, prZout: function () { zoom(1 / 1.4); }, prFit: function () { var c = rollClip(); if (c) openRoll(c.id); },
     prLow: function (k) { if (S.audLow === k && pw('audMix')) setPw('audMix', 0); else { S.audLow = k; setPw('audMix', 1); } draw(); },
   };
 }
 export function initRoll() {
   document.addEventListener('pointerdown', onDown); document.addEventListener('pointermove', onMove); document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onUp);
-  document.addEventListener('wheel', onWheel, { passive: false }); window.addEventListener('keydown', onKey, true); document.addEventListener('change', onChange);
+  document.addEventListener('wheel', onWheel, { passive: false }); window.addEventListener('keydown', onKey, true); document.addEventListener('change', onChange); document.addEventListener('contextmenu', onCx, true);
   window.addEventListener('resize', function () { if (S.page === 'audio') repaint(); });
 }

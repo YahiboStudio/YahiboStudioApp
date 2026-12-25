@@ -19,7 +19,7 @@ import { settleMoved } from '../core/clipMove';
 import { ENV_MAX, ENV_MIN, silenceRange, splitRange } from '../core/rangeEdit';
 
 var CD = null, RAF = 0;
-var TOOLS = ['sel', 'env', 'split', 'sil'];
+var TOOLS = ['sel', 'env', 'split', 'sil', 'rng']; /* rng：範囲選択（指で操作するとき。マウスでは、選択の道具のドラッグで選べる） */
 export function tool() { var t = atl().tool; return TOOLS.indexOf(t) >= 0 ? t : 'sel'; }
 
 function snapOne(t) { return t + snapBy([t], {}); }
@@ -65,7 +65,9 @@ export function clipDown(e, ln) {
   if (c && locked(c)) c = null;
   /* 無音化の道具：ドラッグした範囲（このトラックだけ） */
   if (tl === 'sil') { e.preventDefault(); CD = { k: 'sil', tid: tid, x0: e.clientX, anchor: snapOne(Math.max(0, tAt(e))), moved: false }; return true; }
-  if (!c) return false;
+  if (!c || tl === 'rng') return false;
+  /* 指：選んでいるクリップだけを動かす。ほかのクリップの上のドラッグは、タイムラインの移動に使う */
+  if (e.pointerType === 'touch' && tl === 'sel' && S.sel.indexOf(c.id) < 0) return false;
   var ed = tg.closest('[data-atled]'), fh = tg.closest('[data-atlfh]'), band = tg.closest('.atl-ch');
   if (tl === 'split') {
     e.preventDefault(); var t = snapOne(tAt(e)), tids = [c].concat(e.altKey ? [] : linked(c)).map(function (x) { return x.tr; });
@@ -166,7 +168,7 @@ function onUp(e) {
   }
   if (!d.moved) {
     HIST.pop();
-    if (d.k === 'move') {
+    if (d.k === 'move' && !(e.pointerType === 'touch' && !e.isTrusted)) {
       /* クリックだけ：再生位置を移し、クリップを選ぶ（範囲は解除） */
       atl().sel = null; atl().gainPop = false; S.sel = [d.cid]; S.mxSel = d.tid; S.fxSel = null; S.audRt = 'tr'; setProg(d.at);
     }
