@@ -75,7 +75,7 @@ function ring(g, i) { var a = g.ax[(i + 1) % 3], b = g.ax[(i + 2) % 3], L = []; 
 var COL = ['#ff5a4f', '#5fd35f', '#4c9dff'], ON = '#ffb02e';
 /** 骨・関節・回転の輪を描く（view3.ts の drawSel3 から） */
 export function drawPose(x, o, p, c, hot) {
-  var r = rig(c, function () { redrawProg(); }); if (!r) return; var B = solve(at0(c), r), sp = space(c, p.cam), L = shown(r), at = {}, b = bone(r); if (!E.playing) around(o, c, r, sp, L, b); L.forEach(function (n) { at[n] = sp.to(B[n].p); });
+  var r = rig(c, function () { redrawProg(); }); if (!r) return; var B = solve(at0(c), r), sp = space(c, p.cam), L = shown(r), at = {}, b = bone(r); if (!E.playing) around(o, c, r, sp, L, b, hot); L.forEach(function (n) { at[n] = sp.to(B[n].p); });
   var seg = function (n, col, w) { var q = r.j[n].par; if (q && at[q]) o.seg(at[q], at[n], col, w); };
   L.forEach(function (n) { seg(n, 'rgba(0,0,0,.5)', isFinger(n) ? 3 : 5); }); L.forEach(function (n) { seg(n, r.j[n].par === b ? ON : '#bfe3ff', isFinger(n) ? 1.25 : 2.25); });
   L.slice().sort(function (m, n) { return (m === b) - (n === b); }).forEach(function (n) { var hi = hot === 'pb:' + n, z = isFinger(n) ? 3 : n === 'hips' || LIMB[n] ? 5.5 : 4; o.dot(at[n], hi ? z + 1.5 : z, n === b ? ON : hi ? '#ffd21f' : '#fff', LIMB[n] || n === 'hips'); });
@@ -88,6 +88,8 @@ export function posePart(p, pt, slack, c) {
   var r = rig(c); if (!r) return null; var B = solve(at0(c), r), sp = space(c, p.cam), tol = slack / p.k, L = shown(r), best = null, d = tol * 1.1, at = {};
   L.forEach(function (n) { at[n] = project(p.cam, sp.to(B[n].p)); }); L.forEach(function (n) { if (!at[n]) return; var e = Math.hypot(at[n][0] - pt[0], at[n][1] - pt[1]); if (e < d) { d = e; best = n; } });
   if (best) return { k: 'pb:' + best, n: best, c: c, pose: 1 };
+  /* 通り道の点：その時刻へ移ってから、骨を動かす */
+  if (PTH.on && PTH.id === c.id && PTH.b === bone(r)) { var pi = -1, pd = tol; PTH.d.forEach(function (q, i) { var s = project(p.cam, sp.to(q)), e = s ? Math.hypot(s[0] - pt[0], s[1] - pt[1]) : 1e9; if (e < pd) { pd = e; pi = i; } }); if (pi >= 0) return { k: 'pd:' + pi, n: PTH.b, at: PTH.T[pi], c: c, pose: 1, cur: 'move' }; }
   var g = gizmo(p, c, r, B, sp), i0 = -1; d = tol; if (g) { [0, 1, 2].forEach(function (i) { var q = ring(g, i).map(function (v) { return project(p.cam, v); }); q.forEach(function (a, j) { var b = q[(j + 1) % 48]; if (!a || !b) return; var e = near(pt, a, b) + (a[2] > g.scr[2] ? tol * 0.4 : 0); if (e < d) { d = e; i0 = i; } }); }); if (i0 >= 0) return { k: 'pr:' + i0, i: i0, n: g.n, g: g, c: c, pose: 1, cur: 'grab' }; }
   d = tol * 0.8; L.forEach(function (n) { var q = r.j[n].par; if (!q || !at[q] || !at[n]) return; var e = near(pt, at[q], at[n]); if (e < d) { d = e; best = q; } });
   return best ? { k: 'pb:' + best, n: best, c: c, pose: 1, sel: 1, cur: 'pointer' } : null;
@@ -95,6 +97,7 @@ export function posePart(p, pt, slack, c) {
 function pick(n, c) { v3s().bone = n; if (c && boneKeys(c).length) { var k = poseKey(n); S.kfProp = kfList(c, k) && (S.kfG || {})[groupOf(k)] ? k : groupKeys(c, groupOf(k)).length ? groupOf(k) : POSE_ALL; } draw(); }
 /** 押したあとの動き（view3.ts の dragPart から） */
 export function poseDrag(p, e, a) {
+  if (a.at != null) { setProg(a.at); a = { k: 'pb:' + a.n, n: a.n, c: a.c, pose: 1 }; }
   var c = a.c, r = rig(c); if (!r) return; if (!a.g && isExtra(a.n) && !isExtra(r.j[a.n].par)) a.sel = 1; /* 付け根の点を引っぱっても、頭や腰は動かさない */ var sp = space(c, p.cam), was = snap(c), n = a.n, w0 = at0(c), sel = function () { pick(n, c); }, move = function (f) { restore(c, was); edit(c, r, f); sync(c); };
   if (a.sel) return sel();
   if (a.g) { var G = solve(w0, r)[n].q, ax = [0, 0, 0]; ax[a.i] = 1; ax = rot(G, ax); return spin(p, e, a.g.O, a.g.ax[a.i], a.g.R, function (deg) { move(function (w) { setWorld(w, r, n, qm(axisQ(ax, deg * Math.PI / 180), G)); }); }); }
@@ -185,13 +188,14 @@ export function boneRowName(p, c) { if (p === POSE_ALL) return 'ポーズ全体'
 
 /* 選んだ骨の通り道と、前後のキーフレームの姿勢（骨の線だけ） */
 var PTH = { k: '' };
-function around(o, c, r, sp, L, b) {
+function around(o, c, r, sp, L, b, hot) {
+  PTH.on = 0;
   var ts = groupTimes(c, POSE_ALL), T = now(c), s = srcTime(c, T); if (ts.length < 2) return; var tl = function (t) { return c.start + (t - c.in); };
   if (v3s().ghost) [[ts.filter(function (t) { return t < s - 0.004; }).pop(), '#7fb2ff'], [ts.filter(function (t) { return t > s + 0.004; })[0], '#ffa36b']].forEach(function (g) { if (g[0] == null) return; var B = solve(evAt(c, tl(g[0]), r), r); L.forEach(function (n) { var q = r.j[n].par; if (q && B[q]) o.seg(sp.to(B[q].p), sp.to(B[n].p), g[1], 1.5); }); });
   if (!b) return; var a = Math.max(ts[0], c.in), z = Math.min(ts[ts.length - 1], c.out), key = JSON.stringify([c.id, structSig(M(c.m)), b, a, z, r.g ? T : 0, c.vrP, c.mos, poseKeys(c).map(function (k) { return c[k]; }), boneKeys(c).map(function (k) { return [k, c.kf[k]]; })]);
-  if (PTH.k !== key) { var n = Math.min(120, ts.length * 16), P0 = []; if (z > a) for (var i = 0; i <= n; i++) P0.push(solve(evAt(c, tl(a + (z - a) * i / n), r), r)[b].p); PTH = { k: key, l: P0, d: ts.filter(function (t) { return t >= a - 1e-6 && t <= z + 1e-6; }).map(function (t) { return solve(evAt(c, tl(t), r), r)[b].p; }) }; }
+  if (PTH.k !== key) { var n = Math.min(120, ts.length * 16), P0 = []; if (z > a) for (var i = 0; i <= n; i++) P0.push(solve(evAt(c, tl(a + (z - a) * i / n), r), r)[b].p); PTH = { k: key, l: P0, d: ts.filter(function (t) { return t >= a - 1e-6 && t <= z + 1e-6; }).map(function (t) { return solve(evAt(c, tl(t), r), r)[b].p; }), T: ts.filter(function (t) { return t >= a - 1e-6 && t <= z + 1e-6; }).map(tl), b: b, id: c.id }; }
   var f = PTH.l[0]; if (!f || !PTH.l.some(function (q) { return Math.hypot(q[0] - f[0], q[1] - f[1], q[2] - f[2]) > 1e-3 * (r.H || 1); })) return;
-  PTH.l.forEach(function (q, i) { if (i) o.seg(sp.to(PTH.l[i - 1]), sp.to(q), '#ffd21f', 1.25); }); PTH.d.forEach(function (q) { o.dot(sp.to(q), 2.5, '#ffd21f'); });
+  PTH.l.forEach(function (q, i) { if (i) o.seg(sp.to(PTH.l[i - 1]), sp.to(q), '#ffd21f', 1.25); }); PTH.on = 1; PTH.d.forEach(function (q, i) { o.dot(sp.to(q), hot === 'pd:' + i ? 5 : 3.5, hot === 'pd:' + i ? '#fff' : '#ffd21f'); });
 }
 /** インスペクタの「ポーズ」の欄（キャラクターと、骨のある GLB） */
 var ASK = {};

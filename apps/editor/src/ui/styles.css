@@ -586,6 +586,10 @@ body.cpkpicking .mon{cursor:crosshair}
 .mpwt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .mpwb{flex:1;min-height:0;background:#000;display:flex;align-items:center;justify-content:center}
 .mpwb video{width:100%;height:100%;object-fit:contain;background:#000}
+.mp3{width:100%;height:100%;background:#3a3d42;cursor:grab;touch-action:none;display:block}
+.mp3:active{cursor:grabbing}
+.mpc3 .mp3a{width:auto;max-width:180px}
+.mpc3 .mp3h{flex:1;min-width:0;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mpwb.aud{flex-direction:column;gap:10px;padding:14px;background:var(--bg1)}
 .mpwb.aud audio{width:100%}
 .mpwn{color:var(--tx2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

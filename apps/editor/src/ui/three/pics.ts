@@ -65,6 +65,11 @@ function paint(L, id, a, t, redraw) {
   if (LT) LT.forEach(function (l) { l.pos = turned(S, l.pos); l.at = turned(S, l.at); });
   return render3(L, its, CAM, W, H, LT);
 }
+/** 回せるプレビュー（mediaPlayer.ts）。v：{ ry 向き, rx 傾き, z 大きさ, an 動きの番号（-1 なし）, t その時刻, w・h 描く大きさ } */
+export function turn3(L, m, v, redraw) {
+  var c = { id: 'pic', type: 'media', md: 'glb', m: m.id, mdS: 820, mdA: v.an, vrS: 'off', start: 0, in: 0, out: 9e5 }, asp = v.w / v.h, its = modelItems(L, c, v.t, v.w, v.h, { c: c, t: v.t, cam: CAM, lit: null, key: 'pic/v', redraw: redraw }); if (!its.length) return null;
+  var S = mul(layerMat({ x: 0, y: 0, scale: 100 * v.z, rot: 0, rx: v.rx, ry: 0 }, 0, asp), layerMat({ x: 0, y: 0, scale: 100, rot: 0, rx: 0, ry: v.ry }, 0, asp)); its.forEach(function (it) { it.mat = mul(S, it.mat); }); return render3(L, its, CAM, v.w, v.h, null);
+}
 function turned(m, p) { return [0, 1, 2].map(function (i) { return m[i * 4] * p[0] + m[i * 4 + 1] * p[1] + m[i * 4 + 2] * p[2] + m[i * 4 + 3]; }); }
 function copy(cv, to) { to = to || document.createElement('canvas'); if (to.width !== W) { to.width = W; to.height = H; } var x = to.getContext('2d'); x.clearRect(0, 0, W, H); x.drawImage(cv, 0, 0); return to; }
 

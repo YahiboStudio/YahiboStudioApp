@@ -3172,5 +3172,9 @@
  "下地の色": "Background color",
  "画面にも表示": "Also show on screen",
  "映像・画像・テロップのクリップをタイムラインに置くと、ここで選べます。": "Place a video, image or title clip on the timeline to choose it here.",
- "このクリップと同じ時間に映るように、貼るクリップを並べてください。": "Place the clip so that it appears at the same time as this one."
+ "このクリップと同じ時間に映るように、貼るクリップを並べてください。": "Place the clip so that it appears at the same time as this one.",
+ "3D で表示": "View in 3D",
+ "動きなし": "No animation",
+ "ドラッグで回転、ホイールで拡大・縮小": "Drag to rotate, scroll to zoom",
+ "元の向きに戻す": "Reset view"
 }
