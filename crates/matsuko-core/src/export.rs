@@ -1430,7 +1430,12 @@ fn clip_input(
     }
     let sc = c.scale.unwrap_or(100.0) / 100.0;
     let rot = c.rot.unwrap_or(0.0);
-    let op = (c.op.unwrap_or(100.0) / 100.0).clamp(0.0, 1.0);
+    // 拡大率がほぼ 0 のときは、いちばん小さい絵（2px）も残さず、見えなくする
+    let op = if sc < MIN_SCALE {
+        0.0
+    } else {
+        (c.op.unwrap_or(100.0) / 100.0).clamp(0.0, 1.0)
+    };
     let (bw, bh) = (
         ((w as f64) * sc).round().max(2.0) as u32,
         ((h as f64) * sc).round().max(2.0) as u32,
@@ -1978,9 +1983,12 @@ fn units_chain(
         .unwrap_or(false);
     if main && c.rs_on.unwrap_or(0.0) >= 0.5 {
         let (sw, sh) = (
-            (c.rs_w.unwrap_or(100.0) / 100.0).max(0.01),
-            (c.rs_h.unwrap_or(100.0) / 100.0).max(0.01),
+            (c.rs_w.unwrap_or(100.0) / 100.0).max(0.0),
+            (c.rs_h.unwrap_or(100.0) / 100.0).max(0.0),
         );
+        if sw < MIN_SCALE || sh < MIN_SCALE {
+            f.push_str(",format=rgba,colorchannelmixer=aa=0");
+        }
         if (sw - 1.0).abs() > 1e-6 || (sh - 1.0).abs() > 1e-6 {
             f.push_str(&format!(
                 ",scale=w='max(2,trunc(iw*{sw:.6}/2)*2)':h='max(2,trunc(ih*{sh:.6}/2)*2)'"
@@ -2436,6 +2444,9 @@ fn blur_filters(c: &Clip, k: f64) -> Vec<String> {
     }
     vec![format!("gblur=sigma={sx:.3}:sigmaV={sy:.3}:steps=3")]
 }
+/// これより小さい拡大率は、見えないものとして書き出す（1920px の絵で 1px 未満）
+const MIN_SCALE: f64 = 0.0005;
+
 /// モザイク：横の長さ（縦に対する %）。タイルのときは、ます目の左と上に溝を描く（drawgrid）
 fn mosaic_filters(c: &Clip, k: f64) -> Vec<String> {
     let bh = (c.fx_mosaic.unwrap_or(0.0) * k).round();
@@ -2580,7 +2591,11 @@ fn anim_chain(
             let r = format!("{:.6}", m[3].to_radians());
             f.push_str(&format!(",rotate=a={r}:ow=rotw({r}):oh=roth({r}):c=none"));
         }
-        let op = (m[4] / 100.0).clamp(0.0, 1.0);
+        let op = if sc < MIN_SCALE {
+            0.0
+        } else {
+            (m[4] / 100.0).clamp(0.0, 1.0)
+        };
         if op < 1.0 {
             f.push_str(&format!(",colorchannelmixer=aa={op:.3}"));
         }

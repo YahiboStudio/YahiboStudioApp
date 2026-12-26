@@ -4034,3 +4034,71 @@ fn styles_follow_the_shape() {
     assert!(near(px(&o, 210, 180), white), "{:?}", px(&o, 210, 180));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 拡大率 0%：止まったクリップも、キーフレームで縮めたものも、点を残さず見えなくなる
+#[test]
+fn zero_scale_is_invisible() {
+    let Some(ffmpeg) = tool("ffmpeg") else { return };
+    let dir = std::env::temp_dir().join(format!("matsuko-zero-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = |f: &str| dir.join(f).to_string_lossy().into_owned();
+    ff(
+        &ffmpeg,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=white:s=640x360",
+            "-frames:v",
+            "1",
+            &p("w.png"),
+        ],
+    );
+    for (name, extra) in [
+        ("still", r#""scale":0"#),
+        (
+            "keys",
+            r#""kf":{"scale":[{"t":0,"v":0},{"t":1,"v":0}],"x":[{"t":0,"v":0},{"t":1,"v":0.5}]}"#,
+        ),
+        ("resize", r#""rsOn":1,"rsW":0"#),
+    ] {
+        let project: Project = serde_json::from_str(&format!(
+            r#"{{"v":2,"media":[{{"id":"w","n":"w","k":"画像","file":1,"path":{:?}}}],"tracks":[{{"id":"V1","kind":"v","h":40}}],"clips":[{{"id":"c","tr":"V1","type":"media","m":"w","start":0,"in":0,"out":0.3,{extra}}}]}}"#,
+            p("w.png")
+        ))
+        .unwrap();
+        let mut st = settings(0.0, 0.3);
+        if name == "resize" {
+            st.decos.insert(
+                "c".into(),
+                matsuko_core::export::Deco {
+                    order: vec!["rsz".into()],
+                    ..Default::default()
+                },
+            );
+        }
+        let out = dir.join(format!("{name}.mp4"));
+        let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
+        export(
+            &ffmpeg,
+            &project,
+            &[],
+            &st,
+            &dir.join("w"),
+            &out,
+            &encs,
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        let o = Command::new(&ffmpeg)
+            .args(["-v", "error", "-i"])
+            .arg(&out)
+            .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"])
+            .output()
+            .unwrap();
+        let max = o.stdout.iter().max().copied().unwrap_or(255);
+        assert!(max < 24, "{name}: {max}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

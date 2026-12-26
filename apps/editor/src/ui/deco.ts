@@ -370,7 +370,7 @@ function blurUnit(buf, x, c, u, k, title, r) {
 }
 /* ---------- 左右反転・画像ループ（書き出しの hflip・vflip、タイルの並べ方と同じ） ---------- */
 /** リサイズの倍率 [横, 縦]（付いていなければ [1, 1]） */
-export function rsScale(c) { return c && +c.rsOn ? [Math.max(0.01, dv(c, 'rsW') / 100), Math.max(0.01, dv(c, 'rsH') / 100)] : [1, 1]; }
+export function rsScale(c) { return c && +c.rsOn ? [Math.max(0, dv(c, 'rsW') / 100), Math.max(0, dv(c, 'rsH') / 100)] : [1, 1]; }
 /** 画像ループの枚数（1〜5） */
 export function loopN(c) { return Math.max(1, Math.min(5, Math.round(+dv(c, 'lpN') || 1))); }
 function geoUnit(buf, x, c, u, r) {

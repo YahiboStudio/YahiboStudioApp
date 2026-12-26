@@ -109,6 +109,12 @@ export function sizeOf(c) { return modelSize(c, S.t.edit, c.m && (M(c.m) || {}).
 /* 3D の物の、箱の角 8 つ */
 function box8(c, cam) { var s = sizeOf(c), m = wm(c, null, cam), o = []; [-1, 1].forEach(function (z) { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (p) { o.push(apply(m, [p[0] * s[0] / 2, p[1] * s[1] / 2, z * s[2] / 2])); }); }); return o; }
 /** クリップの絵の四隅（空間の座標） */
+/* つまみ用：拡大率が 1% 未満のものは、少し大きく（映像などは 10%、文字は 60%）あるとみなす（一点に潰れて触れなくならないように。絵は変えない） */
+function gripOf(c) { return c.type === 'title' ? 60 : 10; }
+function grip(c) {
+  if (hasPos(c) || !(num3(c, 'scale', S.t.edit) < 1)) return c; var kf = c.kf ? Object.assign({}, c.kf) : null; if (kf) delete kf.scale;
+  return Object.assign({}, c, { scale: gripOf(c), kf: kf });
+}
 function corners(c, cam) {
   if (isModel(c)) { var s3 = sizeOf(c), m3 = wm(c, null, cam); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (p) { return apply(m3, [p[0] * s3[0] / 2, p[1] * s3[1] / 2, 0]); }); }
   var ar = aspect(), W = BASE_H * ar, b = isNull3(c) ? null : boundsOf(flat3(c), ar), m = wm(c, null, cam);
@@ -213,7 +219,7 @@ function gizmo(p, c) {
   if (isCam(c) && !p.work && camClip(S.t.edit) === c) return null;
   var O = pivot(c), q = project(p.cam, O); if (!q) return null;
   var tool = v3s().tool; if (CAMT[tool] || hasPos(c)) tool = 'move';
-  var u = unitAt(p.cam, O) / p.k, ax = axesOf(hasPos(c) && v3s().ax === 'local' ? 'world' : tool === 'scale' ? 'local' : v3s().ax, hasPos(c) ? null : wm(c), p.cam), R = 74 * u;
+  var u = unitAt(p.cam, O) / p.k, ax = axesOf(hasPos(c) && v3s().ax === 'local' ? 'world' : tool === 'scale' ? 'local' : v3s().ax, hasPos(c) ? null : wm(grip(c)), p.cam), R = 74 * u;
   return { tool: tool, O: O, ax: ax, R: R, tips: ax.map(function (a) { return add(O, a, R); }), see: ax.map(function (a) { var e = project(p.cam, add(O, a, R)); return !!e && Math.hypot(e[0] - q[0], e[1] - q[1]) * p.k > 12; }), scr: q };
 }
 function ring(g, i) { var a = g.ax[(i + 1) % 3], b = g.ax[(i + 2) % 3], L = []; for (var j = 0; j < 48; j++) { var w = j / 24 * Math.PI; L.push(add(add(g.O, a, Math.cos(w) * g.R), b, Math.sin(w) * g.R)); } return L; }
@@ -231,7 +237,7 @@ function drawGizmo(x, o, p, c) {
 }
 function drawSel3(x, o, p, c) {
   if (poseOn(c)) return drawPose(x, o, p, c, HOT);
-  if (!hasPos(c)) { var L = corners(c, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 3, '#fff', 0, '#2f6f73'); }); } }
+  if (!hasPos(c)) { var L = corners(grip(c), shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (L) { o.loop(L, 'rgba(0,0,0,.45)', 3); o.loop(L, '#fff', 1.25); if (!isNull3(c)) L.forEach(function (q) { o.dot(q, 3, '#fff', 0, '#2f6f73'); }); } }
   drawPath(o, c); drawGizmo(x, o, p, c);
 }
 function label(x, d, s) { x.font = 500 + ' ' + 11 * d + 'px sans-serif'; var w = x.measureText(s).width; x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(8 * d, 8 * d, w + 12 * d, 20 * d); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(s, 14 * d, 18.5 * d); }
@@ -309,7 +315,7 @@ function partAt(p, pt, slack) {
     else for (var i = 0; i < 3; i++) { if (!g.see[i] || g.tool === 'scale' && i === 2) continue; var e2 = project(p.cam, g.tips[i]); if (e2 && toSeg(pt, g.scr, e2) < tol) return { k: 'g' + i, i: i, c: c, g: g }; }
   }
   var hk = handleAt3(c, near) || keyAt(p, c, near); if (hk) return hk;
-  if (!cam && !isNull3(c)) { var q4 = corners(c, shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (q4 && q4.some(function (v) { return near(v); })) return { k: 'cn', c: c }; }
+  if (!cam && !isNull3(c)) { var q4 = corners(grip(c), shotCam(camClip(S.t.edit), S.t.edit, aspect(), C)); if (q4 && q4.some(function (v) { return near(v); })) return { k: 'cn', c: c }; }
   return null;
 }
 function iconAt(p, pt, slack) {
@@ -372,7 +378,7 @@ function dragPart(p, e, a) {
   }
   if (a.k === 'cn' || a.k === 'gc' && g.tool === 'scale') {
     var q0 = project(p.cam, pivot(c)), r0 = Math.hypot(pt[0] - q0[0], pt[1] - q0[1]), s0 = num3(c, 'scale', T0);
-    return drag(p, e, 'nwse-resize', function (q, ev, px) { var k = a.k === 'cn' ? Math.hypot(q[0] - q0[0], q[1] - q0[1]) / Math.max(1, r0) : Math.exp((px[0] - px[1]) / 200), v = Math.max(1, s0 * k); put(c, 'scale', ev.shiftKey ? Math.round(v / 5) * 5 : v); });
+    return drag(p, e, 'nwse-resize', function (q, ev, px) { var k = a.k === 'cn' ? Math.hypot(q[0] - q0[0], q[1] - q0[1]) / Math.max(1, r0) : Math.exp((px[0] - px[1]) / 200), v = s0 < 1 ? s0 + gripOf(c) * (k - 1) : s0 * k; if (v < 1) v = 0; put(c, 'scale', ev.shiftKey ? Math.round(v / 5) * 5 : v); });
   }
   if (g.tool === 'move') {
     var L = starts(group(c)); if (a.k === 'gc') return dragPlane(p, e, g.O, function (d) { shift(L, d); });
