@@ -1176,7 +1176,13 @@ fn segment_args(
     graph.push(if raw {
         format!("[{cur}]format=rgba[out]")
     } else {
-        format!("[{cur}]{}[out]", out_format(encoder))
+        // 色の情報は絵の側にも付ける（FFmpeg のバージョンによっては、引数だけでは書き込まれない）
+        let tag = if st.tune.tag && encoder != "mjpeg" {
+            ",setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+        } else {
+            ""
+        };
+        format!("[{cur}]{}{tag}[out]", out_format(encoder))
     });
     args.push("-filter_complex".into());
     args.push(graph.join(";"));
