@@ -2066,4 +2066,4 @@ html.phone .atl-hd{cursor:pointer}
 html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
 :root .prl .prl-tb .ib.on[aria-pressed="true"],:root .prl .prl-tb .ib.on[aria-pressed="true"]:hover{background:var(--ac);color:var(--act,#fff)}
 /* アイコンだけのボタン（util.ts の ibt） */
-.b.icb{width:32px;min-width:32px;padding:0!important;flex:none}.b.icb svg{width:16px;height:16px;flex:none}html.touch .b.icb{width:40px;min-width:40px}
+.b.icb{width:28px;min-width:28px;padding:0!important;flex:none;background:none!important;border-color:transparent!important;color:var(--tx2)}.b.icb:not(:focus-visible){box-shadow:none!important}.b.icb:hover{background:var(--bg4)!important;color:var(--tx)}.b.icb:focus-visible{box-shadow:0 0 0 2px var(--ac)}.b.icb svg{width:16px;height:16px;flex:none}html.touch .b.icb{width:40px;min-width:40px}
