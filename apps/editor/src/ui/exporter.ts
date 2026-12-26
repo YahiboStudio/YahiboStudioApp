@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { jobTune } from './exportPresets';
 import { deskPrep } from './tachie';
 import { recordUse } from './mediaState';
 import { burnEnd, burnEnqueue, burnGo, stepText } from './burn';
@@ -53,14 +54,15 @@ export function xFmt(){var L=supported(S.x.audio?AM:VM);for(var i=0;i<L.length;i
 export function xTile(){var f=S.x&&xFmt();return f?f[3]:'';}
 /** タイルを選ぶ。映像と音声が変わるときは、合うプリセットの設定に替える */
 export function pickTile(id){var au=supported(AM).some(function(f){return f[3]===id;}),f=supported(au?AM:VM).filter(function(f){return f[3]===id;})[0];if(!f)return;
-  if(!!S.x.audio!==au){D.presets.some(function(p,i){if(!!p.audio===au){S.preset=i;return true;}});var o=S.x;S.x=presetX(S.preset);S.x.range=o.range;S.x.lufs=o.lufs;S.x.crTxt=o.crTxt;if(o.fileAuto===false){S.x.fileAuto=false;S.x.file=o.file;}}
+  if(!!S.x.audio!==au){D.presets.some(function(p,i){if(!!p.audio===au){S.preset=i;return true;}});var o=S.x;S.x=presetX(S.preset);S.x.range=o.range;S.x.lufs=o.lufs;S.x.tune=o.tune;S.x.crTxt=o.crTxt;if(o.fileAuto===false){S.x.fileAuto=false;S.x.file=o.file;}}
   S.x.fmt=f[0];draw();}
 /** 今のタイルの中で、コーデックを替える */
 export function pickCodec(n){var t=xTile(),f=supported(S.x.audio?AM:VM).filter(function(f){return f[3]===t&&codecName(f[0])===n;})[0];if(f){S.x.fmt=f[0];draw();}}
 /** コーデックの表示（形式の名前のかっこの中） */
 export function codecName(l){var m=/（(.+)）/.exec(l);return m?m[1]:l;}
 /** 今のコーデックの映像・音声のビットレート（見積もり） */
-export function estBits(){var f=xFmt(),b=xBits(),c=f?f[1]:'',wh=String(S.x.res).split('×');if(!HOST)return b;return {v:S.x.audio?0:videoBits(c,+wh[0]||1920,+wh[1]||1080,num(S.x.fps)||30,b.v),a:audioBits(c,ps().ar||48000,b.a)};}
+export function estBits(){var f=xFmt(),b=xBits(),c=f?f[1]:'',wh=String(S.x.res).split('×');if(!HOST)return b;var t=jobTune(),raw=c==='prores'||c==='mjpeg'||c==='pcm';
+  return {v:S.x.audio?0:videoBits(c,+wh[0]||1920,+wh[1]||1080,num(S.x.fps)||30,b.v)*({proxy:.31,lt:.7,hq:1.5}[t.prores]||{high:1.4,low:.6}[t.mjpeg]||1),a:audioBits(c,t.rateHz||ps().ar||48000,b.a)*(raw&&t.mono?.5:1)*(t.bits24?1.5:1)};}
 /* 作業に使うディスクの空き容量（調べるのは 15 秒に 1 回まで） */
 var SPC={v:null,at:0};
 export function spaceCheck(sec){if(!HOST)return null;
@@ -175,7 +177,7 @@ export function splitSpeedClips(clips,fps){var out=[];
 /** デスクトップ版の書き出しに渡す内容（クリップ・テロップの画像・エフェクトのフィルターなど）を作る */
 export function deskReq(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
   var proj=forDisk();delete proj.seqs;delete proj.seq;var BK=set.audio?P.clips:bakeMotion(P.clips,fpsNum(set.fps),W/H),SP=splitSpeedClips(BK,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
-  var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:ps().ar,lufs:set.lufs!=null?set.lufs:null,dvd:set.dvd||null,codec:set.dvd||set.audio?null:set.mime};
+  var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:set.tune&&set.tune.rateHz||ps().ar,tune:set.tune||null,lufs:set.lufs!=null?set.lufs:null,dvd:set.dvd||null,codec:set.dvd||set.audio?null:set.mime};
   /* テロップのフォントを読み込んでから画像にする（読み込む前だと、ほかのフォントで描かれてしまう） */
   /* 色補正の LUT（プレビューと同じもの。読み込んだ LUT は読み終えてから） */
   var inRange=CL.filter(function(c){return cEnd(c)>(set.from||0)&&c.start<to;});
@@ -243,7 +245,7 @@ DL=null;
 if(HOST){
   VM=[['MP4（H.264・AAC）','h264','mp4','mp4'],['MOV（ProRes 422・PCM）','prores','mov','mov'],['MOV（H.264・AAC）','h264','mov','mov'],['AVI（Motion JPEG・PCM）','mjpeg','avi','avi'],['WebM（VP9・Opus）','vp9','webm','webm'],
     ['DVD（DVD-Video）','dvd','iso','dvd'],['ISO ファイル（DVD-Video）','dvd','iso','iso']];
-  AM=[['M4A（AAC）','aac','m4a','m4a'],['WAV（PCM 16 bit）','pcm','wav','wav'],['MP3','mp3','mp3','mp3']];
+  AM=[['M4A（AAC）','aac','m4a','m4a'],['WAV（PCM）','pcm','wav','wav'],['MP3','mp3','mp3','mp3']];
   HOST.export.onJob(deskEvent);
   /* 同梱の FFmpeg にない形式は出さない（Mac 版の VP9・MP3） */
   HOST.export.codecs().then(function(c){if(!c)return;var no=function(e){return c.indexOf(e)<0;};

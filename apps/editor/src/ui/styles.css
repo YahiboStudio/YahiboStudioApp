@@ -2070,3 +2070,8 @@ html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
 /* キーフレーム編集の見出し（▼▶ で開閉） */
 .kffold{display:flex;align-items:center;gap:6px;height:100%;padding:0 8px 0 0;border:0;background:none;color:var(--tx);font:inherit;font-weight:500;cursor:pointer;flex:none}.kffold svg{flex:none}
 .kfttl.shut{border-top:1px solid var(--ln);border-bottom:0}html.touch .kfttl.shut{height:36px}
+/* 書き出しのプリセットと、詳しい設定（exportPresets.ts） */
+.xpr{padding:16px 16px 14px;border-top:1px solid var(--dv)}.xpr:first-child{border-top:0}.xpr .n{font-size:13px;overflow-wrap:anywhere}.xpr .d{margin-top:8px}.xpr[aria-disabled=true] .n{color:var(--mu)}
+.xpb{display:flex;padding:0 10px 8px;background:var(--bg2)}.li.selr+.xpb{background:var(--sel,var(--bg3))}
+.xtl{max-height:min(56vh,520px);overflow:auto}.xtr{display:grid;grid-template-columns:140px 220px 1fr;gap:14px;align-items:center;min-height:42px;border-bottom:1px solid var(--dv)}.xtr select.inp{width:100%}.xtr small{line-height:1.5}
+@media(max-width:700px){.xtr{grid-template-columns:110px 1fr;padding:6px 0}.xtr small{grid-column:1/-1}.xtr small:empty{display:none}}

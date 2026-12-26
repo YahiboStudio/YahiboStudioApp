@@ -191,6 +191,9 @@ pub struct ExportReq {
     /// 映像の形：h264（なければこれ）・prores・mjpeg・vp9
     #[serde(default)]
     codec: Option<String>,
+    /// 詳しい設定
+    #[serde(default)]
+    tune: Option<matsuko_core::export::Tune>,
 }
 
 impl ExportReq {
@@ -399,6 +402,7 @@ pub fn prepare(app: &AppHandle, req: &ExportReq) -> Result<Prepared, String> {
             .map(|p| p.cache("mask"))
             .unwrap_or_default(),
         audio_pcm: None,
+        tune: req.tune.clone().unwrap_or_default(),
     };
     Ok(Prepared {
         project,
@@ -433,12 +437,22 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
         mut settings,
         work,
     } = prepare(&app, &req)?;
-    let encoders = match req.codec.as_deref() {
+    let mut encoders = match req.codec.as_deref() {
         Some("prores") => vec!["prores_ks".to_string()],
         Some("mjpeg") => vec!["mjpeg".to_string()],
         Some("vp9") => vec!["libvpx-vp9".to_string()],
         _ => h264_encoders().await,
     };
+    // 書き出しの設定で選んだエンコーダーを先に試す（だめなら自動の順へ）
+    if let Some(e) = settings.tune.encoder.clone() {
+        if e.starts_with("h264_") || e.starts_with("lib") {
+            let all = available_encoders().await;
+            if all.contains(&e) && encoders.iter().any(|x| all.contains(x)) {
+                encoders.retain(|x| *x != e);
+                encoders.insert(0, e);
+            }
+        }
+    }
     let cancel = Arc::new(AtomicBool::new(false));
     app.state::<Exports>()
         .running

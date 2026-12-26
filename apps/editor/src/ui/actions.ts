@@ -46,7 +46,8 @@ import { E, heads, progPlay, progStop, setProg } from './engine';
 import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
 import { addAux3, addTitle, toggleTrack3, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
 import { burnDrop, burnJob, burnRe } from './burn';
-import { X, deskEnqueue, exportFrame, pickTile, presetX, saveJobTo, xCancel, xPause, xStart } from './exporter';
+import { XP_ACT, pickPreset } from './exportPresets';
+import { X, deskEnqueue, exportFrame, pickTile, saveJobTo, xCancel, xPause, xStart } from './exporter';
 import { PROPS, detectSilence, drawTL, fineOf, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
 import { newJob } from './pages/export';
 import { fxTlMode, fxToggle, fxZoom } from './pages/fx';
@@ -209,7 +210,7 @@ ACT={
   top:function(){setProg(0);},end:function(){setProg(progDur());},
   xseek:function(v){if(E.playing)progStop();setProg(+v);},
   xtile:function(v){pickTile(v);},
-  preset:function(v){S.preset=+v;S.x=presetX(S.preset);draw();},
+  preset:function(v){pickPreset(v);},
   qadd:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,false);draw();toast('キューに追加しました');},
   xrun:function(){var j=newJob();if(!j)return;if(HOST)return deskEnqueue(j,true);draw();if(X&&X.run)toast('現在の書き出しが完了したら開始します');else xStart(j);},
   xpause:function(){xPause();},xcancel:function(){xCancel();},
@@ -277,5 +278,5 @@ ACT={
   psOpen:function(){openProjectSettings();},psTab:function(v){S.pstab=v;renderProjectSettings();},psSet:function(v){var i=v.indexOf('|');setPs(v.slice(0,i),v.slice(i+1));},psProxy:function(){rebuildProxies();},
   todo:function(){toast('この機能は現在利用できません');}
 };
-Object.assign(ACT,PKG_ACT);Object.assign(ACT,MDE_ACT);Object.assign(ACT,HOLD_ACT,POSE_ACT,EXPR_ACT);
+Object.assign(ACT,PKG_ACT);Object.assign(ACT,MDE_ACT);Object.assign(ACT,XP_ACT,HOLD_ACT,POSE_ACT,EXPR_ACT);
 }

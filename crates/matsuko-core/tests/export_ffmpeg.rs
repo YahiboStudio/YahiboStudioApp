@@ -272,6 +272,7 @@ fn settings(from: f64, to: f64) -> Settings {
         mattes: Default::default(),
         mask_dir: Default::default(),
         audio_pcm: None,
+        tune: Default::default(),
     }
 }
 
@@ -379,6 +380,68 @@ fn exports_a_range_and_audio_only() {
     assert!(stream(&v, "video").is_none());
     let dur: f64 = v["format"]["duration"].as_str().unwrap().parse().unwrap();
     assert!((dur - 10.0).abs() < 0.1, "長さ {dur}");
+    let _ = std::fs::remove_dir_all(&fx.dir);
+}
+
+/// 詳しい設定が、実際のファイルに反映されるか（この PC の FFmpeg にあるエンコーダーで）
+#[test]
+fn exports_with_tune() {
+    let (Some(ffmpeg), Some(ffprobe)) = (tool("ffmpeg"), tool("ffprobe")) else {
+        return;
+    };
+    let list = Command::new(&ffmpeg).arg("-encoders").output().unwrap();
+    let list = String::from_utf8_lossy(&list.stdout).into_owned();
+    let fx = fixture(&ffmpeg, "tune");
+    for (i, (enc, ext, tune, want)) in [
+        (
+            "libx264",
+            "mp4",
+            r#"{"rate":"quality","quality":60,"profile":"main","level":"4.0","gop":1,"bframes":0,"tag":true,"mono":true,"speed":"fast","noFast":true}"#,
+            vec![("video", "profile", "Main"), ("video", "color_space", "bt709"), ("video", "has_b_frames", "0"), ("video", "level", "40"), ("audio", "channels", "1")],
+        ),
+        (
+            "prores_ks",
+            "mov",
+            r#"{"prores":"hq","bits24":true,"tag":true}"#,
+            vec![("video", "profile", "HQ"), ("video", "color_transfer", "bt709"), ("audio", "codec_name", "pcm_s24le")],
+        ),
+        (
+            "libvpx-vp9",
+            "webm",
+            r#"{"rate":"quality","quality":50,"speed":"fast","mono":true}"#,
+            vec![("video", "codec_name", "vp9"), ("audio", "channels", "1")],
+        ),
+        ("mjpeg", "avi", r#"{"mjpeg":"low"}"#, vec![("video", "codec_name", "mjpeg")]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if !list.contains(&format!(" {enc} ")) {
+            continue;
+        }
+        let out = fx.dir.join(format!("t{i}.{ext}"));
+        let st = Settings {
+            tune: serde_json::from_str(tune).unwrap(),
+            ..settings(0.0, 2.0)
+        };
+        export(
+            &ffmpeg,
+            &fx.project,
+            &fx.titles,
+            &st,
+            &fx.dir.join(format!("w{i}")),
+            &out,
+            &[enc.to_string()],
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        let v = probe(&ffprobe, &out);
+        for (ty, k, w) in want {
+            let got = &stream(&v, ty).unwrap()[k];
+            assert_eq!(got.to_string().trim_matches('"'), w, "{enc} {ty} {k}");
+        }
+    }
     let _ = std::fs::remove_dir_all(&fx.dir);
 }
 
@@ -669,6 +732,7 @@ fn eight_minutes_faster_than_realtime() {
         mattes: Default::default(),
         mask_dir: Default::default(),
         audio_pcm: None,
+        tune: Default::default(),
     };
     let out = work.join("8min.mp4");
     let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();

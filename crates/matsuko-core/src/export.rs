@@ -77,6 +77,37 @@ impl Fps {
 const ANIM_STEP: u64 = 60;
 
 /// 書き出しの設定
+/// 書き出しの詳しい設定（画面の core/exportTune.ts と同じ）。何もなければ、前からの引数と同じになる
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Tune {
+    /// 先に試す H.264 のエンコーダー
+    pub encoder: Option<String>,
+    /// fast・good・best
+    pub speed: Option<String>,
+    /// vbr・cbr・quality
+    pub rate: Option<String>,
+    /// 画質 1〜100（rate が quality のとき）
+    pub quality: Option<f64>,
+    pub max_rate: Option<f64>,
+    /// baseline・main・high
+    pub profile: Option<String>,
+    pub level: Option<String>,
+    /// キーフレームの間隔（秒）
+    pub gop: Option<f64>,
+    pub bframes: Option<u32>,
+    /// proxy・lt・hq
+    pub prores: Option<String>,
+    /// high・low
+    pub mjpeg: Option<String>,
+    /// BT.709 の色情報を書き込む
+    pub tag: bool,
+    pub mono: bool,
+    pub bits24: bool,
+    /// 情報をファイルの先頭に置かない
+    pub no_fast: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct Settings {
     pub width: u32,
@@ -104,6 +135,8 @@ pub struct Settings {
     /// 音声エンジン（matsuko-audio）が混ぜた音（f32le・ステレオ・48kHz。範囲は audio_range）。
     /// あれば AAC にするだけで、なければ FFmpeg で混ぜる
     pub audio_pcm: Option<PathBuf>,
+    /// 詳しい設定
+    pub tune: Tune,
 }
 
 impl Settings {
@@ -185,46 +218,183 @@ pub struct Plan {
     pub seconds: f64,
 }
 
-/// H.264 のエンコーダーの引数。配布する FFmpeg は LGPL なので libx264 は開発用
-pub fn encoder_args(enc: &str, bitrate: u64, fps: Fps) -> Vec<String> {
+/// 映像のエンコーダーの引数。配布する FFmpeg は LGPL なので libx264 は開発用。
+/// 詳しい設定（t）は、そのエンコーダーで効くものだけを足す。知らない値は無視する
+pub fn encoder_args(enc: &str, bitrate: u64, fps: Fps, t: &Tune) -> Vec<String> {
     let br = bitrate.max(500_000).to_string();
-    let gop = (fps.value() * 2.0).round().max(1.0).to_string();
+    let gop = (fps.value() * t.gop.unwrap_or(2.0).clamp(0.1, 20.0))
+        .round()
+        .max(1.0)
+        .to_string();
     let mut a: Vec<String> = vec!["-c:v".into(), enc.into()];
-    // H.264 でないもの。ProRes・Motion JPEG は、ビットレートではなく画質で決まる
-    let other: Option<&[&str]> = match enc {
-        "prores_ks" => Some(&["-profile:v", "2", "-vendor", "apl0"]),
-        "mjpeg" => Some(&["-q:v", "3"]),
-        "libvpx-vp9" => Some(&[
-            "-b:v",
-            &br,
-            "-g",
-            &gop,
-            "-deadline",
-            "good",
-            "-cpu-used",
-            "5",
-            "-row-mt",
-            "1",
-        ]),
+    let speed = |fast, normal, good, best| match t.speed.as_deref() {
+        Some("fast") => fast,
+        Some("good") => good,
+        Some("best") => best,
+        _ => normal,
+    };
+    let rate = t.rate.as_deref();
+    let q = t.quality.unwrap_or(70.0).clamp(1.0, 100.0);
+    // 画質 1〜100 を、H.264 の量子化の値（小さいほどきれい）にする
+    let qp = (40.0 - q * 0.28).round().to_string();
+    let quality = rate == Some("quality");
+    // 最大のビットレート：固定なら同じ値、可変なら選んだ値
+    let peak = match rate {
+        Some("cbr") => Some(br.clone()),
+        Some("vbr") => t.max_rate.map(|m| {
+            (m.clamp(1e5, 4e8) as u64)
+                .max(bitrate.max(500_000))
+                .to_string()
+        }),
         _ => None,
     };
-    if let Some(o) = other {
-        a.extend(o.iter().map(s));
-        return a;
+    let tag: &[&str] = if t.tag {
+        &[
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-color_range",
+            "tv",
+        ]
+    } else {
+        &[]
+    };
+    // H.264 でないもの。ProRes・Motion JPEG は、ビットレートではなく画質で決まる
+    match enc {
+        "prores_ks" => {
+            let p = match t.prores.as_deref() {
+                Some("proxy") => "0",
+                Some("lt") => "1",
+                Some("hq") => "3",
+                _ => "2",
+            };
+            a.extend(["-profile:v", p, "-vendor", "apl0"].map(s));
+            a.extend(tag.iter().map(s));
+            return a;
+        }
+        "mjpeg" => {
+            let v = match t.mjpeg.as_deref() {
+                Some("high") => "2",
+                Some("low") => "6",
+                _ => "3",
+            };
+            a.extend(["-q:v", v].map(s));
+            return a;
+        }
+        "libvpx-vp9" => {
+            if quality {
+                let crf = (55.0 - q * 0.4).round().to_string();
+                a.extend(["-b:v", "0", "-crf", &crf].map(s));
+            } else {
+                a.extend(["-b:v", &br].map(s));
+                if let Some(m) = &peak {
+                    if rate == Some("cbr") {
+                        a.extend(["-minrate", &br].map(s));
+                    }
+                    a.extend(["-maxrate", m].map(s));
+                }
+            }
+            a.extend(["-g", &gop, "-deadline", "good", "-cpu-used"].map(s));
+            a.extend([speed("8", "5", "3", "1"), "-row-mt", "1"].map(s));
+            a.extend(tag.iter().map(s));
+            return a;
+        }
+        _ => {}
     }
     match enc {
         "h264_videotoolbox" => {
-            a.extend(["-b:v", &br, "-allow_sw", "1", "-profile:v", "high"].map(String::from))
+            let p = match t.profile.as_deref() {
+                Some(p @ ("baseline" | "main")) => p,
+                _ => "high",
+            };
+            a.extend(["-b:v", &br, "-allow_sw", "1", "-profile:v", p].map(s));
         }
-        "h264_mf" => a.extend(["-b:v", &br, "-rate_control", "cbr"].map(String::from)),
-        "libopenh264" => a.extend(["-b:v", &br].map(String::from)),
-        "h264_nvenc" => a.extend(["-preset", "p4", "-b:v", &br].map(String::from)),
-        "h264_amf" => a.extend(["-quality", "speed", "-b:v", &br].map(String::from)),
-        _ => a.extend(["-preset", "veryfast", "-b:v", &br].map(String::from)),
+        "h264_mf" => match rate {
+            Some("quality") => {
+                let v = q.round().to_string();
+                a.extend(["-rate_control", "quality", "-quality", &v].map(s));
+            }
+            Some("vbr") => a.extend(["-b:v", &br, "-rate_control", "u_vbr"].map(s)),
+            _ => a.extend(["-b:v", &br, "-rate_control", "cbr"].map(s)),
+        },
+        "libopenh264" => a.extend(["-b:v", &br].map(s)),
+        "h264_nvenc" => {
+            a.extend(["-preset", speed("p1", "p4", "p6", "p7")].map(s));
+            match rate {
+                Some("quality") => a.extend(["-rc", "vbr", "-cq", &qp, "-b:v", "0"].map(s)),
+                Some(r @ ("vbr" | "cbr")) => a.extend(["-rc", r, "-b:v", &br].map(s)),
+                _ => a.extend(["-b:v", &br].map(s)),
+            }
+        }
+        "h264_amf" => {
+            let v = speed("speed", "speed", "balanced", "quality");
+            a.extend(["-quality", v].map(s));
+            match rate {
+                Some("quality") => {
+                    a.extend(["-rc", "cqp", "-qp_i", &qp, "-qp_p", &qp].map(s));
+                }
+                Some("vbr") => a.extend(["-rc", "vbr_peak", "-b:v", &br].map(s)),
+                Some("cbr") => a.extend(["-rc", "cbr", "-b:v", &br].map(s)),
+                _ => a.extend(["-b:v", &br].map(s)),
+            }
+        }
+        _ => {
+            let fast = if enc == "libx264" {
+                "superfast"
+            } else {
+                "veryfast"
+            };
+            let v = speed(fast, "veryfast", "medium", "slower");
+            a.extend(["-preset", v].map(s));
+            if quality {
+                let k = if enc == "h264_qsv" {
+                    "-global_quality"
+                } else {
+                    "-crf"
+                };
+                a.extend([k, &qp].map(s));
+            } else {
+                a.extend(["-b:v", &br].map(s));
+            }
+        }
     }
-    a.extend(["-g", &gop, "-pix_fmt", "yuv420p"].map(String::from));
+    if matches!(enc, "h264_nvenc" | "h264_qsv" | "h264_amf" | "libx264") {
+        if let Some(m) = &peak {
+            let buf = (m.parse::<u64>().unwrap_or(0) * 2).to_string();
+            a.extend(["-maxrate", m, "-bufsize", &buf].map(s));
+        }
+        if let Some(b) = t.bframes.filter(|_| enc != "h264_amf") {
+            a.extend(["-bf".to_string(), b.min(4).to_string()]);
+        }
+    }
+    if matches!(
+        enc,
+        "h264_nvenc" | "h264_qsv" | "h264_amf" | "libx264" | "libopenh264"
+    ) {
+        if let Some(p @ ("baseline" | "main" | "high")) = t.profile.as_deref() {
+            let p = match (enc, p) {
+                ("h264_amf" | "libopenh264", "baseline") => "constrained_baseline",
+                _ => p,
+            };
+            a.extend(["-profile:v", p].map(s));
+        }
+    }
+    if let Some(l) = t.level.as_deref().filter(|l| LEVELS.contains(l)) {
+        if enc == "h264_qsv" {
+            a.extend(["-level".to_string(), l.replace('.', "")]);
+        } else if !matches!(enc, "h264_mf" | "libopenh264") {
+            a.extend(["-level", l].map(s));
+        }
+    }
+    a.extend(["-g", &gop, "-pix_fmt", "yuv420p"].map(s));
+    a.extend(tag.iter().map(s));
     a
 }
+
+const LEVELS: [&str; 7] = ["3.1", "4.0", "4.1", "4.2", "5.0", "5.1", "5.2"];
 
 /// 区間の映像を最後にそろえる形。Motion JPEG は SD の色の決まり（BT.601）・フルレンジで読まれるので、合わせて直す
 fn out_format(enc: &str) -> &'static str {
@@ -246,6 +416,10 @@ fn audio_args(ext: &str, encoder: &str, st: &Settings) -> (&'static str, Vec<Str
     };
     let br = st.audio_bitrate.max(64_000).to_string();
     let (e, c): (_, &[&str]) = match ext {
+        "wav" if st.tune.bits24 => ("wav", &["-c:a", "pcm_s24le", "-rf64", "auto"]),
+        "mov" if encoder == "prores_ks" && st.tune.bits24 => {
+            ("wav", &["-c:a", "pcm_s24le", "-rf64", "auto"])
+        }
         "wav" | "avi" => ("wav", &["-c:a", "pcm_s16le", "-rf64", "auto"]),
         "mov" if encoder == "prores_ks" => ("wav", &["-c:a", "pcm_s16le", "-rf64", "auto"]),
         "webm" => ("webm", &["-c:a", "libopus", "-b:a", &br]),
@@ -253,6 +427,9 @@ fn audio_args(ext: &str, encoder: &str, st: &Settings) -> (&'static str, Vec<Str
         _ => ("m4a", &["-c:a", "aac", "-b:a", &br]),
     };
     let mut a = vec![s("-ar"), rate.to_string()];
+    if st.tune.mono {
+        a.extend(["-ac", "1"].map(s));
+    }
     a.extend(c.iter().map(s));
     (e, a)
 }
@@ -366,7 +543,7 @@ pub fn plan(
     mux.push("-i".into());
     mux.push(audio_out.to_string_lossy().into_owned());
     mux.extend(["-map", "0:v:0", "-map", "1:a:0", "-c", "copy"].map(s));
-    if !matches!(ext.as_str(), "avi" | "webm") {
+    if !matches!(ext.as_str(), "avi" | "webm") && !st.tune.no_fast {
         mux.extend(["-movflags", "+faststart"].map(s));
     }
     mux.push(out.to_string_lossy().into_owned());
@@ -1016,7 +1193,7 @@ fn segment_args(
         );
         return args;
     }
-    args.extend(encoder_args(encoder, st.video_bitrate, fps));
+    args.extend(encoder_args(encoder, st.video_bitrate, fps, &st.tune));
     args.extend(["-progress", "pipe:1"].map(s));
     args.push(output.to_string_lossy().into_owned());
     args
@@ -2704,16 +2881,57 @@ mod tests {
     #[test]
     fn hardware_encoder_args() {
         let f = Fps { num: 30, den: 1 };
-        let j = encoder_args("h264_nvenc", 8_000_000, f).join(" ");
+        let j = encoder_args("h264_nvenc", 8_000_000, f, &Tune::default()).join(" ");
         assert!(
             j.starts_with("-c:v h264_nvenc -preset p4 -b:v 8000000"),
             "{j}"
         );
-        let j = encoder_args("h264_amf", 8_000_000, f).join(" ");
+        let j = encoder_args("h264_amf", 8_000_000, f, &Tune::default()).join(" ");
         assert!(j.contains("-quality speed"), "{j}");
-        let j = encoder_args("h264_qsv", 8_000_000, f).join(" ");
+        let j = encoder_args("h264_qsv", 8_000_000, f, &Tune::default()).join(" ");
         assert!(j.contains("-c:v h264_qsv -preset veryfast"), "{j}");
         assert!(HW_H264.iter().all(|e| !H264_ENCODERS.contains(e)));
+    }
+
+    /// 詳しい設定がなければ、前からの引数と同じ
+    #[test]
+    fn default_tune_keeps_args() {
+        let f = Fps { num: 30, den: 1 };
+        for (e, want) in [
+            ("h264_nvenc", "-c:v h264_nvenc -preset p4 -b:v 8000000 -g 60 -pix_fmt yuv420p"),
+            ("h264_amf", "-c:v h264_amf -quality speed -b:v 8000000 -g 60 -pix_fmt yuv420p"),
+            ("h264_qsv", "-c:v h264_qsv -preset veryfast -b:v 8000000 -g 60 -pix_fmt yuv420p"),
+            ("h264_mf", "-c:v h264_mf -b:v 8000000 -rate_control cbr -g 60 -pix_fmt yuv420p"),
+            ("libopenh264", "-c:v libopenh264 -b:v 8000000 -g 60 -pix_fmt yuv420p"),
+            ("h264_videotoolbox", "-c:v h264_videotoolbox -b:v 8000000 -allow_sw 1 -profile:v high -g 60 -pix_fmt yuv420p"),
+            ("prores_ks", "-c:v prores_ks -profile:v 2 -vendor apl0"),
+            ("mjpeg", "-c:v mjpeg -q:v 3"),
+            ("libvpx-vp9", "-c:v libvpx-vp9 -b:v 8000000 -g 60 -deadline good -cpu-used 5 -row-mt 1"),
+        ] {
+            assert_eq!(encoder_args(e, 8_000_000, f, &Tune::default()).join(" "), want);
+        }
+    }
+
+    #[test]
+    fn tune_args() {
+        let f = Fps { num: 30, den: 1 };
+        let t: Tune = serde_json::from_str(
+            r#"{"speed":"best","rate":"cbr","profile":"main","level":"4.1","gop":1,"bframes":2,"tag":true}"#,
+        )
+        .unwrap();
+        let j = encoder_args("h264_nvenc", 8_000_000, f, &t).join(" ");
+        assert_eq!(j, "-c:v h264_nvenc -preset p7 -rc cbr -b:v 8000000 -maxrate 8000000 -bufsize 16000000 -bf 2 -profile:v main -level 4.1 -g 30 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv");
+        // 知らない値は、FFmpeg に渡さない
+        let t: Tune = serde_json::from_str(
+            r#"{"speed":"-x","rate":"y","profile":"/etc","level":"9","prores":"z"}"#,
+        )
+        .unwrap();
+        for e in ["h264_nvenc", "h264_qsv", "prores_ks", "libopenh264"] {
+            assert_eq!(
+                encoder_args(e, 8_000_000, f, &t),
+                encoder_args(e, 8_000_000, f, &Tune::default())
+            );
+        }
     }
 
     #[test]
@@ -2865,6 +3083,7 @@ mod tests {
             mattes: HashMap::new(),
             mask_dir: Default::default(),
             audio_pcm: None,
+            tune: Tune::default(),
         }
     }
     /// テスト用：ファイルがあることにする（実在するパス）

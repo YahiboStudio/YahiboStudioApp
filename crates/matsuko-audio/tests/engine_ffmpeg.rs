@@ -138,6 +138,7 @@ fn decodes_mixes_and_encodes() {
         decos: Default::default(),
         mask_dir: Default::default(),
         audio_pcm: Some(raw.clone()),
+        tune: Default::default(),
         mattes: Default::default(),
     };
     let out = work.join("out.m4a");
