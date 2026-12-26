@@ -217,7 +217,7 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
   else if(k==='chk3'){var hc=C(e.target.dataset.cid),hk=e.target.dataset.k;if(hc){mark();if(e.target.checked)hc[hk]=e.target.dataset.on==='1'?1:e.target.dataset.on;else delete hc[hk];
     /* はじめてぼかすときは、目標点までの距離にピントを合わせる */
     if(hk==='df'&&hc.df&&hc.dfD==null){var wd=seqWH(),ad=wd[0]/wd[1];hc.dfD=Math.round(focusDist({dfT:'at'},worldCam(hc,S.t.edit,ad,C),S.t.edit,ad,C));}changed();}}
-  else if(k==='camMv'||k==='charMv'){var mc3=C(e.target.dataset.cid);if(mc3&&e.target.value){var wm3=seqWH(),nm3=e.target.selectedOptions[0].textContent;mark();if(k==='camMv')camMove(mc3,e.target.value,wm3[0]/wm3[1]);else charMove(mc3,e.target.value);changed();toast('「'+nm3+'」の動きを付けました');}}
+  else if(k==='camMv'||k==='charMv'){var mc3=C(e.target.dataset.cid);if(mc3&&e.target.value){var wm3=seqWH(),nm3=e.target.selectedOptions[0].textContent;mark();if(k==='camMv')camMove(mc3,e.target.value,wm3[0]/wm3[1]);else charMove(mc3,e.target.value);changed();toast('「'+nm3+'」のモーションを付けました');}}
   else if(k==='path3'){var pc3=C(e.target.dataset.cid);if(pc3){mark();if(e.target.value)curvePath(pc3,pathKeys(pc3),pathOf(pc3));else straightPath(pc3,pathKeys(pc3));changed();}}
   else if(k==='hold3')hold3(C(e.target.dataset.cid),e.target.value);
   else if(k==='par3'){var pc=C(e.target.dataset.cid);if(pc){var wa=seqWH(),as=wa[0]/wa[1];mark();if(e.target.value){if(!bind3(pc,e.target.value,S.t.edit,as,C)){HIST.pop();toast('このクリップは親にできません');}}else release3(pc,S.t.edit,as,C);changed();}}

@@ -13,7 +13,7 @@ import { changed, mark } from './store';
 import { draw } from './render';
 import { ask, toast } from './menus';
 import { t as tr } from './i18n';
-import { A, btn, h } from './util';
+import { A, btn, ibt, h } from './util';
 import { locked } from './editOps';
 import { nameDlg } from './myTemplates';
 import { PROPS, numRow, propPct, propTxt } from './pages/edit';
@@ -134,7 +134,7 @@ export function poseForm(c) {
   if (T.length > 1) out += '<div class="fg"><span>前後の姿勢</span><label class="row" style="gap:6px"><input type="checkbox" data-in="poseGhost"' + (v3s().ghost ? ' checked' : '') + '>プレビューに表示</label></div>';
   if (man) out += '<div class="fg"><span>IK</span><label class="row" style="gap:6px"><input type="checkbox" data-in="poseIk"' + (v3s().ik !== false ? ' checked' : '') + '>手足を引っぱって動かす</label></div>';
   if (r.x && Object.keys(r.x).length) out += '<div class="fg"><span>髪・服</span><label class="row" style="gap:6px"><input type="checkbox" data-in="poseXb"' + (v3s().xb ? ' checked' : '') + '>髪や服のボーンも表示</label></div>';
-  return out + '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px">' + (man ? btn('左右を反転', 'poseFlip', c.id, 's') : '') + btn('コピー', 'poseCopy', c.id, 's') + (KEEP ? btn('貼り付け', 'posePaste', c.id, 's') : '') + (n && (c[poseKey(n)] || kf.indexOf(poseKey(n)) >= 0 || n === 'hips' && (c.bp_hips || kf.indexOf('bp_hips') >= 0)) ? btn('このボーンを元に戻す', 'poseBack', c.id + '|' + n, 's') : '') + (hasPose(c) || kf.length ? btn('すべて元に戻す', 'poseBack', c.id, 's') : '') + '</div>';
+  return out + '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px">' + (man ? ibt('左右を反転', 'poseFlip', c.id, 's') : '') + ibt('コピー', 'poseCopy', c.id, 's') + (KEEP ? ibt('貼り付け', 'posePaste', c.id, 's') : '') + (n && (c[poseKey(n)] || kf.indexOf(poseKey(n)) >= 0 || n === 'hips' && (c.bp_hips || kf.indexOf('bp_hips') >= 0)) ? ibt('このボーンを元に戻す', 'poseBack', c.id + '|' + n, 's') : '') + (hasPose(c) || kf.length ? ibt('すべて元に戻す', 'poseBack', c.id, 's') : '') + '</div>';
 }
 var KEEP = null;
 
@@ -154,7 +154,7 @@ export function addVpd(name, mo) {
 export function poseGallery() {
   var ms = P.media.filter(function (m) { return m.glb && m.glb.vrm; }); if (!ms.length) return ''; var c = S.sel.map(C).filter(isChara)[0], id = c ? c.m : ms[0].id;
   var one = function (k, n, my) { var key = 'pz:' + k + ':' + id; return '<button class="tsl" role="listitem"' + (my ? ' data-pz="' + h(k) + '" data-noi18n' : '') + ' title="' + h(n) + '" aria-label="' + h(n) + '"' + A('posePut', k) + '><span class="tsb p3" data-p3="' + h(key) + '">' + (pic3(key) ? '<img alt="" src="' + pic3(key) + '">' : '') + '</span><span class="tsn">' + h(n) + '</span></button>'; };
-  return '<div class="tsh row" style="justify-content:space-between"><span>ポーズ</span>' + btn('今のポーズを保存', 'poseSave', '', 's') + '</div><div class="tsg" role="list">' + POSES.map(function (x) { return one(x.k, x.n); }).join('') + mine().map(function (x) { return one(x.id, x.name, 1); }).join('') + '</div>';
+  return '<div class="tsh row" style="justify-content:space-between"><span>ポーズ</span>' + ibt('今のポーズを保存', 'poseSave', '', 's') + '</div><div class="tsg" role="list">' + POSES.map(function (x) { return one(x.k, x.n); }).join('') + mine().map(function (x) { return one(x.id, x.name, 1); }).join('') + '</div>';
 }
 
 /* 見本・コピーしたポーズを、今の時刻に入れる（そのモデルにない骨は除く）。

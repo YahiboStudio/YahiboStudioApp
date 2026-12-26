@@ -7,7 +7,7 @@
 import { atActs } from './audioTracks';
 import { P, T } from './project';
 import { S } from './state';
-import { A, btn, h, ibtn, ic, playBtn, tc } from './util';
+import { A, btn, ibt, h, ibtn, ic, playBtn, tc } from './util';
 import { changed, mark, HIST } from './store';
 import { draw } from './render';
 import { E, audible } from './engine';
@@ -230,7 +230,7 @@ function plugParams(sid, f) {
       '<span class="v" data-plt="' + p.id + '" data-noi18n>' + (auto ? '自動' : h(pv[p.id] != null && pv[p.id] !== p.v ? String(+(+v).toFixed(3)) : p.text || String(+(+v).toFixed(3)))) + '</span>' + ab + '</div>';
   });
   if (L.length > PLMAX) o += '<div class="mxnote mu">' + PLMAX + ' / ' + L.length + '</div>';
-  if (Object.keys(pv).length) o += '<div class="row" style="padding:6px 16px">' + btn('すべて初期値に戻す', 'plugReset', sid + '|' + f.id, 's') + '</div>';
+  if (Object.keys(pv).length) o += '<div class="row" style="padding:6px 16px">' + ibt('すべて初期値に戻す', 'plugReset', sid + '|' + f.id, 's') + '</div>';
   return o;
 }
 function plugInspector(sid, f) {
@@ -261,7 +261,7 @@ function fxInspector(sid, f) {
   });
   var L = stripOf(sid).fx, i = L.indexOf(f);
   var foot = '<div class="row mxfoot">' + '<button class="b s' + (f.off ? ' on' : '') + '" aria-pressed="' + !!f.off + '"' + A('fxBypass', sid + '|' + f.id) + '>バイパス</button>' +
-    btn('上へ', 'fxMove', sid + '|' + f.id + '|-1', 's' + (i <= 0 || f.ins || f.k === 'dn' || L[i - 1].k === 'dn' || L[i - 1].ins ? ' dis' : '')) + btn('下へ', 'fxMove', sid + '|' + f.id + '|1', 's' + (i >= L.length - 1 || f.ins || f.k === 'dn' ? ' dis' : '')) + '<span class="grow"></span>' + btn('削除', 'fxDel', sid + '|' + f.id, 's') + '</div>';
+    ibt('上へ', 'fxMove', sid + '|' + f.id + '|-1', 's' + (i <= 0 || f.ins || f.k === 'dn' || L[i - 1].k === 'dn' || L[i - 1].ins ? ' dis' : '')) + ibt('下へ', 'fxMove', sid + '|' + f.id + '|1', 's' + (i >= L.length - 1 || f.ins || f.k === 'dn' ? ' dis' : '')) + '<span class="grow"></span>' + ibt('削除', 'fxDel', sid + '|' + f.id, 's') + '</div>';
   return '<div class="ph"><span class="t">' + h(fxLabel(f)) + '</span><span class="x">' + stripTitle(sid) + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + o + '</div>' + foot;
 }
 
@@ -285,10 +285,10 @@ export function inspector() {
     o += '<div class="mxh2">オートメーション</div>';
     [['vol', '音量'], ['pan', 'パン']].forEach(function (q) {
       var l = autoList(s, q[0]);
-      o += '<div class="row" style="gap:8px;padding:4px 16px;min-height:30px"><span style="width:70px">' + q[1] + '</span><span class="mu grow">' + (l ? l.length + ' 点' : 'なし') + '</span>' + (l ? btn('すべて削除', 'auClear', id + '|' + q[0], 's') : '') + '</div>';
+      o += '<div class="row" style="gap:8px;padding:4px 16px;min-height:30px"><span style="width:70px">' + q[1] + '</span><span class="mu grow">' + (l ? l.length + ' 点' : 'なし') + '</span>' + (l ? ibt('すべて削除', 'auClear', id + '|' + q[0], 's') : '') + '</div>';
     });
   }
-  if (kind === 'bus') o += '<div style="padding:12px 16px">' + btn('バスを削除', 'busDel', id, 's') + '</div>';
+  if (kind === 'bus') o += '<div style="padding:12px 16px">' + ibt('バスを削除', 'busDel', id, 's') + '</div>';
   return '<div class="ph"><span class="t">' + title + '</span><span class="x">' + sub + '</span></div><div class="scroll" style="flex:1;padding-top:6px">' + (kind === 'track' ? instSection(T(id)) : '') + o + clipSection() + midSection() + '</div>';
 }
 

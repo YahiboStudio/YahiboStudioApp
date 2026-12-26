@@ -42,7 +42,7 @@ export function hasShape(r) { var y = false; r.scene.traverse(function (o) { if 
 /** 人の動きとして読む（core/motion.ts の Motion） */
 export function fbxMotion(L, buf) {
   var man = new L.LoadingManager(); man.setURLModifier(function () { return NONE; }); var root = quiet(function () { return new L.FBXLoader(man).parse(buf, ''); }), a = (root.animations || []).slice().sort(function (x, y) { return y.tracks.length * y.duration - x.tracks.length * x.duration; })[0];
-  if (!a || !(a.duration > 0)) throw new Error('FBX に動きが入っていません');
+  if (!a || !(a.duration > 0)) throw new Error('FBX にモーションが入っていません');
   root.updateMatrixWorld(true); var O = [], N = [], by = {}, sc = new L.Vector3(); root.traverse(function (o) { by[o.name] = by[o.name] == null ? O.length : by[o.name]; by[o.uuid] = O.length; O.push(o); });
   O.forEach(function (o) { var k = [1, 1, 1], v = o.position.toArray(); if (o.parent && O.indexOf(o.parent) >= 0) k = o.parent.getWorldScale(sc).toArray(); N.push({ n: o.name || '', bone: !!o.isBone, par: o.parent ? O.indexOf(o.parent) : -1, q: o.quaternion.toArray(), p: v.map(function (x, i) { return x * k[i]; }), k: k }); });
   a.tracks.forEach(function (t) { var i = t.name.lastIndexOf('.'), n = N[by[t.name.slice(0, i)]], w = t.name.slice(i + 1), f = t.createInterpolant(); if (!n) return; if (w === 'quaternion') n.rq = function (s) { return Array.from(f.evaluate(s)); }; else if (w === 'position') n.rp = function (s) { var r = f.evaluate(s); return [r[0] * n.k[0], r[1] * n.k[1], r[2] * n.k[2]]; }; });

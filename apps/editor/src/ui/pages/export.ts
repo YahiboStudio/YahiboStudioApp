@@ -5,7 +5,7 @@ import { canvasAttrs, ps, seqWH } from '../projectSettings';
 import { D } from '../data';
 import { M, P, progDur, uid } from '../project';
 import { S } from '../state';
-import { A, btn, h, ibtn, mb, mmss, ph, playBtn, sel, tc } from '../util';
+import { A, btn, ibt, h, ibtn, mb, mmss, ph, playBtn, sel, tc } from '../util';
 import { E, audible } from '../engine';
 import { insWidth } from './edit';
 import { codecName, estBits, spaceCheck, xTile, AM, VM, X, defFile, num, presetX, supported, xBits, xFmt, isDvd, dvdAspect, dvdPal, DVD_ASP, DVD_STD } from '../exporter';
@@ -109,10 +109,10 @@ R.export=function(){
     '<div class="xb"><div class="xl">'+ph('書き出し前のチェック',nw?'<span style="font-weight:400" class="t-wn">要確認 '+nw+'件</span>':'<span class="t-ok" style="font-weight:400">問題なし</span>')+
     '<div class="scroll xcks">'+ck.map(function(c){return '<div class="xck"><span class="chip '+(c[0]==='ok'?'c-ok':c[0]==='wn'?'c-wn':'c-er')+'" style="text-align:center">'+(c[0]==='ok'?'OK':c[0]==='wn'?'警告':'エラー')+'</span><span>'+h(c[1])+'</span><span class="d">'+h(c[2])+'</span><span style="text-align:right">'+(c[3]?btn(c[3],c[4],'','s'):'')+'</span></div>';}).join('')+'</div>'+
     ph('書き出しキュー',X&&X.run&&!HOST?'<span class="x">書き出し中はこのタブを表示したままにしてください</span>':'')+'<div class="scroll xq">'+(S.queue.length?S.queue.map(function(q){var st,btns;
-      if(q.st==='done'){st='<span class="t-ok">'+(q.burned?'書き込み完了　':'完了　')+q.at+'　'+mb(q.size)+(q.secs!=null?'（'+mmss(q.secs)+'で書き出し）':'')+'</span>';btns=(q.set.dvd?bb(q)+(q.burn?btn('削除','xdel',q.id,'s'):''):/\.(mp4|m4a|webm|wav|mp3)$/i.test(q.n)?btn('再生','xview',q.id,'s'):'')+(HOST?'':btn('保存','xsave',q.id,'s on'));}
-      else if(q.st==='wait'){st='<span class="mu">待機中</span>';btns=btn('取り消し','xdel',q.id,'s');}
-      else if(q.st==='err'){st='<span class="t-er">'+h(q.msg||'失敗しました')+'</span>';btns=bb(q)+btn('削除','xdel',q.id,'s');}
-      else{st='<span class="row" style="gap:8px"><span class="prog" style="width:200px"><i data-q="'+q.id+'" style="width:'+q.p+'%"></i></span><span class="t-ac" style="white-space:nowrap" data-qt="'+q.id+'">'+(q.step?stepText(q):Math.round(q.p)+'%')+(q.st==='pause'?'（一時停止中）':'')+'</span></span>';btns=(HOST?'':btn(q.st==='pause'?'再開':'一時停止','xpause',q.id,'s'))+(q.step==='close'?'':btn('中止','xcancel',q.id,'s'));}
+      if(q.st==='done'){st='<span class="t-ok">'+(q.burned?'書き込み完了　':'完了　')+q.at+'　'+mb(q.size)+(q.secs!=null?'（'+mmss(q.secs)+'で書き出し）':'')+'</span>';btns=(q.set.dvd?bb(q)+(q.burn?ibt('削除','xdel',q.id,'s'):''):/\.(mp4|m4a|webm|wav|mp3)$/i.test(q.n)?ibt('再生','xview',q.id,'s'):'')+(HOST?'':btn('保存','xsave',q.id,'s on'));}
+      else if(q.st==='wait'){st='<span class="mu">待機中</span>';btns=ibt('取り消し','xdel',q.id,'s');}
+      else if(q.st==='err'){st='<span class="t-er">'+h(q.msg||'失敗しました')+'</span>';btns=bb(q)+ibt('削除','xdel',q.id,'s');}
+      else{st='<span class="row" style="gap:8px"><span class="prog" style="width:200px"><i data-q="'+q.id+'" style="width:'+q.p+'%"></i></span><span class="t-ac" style="white-space:nowrap" data-qt="'+q.id+'">'+(q.step?stepText(q):Math.round(q.p)+'%')+(q.st==='pause'?'（一時停止中）':'')+'</span></span>';btns=(HOST?'':ibt(q.st==='pause'?'再開':'一時停止','xpause',q.id,'s'))+(q.step==='close'?'':ibt('中止','xcancel',q.id,'s'));}
       return '<div class="row" data-qrow="'+q.id+'" style="height:43px;gap:12px;padding:0 16px;border-bottom:1px solid var(--dv)"><span style="width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+h(q.n)+'">'+h(q.n)+'</span><span class="grow">'+st+'</span><span class="row" style="gap:6px">'+btns+'</span></div>';}).join('')
       :'')+'</div></div><div class="xr">'+ph('出力形式')+'<div class="scroll xts">'+tiles()+'</div></div></div></div>'+
   '<div class="pn r" style="width:'+insWidth()+'px">'+ph(dvd?'DVD の設定':'書き出し設定',dvd?'':'<span class="x">'+h(D.presets[S.preset].n)+'</span>')+'<div class="scroll" style="padding:4px 14px">'+

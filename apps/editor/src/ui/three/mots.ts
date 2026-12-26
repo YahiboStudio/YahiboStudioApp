@@ -21,7 +21,7 @@ function load(m) {
 /** 素材の動き（読み終えていなければ null。読み終えたら redraw） */
 export function motOf(id, redraw) { var m = M(id); if (!m || !m.mot) return null; var q = load(m); if (q.st === 'load' && redraw && q.cb.length < 6) q.cb.push(redraw); return q.mo; }
 /** 書き出しの前に、クリップの動きを読み終えるのを待つ */
-export function motsReady(c) { return Promise.all(motsOf(c).map(function (e) { var m = M(e.m); return m && m.mot ? load(m).wait.catch(function (x) { throw new Error('動き「' + m.n + '」を読み込めませんでした：' + (x && x.message || x)); }) : null; })); }
+export function motsReady(c) { return Promise.all(motsOf(c).map(function (e) { var m = M(e.m); return m && m.mot ? load(m).wait.catch(function (x) { throw new Error('モーション「' + m.n + '」を読み込めませんでした：' + (x && x.message || x)); }) : null; })); }
 /** 揺れの控えに使う、読み終えた動きの印 */
 export function motSig(c) { return motsOf(c).map(function (e) { return e.m + (F[e.m] && F[e.m].mo ? '+' : ''); }).join(); }
 function get(redraw) { return function (id) { return motOf(id, redraw); }; }

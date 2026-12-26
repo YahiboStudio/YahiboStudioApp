@@ -9,7 +9,7 @@
      ・部屋につながっていないときだけ、コメントのタブを開いたときに読み直す（1 分に 1 回まで）
    ================================================================ */
 import { S } from './state';
-import { h, A, btn, tc } from './util';
+import { h, A, btn, ibt, tc } from './util';
 import { setProg } from './engine';
 import { draw } from './render';
 import { toast } from './menus';
@@ -100,12 +100,12 @@ function ago(t) {
 }
 function bodyHtml(b) { var s = h(b); names().forEach(function (n, i) { s = s.split('@' + h(n)).join('\u0001' + i + '\u0002'); }); names().forEach(function (n, i) { s = s.split('\u0001' + i + '\u0002').join('<b class="cmat">@' + h(n) + '</b>'); }); return s; }
 function who(c) { return '<span class="cmav" style="background:' + color(c.pid) + '" aria-hidden="true">' + first(c.name) + '</span><b>' + h(c.name || '退会したメンバー') + '</b><span class="mu" title="' + h(new Date(c.at).toLocaleString('ja-JP')) + '">' + ago(c.at) + '</span>'; }
-function acts(c) { var own = c.pid === me().pid; return own ? btn('編集', 'cmEd', c.id, 's') + btn('削除', 'cmDel', c.id, 's') : ''; }
+function acts(c) { var own = c.pid === me().pid; return own ? ibt('編集', 'cmEd', c.id, 's') + ibt('削除', 'cmDel', c.id, 's') : ''; }
 function row(x) {
   var on = ON === x.id;
   return '<div class="cmr' + (on ? ' on' : '') + '" data-cmrow="' + h(x.id) + '"><div class="cmh">' + who(x) + '<button class="cmtc" title="この位置へ移動"' + A('cmGo', x.id) + '>' + (P.seqs && sqOf(x) !== seqId(P) ? h(sqName(x)) + ' ' : '') + tc(x.t) + '</button></div><div class="cmb">' + bodyHtml(x.body) + '</div>' +
     replies(x.id).map(function (r) { return '<div class="cmrp"><div class="cmh">' + who(r) + '</div><div class="cmb">' + bodyHtml(r.body) + '</div>' + (on && acts(r) ? '<div class="cma">' + acts(r) + '</div>' : '') + '</div>'; }).join('') +
-    '<div class="cma">' + btn('返信', 'cmRe', x.id, 's') + btn(x.done ? '未解決に戻す' : '解決', 'cmDone', x.id, 's') + (on ? acts(x) : '') + (x.done && x.dname ? '<span class="mu">' + h(x.dname) + 'さんが解決</span>' : '') + '</div></div>';
+    '<div class="cma">' + ibt('返信', 'cmRe', x.id, 's') + ibt(x.done ? '未解決に戻す' : '解決', 'cmDone', x.id, 's') + (on ? acts(x) : '') + (x.done && x.dname ? '<span class="mu">' + h(x.dname) + 'さんが解決</span>' : '') + '</div></div>';
 }
 /** タブの名前（未解決の数つき） */
 export function cmTab() { var n = CM ? pick('open').length : 0; return 'コメント' + (n ? ' ' + n : ''); }

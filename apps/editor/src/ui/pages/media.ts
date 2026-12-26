@@ -5,7 +5,7 @@ import { insWidth, licRows } from './edit';
 import { D } from '../data';
 import { M, P, cEnd, isUsed } from '../project';
 import { S } from '../state';
-import { A, btn, h, hms, ic, kv, mb, mmss, ph, stl, waveOf } from '../util';
+import { A, btn, ibt, h, hms, ic, kv, mb, mmss, ph, stl, waveOf } from '../util';
 import { IMP } from '../importWeb';
 import { HOST, jobText, jobsFoot } from '../desktop';
 import { bins as userBins, inBin } from '../bins';
@@ -79,9 +79,9 @@ R.media=function(){
     var canAdd=(m.url||m.sample||(HOST&&m.file&&!m.missing))&&(m.k==='映像'||m.k==='画像'||(m.k==='音声'&&m.url));
     right=ph('素材の詳細','<span class="x">'+h(m.n)+'</span>')+'<div class="scroll">'+
     '<div class="mon" style="height:150px">'+prev+'</div>'+miss+issBox(m)+
-    (canAdd?'<div class="row" style="gap:8px;padding:10px 12px;border-bottom:1px solid var(--dv)">'+btn(ic('plus',14)+(m.mot?m.mot.cam?'カメラにする':'キャラクターに付ける':'タイムラインに追加'),'addtl',m.id,'on','','flex:1')+(m.file?btn('削除','mdel',m.id):'')+'</div>':m.file?'<div class="row" style="padding:10px 12px;border-bottom:1px solid var(--dv)">'+btn('削除','mdel',m.id)+'</div>':'')+
+    (canAdd?'<div class="row" style="gap:8px;padding:10px 12px;border-bottom:1px solid var(--dv)">'+btn(ic('plus',14)+(m.mot?m.mot.cam?'カメラにする':'キャラクターに付ける':'タイムラインに追加'),'addtl',m.id,'on','','flex:1')+(m.file?ibt('削除','mdel',m.id):'')+'</div>':m.file?'<div class="row" style="padding:10px 12px;border-bottom:1px solid var(--dv)">'+ibt('削除','mdel',m.id)+'</div>':'')+
     (m.shg?'<div class="row" style="padding:10px 12px;border-bottom:1px solid var(--dv)">'+btn('Shigoro で編集','shgEdit',m.id,'on','','width:100%')+'</div>':'')+
-    '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">'+kv('ファイル',h(m.f))+(HOST&&m.path?kv('場所','<span title="'+h(m.path)+'" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">'+h(m.path)+'</span>'):'')+kv(!m.mot&&(m.k==='映像'||m.k==='画像')?'解像度':'形式',h(m.res||'—'))+kv('長さ',m.d?hms(m.d):'—')+kv('記号','<input class="inp" aria-label="記号" data-in="mcode" data-mid="'+m.id+'" value="'+h(m.file&&!m.cSet?'':m.c||'')+'" placeholder="'+h(m.c||'')+'" style="height:26px;width:100%">')+kv('ビン','<select class="inp" aria-label="ビン" data-in="mbin" data-mid="'+m.id+'" style="height:26px;width:100%"><option value="">なし</option>'+userBins().map(function(b){return '<option value="'+b.id+'"'+(m.bin===b.id?' selected':'')+'>'+h(b.name)+'</option>';}).join('')+'</select>')+(m.size?kv('サイズ',mb(m.size)):'')+(m.px!==-1||m.file?kv('プロキシ',px):'')+'</div>'+
+    '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">'+kv('ファイル',h(m.f))+(HOST&&m.path?kv('場所','<span title="'+h(m.path)+'" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">'+h(m.path)+'</span>'):'')+kv(!m.mot&&(m.k==='映像'||m.k==='画像')?'解像度':'形式',h(String(m.res||'—').replace('3D・三角形 ','3D・ポリゴン ').replace(/^(カメラの)?動き・/,function(a,b){return (b||'')+'モーション・';})))+kv('長さ',m.d?hms(m.d):'—')+kv('記号','<input class="inp" aria-label="記号" data-in="mcode" data-mid="'+m.id+'" value="'+h(m.file&&!m.cSet?'':m.c||'')+'" placeholder="'+h(m.c||'')+'" style="height:26px;width:100%">')+kv('ビン','<select class="inp" aria-label="ビン" data-in="mbin" data-mid="'+m.id+'" style="height:26px;width:100%"><option value="">なし</option>'+userBins().map(function(b){return '<option value="'+b.id+'"'+(m.bin===b.id?' selected':'')+'>'+h(b.name)+'</option>';}).join('')+'</select>')+(m.size?kv('サイズ',mb(m.size)):'')+(m.px!==-1||m.file?kv('プロキシ',px):'')+'</div>'+
     ph('権利情報',r?'<span style="font-weight:400">'+stl(r[0],r[1])+'</span>':'')+
     '<div style="padding:6px 0;border-bottom:1px solid var(--dv)">'+kv('状態','<select class="inp" aria-label="権利の状態" data-in="rights" style="height:26px;width:100%">'+[['ok','許可済み'],['wn','要確認'],['free','フリー素材'],['own','自社収録']].map(function(o){return '<option value="'+o[0]+'"'+(m.r===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>')+
       kv('権利者',h(m.ho))+kv('出典',h(m.src))+kv('許諾',h(m.pm))+kv('期限',h(m.ex))+(m.k!=='台本'?'<div class="row" style="padding:6px 12px">'+btn('Media Browser で管理','mbOpen',m.id,'on','','width:100%')+'</div>':'')+'</div>'+

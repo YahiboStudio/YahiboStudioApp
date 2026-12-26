@@ -16,7 +16,7 @@ import { IC_MODES } from '../fxExtra';
 import { pvh, pw, splitter, vsplitter } from '../panels';
 import { C, M, P, T, cEnd, cLen, vTracks } from '../project';
 import { S } from '../state';
-import { A, TRI, btn, diamond, fsec, h, ibtn, ic, ph, playBtn, tc } from '../util';
+import { A, TRI, btn, ibt, diamond, fsec, h, ibtn, ic, ph, playBtn, tc } from '../util';
 import { E, redrawProg, setProg, trPairs } from '../engine';
 import { frameSec } from '../projectSettings';
 import { HIST, changed, mark } from '../store';
@@ -333,7 +333,7 @@ function trackForm(c) {
       '<div class="fg"><span>範囲内に適用</span><span class="row" style="gap:6px;min-width:0"><select class="inp" data-in="trFx" aria-label="範囲に適用するエフェクト" style="flex:1;min-width:0">' + TR_FX.map(function (x) { return '<option value="' + x[0] + '"' + ((S.trFx || 'mosaic') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
         '<label class="row" style="gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" data-in="trOut"' + (S.trOut ? ' checked' : '') + ' aria-label="範囲外に適用">外側</label>' + btn('掛ける', 'trHide', '', 's') + '</span></div>' +
       '<div class="fg"><span>追従</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="trFollowPose"' + (S.trFollowPose !== false ? ' checked' : '') + ' aria-label="大きさ・回転も追従させる">大きさ・回転も</label></div>' +
-      '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">' + btn('追従させる', 'trFollow', '', 's') + btn('追跡を消す', 'trClear', '', 's') + '</div>' : '') + '</div>';
+      '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">' + btn('追従させる', 'trFollow', '', 's') + ibt('追跡を消す', 'trClear', '', 's') + '</div>' : '') + '</div>';
 }
 
 /* 下の段：キーフレームのタイムライン（kf）・通常のタイムライン（tl）・両方を上下に（split）。右上のアイコンで切り替える */
@@ -468,7 +468,7 @@ function selTrackRows(c) {
     '<div class="fg"><span>キーフレーム</span><span class="seg">' + SEL_DETAIL.map(function (q) { return btn(q[1], 'selDet', id + '|' + q[0], 's' + (d === q[0] ? ' on' : '')); }).join('') + '</span></div>' +
     (run ? '<div class="fg"><span></span><span class="row" style="gap:8px;flex:1"><span class="prog" style="flex:1"><i data-trbar style="width:' + Math.round(TRK.job.p * 100) + '%"></i></span><span class="t-ac">追跡中</span></span></div>'
       : info ? '<div class="fg"><span>状態</span><span><span class="t-ok">追跡済み</span>　' + tc(info.a) + '〜' + tc(info.b) + '</span></div><div class="seldrop" style="padding-left:12px">動きが変わるところだけに ' + info.k + ' 個（全 ' + info.n + ' フレーム）</div>' +
-        '<div class="row" style="justify-content:flex-end">' + btn('追跡の結果を消す', 'selTkClear', id, 's') + '</div>' : '');
+        '<div class="row" style="justify-content:flex-end">' + ibt('追跡の結果を消す', 'selTkClear', id, 's') + '</div>' : '');
 }
 function selAutoRows(c) {
   var a = dv(c, 'slA') || 'color', clip = C(String(c.id).split('::')[0]) || c, pick = S.selPick === c.id, col = dv(c, 'slC');
@@ -545,7 +545,7 @@ function controls(c) {
     else fxs = unitList(c, shownOrder(c, hasColor(c)), true);
   }
   var tq = c.type === 'media' && trPairs().filter(function (q) { return q.b === c; })[0];
-  if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + trColorRow(c, tq.k) + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + btn('削除', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
+  if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + trColorRow(c, tq.k) + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + ibt('削除', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
   /* 色補正を付けていない映像・画像も、インスペクタと同じく色補正を変えられるように */
   /* 足したエフェクトは、音量・台本行の下（クリップの色の上）に出す */
   out += insEnd + fxs + insClr;

@@ -7,7 +7,7 @@
 import { PHONE } from '../phone';
 import { P, T, progDur } from '../project';
 import { S } from '../state';
-import { A, btn, h, ibtn, ic, ph, playBtn, tc, waveOf } from '../util';
+import { A, btn, ibt, h, ibtn, ic, ph, playBtn, tc, waveOf } from '../util';
 import { HOST } from '../desktop';
 import { E } from '../engine';
 import { R } from './media';
@@ -89,7 +89,7 @@ function takePanel() {
   var devSel = '<select class="inp" data-in="recDev" aria-label="入力"' + (lv ? ' disabled' : '') + '>' + (devs.length ? devs.map(function (d) { return '<option value="' + h(d.id) + '"' + (d.id === RC.dev ? ' selected' : '') + '>' + h(d.name) + '</option>'; }).join('') : '<option value="">' + (RC.devs ? (HOST ? 'マイクが見つかりません' : '既定のマイク') : '読み込み中…') + '</option>') + '</select>';
   return '<div class="ph"><span class="t">' + h(row ? (nn[row.id] || '台本行') : '行なし') + '</span><span class="x">' + L.length + ' テイク</span></div>' +
     '<div class="scroll" style="flex:1;padding:6px 0">' + takeRows(L) + '</div>' +
-    '<div class="row mxfoot">' + btn('削除', 'takeDel', sel ? sel.id : '', 's' + (sel ? '' : ' dis')) + '<span class="grow"></span>' + btn('タイムラインに配置', 'takePlace', sel ? sel.id : '', 's' + (sel ? '' : ' dis')) + '</div>' +
+    '<div class="row mxfoot">' + ibt('削除', 'takeDel', sel ? sel.id : '', 's' + (sel ? '' : ' dis')) + '<span class="grow"></span>' + btn('タイムラインに配置', 'takePlace', sel ? sel.id : '', 's' + (sel ? '' : ' dis')) + '</div>' +
     '<div class="mxh2">入力</div>' +
     '<div class="mxf"><span>マイク</span>' + devSel + '</div>' +
     '<div class="mxf"><span>ゲイン</span>' + gainSlider(0) + '</div>' +

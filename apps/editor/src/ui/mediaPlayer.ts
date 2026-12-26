@@ -59,7 +59,7 @@ export function openPlayer(id, key) {
 /* ---------- 3D モデル：ドラッグで回し、ホイール・ピンチで大きさを変える ---------- */
 var VIEW0 = { ry: 30, rx: -10, z: 1 };
 function ctl3(m) {
-  var an = m.glb.an || []; return '<div class="mpc mpc3">' + (an.length ? '<button class="ib mpcp" aria-label="再生" title="再生（Space）">' + PC_IC.play + '</button><select class="inp mp3a" aria-label="モデルの動き"><option value="-1">動きなし</option>' + an.map(function (a, i) { return '<option value="' + i + '"' + (i ? '' : ' selected') + ' data-noi18n>' + h(a.n) + '</option>'; }).join('') + '</select>' : '') +
+  var an = m.glb.an || []; return '<div class="mpc mpc3">' + (an.length ? '<button class="ib mpcp" aria-label="再生" title="再生（Space）">' + PC_IC.play + '</button><select class="inp mp3a" aria-label="モデルのモーション"><option value="-1">モーションなし</option>' + an.map(function (a, i) { return '<option value="' + i + '"' + (i ? '' : ' selected') + ' data-noi18n>' + h(a.n) + '</option>'; }).join('') + '</select>' : '') +
     '<span class="mp3h">' + (touchUi() ? 'ドラッグで回転、2 本指で拡大・縮小' : 'ドラッグで回転、ホイールで拡大・縮小') + '</span><button class="btn s mp3r">元の向きに戻す</button></div>';
 }
 function view3(w, m) {

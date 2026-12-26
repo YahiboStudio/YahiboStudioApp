@@ -9,7 +9,7 @@ import { C, P, T, cEnd, cLen } from './project';
 import { S } from './state';
 import { E, audioInit, setProg, sync } from './engine';
 import { HIST, changed, mark } from './store';
-import { A, btn, h, ibtn, ic } from './util';
+import { A, btn, ibt, h, ibtn, ic } from './util';
 import { ACT } from './actions';
 import { openCx, toast } from './menus';
 import { draw, go } from './render';
@@ -64,7 +64,7 @@ export function rollPart(H) {
   setTimeout(function () { var q = document.querySelector('.prl-tb'); if (q) { q.scrollLeft = TBX; var on = q.querySelector('.prn .on'), o = on && on.getBoundingClientRect(), w = q.getBoundingClientRect(); if (o && o.right > w.right) q.scrollLeft += (o.right - w.right) * q.clientWidth / w.width + 24; q.onscroll = function () { TBX = q.scrollLeft; }; } paintRoll(); }, 0);
   var tb = function (k, i, l) { var on = P0.tool === k; return '<button class="ib' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + l + '" title="' + l + '"' + A('prTool', k) + '>' + ic(i) + '</button>'; };
   var tc = touchUi(), eb = function (a, i, l) { return ibtn(i, l, a); };
-  return '<div class="prl" data-prl><div class="prl-tb"><b class="prl-nm">' + h(midName(c)) + '</b><span class="mu">' + h(c.tr) + '</span>' + (PHONE ? '' : tb('sel', 'select', '選択') + tb('pen', 'pen', '鉛筆') + (tc ? tb('rng', 'marq', '範囲選択') + '<span class="vsep"></span>' + eb('prDel', 'trash', '削除') + btn('複製', 'prDup', '', 's') + btn('コピー', 'prCopy', '', 's') + btn('貼り付け', 'prPaste', '', 's') : '') + '<span class="vsep"></span>') +
+  return '<div class="prl" data-prl><div class="prl-tb"><b class="prl-nm">' + h(midName(c)) + '</b><span class="mu">' + h(c.tr) + '</span>' + (PHONE ? '' : tb('sel', 'select', '選択') + tb('pen', 'pen', '鉛筆') + (tc ? tb('rng', 'marq', '範囲選択') + '<span class="vsep"></span>' + eb('prDel', 'trash', '削除') + ibt('複製', 'prDup', '', 's') + ibt('コピー', 'prCopy', '', 's') + ibt('貼り付け', 'prPaste', '', 's') : '') + '<span class="vsep"></span>') +
     '<button class="b s' + (P0.snap ? ' on' : '') + '" aria-pressed="' + !!P0.snap + '" title="Alt キーを押している間は、そろえずに動かせます"' + A('prSnap') + '>そろえる</button>' +
     '<span class="prn" role="group" aria-label="グリッド">' + GRIDS.map(function (g) { var on = g[0] === P0.grid; return '<button class="ib' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + g[1] + '" title="' + g[1] + '"' + A('prGrid', g[0]) + '>' + noteIc(g[0], g[2]) + '</button>'; }).join('') + '</span>' +
     (PHONE ? '' : btn('クオンタイズ', 'prQuant', '', 's')) + '<span class="vsep"></span><label class="row" style="gap:6px">ベロシティ<input class="inp" type="number" min="1" max="127" step="1" data-in="prVel" aria-label="ベロシティ" style="width:62px"></label>' +

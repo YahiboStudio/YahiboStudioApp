@@ -44,14 +44,14 @@ function make(L, buf, name, file, path, pick, many) {
 }
 function model(L, buf, name, file, path, pick, many) {
   return parseModel(L, buf, name, pick).then(function (r) {
-    var g = r.meta, m = { id: uid('m'), n: (many ? baseOf(pick) : name).replace(/\.[^.]+$/, ''), k: '画像', d: 0, c: nextCode('画像'), r: 'wn', sr: '—', f: name, size: buf.byteLength, res: '3D・三角形 ' + triText(g.tri), px: -1, ho: '—', src: '読み込んだファイル', pm: '未入力', ex: '—', line: '—', rate: '未確認', file: 1,
+    var g = r.meta, m = { id: uid('m'), n: (many ? baseOf(pick) : name).replace(/\.[^.]+$/, ''), k: '画像', d: 0, c: nextCode('画像'), r: 'wn', sr: '—', f: name, size: buf.byteLength, res: '3D・ポリゴン ' + triText(g.tri), px: -1, ho: '—', src: '読み込んだファイル', pm: '未入力', ex: '—', line: '—', rate: '未確認', file: 1,
       col: ['#3a3d42', '#2a2d31'], thumb: picOf(L, r), added: hm(), glb: g };
     var au = g.vrm && g.vrm.lic.filter(function (x) { return x[0] === '作者'; })[0]; if (au) m.ho = au[1];
     if (path) { m.path = path; m.pl = 1; m.np = 0; m.url = mediaUrl(m); } else { m.url = URL.createObjectURL(file); IDB.put('files', m.id, file); }
     remember(m.id, r);
     if (g.vrm && (g.vrm.tx || g.vrm.lic.some(function (x) { return x[2]; }))) LIC.push(m.n);
     if (g.vrm && g.vrm.miss) MISS.push([m.n, g.vrm.miss]); if (r.miss && r.miss.length) MISS.push([m.n, r.miss]);
-    if (g.tri > TRI_WARN) toast('「' + m.n + '」は三角形が ' + triText(g.tri) + ' 個あります。プレビューや書き出しに時間がかかることがあります');
+    if (g.tri > TRI_WARN) toast('「' + m.n + '」はポリゴンが ' + triText(g.tri) + ' 個あります。プレビューや書き出しに時間がかかることがあります');
     return m;
   });
 }

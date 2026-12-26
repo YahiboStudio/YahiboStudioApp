@@ -126,7 +126,7 @@ export function parseVmd(buf: ArrayBuffer): Motion {
     };
     m.cam = { at, cut, d: C[C.length - 1].t }; m.d = Math.max(m.d, m.cam.d);
   }
-  if (!has && !Object.keys(E).length && !C.length) throw new Error('動きが入っていません'); return m;
+  if (!has && !Object.keys(E).length && !C.length) throw new Error('モーションが入っていません'); return m;
 }
 
 /* ================= VPD（ポーズ） ================= */
@@ -174,7 +174,7 @@ function skel(N: Node[], role: Record<string, number>, tpose: boolean): (t: numb
 /* ---------- VRMA（glTF） ---------- */
 export function parseVrma(buf: ArrayBuffer): Motion {
   const v = new DataView(buf); if (buf.byteLength < 20 || v.getUint32(0, true) !== 0x46546c67) throw new Error('VRMA の形が正しくありません');
-  const n = v.getUint32(12, true), js = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), bin = 20 + n + 8, x = (js.extensions || {}).VRMC_vrm_animation; if (!x) throw new Error('VRM 用の動きが入っていません');
+  const n = v.getUint32(12, true), js = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), bin = 20 + n + 8, x = (js.extensions || {}).VRMC_vrm_animation; if (!x) throw new Error('VRM 用のモーションが入っていません');
   const acc = (i: number): Float32Array => { const a = js.accessors[i], w = ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 } as any)[a.type], o = new Float32Array(a.count * w), b = js.bufferViews[a.bufferView], sz = ({ 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5126: 4 } as any)[a.componentType], st = b.byteStride || sz * w, at = bin + (b.byteOffset || 0) + (a.byteOffset || 0);
     for (let r = 0; r < a.count; r++) for (let c = 0; c < w; c++) { const q = at + r * st + c * sz; o[r * w + c] = a.componentType === 5126 ? v.getFloat32(q, true) : a.componentType === 5122 ? Math.max(-1, v.getInt16(q, true) / 32767) : a.componentType === 5123 ? v.getUint16(q, true) / 65535 : a.componentType === 5120 ? Math.max(-1, v.getInt8(q) / 127) : v.getUint8(q) / 255; } return o; };
   const nodes: any[] = js.nodes || [], N: Node[] = nodes.map((q) => ({ par: -1, q: qn(q.rotation || I), p: q.translation || [0, 0, 0] })); nodes.forEach((q, i) => (q.children || []).forEach((c: number) => { N[c].par = i; }));
@@ -185,7 +185,7 @@ export function parseVrma(buf: ArrayBuffer): Motion {
   });
   const role: Record<string, number> = {}, hb = (x.humanoid || {}).humanBones || {}; Object.keys(hb).forEach((r) => { if (N[hb[r].node]) role[r] = hb[r].node; });
   const ex: [string, number][] = [], es = x.expressions || {}; [es.preset, es.custom].forEach((g) => Object.keys(g || {}).forEach((r) => { if (N[g[r].node] && N[g[r].node].rp) ex.push([r, g[r].node]); }));
-  const f = skel(N, role, true); if (!Object.keys(role).length && !ex.length) throw new Error('動きが入っていません');
+  const f = skel(N, role, true); if (!Object.keys(role).length && !ex.length) throw new Error('モーションが入っていません');
   return { k: 'vrma', d, n: Object.keys(role).filter((r) => N[role[r]].rq).length, ex: ex.map((e) => e[0]), at: (t) => { const w: Record<string, number> = {}; ex.forEach(([r, i]) => { w[r] = Math.max(0, Math.min(1, N[i].rp!(t)[0])); }); return { ...f(t), w }; } };
 }
 
@@ -214,7 +214,7 @@ export function parseBvh(text: string): Motion {
     else if (k === 'End') { next(); next(); st.push(-2); } else if (k === '}') st.pop();
     else if (k === 'OFFSET') { const v: V = [num(), num(), num()], s = st[st.length - 1]; if (s >= 0) N[s].p = v; }
     else if (k === 'CHANNELS') { const c = num(), s = N[st[st.length - 1]]; if (!s) throw new Error('BVH の形が正しくありません'); s.at = cn; for (let j = 0; j < c; j++) s.ch.push(next().toLowerCase()); cn += c; } }
-  if (next() !== 'MOTION' || !/^Frames:?$/i.test(next() || '')) throw new Error('BVH の動きが見つかりません'); if (w[i] === ':') i++; const F = num(); while (i < w.length && !/^Time:?$/i.test(w[i])) i++; i++; const dt = num(), D = new Float32Array(F * cn); if (w.length - i < D.length || !(dt > 0) || !F) throw new Error('BVH のデータが途中で切れています'); for (let j = 0; j < D.length; j++) D[j] = num();
+  if (next() !== 'MOTION' || !/^Frames:?$/i.test(next() || '')) throw new Error('BVH のモーションが見つかりません'); if (w[i] === ':') i++; const F = num(); while (i < w.length && !/^Time:?$/i.test(w[i])) i++; i++; const dt = num(), D = new Float32Array(F * cn); if (w.length - i < D.length || !(dt > 0) || !F) throw new Error('BVH のデータが途中で切れています'); for (let j = 0; j < D.length; j++) D[j] = num();
   const AX: Record<string, V> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, d = (F - 1) * dt;
   N.forEach((n) => {
     const qa = (f: number): Q => { let q: Q = I; n.ch.forEach((c, j) => { if (c.slice(1) === 'rotation') q = qm(q, axisQ(AX[c[0]], (D[f * cn + n.at + j] * Math.PI) / 180)); }); return q; }, pa = (f: number): V => { const p = n.p.slice() as V; n.ch.forEach((c, j) => { if (c.slice(1) === 'position') p['xyz'.indexOf(c[0])] = D[f * cn + n.at + j]; }); return p; };
@@ -225,7 +225,7 @@ export function parseBvh(text: string): Motion {
 }
 /** 骨の並びと名前から、人の動きを作る（BVH・FBX） */
 export function fromBones(N: Node[], names: string[], d: number, k: string): Motion {
-  const role = rolesByName(names); if (role.leftUpperLeg == null && role.leftUpperArm == null) throw new Error('人の動きとして読み取れるボーンの名前がありません');
+  const role = rolesByName(names); if (role.leftUpperLeg == null && role.leftUpperArm == null) throw new Error('人のモーションとして読み取れるボーンの名前がありません');
   /* 腰の位置は、もとの姿勢ではなく、最初のコマの高さを基準にする（OFFSET の原点は、床のことも腰のこともある） */
   const f = skel(N, role, false), p0 = f(0).p, base = (p: V | null): V | null => (p && p0 ? sub(p, p0) : p); return { k, d, n: Object.keys(role).length, ex: [], at: (t) => { const x = f(t); return { q: x.q, p: base(x.p), w: {} }; } };
 }

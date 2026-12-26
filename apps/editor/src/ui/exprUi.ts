@@ -5,7 +5,7 @@ import { C, M, P, cEnd } from './project';
 import { changed, mark } from './store';
 import { draw } from './render';
 import { ask, toast } from './menus';
-import { A, btn, h } from './util';
+import { A, btn, ibt, h } from './util';
 import { locked } from './editOps';
 import { nameDlg } from './myTemplates';
 import { isChara } from './poseUi';
@@ -24,7 +24,7 @@ function at(c) { return Math.max(c.start, Math.min(cEnd(c) - 1e-3, S.t.edit)); }
 export function exprGallery() {
   var ms = P.media.filter(function (m) { return exOf(m).length; }); if (!ms.length) return ''; var c = S.sel.map(C).filter(isChara)[0], m = c ? M(c.m) : ms[0]; if (!exOf(m).length) return '';
   var one = function (k, n, my) { if (!exprById(k, m)) return ''; var key = 'ez:' + k + ':' + m.id; return '<button class="tsl" role="listitem"' + (my ? ' data-ez="' + h(k) + '" data-noi18n' : '') + ' title="' + h(n) + '" aria-label="' + h(n) + '"' + A('exprPut', k) + '><span class="tsb p3" data-p3="' + h(key) + '">' + (pic3(key) ? '<img alt="" src="' + pic3(key) + '">' : '') + '</span><span class="tsn">' + h(n) + '</span></button>'; };
-  return '<div class="tsh row" style="justify-content:space-between"><span>表情</span>' + btn('今の表情を保存', 'exprSave', '', 's') + '</div><div class="tsg" role="list">' + EXPRS.map(function (x) { return one(x.k, x.n); }).join('') + mine().map(function (x) { return one(x.id, x.name, 1); }).join('') + '</div>';
+  return '<div class="tsh row" style="justify-content:space-between"><span>表情</span>' + ibt('今の表情を保存', 'exprSave', '', 's') + '</div><div class="tsg" role="list">' + EXPRS.map(function (x) { return one(x.k, x.n); }).join('') + mine().map(function (x) { return one(x.id, x.name, 1); }).join('') + '</div>';
 }
 export var EXPR_ACT = {
   exprPut: function (k) {
