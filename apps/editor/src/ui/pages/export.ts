@@ -74,7 +74,7 @@ var TILES=[['動画ファイル',[
 function tiles(){var have={},on=xTile();supported(VM).concat(supported(AM)).forEach(function(f){have[f[3]]=1;});
   var o=TILES.map(function(g){var L=g[1].filter(function(t){return have[t[0]];});return L.length?'<h4>'+g[0]+'</h4><div class="xt" role="group" aria-label="'+g[0]+'">'+L.map(function(t){
     return '<button'+A('xtile',t[0])+' title="'+t[1]+'　'+t[2]+'" aria-pressed="'+(t[0]===on)+'"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+t[3]+'</svg><b>'+t[1]+'</b><small>'+t[2]+'</small></button>';}).join('')+'</div>':'';}).join('');
-  return o||'<div class="t-er" style="padding:14px 0">対応形式なし</div>';}
+  return o||'<div class="t-er" style="padding:14px 16px">対応形式なし</div>';}
 /* DVD のチャプター（左のパネル） */
 function chapList(){var rg=xRange();return chapters(S.x.chap||CHAPS[0],P.marks||[],rg[0],rg[1]);}
 function chapPanel(){var L=chapList(),mk=(S.x.chap||CHAPS[0])===CHAPS[0],t0=xRange()[0];
