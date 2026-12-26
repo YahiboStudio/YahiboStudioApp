@@ -23,6 +23,7 @@ import { dlg } from './mediaLink';
 import { curDraw, curUse } from './swCursor';
 import { cardImg, dropImg, needImgs, putImg } from './swImg';
 import { sync as syncSel } from './spectrum';
+import { goalFrom } from './goal';
 
 var TABS = [['link', 'クリップとの紐づけ'], ['plan', 'プロジェクト'], ['scenes', '構成'], ['cast', 'キャスト'], ['cards', '絵コンテ'], ['rows', '台本']];
 var NAME = { plan: '企画書', scenes: '構成・進捗', cards: '絵コンテ', rows: '台本', memos: 'メモ', cast: 'キャスト' }; /* 変更履歴の書き方（Scenario Writer と同じ） */
@@ -53,7 +54,7 @@ function open(id) {
     /* まだ中身のない新しいプロジェクト：先に空の形を作る（管理者だけ） */
     if (!Object.keys(w.sec).length && w.me && (w.me.roles || []).indexOf('管理者') >= 0) return initTeam(id, '', w.me.uid);
   }).then(function () { if (W === w) connect(w); }).catch(function (e) {
-    if (W !== w) return; w.st = 'err'; w.err = String(e && e.message || e); paint();
+    if (W !== w) return; w.st = 'err'; w.err = String(e && e.message || e); lenDone('off'); paint();
   });
 }
 /** 新しいチームの最初の中身を書く。書いておかないと、Scenario Writer を開いたときに、その端末に残っている別の台本が入ることがある */
@@ -65,7 +66,7 @@ export function initTeam(id, title, uid) {
 }
 function mkDoc(w) {
   var d = w.d = new SwDoc({
-    changed: function (s) { if (W === w && w.d === d) { remote(s); curDraw(); } },
+    changed: function (s) { if (W === w && w.d === d) { if (s.has('plan')) lenSoon(); remote(s); curDraw(); } },
     cursors: function () { if (W === w && w.d === d) curDraw(); },
     dirty: function (s) { s.forEach(function (k) { w.dirty[k] = 1; }); if (!w.timer) w.timer = setTimeout(function () { flush(w); }, FLUSH); status(); },
     denied: function (why) {
@@ -75,7 +76,7 @@ function mkDoc(w) {
       if (++w.denied > 4) { w.st = 'err'; w.err = '変更を保存できませんでした'; return paint(); }
       w.st = 'load'; paint(); connect(w);
     },
-    phase: function (on) { if (W !== w || w.d !== d) return; if (on) { w.wait = 1000; var first = w.st !== 'on'; w.st = 'on'; w.off = false; first ? paint() : status(); curUse(w.d, w.me); } else { w.off = true; status(); } },
+    phase: function (on) { if (W !== w || w.d !== d) return; if (on) { w.wait = 1000; var first = w.st !== 'on'; w.st = 'on'; w.off = false; first ? paint() : status(); curUse(w.d, w.me); lenDone() || first && lenSoon(); } else { w.off = true; status(); } },
   });
 }
 function connect(w) {
@@ -84,7 +85,7 @@ function connect(w) {
   var again = function () { if (W !== w || w.d !== d) return; w.off = true; status(); w.re = setTimeout(function () { if (W === w && w.d === d) connect(w); }, w.wait); w.wait = Math.min(w.wait * 2, 30000); };
   teamApi('p/' + encodeURIComponent(w.id) + '/ticket', {}).then(function (j) {
     if (W !== w || w.d !== d) return;
-    if (!j.ws) { if (!d.ready) d.load(w.sec || {}); d.write = []; w.ro = true; w.st = 'on'; return paint(); }
+    if (!j.ws) { if (!d.ready) d.load(w.sec || {}); d.write = []; w.ro = true; w.st = 'on'; lenDone('off'); return paint(); }
     d.write = j.write || [];
     var ws = new WebSocket(teamBase().replace(/^http/, 'ws') + '/api/p/' + encodeURIComponent(w.id) + '/ws?t=' + encodeURIComponent(j.t));
     ws.binaryType = 'arraybuffer';
@@ -97,6 +98,27 @@ function connect(w) {
     again();
   });
 }
+/* 企画書の「尺」と、目標の尺（goal.ts）をそろえる。
+   LEN：書くのを待っている尺 { id, v, cb }。部屋につながっていなければ、つないでから書く（使わなければ KEEP のあとに閉じる） */
+var LEN = null, LENT = 0;
+function lenDone(err) {
+  var q = LEN; if (!q || !W || W.id !== q.id) return false;
+  if (!err && (!W.d || !W.d.ready || W.off || W.st !== 'on')) return false;
+  LEN = null; clearTimeout(q.to);
+  if (err) { q.cb(err); return true; }
+  var cur = String(W.d.get('plan', '', 'len') || '');
+  if (!can('plan')) { q.cb('denied', cur); return true; }
+  if (cur !== q.v) W.d.set('plan', '', 'len', q.v);
+  q.cb(null); remote(new Set(['plan'])); return true;
+}
+export function swSetLen(id, v, cb) {
+  if (LEN) clearTimeout(LEN.to);
+  var q = LEN = { id: id, v: v, cb: cb }; q.to = setTimeout(function () { if (LEN === q) { LEN = null; cb('off'); } }, 20000);
+  if (!W || W.id !== id || W.st === 'err') open(id); else lenDone(W.ro ? 'off' : '');
+}
+/** 企画書の尺が変わった（書いている途中は待つ） */
+function lenSoon() { var w = W; clearTimeout(LENT); LENT = setTimeout(function () { if (W === w && w && w.d && w.d.ready && !LEN) goalFrom(w.id, String(w.d.get('plan', '', 'len') || '')); }, 1200); }
+
 function shut() { var w = W; if (!w) return; flush(w); W = null; curUse(null); clearTimeout(w.re); if (w.d) w.d.stop(); }
 
 /** 変えた部分を、サーバーの写し（Portal・取り込み・変更履歴が読むもの）に保存する */
@@ -433,7 +455,7 @@ export function init() {
   document.addEventListener('input', function (e) {
     var t = e.target, v = t && t.dataset && t.dataset.sw; if (!v || t.tagName === 'SELECT' || !W || !W.d) return;
     var k = v.split('|'); if (!W.d.set(k[0], k[1], k[2], t.value, t.__b)) return;
-    sync1(t);
+    sync1(t); if (k[0] === 'plan' && k[2] === 'len') lenSoon();
     if (k[0] === 'rows') { if (!t.__ed) stamp(k[1], true); t.__ed = true; }
   });
   document.addEventListener('change', function (e) {

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { goalEdge, goalEdgeSync, goalFlag, goalLine, goalSec } from '../goal';
 import { midBtns, midName, notesSvg } from '../midi';
 import { MODELS, isModel, isPrim, mv } from '../../core/model3';
 import { triText } from '../glb';
@@ -130,7 +131,7 @@ export function tlScrolled(b){if(!TLV.skip)return;var sl=b.scrollLeft,bw=b.clien
   var tlc=b.querySelector('.tlc');if(!tlc)return;var ph=tlc.querySelector(':scope>.phl');
   [].slice.call(tlc.querySelectorAll(':scope>.ci,:scope>.trx,:scope>.axf')).forEach(function(e){e.remove();});
   S.tlx=sl;var html=tlClips(S.pps||10,bw);if(ph)ph.insertAdjacentHTML('beforebegin',html);else tlc.insertAdjacentHTML('beforeend',html);}
-export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelector('[data-body]'),bw=b?b.clientWidth:900,W=Math.ceil(Math.max(dur*pps+400,bw+200)),y=0,hd='',ln='',cl='';ROWS=[];
+export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelector('[data-body]'),bw=b?b.clientWidth:900,gl=(goalSec()||0)*pps,W=Math.ceil(Math.max(dur*pps+400,bw+200,gl<40000?gl+200:0)),y=0,hd='',ln='',cl='';ROWS=[];
   var GH=22,gs=P.tgroups||[],gOf=function(id){return gs.filter(function(g){return g.id===id;})[0];},prevG=null;
   P.tracks.forEach(function(tr){var g=tr.grp&&gOf(tr.grp);
     if(g&&prevG!==g.id){var mem=P.tracks.filter(function(x){return x.grp===g.id;}),ids=mem.map(function(x){return x.id;}),allH=mem.every(function(x){return x.kind!=='v'||x.hide;});
@@ -146,11 +147,11 @@ export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelect
   var step=tickStep(pps),lab='';for(var t=0;t*pps<W;t+=step)lab+='<div class="rl" style="left:'+(t*pps).toFixed(1)+'px">'+tc(t)+'</div>';
   var rng=P.pin!=null||P.pout!=null?'<div class="rng" style="left:'+((P.pin||0)*pps)+'px;width:'+(((P.pout!=null?P.pout:dur)-(P.pin||0))*pps)+'px" title="書き出し範囲"></div>':'',ph0=S.t.edit*pps;
   return '<div class="corner" data-time="edit">'+tc(S.t.edit)+'</div>'+
-    '<div class="rul" data-rul><div class="rin" style="width:'+W+'px;background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px '+(step*pps/5).toFixed(2)+'px)">'+lab+'<div class="rd" style="width:'+(dur*pps)+'px;right:auto"></div>'+rng+(S.page==='edit'?cmFlags(pps):'')+'<div class="phk" data-head="edit" style="left:'+ph0+'px;top:16px"></div></div></div>'+
+    '<div class="rul" data-rul><div class="rin" style="width:'+W+'px;background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px '+(step*pps/5).toFixed(2)+'px)">'+lab+'<div class="rd" style="width:'+(dur*pps)+'px;right:auto"></div>'+rng+goalFlag(pps)+(S.page==='edit'?cmFlags(pps):'')+'<div class="phk" data-head="edit" style="left:'+ph0+'px;top:16px"></div></div>'+goalEdge()+'</div>'+
     '<div class="heads" data-heads><div class="hin" style="height:'+H+'px">'+hd+'</div></div>'+
     '<div class="body" data-body><div class="tlc" style="width:'+W+'px;height:'+Math.max(H,10)+'px">'+ln+cl+
-      '<div class="phl" data-head="edit" style="left:'+ph0+'px"></div>'+coLayer()+'<div class="snapl" data-snapl hidden></div><div class="marq" data-marq hidden></div><div class="ghost" data-ghost hidden></div></div></div>';}
-export function syncTLScroll(){var b=document.querySelector('[data-body]');if(!b)return;refreshKfSplit();var r=document.querySelector('[data-rul] .rin'),hd=document.querySelector('[data-heads] .hin');if(r)r.style.transform='translateX('+(-b.scrollLeft)+'px)';if(hd)hd.style.transform='translateY('+(-b.scrollTop)+'px)';}
+      goalLine(pps)+'<div class="phl" data-head="edit" style="left:'+ph0+'px"></div>'+coLayer()+'<div class="snapl" data-snapl hidden></div><div class="marq" data-marq hidden></div><div class="ghost" data-ghost hidden></div></div></div>';}
+export function syncTLScroll(){var b=document.querySelector('[data-body]');if(!b)return;refreshKfSplit();var r=document.querySelector('[data-rul] .rin'),hd=document.querySelector('[data-heads] .hin');if(r)r.style.transform='translateX('+(-b.scrollLeft)+'px)';if(hd)hd.style.transform='translateY('+(-b.scrollTop)+'px)';goalEdgeSync((b.scrollLeft+b.clientWidth)/(S.pps||10));}
 export function tlAfter(){var b=document.querySelector('[data-body]');if(!b)return;if(S.pps==null){fitZoom();drawTL();return;}b.scrollLeft=S.tlx||0;b.scrollTop=S.tly||0;syncTLScroll();}
 /* 音量・フェードのスライダーを動かしている間は、タイムラインの描き直しを 1 コマに 1 回にまとめる */
 var TLR=0,TLC={};

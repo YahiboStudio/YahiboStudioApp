@@ -37,7 +37,7 @@ export interface LinkRow {
 export interface LinkFile {
   app?: string;
   schema: number;
-  project: { id: string; title?: string };
+  project: { id: string; title?: string; /** 企画書の尺（書いた文字のまま） */ len?: string };
   exportSeq: number;
   exportedAt?: string;
   scenes: LinkScene[];

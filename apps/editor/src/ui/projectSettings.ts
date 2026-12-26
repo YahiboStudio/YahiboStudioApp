@@ -15,6 +15,7 @@ import { draw } from './render';
 import { closeMenu, toast } from './menus';
 import { prefRow } from './prefs';
 import { scriptSettings, syncScriptWatch } from './scriptLink';
+import { goalCheck, goalRow, goalWatch } from './goal';
 
 export var RES_OPTS = [['1920×1080', '1920 × 1080（フル HD）'], ['3840×2160', '3840 × 2160（4K）'], ['1280×720', '1280 × 720（HD）'], ['1080×1920', '1080 × 1920（縦長・SNS）'], ['720×1280', '720 × 1280（縦長・HD）'], ['2160×3840', '2160 × 3840（縦長・4K）'], ['1080×1080', '1080 × 1080（正方形）']];
 export var FPS_OPTS = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60'];
@@ -44,11 +45,11 @@ export function pqLabel() { return { high: '高画質', std: '標準画質', lig
 export function applyProjectSettings() {
   var wh = seqWH(), a = document.getElementById('app');
   if (a) a.style.setProperty('--ar', wh[0] + ' / ' + wh[1]);
-  syncScriptWatch();
+  syncScriptWatch(); goalWatch();
   setTcFps(parseFloat(ps().fps) || 30);
 }
 
-export function openProjectSettings(tab) { closeMenu(); S.pstab = tab || S.pstab || 'seq'; renderProjectSettings(); }
+export function openProjectSettings(tab) { closeMenu(); S.pstab = tab || S.pstab || 'seq'; renderProjectSettings(); goalCheck(); }
 
 function seg(key, opts, cur) {
   return '<span class="seg">' + opts.map(function (o) { return btn(h(o[1]), 'psSet', key + '|' + o[0], 's' + (String(cur) === String(o[0]) ? ' on' : '')); }).join('') + '</span>';
@@ -64,7 +65,7 @@ export function renderProjectSettings() {
   if (!tabs.some(function (x) { return x[0] === t; })) t = S.pstab = 'seq';
   if (t === 'seq') body = '<h3>シーケンス</h3>' +
     prefRow('解像度', select('res', RES_OPTS, s.res, '解像度')) +
-    prefRow('フレームレート', select('fps', FPS_OPTS, s.fps, 'フレームレート'));
+    prefRow('フレームレート', select('fps', FPS_OPTS, s.fps, 'フレームレート')) + goalRow();
   else if (t === 'preview') body = '<h3>プレビュー</h3>' +
     prefRow('画質', seg('pq', PQ_OPTS, s.pq));
   else if (t === 'proxy') body = '<h3>プロキシ</h3>' +

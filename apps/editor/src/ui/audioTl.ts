@@ -5,6 +5,7 @@
    - 画面の状態は S.atl（t0：左端の秒、pps：1 秒あたりの px、fmt：時間の表示）。保存しない
    - ズーム・横の移動・トラックの高さは、ページ全体を描き直さず paintAtl() で描き直す
    マウスとキーは audioTlInput.ts */
+import { goalEdge, goalEdgeSync, goalFlag, goalSec } from './goal';
 import { PHONE, touchUi } from './phone';
 import { M, P, T, cEnd, cLen, fades, gainFrac, progDur, trackTint } from './project';
 import { S } from './state';
@@ -218,7 +219,8 @@ function paintRuler() {
     var x = xOf(m.t); if (x < -80 || x > W + 2) return;
     o += '<b class="atl-mk" data-atlmk="' + i + '" style="left:' + x.toFixed(1) + 'px" title="' + h((m.name || 'マーカー') + '　' + timeText(m.t)) + '"><span>' + h(m.name || '') + '</span></b>';
   });
-  el.innerHTML = o + '<b class="atl-rsel" data-atlrsel hidden></b>';
+  o += goalFlag(a.pps).replace(/left:[\d.]+px/, 'left:' + xOf(goalSec() || 0).toFixed(1) + 'px') + goalEdge();
+  el.innerHTML = o + '<b class="atl-rsel" data-atlrsel hidden></b>'; goalEdgeSync(t1);
 }
 function paintVideo() {
   var el = document.querySelector('[data-atlvid]'); if (!el) return;
@@ -278,6 +280,7 @@ export function paintLane(tr, el) {
     o += '<div class="atl-xf" style="left:' + xOf(c.start - q.xh).toFixed(1) + 'px;width:' + (2 * q.xh * a.pps).toFixed(1) + 'px" title="クロスフェード　' + (2 * q.xh).toFixed(2) + ' 秒"><svg width="100%" height="100%" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L10 10M0 10L10 0" stroke="#fff" stroke-opacity=".75" stroke-width="1" vector-effect="non-scaling-stroke" fill="none"/></svg></div>';
   });
   (P.marks || []).forEach(function (mk) { var x = xOf(mk.t); if (x >= 0 && x <= W) o += '<i class="atl-mkl" style="left:' + x.toFixed(1) + 'px"></i>'; });
+  var gx = goalSec() ? xOf(goalSec()) : -1; if (gx >= 0 && gx <= W) o += '<div class="goall" style="left:' + gx.toFixed(1) + 'px"></div>';
   o += '<div class="atl-sel" data-atlsel hidden></div>' + autoLane(tr, W, H);
   if (RC.on && RC.at != null && (RC.tr || armTrack()) === tr.id) o += '<div class="reclive" data-reclive="' + a.pps + '" style="left:' + xOf(RC.at).toFixed(1) + 'px;top:1px;height:' + (H - 2) + 'px;width:' + Math.max(2, RC.t * a.pps).toFixed(1) + 'px"><canvas aria-hidden="true"></canvas><span>● ' + h(RC.name ? RC.name.name : '録音中') + '</span></div>';
   el.innerHTML = o;

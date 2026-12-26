@@ -2,6 +2,7 @@
 // 台本連携（M4）の画面側：連携ファイルの選択・取り込み（差分の確認画面）・取り込みの取り消し・クリップと行の紐づけ。
 // 差分の判定と反映の計算は core/link.ts。控えは P.script、紐づけは P.links、取り込む前の控えと紐づけは P.scriptBackup。
 // 設定（紐づける連携ファイル・見張り・反映のしかた）は P.settings.script（プロジェクト設定の「台本連携」）。
+import { goalFrom } from './goal';
 import { C, M, P, T, cEnd, uid } from './project';
 import { S } from './state';
 import { changed, mark, saveP } from './store';
@@ -99,6 +100,8 @@ export function importText(text, name, auto) {
 export function asrScript() { return !!(P.script && String(P.script.projectId || '').indexOf('asr-') === 0); }
 function prevScript() { return asrScript() ? null : P.script; }
 function importFile(f, name, cards, auto) {
+  /* 企画書の尺を、目標の尺に合わせる */
+  if (f && f.project && typeof f.project.len === 'string') goalFrom(scriptSettings().team || '', f.project.len);
   var d = diffLink(prevScript(), f);
   S.scrNotice = false;
   if (d.same) {

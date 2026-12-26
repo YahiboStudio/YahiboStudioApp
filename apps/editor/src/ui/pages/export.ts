@@ -22,6 +22,8 @@ import { CHAPS, chapters } from '../../core/exportInfo';
 import { burnBtn, burnCheck, burnDrive, burnLoad, burnTarget, burnTargets, stepText } from '../burn';
 import { seqBtn, seqMulti, seqName } from '../seqs';
 import { seqId } from '../../core/seqs';
+import { goalSec } from '../goal';
+import { lenClock } from '../../core/goal';
 import { jobTune, noEst, presetFile, presetName, presetPanel, tuneBtn } from '../exportPresets';
 /* 書き出しのラウドネス（デスクトップ版）：そのまま・目標の LUFS */
 function lufsOf(label){var t=LUFS_TARGETS.filter(function(x){return x[1]===label;})[0];return t?t[0]:null;}
@@ -29,7 +31,7 @@ function lufsOf(label){var t=LUFS_TARGETS.filter(function(x){return x[1]===label
 /* ---- 出力 ---- */
 export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c){if(c.m)used[c.m]=1;});
   if(!P.clips.length)o.push(['er','タイムライン','クリップがありません。編集ページかカットページで追加してください']);
-  else o.push([Math.abs(d-480)<=15?'ok':'wn','尺',mmss(d)+'（目標 8:00）'+(Math.abs(d-480)<=15?'':d<480?'　目標より '+mmss(480-d)+' 短い':'　目標より '+mmss(d-480)+' 長い')]);
+  else{var g=goalSec(),df=g?Math.round(d)-g:0;o.push(!g?['ok','尺',mmss(d)+'（目標なし）','目標を設定','goalSet']:[Math.abs(df)<=15?'ok':'wn','尺',mmss(d)+'（目標 '+lenClock(g)+'）'+(Math.abs(df)<=15?'':'　目標より '+lenClock(Math.abs(df))+(df<0?' 短い':' 長い')),'変更','goalSet']);}
   if(S.x&&S.x.range==='イン点〜アウト点'){var rr=xRange();o.push(P.pin!=null||P.pout!=null?['ok','範囲',tc(rr[0])+' 〜 '+tc(rr[1])+'（'+mmss(rr[1]-rr[0])+'）']:['wn','範囲','イン点・アウト点が設定されていません。編集ページで I・O キーを押して設定してください']);}
   var wn=Object.keys(used).map(M).filter(function(m){return m&&m.r==='wn';});
   o.push(wn.length?['wn','権利情報','要確認の素材 '+wn.length+'件（'+wn.map(function(m){return m.n;}).join('、')+'）','確認する','chk']:['ok','権利情報','要確認の素材はありません']);

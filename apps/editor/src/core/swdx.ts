@@ -12,7 +12,7 @@ export const SWDX_MIME = 'application/vnd.yahibo.swdx';
 export interface SwdxProject {
   app?: string;
   v?: number;
-  plan?: { pid?: string; title?: string; xseq?: number; xat?: number };
+  plan?: { pid?: string; title?: string; len?: string; xseq?: number; xat?: number };
   scenes?: { id?: string; t?: string; m?: string; n?: string }[];
   rows?: {
     id?: string;
@@ -58,7 +58,7 @@ export function swdxToLink(s: SwdxProject): { file: LinkFile; cards: SwdxCard[] 
   const file: LinkFile = {
     app: 'Scenario Writer',
     schema: 1,
-    project: { id: plan.pid, title: plan.title || '' },
+    project: { id: plan.pid, title: plan.title || '', ...(typeof plan.len === 'string' ? { len: plan.len } : {}) },
     exportSeq: plan.xseq || 0,
     scenes: scenes.map((x, i) => ({ id: x.id as string, order: i + 1, title: x.t, time: x.m, note: x.n })),
     rows: rows.map((r, i) => {

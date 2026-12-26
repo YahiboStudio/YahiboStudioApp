@@ -47,6 +47,7 @@ import { REC, fxPlay, rec, setREC, srcPlay, srcSeek, stopAll } from './source';
 import { addAux3, addTitle, toggleTrack3, addToTimeline, addTrack, carve, closeRange, copySel, delClips, delTrack, fitZoom, insPoint, insertSegs, linked, locked, pasteAt, primary, rm, selIds, splitAt, toggleLink, zoomTo } from './editOps';
 import { burnDrop, burnJob, burnRe } from './burn';
 import { XP_ACT, pickPreset } from './exportPresets';
+import { setGoal } from './goal';
 import { X, deskEnqueue, exportFrame, pickTile, saveJobTo, xCancel, xPause, xStart } from './exporter';
 import { PROPS, detectSilence, drawTL, fineOf, keepSegs, propVal, saveAview, selTimed, selTitle, setProp, toggleInspector } from './pages/edit';
 import { newJob } from './pages/export';
@@ -275,7 +276,7 @@ ACT={
   /* プロジェクトの名前を変える（P.name。画面の上・ウインドウの名前・書き出しのファイル名に使う。デスクトップ版のフォルダーの名前は変えない） */
   openPortal:function(){if(HOST&&HOST.openApp)HOST.openApp('portal').catch(function(e){toast(String(e));});},
   projRename:function(){var cur=projName()||(P.sample?D.title:'');nameDlg('プロジェクト名を変更',cur,'変更',function(name){if(name===cur)return;P.name=name;changed();toast('プロジェクト名を「'+name+'」にしました');},80);},
-  psOpen:function(){openProjectSettings();},psTab:function(v){S.pstab=v;renderProjectSettings();},psSet:function(v){var i=v.indexOf('|');setPs(v.slice(0,i),v.slice(i+1));},psProxy:function(){rebuildProxies();},
+  psOpen:function(){openProjectSettings();},goalSet:function(){openProjectSettings('seq');},goalClear:function(){var e=document.querySelector('[data-goal]');if(e)e.value='';setGoal('');},psTab:function(v){S.pstab=v;renderProjectSettings();},psSet:function(v){var i=v.indexOf('|');setPs(v.slice(0,i),v.slice(i+1));},psProxy:function(){rebuildProxies();},
   todo:function(){toast('この機能は現在利用できません');}
 };
 Object.assign(ACT,PKG_ACT);Object.assign(ACT,MDE_ACT);Object.assign(ACT,XP_ACT,HOLD_ACT,POSE_ACT,EXPR_ACT);

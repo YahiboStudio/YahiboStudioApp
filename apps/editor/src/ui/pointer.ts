@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { goalSec } from './goal';
 import { ACT } from './actions';
 import { C, P, T, cEnd, cLen, fades, gainFrac, gainFromFrac, srcMax, srcMin, uid } from './project';
 import { S, TOTAL } from './state';
@@ -24,7 +25,7 @@ export function markTarget(){[].forEach.call(document.querySelectorAll('[data-tr
 export function rowAt(y){for(var i=0;i<ROWS.length;i++)if(y<ROWS[i].y+ROWS[i].h+2)return ROWS[i];return ROWS[ROWS.length-1];}
 /* スナップする所：クリップの頭と終わりを先に（同じくらい近ければ、再生ヘッドやイン・アウト点よりクリップの端にそろえる）。
    p.soft は、後回しにする点（0 秒・再生ヘッド・イン点・アウト点）の数 */
-export function snapPts(skip){var p=[];P.clips.forEach(function(c){if(skip[c.id])return;p.push(c.start,cEnd(c));});var hard=p.length;p.push(0,S.t.edit);if(P.pin!=null)p.push(P.pin);if(P.pout!=null)p.push(P.pout);p.hard=hard;return p;}
+export function snapPts(skip){var p=[];P.clips.forEach(function(c){if(skip[c.id])return;p.push(c.start,cEnd(c));});var hard=p.length;p.push(0,S.t.edit);if(P.pin!=null)p.push(P.pin);if(P.pout!=null)p.push(P.pout);if(goalSec())p.push(goalSec());p.hard=hard;return p;}
 export function snapBy(times,pts){if(!S.snap)return null;var thr=10/(S.pps||10),hard=pts.hard==null?pts.length:pts.hard;
   var pick=function(a,b){var best=null;times.forEach(function(t){for(var i=a;i<b;i++){var d=pts[i]-t;if(Math.abs(d)<=thr&&(!best||Math.abs(d)<Math.abs(best.d)))best={d:d,p:pts[i]};}});return best;};
   return pick(0,hard)||pick(hard,pts.length);}
