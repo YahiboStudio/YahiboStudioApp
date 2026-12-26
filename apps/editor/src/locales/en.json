@@ -3331,5 +3331,8 @@
  "FBX にモーションが入っていません": "The FBX contains no animation",
  "モーションなし": "No animation",
  "ポリゴン": "Polygons",
- "3D モデルのトラックは、いつも 3D です": "A track with a 3D model is always 3D"
+ "3D モデルのトラックは、いつも 3D です": "A track with a 3D model is always 3D",
+ "キーフレーム編集": "Keyframe Editor",
+ "キーフレーム編集を開く": "Open Keyframe Editor",
+ "キーフレーム編集を閉じる": "Close Keyframe Editor"
 }

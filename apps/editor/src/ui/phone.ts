@@ -135,7 +135,7 @@ function sheetTool(k, icon, name, st, v) {
   return tool('phOpen', k + (st ? ',' + st + ',' + v : ''), icon, name, on ? 'on' : '');
 }
 function fxBar() {
-  var m = S.fxTl === 'tl' || S.fxTl === 'split' ? S.fxTl : 'kf', sh = S.phSheet, bf = S.ba === 'before';
+  var m = S.fxTl === 'tl' ? 'tl' : 'kf', sh = S.phSheet, bf = S.ba === 'before';
   return sheetTool('l', 'fx', 'エフェクト') + sheetTool('r', 'adj', 'コントロール') +
     tool('phTl', 'kf', 'key', 'キーフレーム', !sh && m === 'kf' ? 'on' : '') + tool('phTl', 'tl', 'tl', 'タイムライン', !sh && m === 'tl' ? 'on' : '') +
     tool('ba', bf ? 'after' : 'before', 'ba', '適用前', bf ? 'on' : '') + tool('split', null, 'split', '分割');

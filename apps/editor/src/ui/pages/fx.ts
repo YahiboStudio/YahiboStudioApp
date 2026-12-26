@@ -11,7 +11,7 @@ import { autoSel3, bar3, canvas3, monCls3 } from '../view3';
 import { speedKfPrep } from '../speedOps';
 import { fitBz } from '../easePop';
 import { aiHas, aiRecord } from '../aiParts';
-import { tlFoot, tlInner, tlPanel } from './edit';
+import { tlFoot, tlInner, tlPanel, tlTools } from './edit';
 import { IC_MODES } from '../fxExtra';
 import { pvh, pw, splitter, vsplitter } from '../panels';
 import { C, M, P, T, cEnd, cLen, vTracks } from '../project';
@@ -336,7 +336,7 @@ function trackForm(c) {
       '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">' + btn('追従させる', 'trFollow', '', 's') + ibt('追跡を消す', 'trClear', '', 's') + '</div>' : '') + '</div>';
 }
 
-/* 下の段：キーフレームのタイムライン（kf）・通常のタイムライン（tl）・両方を上下に（split）。右上のアイコンで切り替える */
+/* 下の段：キーフレームのタイムライン（kf）・通常のタイムライン（tl）・両方を上下に（split）。「キーフレーム編集」の見出しで開閉する */
 /** 上のタイムラインを動かしたとき（スクロール・拡大）：下のキーフレームを同じ範囲で描き直す */
 var KFR = 0;
 export function refreshKfSplit() {
@@ -351,24 +351,21 @@ function onFocusDown(e) {
   if (e.target.closest('[data-tlwrap],.tlbar,.tlfoot')) S.fxFoc = 'tl';
   else if (e.target.closest('.kfwrap,.kfrail,[data-fxtl]')) S.fxFoc = 'kf';
 }
-function tlMode() { return S.fxTl === 'tl' || S.fxTl === 'split' ? S.fxTl : 'kf'; }
-function tlModeBtns() {
-  /* 素材の一覧の表示切り替え（リスト・グリッド）と同じ、枠でまとめたボタン */
-  var m = tlMode(), b = function (v, label, svg) { return '<button class="b s ico' + (m === v ? ' on' : '') + '" aria-label="' + label + '" title="' + label + '" aria-pressed="' + (m === v) + '"' + A('fxTl', v) + '>' + svg + '</button>'; };
-  var sv = function (p) { return '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">' + p + '</svg>'; };
-  return '<span class="seg">' +
-    b('kf', 'キーフレーム', sv('<path d="M8 3l4 5-4 5-4-5z"/>')) +
-    b('tl', 'タイムライン', sv('<rect x="2" y="3" width="12" height="3"/><rect x="2" y="10" width="8" height="3"/>')) +
-    b('split', '両方を表示', sv('<rect x="2" y="2" width="12" height="12"/><path d="M2 8h12"/>')) + '</span>';
+/* パソコン・タブレットでは、タイムラインはいつも出し、キーフレーム編集だけを開閉する（前に「キーフレームだけ」を選んでいた人は、開いた形になる）。スマホは画面が狭いので、タイムラインとキーフレーム編集を入れ替えて出す */
+function tlMode() { var v = S.fxTl; return v === 'tl' ? v : onPhone() ? 'kf' : 'split'; }
+function onPhone() { return document.documentElement.classList.contains('phone'); }
+/** キーフレーム編集の見出し：△▽ で開閉する */
+function kfHead(c, open) {
+  return '<div class="kfttl' + (open ? '' : ' shut') + '"><button class="kffold" aria-expanded="' + open + '" title="キーフレーム編集を' + (open ? '閉じる' : '開く') + '"' + A('fxTl', open ? 'tl' : 'split') + '><svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="' + (open ? 'M1.5 2h9L6 8.500z' : 'M1.5 8h9L6 1.500z') + '"/></svg><span>キーフレーム編集</span></button><span class="x">' + (c ? h(clipName(c)) : '') + '</span>' + (open && c ? kfTitleTools(c) : '') + '</div>';
 }
 function lowerArea(c) {
-  var m = tlMode(), tl = tlPanel(m === 'split');
-  var kf = '<div style="flex:1;min-height:0;display:flex">' + kfRail(c) + '<div class="kfwrap' + (m === 'split' ? ' kfnoru' : '') + '" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden"><div class="kfttl"><span>キーフレーム</span><span class="x">' + h(clipName(c)) + '</span>' + (c ? kfTitleTools(c) : '') + '</div>' + kfTimeline(c) + '</div></div>';
+  var m = tlMode();
+  if (m === 'tl') return '<div style="flex:1;min-height:0;display:flex;flex-direction:column">' + tlPanel(true) + '</div>' + kfHead(c, false) + tlFoot();
+  var kf = '<div style="flex:1;min-height:0;display:flex">' + kfRail(c) + '<div class="kfwrap' + (m === 'split' ? ' kfnoru' : '') + '" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">' + kfHead(c, true) + kfTimeline(c) + '</div></div>';
   if (m === 'kf') return kf;
-  if (m === 'tl') return tl;
-  /* 両方：上に通常のタイムライン、下にキーフレーム。時刻と目盛りは上のタイムラインのものだけにする */
+  /* 上に通常のタイムライン、下にキーフレーム。時刻と目盛りは上のタイムラインのものだけにする */
   /* 上下の境目をドラッグして、タイムラインとキーフレームの高さの割合を変えられる（panels.ts の fxS） */
-  return '<div ' + pvh('fxS', 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tl + vsplitter('fxS') + '</div>' + kf + tlFoot();
+  return '<div ' + pvh('fxS', 260, true) + ';flex:none;position:relative;display:flex;flex-direction:column;border-bottom:1px solid var(--ln)">' + tlPanel(true) + vsplitter('fxS') + '</div>' + kf + tlFoot();
 }
 
 /* エフェクトの欄（見出しに ×。drag なら見出しをドラッグして順を変えられる） */
@@ -828,7 +825,7 @@ export function init() {
       '<div class="pc">' + ph('プレビュー', '<span class="x">' + h(clipName(c)) + '</span><span class="seg">' + btn('適用前', 'ba', 'before', 's' + (after ? '' : ' on')) + btn('適用後', 'ba', 'after', 's' + (after ? ' on' : '')) + '</span>') +
       bar3() + '<div class="mon' + monCls3() + '" ' + pvh('fxP', 290) + '"><canvas data-prog ' + canvasAttrs() + ' ' + pvh('fxP', 270) + ';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>' +
       (c && ((isVideoClip(c) || c.fc) && HOST || selList(c).length || c.type === 'adj' && (c.maskS === 'path' || S.pDraw && S.pDraw.cid === c.id)) ? '<canvas data-trov="' + c.id + '" style="position:absolute;' + (S.trSel || S.pDraw && S.pDraw.cid === c.id ? 'cursor:crosshair' : S.trDets && S.trDets.cid === c.id || c.fc && c.fcT === 'sel' ? 'cursor:pointer' : 'pointer-events:none') + '"></canvas>' : '') + canvas3() + vsplitter('fxP') + '</div>' +
-      '<div class="tp"><span class="row" style="gap:10px">' + tlModeBtns() + '<span class="tc" data-time="edit">' + tc(S.t.edit) + '</span>' + seqBtn() + '</span><span class="mid">' + ibtn('inPt', 'イン点を設定（I キー）', 'pin') + ibtn('outPt', 'アウト点を設定（O キー）', 'pout') + '<span class="vsep"></span>' + ibtn('toStart', '前のカットへ', 'fxPrevCut') + ibtn('back', '1フレーム戻る（←）', 'fb') + playBtn(E.playing) + ibtn('fwd', '1フレーム進む（→）', 'ff') + ibtn('nextCut', '次のカットへ', 'fxNextCut') + '<span class="vsep"></span>' + ibtn('split', '再生ヘッドで分割（S キー）', 'split') + '</span><span class="end"></span></div>' +
+      '<div class="tp"><span class="row tpl"><span class="tc" data-time="edit">' + tc(S.t.edit) + '</span>' + (onPhone() && tlMode() === 'kf' ? '' : tlTools()) + seqBtn() + '</span><span class="mid">' + ibtn('inPt', 'イン点を設定（I キー）', 'pin') + ibtn('outPt', 'アウト点を設定（O キー）', 'pout') + '<span class="vsep"></span>' + ibtn('toStart', '前のカットへ', 'fxPrevCut') + ibtn('back', '1フレーム戻る（←）', 'fb') + playBtn(E.playing) + ibtn('fwd', '1フレーム進む（→）', 'ff') + ibtn('nextCut', '次のカットへ', 'fxNextCut') + '<span class="vsep"></span>' + ibtn('split', '再生ヘッドで分割（S キー）', 'split') + '</span><span class="end"></span></div>' +
       lowerArea(c) + '</div>' +
       (insClosed() ? '<div class="pn r insc"><button class="ib" aria-label="エフェクトコントロールを開く" title="エフェクトコントロールを開く"' + A('insToggle') + '>' + ic('chevL', 16) + '</button><span class="vt">エフェクトコントロール</span></div>' :
       '<div class="pn r" style="width:' + insWidth() + 'px">' + ph('エフェクトコントロール', '<span class="x">' + h(clipName(c)) + '</span><button class="ib" aria-label="エフェクトコントロールを閉じる" title="エフェクトコントロールを閉じる"' + A('insToggle') + '>' + ic('chevR', 16) + '</button>') + '<div class="scroll">' + controls(c) + '</div></div>');
