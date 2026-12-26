@@ -3379,7 +3379,7 @@
  "422 Proxy（軽い）": "422 Proxy (light)",
  "422 HQ（高画質）": "422 HQ (high quality)",
  "色の情報": "Color tags",
- "BT.709 と書き込む": "Tag as BT.709",
+ "BT.709を書き出し": "Export BT.709",
  "再生ソフトによって色が変わって見えるときに使います": "Use when colors differ between players",
  "ビット数": "Bit depth",
  "プロジェクト設定に合わせる": "Match project settings",
