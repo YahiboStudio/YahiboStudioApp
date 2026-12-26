@@ -4225,7 +4225,7 @@ fn nest_alpha() {
             &st,
             &dir.join("w2"),
             &out,
-            &["libx264".to_string()],
+            &["libopenh264", "libx264"].map(String::from),
             &no,
             |_| {},
         )
