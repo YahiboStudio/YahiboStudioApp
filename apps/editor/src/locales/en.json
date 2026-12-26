@@ -3330,5 +3330,6 @@
  "モーションのファイル（VRMA・VMD・BVH・FBX・VPD）を選んでください": "Choose a motion file (VRMA, VMD, BVH, FBX or VPD)",
  "FBX にモーションが入っていません": "The FBX contains no animation",
  "モーションなし": "No animation",
- "ポリゴン": "Polygons"
+ "ポリゴン": "Polygons",
+ "3D モデルのトラックは、いつも 3D です": "A track with a 3D model is always 3D"
 }

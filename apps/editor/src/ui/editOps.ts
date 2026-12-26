@@ -1,7 +1,7 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { useMotion } from './motion';
-import { MD_DEF, MODELS } from '../core/model3';
+import { MD_DEF, MODELS, isModel } from '../core/model3';
 import { coHeld } from './collab';
 import { defFont } from './fontPrefs';
 import { fontById } from './titleStyles';
@@ -76,21 +76,24 @@ export function addTitle(st,t,tid){mark();var c=K.addTitle(ctx(),st,t,tid),tr=T(
   var ta=document.getElementById('ttext');if(ta){ta.focus();ta.select();}}
 /** 3D にできるクリップか */
 export function can3(c){if(!c||c.md)return false;if(c.type==='title')return c.st!=='credit';var m=c.type==='media'&&M(c.m);return !!m&&(m.k==='映像'||m.k==='画像');}
-/** トラックの 3D の状態：0 なし・1 一部・2 すべて（クリップのないトラックは、入れたものを 3D にするかどうか） */
-export function track3(tr){var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n=L.filter(is3d).length;return !L.length?(tr.d3?2:0):n===L.length?2:n?1:0;}
+function models3(tr){return P.clips.some(function(c){return c.tr===tr.id&&isModel(c);});}
+/** トラックの 3D の状態：0 なし・1 一部・2 すべて。3D モデルはいつも 3D として数える（クリップのないトラックは、入れたものを 3D にするかどうか） */
+export function track3(tr){var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n=L.filter(is3d).length,md=models3(tr);return !L.length?(tr.d3||md?2:0):n===L.length?2:n||md?1:0;}
 /** トラックのクリップをまとめて 3D にする・戻す。3D のトラックには、あとから置いたクリップも 3D で入る（settle3） */
-export function toggleTrack3(id){var tr=T(id);if(!tr)return;if(tr.lock||lockHere())return toast('ロックされたトラックです');var on=track3(tr)!==2,n=0;mark();
+export function toggleTrack3(id){var tr=T(id);if(!tr)return;if(tr.lock||lockHere())return toast('ロックされたトラックです');if(models3(tr)&&!P.clips.some(function(c){return c.tr===id&&can3(c);}))return toast('3D モデルのトラックは、いつも 3D です');var on=track3(tr)!==2,n=0;mark();
   if(on)tr.d3=1;else delete tr.d3;
   P.clips.forEach(function(c){if(c.tr!==id||!can3(c)||coHeld(c)||!!is3d(c)===on)return;n++;if(on)c.d3=1;else delete c.d3;});
   changed();toast(tr.id+(on?' を 3D にしました':' を 2D に戻しました')+(n?'（クリップ '+n+' 個）':''));}
 /**
  * 3D のトラックに新しく入ったクリップを 3D にする（クリップごとに切ったものは d3 が 0 なので、そのまま）。
+ * 3D モデルだけのトラックも、はじめから 3D にする（自動で付けた印は d3:2。モデルがなくなって空になったら消す）。
  * トラックの設定は、見えているアイコンに合わせる：すべてのクリップが 3D ならオン、1 つもなければオフ
  */
-export function settle3(){P.clips.forEach(function(c){if(c.type!=='media')return;var m=M(c.m);if(!m)return;if(m.glb){if(c.md!=='glb')c.md='glb';}else if(c.md)delete c.md;});P.tracks.forEach(function(tr){if(tr.kind!=='v')return;var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n;
+export function settle3(){P.clips.forEach(function(c){if(c.type!=='media')return;var m=M(c.m);if(!m)return;if(m.glb){if(c.md!=='glb')c.md='glb';}else if(c.md)delete c.md;});P.tracks.forEach(function(tr){if(tr.kind!=='v')return;var L=P.clips.filter(function(c){return c.tr===tr.id&&can3(c);}),n,md=models3(tr);
+  if(!L.length&&md&&!tr.d3)tr.d3=2;else if(tr.d3===2&&!md){if(L.length)tr.d3=1;else delete tr.d3;}
   if(tr.d3)L.forEach(function(c){if(c.d3==null)c.d3=1;});
   if(!L.length)return;n=L.filter(is3d).length;
-  if(n===L.length)tr.d3=1;else if(!n&&tr.d3){delete tr.d3;L.forEach(function(c){delete c.d3;});}});}
+  if(n===L.length)tr.d3=tr.d3||1;else if(!n&&tr.d3){delete tr.d3;L.forEach(function(c){delete c.d3;});}});}
 /** カメラ・ヌル・ライト（k は 'lgt:種類'）を足す（tid のトラックが空いていなければ、上の空いているトラックへ） */
 export function addAux3(k,t,tid){mark();t=Math.max(0,t||0);var d=5,wh=seqWH(),L=P.tracks.filter(function(x){return x.kind==='v';}),pr=primary(),base=pr&&T(pr.tr).kind==='v'?pr.tr:L[L.length-1]&&L[L.length-1].id;
   var tr=tid&&T(tid)&&!T(tid).lock&&!P.clips.some(function(c){return c.tr===tid&&c.start<t+d&&cEnd(c)>t;})?T(tid):freeTrack(k==='cam3'?null:base,[[t,t+d]],k==='cam3'?L.slice(1).map(function(x){return x.id;}):[]);
