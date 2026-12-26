@@ -354,9 +354,9 @@ function onFocusDown(e) {
 /* パソコン・タブレットでは、タイムラインはいつも出し、キーフレーム編集だけを開閉する（前に「キーフレームだけ」を選んでいた人は、開いた形になる）。スマホは画面が狭いので、タイムラインとキーフレーム編集を入れ替えて出す */
 function tlMode() { var v = S.fxTl; return v === 'tl' ? v : onPhone() ? 'kf' : 'split'; }
 function onPhone() { return document.documentElement.classList.contains('phone'); }
-/** キーフレーム編集の見出し：△▽ で開閉する */
+/** キーフレーム編集の見出し：▼▶ で開閉する（インスペクタの見出しと同じ印） */
 function kfHead(c, open) {
-  return '<div class="kfttl' + (open ? '' : ' shut') + '"><button class="kffold" aria-expanded="' + open + '" title="キーフレーム編集を' + (open ? '閉じる' : '開く') + '"' + A('fxTl', open ? 'tl' : 'split') + '><svg width="12" height="10" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="' + (open ? 'M1.5 2h9L6 8.500z' : 'M1.5 8h9L6 1.500z') + '"/></svg><span>キーフレーム編集</span></button><span class="x">' + (c ? h(clipName(c)) : '') + '</span>' + (open && c ? kfTitleTools(c) : '') + '</div>';
+  return '<div class="kfttl' + (open ? '' : ' shut') + '"><button class="kffold" aria-expanded="' + open + '" title="キーフレーム編集を' + (open ? '閉じる' : '開く') + '"' + A('fxTl', open ? 'tl' : 'split') + '>' + (open ? TRI.d : TRI.rr) + '<span>キーフレーム編集</span></button><span class="x">' + (c ? h(clipName(c)) : '') + '</span>' + (open && c ? kfTitleTools(c) : '') + '</div>';
 }
 function lowerArea(c) {
   var m = tlMode();
