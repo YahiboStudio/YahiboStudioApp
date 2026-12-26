@@ -69,6 +69,7 @@ import { init as iTm } from './teamMng';
 import { init as iTmd } from './teamMedia';
 import { init as iDz } from './dropZone';
 import { init as iSq } from './seqs';
+import { init as iNest } from './nestUi';
 import { init as iFd } from './fileDialog'
 import { init as iAp } from './assetPanel';
 import { init as iMs } from './mediaState';
@@ -139,7 +140,7 @@ iMb();
 iSw();iSwCur();
 iTm();
 iTmd();iDz();
-iSq();
+iSq(); iNest();
 iFd();iAp();iMs(); // 保存・開くの画面
 i26();
 initShigoro(); // Shigoro との受け渡し

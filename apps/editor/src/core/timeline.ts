@@ -3,6 +3,7 @@
 import type { Clip, IdMaker, Media, Project, Track, TrackKind } from './model';
 import { hasColor, type ColorParams } from './color';
 import { clipAt, type SpdClip } from './speed';
+import { deepClips, seqMedia, seqOf } from './nest';
 
 /** 時刻を比べるときの誤差 */
 export const EPS = 1e-6;
@@ -20,7 +21,7 @@ export interface Ctx {
 // ---------- 調べる ----------
 export const cLen = (c: Clip): number => Math.max(0, c.out - c.in);
 export const cEnd = (c: Clip): number => c.start + cLen(c);
-export const mediaOf = (p: Project, id: string | undefined): Media | null => p.media.find((m) => m.id === id) ?? null;
+export const mediaOf = (p: Project, id: string | undefined): Media | null => (seqOf(id) ? seqMedia(p, seqOf(id)) : p.media.find((m) => m.id === id) ?? null);
 export const trackOf = (p: Project, id: string): Track | null => p.tracks.find((t) => t.id === id) ?? null;
 export const clipOf = (p: Project, id: string): Clip | null => p.clips.find((c) => c.id === id) ?? null;
 /** 番組の長さ（いちばん最後に終わるクリップの終わり） */
@@ -35,8 +36,8 @@ export const hasAudio = (m: Media | null | undefined): boolean => !!m && m.k ===
 /* 素材そのものか、キャラクターの動き（core/motion.ts の c.mos）として使っているか */
 const usesM = (c: any, id: string): boolean => c.m === id || (Array.isArray(c.mos) && c.mos.some((e: any) => e && e.m === id));
 export const isUsed = (p: Project, m: Media): boolean => p.clips.some((c) => usesM(c, m.id)) || (p.seqs || []).some((s) => (s.clips || []).some((c) => usesM(c, m.id)));
-/** 開いているシーケンスで使っているか（クレジット・書き出しの記録） */
-export const isUsedHere = (p: Project, m: Media): boolean => p.clips.some((c) => usesM(c, m.id));
+/** 開いているシーケンス（中に配置したシーケンスも含む）で使っているか（クレジット・書き出しの記録） */
+export const isUsedHere = (p: Project, m: Media): boolean => deepClips(p).some((c) => usesM(c, m.id));
 /** 素材の中で使える範囲（テロップなどは制限なし） */
 /** クリップの秒で返す（再生速度を変えたクリップは、素材の秒から直す） */
 export const srcMin = (c: Clip): number => (c.type === 'media' && !c.nt ? clipAt(c as SpdClip, 0) : -1e9);

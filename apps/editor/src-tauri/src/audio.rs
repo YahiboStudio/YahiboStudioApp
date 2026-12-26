@@ -687,6 +687,76 @@ pub async fn audio_bounce(
     .map_err(|e| e.to_string())?
 }
 
+/// ネストしたシーケンス（seq）の音を 1 本に混ぜて、キャッシュのフォルダーに WAV で置く。長さは len 秒（余韻は切る）。
+/// 返事：[場所の長さ（u32・little-endian）][場所（UTF-8）][48kHz・ステレオの f32]。同じシーケンスの前の WAV は消す
+#[tauri::command]
+pub async fn audio_nest(
+    app: AppHandle,
+    project: Project,
+    len: f64,
+    seq: String,
+) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !(len > 0.0 && len <= 6.0 * 3600.0) {
+            return Err("シーケンスの長さが正しくありません".into());
+        }
+        let mix = mix_for_export(&app, &project, &AtomicBool::new(false), |_| {})?;
+        let mut v = matsuko_audio::mix::bounce(mix, len, 0.0);
+        v.resize((len * SR as f64).ceil() as usize * 2, 0.0);
+        let dir = pcm_dir(&app);
+        let path = write_nest(&dir, &seq, &v)?;
+        let name = path.to_string_lossy().into_owned();
+        let mut b = Vec::with_capacity(4 + name.len() + v.len() * 4);
+        b.extend_from_slice(&(name.len() as u32).to_le_bytes());
+        b.extend_from_slice(name.as_bytes());
+        for x in v {
+            b.extend_from_slice(&x.to_le_bytes());
+        }
+        Ok(tauri::ipc::Response::new(b))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// WAV を書き、同じシーケンスの前のもの（とそのキャッシュ）を消す。使用中で消せないものは、次のときに消す
+fn write_nest(dir: &Path, seq: &str, v: &[f32]) -> Result<PathBuf, String> {
+    static N: AtomicU64 = AtomicU64::new(0);
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let head = format!(
+        "nest-{}-",
+        seq.chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .take(40)
+            .collect::<String>()
+    );
+    for e in std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        if n.starts_with(&head) && n.ends_with(".wav") {
+            let _ = std::fs::remove_file(decode::cache_path(dir, &e.path()));
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    let path = dir.join(format!(
+        "{head}{t:x}{}.wav",
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let spec = hound::WavSpec {
+        channels: 2,
+        sample_rate: SR,
+        bits_per_sample: 32,
+        sample_format: hound::SampleFormat::Float,
+    };
+    let mut w = hound::WavWriter::create(&path, spec).map_err(|e| e.to_string())?;
+    for x in v {
+        w.write_sample(*x).map_err(|e| e.to_string())?;
+    }
+    w.finalize().map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
 /// 止める
 #[tauri::command]
 pub fn audio_stop(app: AppHandle) {

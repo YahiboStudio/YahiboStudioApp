@@ -273,6 +273,7 @@ fn settings(from: f64, to: f64) -> Settings {
         mask_dir: Default::default(),
         audio_pcm: None,
         tune: Default::default(),
+        alpha: false,
     }
 }
 
@@ -733,6 +734,7 @@ fn eight_minutes_faster_than_realtime() {
         mask_dir: Default::default(),
         audio_pcm: None,
         tune: Default::default(),
+        alpha: false,
     };
     let out = work.join("8min.mp4");
     let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
@@ -4163,6 +4165,94 @@ fn zero_scale_is_invisible() {
             .unwrap();
         let max = o.stdout.iter().max().copied().unwrap_or(255);
         assert!(max < 24, "{name}: {max}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// ネスト：透明つきの中間ファイル（調整レイヤーがあっても、何もない所は透明のまま）を、外の書き出しで重ねる
+#[test]
+fn nest_alpha() {
+    let Some(ff) = tool("ffmpeg") else { return };
+    let dir = std::env::temp_dir().join(format!("matsuko-nest-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for enc in matsuko_core::export::ALPHA_ENCODERS {
+        let inner: Project = serde_json::from_value(serde_json::json!({
+            "v": 2,
+            "media": [{"id": "r", "n": "r", "k": "映像", "col": ["#ff0000"], "d": 9}],
+            "tracks": [{"id": "V2", "kind": "v", "h": 40}, {"id": "V1", "kind": "v", "h": 40}],
+            "clips": [
+                {"id": "a", "tr": "V1", "type": "media", "m": "r", "start": 0, "in": 0, "out": 1, "scale": 50},
+                {"id": "j", "tr": "V2", "type": "adj", "start": 0, "in": 0, "out": 1, "fxBlur": 0, "fxVig": 40}
+            ]
+        }))
+        .unwrap();
+        // 中身は 1 秒。使う所まで（2 秒）作ると、残りは透明になる
+        let mut st = settings(0.0, 2.0);
+        st.alpha = true;
+        let mov = dir.join(format!("{enc}.mov"));
+        let no = AtomicBool::new(false);
+        export(
+            &ff,
+            &inner,
+            &[],
+            &st,
+            &dir.join("w1"),
+            &mov,
+            &[enc.to_string()],
+            &no,
+            |_| {},
+        )
+        .unwrap();
+        let outer: Project = serde_json::from_value(serde_json::json!({
+            "v": 2,
+            "media": [
+                {"id": "b", "n": "b", "k": "映像", "col": ["#0000ff"], "d": 9},
+                {"id": "seq:S2", "n": "n", "k": "映像", "path": mov.to_string_lossy(), "file": 1, "noAudio": 1, "d": 1}
+            ],
+            "tracks": [{"id": "V2", "kind": "v", "h": 40}, {"id": "V1", "kind": "v", "h": 40}],
+            "clips": [
+                {"id": "x", "tr": "V1", "type": "media", "m": "b", "start": 0, "in": 0, "out": 2},
+                {"id": "y", "tr": "V2", "type": "media", "m": "seq:S2", "start": 0, "in": 0, "out": 2}
+            ]
+        }))
+        .unwrap();
+        let out = dir.join(format!("{enc}.mp4"));
+        let st = settings(0.0, 2.0);
+        export(
+            &ff,
+            &outer,
+            &[],
+            &st,
+            &dir.join("w2"),
+            &out,
+            &["libx264".to_string()],
+            &no,
+            |_| {},
+        )
+        .unwrap();
+        let px = |t: &str| {
+            let o = std::process::Command::new(&ff)
+                .args(["-v", "error", "-ss", t, "-i"])
+                .arg(&out)
+                .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+                .output()
+                .unwrap()
+                .stdout;
+            let (w, h) = (st.width as usize, st.height as usize);
+            let at = |x: usize, y: usize| {
+                let i = (y * w + x) * 3;
+                [o[i], o[i + 1], o[i + 2]]
+            };
+            (at(w / 2, h / 2), at(w / 20, h / 20))
+        };
+        let (mid, edge) = px("0.5");
+        assert!(mid[0] > 200 && mid[2] < 60, "{enc} 中央は赤：{mid:?}");
+        assert!(edge[2] > 200 && edge[0] < 60, "{enc} 端は下の青：{edge:?}");
+        let (mid, _) = px("1.5");
+        assert!(
+            mid[2] > 200 && mid[0] < 60,
+            "{enc} 中身が終わったら何も出ない：{mid:?}"
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

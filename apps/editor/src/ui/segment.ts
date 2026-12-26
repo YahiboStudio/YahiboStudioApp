@@ -5,6 +5,7 @@
    - 掛け方 sgM：cut 背景を消す・blur 背景をぼかす・mono 背景を白黒・dark 背景を暗く。sgA 強さ、sgI 人物の側に掛ける
    - プレビュー：マスクのファイルを少しずつ（16 フレームずつ）読んで覚えておく。書き出しは export.rs の units_chain（"seg"）
    ================================================================ */
+import { deepClips } from '../core/nest';
 import { mediaAt } from '../core/speed';
 import { C, M, P, cEnd, uid } from './project';
 import { HOST } from './desktop';
@@ -82,8 +83,8 @@ var PIN = new Map();
 export function maskPreload(from, to) {
   PIN.clear(); if (HOST) return null;
   var L = [];
-  P.clips.forEach(function (c) {
-    if (c.start >= to || cEnd(c) <= from) return;
+  deepClips(P).forEach(function (c) {
+    if (P.clips.indexOf(c) >= 0 && (c.start >= to || cEnd(c) <= from)) return;
     [c.sg, c.fc].forEach(function (sg) {
       if (!sg || !sg.f || !sg.n || !sg.w) return;
       var fs = sg.w * sg.h;

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { nestLook } from '../nestUi';
 import { goalEdge, goalEdgeSync, goalFlag, goalLine, goalSec } from '../goal';
 import { midBtns, midName, notesSvg } from '../midi';
 import { MODELS, isModel, isPrim, mv } from '../../core/model3';
@@ -90,7 +91,7 @@ export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=
     if(c.type==='title')return '<div class="ci title'+(isShape(c)?' shape':'')+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'line-height:'+(r.h-2)+'px">'+fx+nm+tm+'</div>';
     if(c.type==='trans'){var tdef=transitionById(c.tk);return '<div class="ci trans'+cls+'" data-c="'+c.id+'" title="'+h(tdef?tdef.name:'トランジション')+'　'+tc(c.start)+'〜'+tc(cEnd(c))+'" style="'+st+cst+'line-height:'+(r.h-2)+'px">'+h(tdef?tdef.name:'トランジション')+tm+'</div>';}
     if(c.type==='adj')return '<div class="ci adj'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'line-height:'+(r.h-2)+'px">'+nm+tm+'</div>';
-    return '<div class="ci video'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+(cc?'border-color:'+cc+';':'')+'"><div class="chd"'+(cc?' style="background:'+cc+';color:#1a1a1a"':'')+'>'+fx+nm+spdTag(c)+(c.link?'<span class="lnk" aria-hidden="true">⛓</span>':'')+'</div>'+(r.h>=40?'<div class="fm" style="'+filmStyle(m)+'"></div>':'')+tm+'</div>';}
+    return '<div class="ci video'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+(cc?'border-color:'+cc+';':'')+'"><div class="chd"'+(cc?' style="background:'+cc+';color:#1a1a1a"':'')+'>'+fx+nm+spdTag(c)+(c.link?'<span class="lnk" aria-hidden="true">⛓</span>':'')+'</div>'+(r.h>=40?'<div class="fm" style="'+filmStyle(nestLook(m))+'"></div>':'')+tm+'</div>';}
   var k=c.nt?'midi':m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave',fill={wave:'#cfe9ff',bgm:'#c4f5e4',na:'#e4dafc'}[k];
   return '<div class="ci '+k+' snd'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'">'+(c.nt?notesSvg(c,w,r.h):m&&m.k!=='画像'?waveOf(m,mediaAt(c,c.in),mediaAt(c,c.out),Math.max(4,Math.round(w)),fill,waveOpt(c)):'')+'<span class="cl">'+nm+spdTag(c)+(c.vol?'　'+(c.vol>0?'+':'')+(+c.vol).toFixed(1)+' dB':'')+'</span>'+gainHtml(c,w,r.h-2,pps,tr.lock)+tm+'</div>';}
 /* 波形に、音の編集（音量・エンベロープ・フェード・無音化・クロスフェード・チャンネル・逆再生）を映す */

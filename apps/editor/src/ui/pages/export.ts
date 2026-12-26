@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { nestOrder } from '../../core/nest';
+import { eachSeq } from '../../core/seqs';
 import { SYS_PREFIX, fontById, hasAddedFont, isAddedFont, isSystemFont, systemFonts, systemFontsState } from '../titleStyles';
 import { canvasAttrs, ps, seqWH } from '../projectSettings';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
@@ -43,6 +45,7 @@ export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c
   termsCheck(false);if(TERMS.list.length)o.push(['wn','利用規約','規約が変わった素材サイト '+TERMS.list.length+'件（'+TERMS.list.map(function(x){return x.name;}).join('、')+'）','確かめる','termsDlg']);
   var smp=P.clips.filter(function(c){var m=c.m&&M(c.m);return m&&!m.url;}).length;
   o.push(smp?['wn','サンプル素材','サンプルクリップ '+smp+'件は、映像は色の画面、音声は無音で書き出されます']:['ok','素材ファイル','すべて読み込んだファイルを使います']);
+  var nm=nestMiss();if(nm.gone)o.push(['wn','シーケンス','削除したシーケンスを配置したクリップ '+nm.gone+'件は書き出されません']);if(nm.miss.length)o.push(['er','シーケンスの素材','配置したシーケンスの中に、見つからない素材があります（'+nm.miss.join('、')+'）。メディアページで「再リンク」をクリックしてください']);
   var hid=P.tracks.filter(function(t){return t.kind==='v'?t.hide&&P.clips.some(function(c){return c.tr===t.id;}):!audible(t)&&P.clips.some(function(c){return c.tr===t.id;});});
   if(hid.length)o.push(['wn','トラック',hid.map(function(t){return t.id;}).join('・')+' は非表示・ミュートのため書き出されません']);
   var miss=Object.keys(used).map(M).filter(function(m){return m&&m.missing;});if(miss.length)o.push(['er','素材ファイル','見つからない素材 '+miss.length+'件（'+miss.map(function(m){return m.n;}).join('、')+'）。メディアページで「再リンク」をクリックしてください']);
@@ -59,6 +62,9 @@ export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c
   var cn=counts();if(P.script)o.push(cn.orphan?['wn','台本','台本で削除された行に紐づいたクリップ '+cn.orphan+'件','台本を見る','scrOrphan']:['ok','台本','孤立したクリップはありません']);
   var f=xFmt();o.push(f?['ok','書き出し形式',f[0]+(HOST?'　FFmpeg で書き出します':'　このブラウザで書き出せます')]:['er','書き出し形式','このブラウザは書き出しに対応していません（Chrome・Edge・Safari の新しいバージョンで開いてください）']);
   return o;}
+/* 配置したシーケンスの中：見つからない素材と、削除したシーケンス */
+function nestMiss(){var by={},g=0,x={};if(!P.seqs)return {gone:0,miss:[]};eachSeq(P).forEach(function(s){by[s.id]=s;});P.clips.concat.apply([],nestOrder(P).map(function(id){return by[id]?by[id].clips:[];})).forEach(function(c){var m=c.m&&M(c.m);if(m&&m.missing)x[m.n]=1;if(m&&m.gone)g++;});
+  P.clips.forEach(function(c){var m=c.m&&M(c.m);if(m&&m.gone)g++;});return {gone:g,miss:Object.keys(x)};}
 /* 出力形式のタイル：[タイル, 名前, 説明, アイコン] */
 var TILES=[['動画ファイル',[
   ['mp4','MP4','YouTube・SNS','<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/>'],

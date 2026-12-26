@@ -20,7 +20,7 @@ import { newFx } from '../core/fx';
 
 /* 素材ごとの解析（{bl, sp}）。キーは素材の id とファイル */
 var AN = {}, AU = { busy: false, msg: '', guess: {} };
-function keyOf(m) { return m.id + '|' + (m.path || m.url || ''); }
+function keyOf(m) { return m.id + (m.sv || '') + '|' + (m.path || m.url || ''); }
 function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function say(t) { AU.msg = t; var e = document.querySelector('[data-aumsg]'); if (e) e.textContent = t; }
@@ -39,7 +39,7 @@ function analyzeMedia(m) {
   }
   var n = 0, get = function () {
     var ab = bufFor(m); if (ab) return Promise.resolve(ab);
-    if (!m.file || ++n > 200) return Promise.resolve(null);
+    if (!m.file && !m.seq || ++n > 200) return Promise.resolve(null);
     return wait(300).then(get);
   };
   return get().then(function (ab) {

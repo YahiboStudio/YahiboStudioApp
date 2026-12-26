@@ -27,7 +27,7 @@ export function fineCols(m, a, b, n) {
   if (!rate || (b - a) * rate >= n * 0.9) return null;
   if (HOST) {
     if (!m.path || !HOST.audio.peaks) return null;
-    var k = m.id + '|' + a.toFixed(5) + '|' + b.toFixed(5) + '|' + n, v = FINE.get(k);
+    var k = m.id + (m.sv || '') + '|' + a.toFixed(5) + '|' + b.toFixed(5) + '|' + n, v = FINE.get(k);
     if (v) return v === 'busy' ? null : v;
     if (INFL >= 4) return null;
     FINE.set(k, 'busy'); INFL++;
@@ -81,7 +81,7 @@ function pump() {
 }
 /** 素材 m のタイル（長さ s 秒の i 番目）。まだなければ計算を頼んで null */
 export function specTile(m, s, i) {
-  var k = m.id + '|' + s + '|' + i, v = SPEC.get(k);
+  var k = m.id + (m.sv || '') + '|' + s + '|' + i, v = SPEC.get(k);
   if (v) return v === 'busy' ? null : v;
   if (!HOST && !bufFor(m)) return null;
   SPEC.set(k, 'busy'); Q.push({ k: k, m: m, s: s, i: i }); pump();

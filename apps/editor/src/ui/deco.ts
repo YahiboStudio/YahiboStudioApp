@@ -268,7 +268,7 @@ export function selCanvas(c, w, h, k, gray) {
 var CUTS = { chroma: 1, stCrop: 1, stMask: 1, dclip: 1, ripple: 1, stBorder: 1, stShadow: 1, zlk: 1 }, AL = {};
 /** 素材そのものに透けている所があるか（素材ごとに 1 回だけ、小さく描いて調べる） */
 export function mediaAlpha(c) {
-  var m = c && c.type === 'media' && M(c.m); if (!m) return false; if (m.psd) return true; if (!m.url) return false;
+  var m = c && c.type === 'media' && M(c.m); if (!m) return false; if (m.psd || m.seq) return true; if (!m.url) return false;
   var key = m.id + '|' + m.url; if (AL[key] != null) return AL[key];
   var src = null;
   if (m.k === '画像') { var im = imgFor(m); if (im.complete && im.naturalWidth) src = im; }

@@ -5,6 +5,7 @@
    - 新規プロジェクト・プロジェクトを開く（一覧から／ファイルから）・削除
    - Yahibo Studio の Web 版（同じサイトの /app/）も、この一覧を読んで並べる。?open=ID で開く
    ================================================================ */
+import { seqOf } from '../core/nest';
 import { parseLib, current, addEntry, select, removeEntry, touch, sorted, markSrc, setUnsaved, unmarkSrc } from '../core/webLib';
 import { IDB, flushWeb } from './store';
 import { C, M, P, setP, migrate, emptyProject } from './project';
@@ -41,7 +42,7 @@ export function loadWeb() {
     sweepRetired(o);
     return Promise.all(o.media.map(function (m) { if (!m.file) return null; return IDB.get('files', m.id).then(function (b) { if (b) m.url = URL.createObjectURL(typed(b, m.f || '')); }); })).then(function () {
       o.media = o.media.filter(function (m) { return !m.file || m.url; }); setP(migrate(o));
-      var ids = {}; P.media.forEach(function (m) { ids[m.id] = 1; }); var has = function (c) { return !c.m || ids[c.m]; }; P.clips = P.clips.filter(has); mapOthers(P, function (L) { return L.filter(has); });
+      var ids = {}; P.media.forEach(function (m) { ids[m.id] = 1; }); var has = function (c) { return !c.m || ids[c.m] || seqOf(c.m); }; P.clips = P.clips.filter(has); mapOthers(P, function (L) { return L.filter(has); });
       if (!M(S.media)) S.media = P.media[0] ? P.media[0].id : null;
       if (!M(S.src)) S.src = (P.media.filter(function (m) { return m.k === '映像'; })[0] || {}).id || null;
       S.sel = S.sel.filter(function (id) { return !!C(id); }); S.pps = null; clampProg(); S.savedAt = null; S.dirty = false; draw(); historyReset(); historyTick('open');

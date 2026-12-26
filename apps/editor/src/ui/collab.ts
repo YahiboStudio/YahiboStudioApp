@@ -197,7 +197,7 @@ function headOf(p) { return (+p.s.t || 0) + (p.s.pl ? (Date.now() - p.at) / 1000
 function tell() {
   if (!K) return;
   var t = teamWho() || {}, held = DRAG && (DRAG.k === 'move' || DRAG.k === 'trim' || DRAG.k === 'gain' || DRAG.k === 'fade') && DRAG.moved;
-  var o = { v: 3, n: String(t.name || '').slice(0, 40), q: P.seqs ? seqId(P) : undefined, sel: S.sel.slice(0, 12), ed: held ? S.sel.slice(0, 12) : [], ok: !(S.od && S.od.ro), b: held ? Math.floor(Date.now() / 3000) : 0 };
+  var o = { v: 4, n: String(t.name || '').slice(0, 40), q: P.seqs ? seqId(P) : undefined, sel: S.sel.slice(0, 12), ed: held ? S.sel.slice(0, 12) : [], ok: !(S.od && S.od.ro), b: held ? Math.floor(Date.now() / 3000) : 0 };
   /* 再生中は、始めた位置だけを送り、進みは受け取る側で計算する（ずれたとき・20 秒ごとに送り直す） */
   var now = Date.now(), at = Math.round(S.t.edit * 20) / 20, key = JSON.stringify(o);
   if (!E.playing) PLAY = null;

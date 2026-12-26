@@ -96,7 +96,7 @@ export function burnBtn(q) {
   return q.st === 'done' ? [q.burn || q.burned ? 'もう 1 枚書き込む' : 'ディスクに書き込む', 'burnJob'] : q.st === 'err' ? ['ディスクに書き込む', 'burnJob'] : null;
 }
 /** 進み具合の文字 */
-export function stepText(j) { return j.step === 'erase' ? 'ディスクを消去しています…' : j.step === 'close' ? 'ディスクを仕上げています…' : j.step === 'write' ? 'ディスクに書き込んでいます　' + Math.round(j.p) + '%' : ''; }
+export function stepText(j) { return j.step === 'nest' ? 'シーケンスを準備しています…　' + Math.round(j.p) + '%' : j.step === 'erase' ? 'ディスクを消去しています…' : j.step === 'close' ? 'ディスクを仕上げています…' : j.step === 'write' ? 'ディスクに書き込んでいます　' + Math.round(j.p) + '%' : ''; }
 /** キューから削除：書き込み用の ISO も消す */
 export function burnDrop(id) { if (HOST && S.queue.some(function (q) { return q.id === id && q.burn; })) HOST.burn.clear(id).catch(function () { }); }
 export function init() { if (HOST && HOST.burn) HOST.burn.clear().catch(function () { }); }

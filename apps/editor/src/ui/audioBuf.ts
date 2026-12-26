@@ -12,6 +12,7 @@ import { E, IOS } from './engine';
 import { HOST } from './desktop';
 import { trackIn } from './webMix';
 import { adtsFromVideo } from '../core/movAudio';
+import { nestBuf } from './nest';
 
 var BUF = {};          // 素材 id|url → { st: 'wait' | 'ok' | 'fail', ab }
 var Q = [], busy = false;
@@ -20,6 +21,7 @@ export function bufOn() { return !HOST; }
 /** 素材のデコード済みの音（まだなら読み込みを始めて null） */
 export function bufFor(m) {
   if (!bufOn() || !m || !m.url || m.loading) return null;
+  if (m.seq) return nestBuf(m);
   var k = m.id + '|' + m.url, b = BUF[k];
   if (b) return b.st === 'ok' ? b.ab : null;
   var vid = m.k === '映像';
@@ -27,6 +29,8 @@ export function bufFor(m) {
   BUF[k] = { st: 'wait' }; Q.push([k, m]); pump();
   return null;
 }
+/** 素材のデコードの様子（wait・ok・fail。まだなら ''） */
+export function bufState(m) { var b = BUF[m.id + '|' + m.url]; return b ? b.st : ''; }
 function pump() {
   if (busy || !Q.length) return;
   busy = true;

@@ -34,6 +34,8 @@ export function srcDims(c) {
   var e = E.els[c.id];
   if (e && e.videoWidth) return [e.videoWidth, e.videoHeight];
   var m = M(c.m), r = m && String(m.res || '').split(/[×x]/);
+  /* ネストしたシーケンスの絵は、画面と同じ大きさ */
+  if (m && m.seq) return seqWH();
   return r && +r[0] && +r[1] ? [+r[0], +r[1]] : [1920, 1080];
 }
 /** クリップの絵の中の位置（割合 u, v）→ 画面（W×H）の位置。時刻 t のモーションで */

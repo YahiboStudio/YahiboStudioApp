@@ -21,6 +21,7 @@ import { changed, mark, saveP } from './store';
 import { draw } from './render';
 import { nameDlg } from './myTemplates';
 import { uid } from '../core/model';
+import { usedIn } from '../core/nest';
 import { MAIN, addSeq, delSeq, nameSeq, newName, openSeq, seqId, seqList, setLock } from '../core/seqs';
 
 var VIEW = {}; /* シーケンスごとの、画面の位置 */
@@ -36,6 +37,7 @@ function arrive() {
   Object.keys(E.els).forEach(dropEl); clearFxCache(); FAN.snap = null;
   S.sel = []; S.t.edit = v.t; S.pps = v.pps; S.tlx = v.tlx; S.tly = v.tly; clampProg();
 }
+export function seqBusy() { return busy(); }
 function busy() { if (X && X.run && (!X.desk || X.prep)) { toast('書き出しが完了してから、シーケンスを切り替えてください'); return true; } return false; }
 /** id のシーケンスを開く。開けたら true */
 export function goSeq(id) {
@@ -83,8 +85,8 @@ export function init() {
     seqDel: function () {
       if (lockHere()) return no();
       if (!seqMulti()) return toast('最後のシーケンスは削除できません');
-      var id = seqId(P), n = seqName();
-      ask('シーケンスを削除しますか', '「' + n + '」のトラックとクリップを削除します。素材は残ります。', '削除', function () { if (one(id)) edit(function () { delSeq(P, id); }, '「' + n + '」を削除しました'); });
+      var id = seqId(P), n = seqName(), us = usedIn(P, id);
+      ask('シーケンスを削除しますか', '「' + n + '」のトラックとクリップを削除します。素材は残ります。' + (us.length ? 'このシーケンスは、' + us.map(function (x) { return '「' + x + '」'; }).join('') + 'に配置されています。削除すると、その部分には何も表示されません。' : ''), '削除', function () { if (one(id)) edit(function () { delSeq(P, id); }, '「' + n + '」を削除しました'); });
     }
   });
 }

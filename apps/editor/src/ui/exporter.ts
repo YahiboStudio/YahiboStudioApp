@@ -39,6 +39,11 @@ import { mixLufs } from './autoMix';
 import { animDur, hasTitleAnim } from './titleAnim';
 import { maskPreload, maskUnpin } from './segment';
 import { goSeq } from './seqs';
+import { nestReady, withSub } from './nest';
+import { nestOrder, seqMedia, seqOf, subOf } from '../core/nest';
+import { eachSeq } from '../core/seqs';
+import { mediaAt } from '../core/speed';
+import { M } from './project';
 
 /* ================================================================
    書き出し（canvas と Web Audio をそのまま録画する。実時間かかる）
@@ -85,6 +90,9 @@ export function xStart(j){
   /* キューに入れたときのシーケンスを書き出す */
   if(j.sq&&!goSeq(j.sq)){j.st='err';j.msg='シーケンスが見つかりません';draw();return;}
   if(HOST)return deskStart(j);if(!P.clips.length){j.st='err';j.msg='タイムラインが空です';draw();return;}
+  /* ネストしたシーケンスの音を、先に作っておく */
+  if(nestOrder(P).length&&!j.nst){j.st='run';j.p=0;j.msg='シーケンスの音声を準備しています…';X={j:j,run:true,prep:true};draw();
+    nestReady().then(function(){var c=X&&X.cancel;X=null;j.msg='';j.nst=1;if(c){j.st='err';j.msg='中止しました';draw();xNext();return;}xStart(j);},function(e){X=null;j.st='err';j.msg=String(e&&e.message||e);draw();xNext();});return;}
   /* 人物の切り抜き・顔を隠すのマスクを、先に読んでおく */
   var pre=maskPreload(j.set.from||0,j.set.to!=null?j.set.to:progDur());
   if(pre){j.st='run';j.p=0;X={j:j,run:true,prep:true,paused:false};draw();pre.then(function(){if(!X||X.j!==j)return;if(X.cancel){maskUnpin();X=null;j.st='err';j.msg='中止しました';draw();xNext();return;}X=null;xStartWeb(j);});return;}
@@ -116,7 +124,7 @@ export function xTick(){var x=X;if(!x)return;var now=performance.now();if(x.paus
   S.t.edit=x.t;[].forEach.call(document.querySelectorAll('canvas[data-prog]'),function(c){if(x.cv)c.getContext('2d').drawImage(x.cv,0,0,c.width,c.height);else drawFrame(c.getContext('2d'),c.width,c.height,x.t);});heads();
   var f=document.querySelector('[data-q="'+x.j.id+'"]'),tx=document.querySelector('[data-qt="'+x.j.id+'"]');if(f)f.style.width=x.j.p+'%';if(tx)tx.textContent=Math.round(x.j.p)+'%　残り約'+mmss(x.dur-x.t);}
 export function xPause(){if(!X||X.prep)return;X.paused=!X.paused;if(X.paused){X.rec.pause();sync(X.t,false);X.j.st='pause';}else{X.rec.resume();X.j.st='run';}draw();}
-export function xCancel(){if(!X)return;if(X.bake){X.cancel=true;return;}if(X.desk){var cj=X.j,stopIt=function(){HOST.export.cancel(cj.id);};if(!cj.step)return stopIt();
+export function xCancel(){if(!X)return;if(X.bake){X.cancel=true;return;}if(X.desk){if(X.prep)X.cancel=true;var cj=X.j,stopIt=function(){HOST.export.cancel(cj.id);};if(!cj.step)return stopIt();
   ask('書き込みを中止しますか','途中で中止すると、このディスクは使えなくなることがあります。','中止する',stopIt);return;}X.cancel=true;if(X.prep)return;clearInterval(X.iv);X.run=false;sync(X.t,false);try{X.rec.stop();}catch(e){}}
 /* ---------- デスクトップ版：FFmpeg で書き出す（Rust の matsuko-core が組み立てる） ----------
    保存先は、キューに入れるときに選ぶ。一時停止はできない（中止して、やり直す） */
@@ -175,22 +183,42 @@ export function splitSpeedClips(clips,fps){var out=[];
       if(i)delete o.fin,delete o.xin,delete o.xa;if(i<g.length-1)delete o.fout;out.push(o);});});
   return out;}
 /** デスクトップ版の書き出しに渡す内容（クリップ・テロップの画像・エフェクトのフィルターなど）を作る */
-export function deskReq(j){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
+/* run：P を使う処理を包む（ネストしたシーケンスを書き出すときは、その中身を P にして動かす。nest.ts の withSub） */
+export function deskReq(j,run){run=run||now0;return run(function(){return deskReq0(j,run);});}
+function now0(f){return f();}
+function deskReq0(j,run){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
   var proj=forDisk();delete proj.seqs;delete proj.seq;var BK=set.audio?P.clips:bakeMotion(P.clips,fpsNum(set.fps),W/H),SP=splitSpeedClips(BK,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
   var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:set.tune&&set.tune.rateHz||ps().ar,tune:set.tune||null,lufs:set.lufs!=null?set.lufs:null,dvd:set.dvd||null,codec:set.dvd||set.audio?null:set.mime};
   /* テロップのフォントを読み込んでから画像にする（読み込む前だと、ほかのフォントで描かれてしまう） */
   /* 色補正の LUT（プレビューと同じもの。読み込んだ LUT は読み終えてから） */
   var inRange=CL.filter(function(c){return cEnd(c)>(set.from||0)&&c.start<to;});
-  return Promise.all(P.clips.filter(function(c){return c.type==='title';}).map(function(c){return loadFont(c.font,c.weight);}).concat([set.audio?null:cubesReady(inRange)])).then(function(){req.titles=set.audio?[]:titleImages(set.from||0,to,W,H,set.fps,BK);req.mattes=set.audio?{}:matteReq();req.luts=set.audio?[]:exportLuts(inRange);
+  return Promise.all(P.clips.filter(function(c){return c.type==='title';}).map(function(c){return loadFont(c.font,c.weight);}).concat([set.audio?null:cubesReady(inRange)])).then(function(){return run(function(){req.titles=set.audio?[]:titleImages(set.from||0,to,W,H,set.fps,BK);req.mattes=set.audio?{}:matteReq();req.luts=set.audio?[]:exportLuts(inRange);
     /* スタイルの重ねる絵・見える範囲（書き出しの画面に合わせた 100% の大きさ。プレビューと同じ描き方） */
-    var SQ=[];req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&(needsOrder(c)||mediaAlpha(c)&&activeOrder(c,!!colorOf(c)).length>0);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));addNewFx(o,c,d[0]*s0,d[1]*s0,H/1080,fpsNum(set.fps),SQ);o.clip=c.id;return o;});req.seqs=SQ.map(function(q){return q.frames;});return req;});}
-export function deskStart(j){j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true,prep:true};draw();
-  deskReq(j).then(function(req){return deskPrep(req.project,fpsNum(j.set.fps)).then(function(){return desk3(j,req);}).then(function(){if(X&&X.j===j)X.prep=false;return HOST.export.start(req);});}).catch(function(e){j.st='err';j.msg=String(e);X=null;draw();xNext();});}
+    var SQ=[];req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&(needsOrder(c)||mediaAlpha(c)&&activeOrder(c,!!colorOf(c)).length>0);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));addNewFx(o,c,d[0]*s0,d[1]*s0,H/1080,fpsNum(set.fps),SQ);o.clip=c.id;return o;});req.seqs=SQ.map(function(q){return q.frames;});return req;});});}
+export function deskStart(j){j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true,prep:true};draw();var nst=nestOrder(P).length>0,p0=P,ex=X;
+  /* ネストしたシーケンス：音を 1 本に、映像を透明つきの動画にしてから、ふつうの素材として渡す。
+     素材・クリップの内容は、始めたときのもの（p0）を使う */
+  var keepP=function(f){return P===p0?f():null;};
+  (nst?nestReady().then(function(){return j.set.audio?{}:nestFiles(j,ex);}):Promise.resolve({})).then(function(files){if(ex.cancel)throw new Error('中止しました');if(keepP(function(){return 1;})==null)throw new Error('プロジェクトが切り替わりました');
+  return deskReq(j).then(function(req){if(nst)nestMedia(req.project,files);return deskPrep(req.project,fpsNum(j.set.fps)).then(function(){return desk3(j,req);}).then(function(){if(X&&X.j===j)X.prep=false;return HOST.export.start(req);});});}).catch(function(e){if(nst)HOST.export.nestEnd(j.id).catch(function(){});j.st='err';j.msg=String(e);X=null;draw();xNext();});}
+/* 使っているシーケンスを、深いものから 1 回ずつ、透明つきの動画にする。{シーケンスの id: 場所} を返す */
+function nestFiles(j,ex){var ids=nestOrder(P),p0=P,out={},wh=j.set.res.split('×'),n=0;ex.nest=ids.length;
+  return ids.reduce(function(pr,id){return pr.then(function(){if(ex.cancel)throw new Error('中止しました');var sub=subOf(p0,id);if(!sub)return;
+    /* 使う所の終わりまで作る（シーケンスより長く使う所は透明）。トランジションの分は 3 秒まで余分に */
+    var d=seqMedia(p0,id).d,end=eachSeq(p0).reduce(function(a,s){return s.clips.reduce(function(b,c){return seqOf(c.m)===id?Math.max(b,mediaAt(c,c.in),mediaAt(c,c.out)):b;},a);},0),k=n++;if(!(end>0))return;
+    var run=function(f){return withSub(sub,f);},jj={id:j.id+'-n'+k,n:'nest',out:'',set:Object.assign({},j.set,{from:0,to:end<d?Math.min(d,end+3):end,tune:null,lufs:null,dvd:null,res:wh[0]+'×'+wh[1]})};ex.nk=k;j.step='nest';
+    return deskReq(jj,run).then(function(req){req.project.clips=req.project.clips.filter(function(c){var t=(req.project.tracks||[]).filter(function(x){return x.id===c.tr;})[0];return !t||t.kind==='v';});nestMedia(req.project,out);
+      return deskPrep(req.project,fpsNum(j.set.fps)).then(function(){return desk3(j,req,run,ex);}).then(function(){if(ex.cancel)throw new Error('中止しました');return HOST.export.nest(req,j.id,k);});}).then(function(path){out[id]=path;});});},Promise.resolve()).then(function(){j.step='';j.p=0;return out;});}
+/* 書き出しに渡すプロジェクトの素材に、ネストしたシーケンスの映像と音を足す（保存するプロジェクトには入れない） */
+export function nestMedia(proj,files){var vid={},V={},A={};(proj.tracks||[]).forEach(function(t){if(t.kind==='v')vid[t.id]=1;});
+  proj.clips=proj.clips.filter(function(c){var id=c.type==='media'&&seqOf(c.m);if(!id)return true;var m=M(c.m);if(vid[c.tr]){if(!files[id])return false;V[id]=m;return true;}if(!m.path)return false;A[id]=m;c.m=m.id+'#a';return true;});
+  var wh=seqWH();Object.keys(V).forEach(function(id){proj.media.push({id:V[id].id,n:V[id].n,k:'映像',d:V[id].d,file:1,noAudio:1,path:files[id],w:wh[0],h:wh[1],col:[]});});
+  Object.keys(A).forEach(function(id){proj.media.push({id:A[id].id+'#a',n:A[id].n,k:'音声',d:A[id].d,file:1,path:A[id].path,col:[]});});}
 /* 3D があれば、先に 3D のコマを作る（three/export3.ts） */
-function desk3(j,req){if(j.set.audio||!uses3())return req;var x=X;x.bake=true;
+function desk3(j,req,run,ex){run=run||now0;if(j.set.audio||!run(uses3))return req;var x=ex||X;x.bake=true;
   var bar=function(p){j.p=p*50;var f=document.querySelector('[data-q="'+j.id+'"]'),tx=document.querySelector('[data-qt="'+j.id+'"]');if(f)f.style.width=j.p+'%';if(tx)tx.textContent='3D を描いています '+Math.round(p*100)+'%';return !x.cancel;};
   var fl=function(cx,W,H,c,t){(c.type==='title'?drawTitleClip:drawClip)(cx,W,H,c,t);};
-  return HOST.three.begin(req).then(function(){setNoPh(true);return bake3(req,fpsNum(j.set.fps),HOST.three,fl,bar);}).then(function(r){setNoPh(false);x.bake=false;return HOST.three.end(false).then(function(){return r;});},function(e){setNoPh(false);x.bake=false;return HOST.three.end(true).then(function(){throw e;});});}
+  return HOST.three.begin(req).then(function(){setNoPh(true);return bake3(req,fpsNum(j.set.fps),HOST.three,fl,bar,run);}).then(function(r){setNoPh(false);x.bake=false;return HOST.three.end(false).then(function(){return r;});},function(e){setNoPh(false);x.bake=false;return HOST.three.end(true).then(function(){throw e;});});}
 /* できた ISO をディスクに書く（burn.ts から） */
 export function deskBurn(j,drive,erase){j.st='run';j.p=0;j.step=erase?'erase':'write';j.t0=Date.now();X={j:j,run:true,desk:true};draw();
   HOST.burn.start(j.id,j.out,drive,erase).catch(function(e){deskEvent({id:j.id,state:'error',p:0,data:{message:String(e),step:'burned'}});});}
@@ -201,7 +229,8 @@ export function deskEvent(e){var j=S.queue.filter(function(q){return q.id===e.id
     if(e.state==='done'){j.st='done';j.p=100;j.at=hm();j.burned=true;toast('ディスクへの書き込みが終わりました');}
     else{j.st='err';j.msg=d.canceled?'書き込みを中止しました':d.message||'失敗しました';}
     if(X&&X.j===j)X=null;draw();xNext();return;}
-  if(e.state==='progress'){if(d.step&&d.step!==j.step){j.step=d.step;j.p=e.p*100;if(d.step==='write')j.t0=Date.now();draw();}j.p=e.p*100;var f=document.querySelector('[data-q="'+j.id+'"]'),tx=document.querySelector('[data-qt="'+j.id+'"]'),el=(Date.now()-j.t0)/1000;
+  if(e.state==='progress'){if(d.step==='nest'){var nx=X&&X.j===j&&X.nest?X:{nest:1,nk:0};j.p=((nx.nk||0)+e.p)/nx.nest*100;var nf=document.querySelector('[data-q="'+j.id+'"]'),nt=document.querySelector('[data-qt="'+j.id+'"]');if(nf)nf.style.width=j.p+'%';if(nt)nt.textContent=stepText(j);return;}
+    if(d.step&&d.step!==j.step){j.step=d.step;j.p=e.p*100;if(d.step==='write')j.t0=Date.now();draw();}j.p=e.p*100;var f=document.querySelector('[data-q="'+j.id+'"]'),tx=document.querySelector('[data-qt="'+j.id+'"]'),el=(Date.now()-j.t0)/1000;
     if(f)f.style.width=j.p+'%';if(tx&&j.step&&j.step!=='write')tx.textContent=stepText(j);else if(tx)tx.textContent=(j.step?stepText(j):Math.round(j.p)+'%')+(e.p>0.03?'　残り約'+mmss(el*(1-e.p)/e.p):'');return;}
   if(e.state==='done'){j.st='done';j.p=100;j.at=hm();j.size=d.size;j.out=d.out;j.url=HOST.media.url(d.out);j.secs=d.elapsed;j.iso=!!set0(j).dvd;
     if(j.burn){recordUse();if(X&&X.j===j)X=null;burnGo(j);return;}

@@ -292,12 +292,7 @@ pub struct Prepared {
 pub fn prepare(app: &AppHandle, req: &ExportReq) -> Result<Prepared, String> {
     let project: Project = serde_json::from_value(req.project.clone())
         .map_err(|e| format!("プロジェクトを読めませんでした：{e}"))?;
-    let work = app
-        .path()
-        .app_cache_dir()
-        .unwrap_or_else(|_| std::env::temp_dir())
-        .join("export")
-        .join(crate::project_safe_id(&req.id));
+    let work = work_dir(app, &req.id);
     std::fs::create_dir_all(&work)
         .map_err(|e| format!("作業用のフォルダーを作れませんでした：{e}"))?;
     let mut titles = vec![];
@@ -403,6 +398,7 @@ pub fn prepare(app: &AppHandle, req: &ExportReq) -> Result<Prepared, String> {
             .unwrap_or_default(),
         audio_pcm: None,
         tune: req.tune.clone().unwrap_or_default(),
+        alpha: false,
     };
     Ok(Prepared {
         project,
@@ -410,6 +406,78 @@ pub fn prepare(app: &AppHandle, req: &ExportReq) -> Result<Prepared, String> {
         settings,
         work,
     })
+}
+
+/// ネストしたシーケンスの映像を、透明つきの動画（MOV）にする。書き出し job の作業用のフォルダーに置き、その場所を返す
+/// （フォルダーは、書き出しが終わったとき、または export_nest_end で片付ける）
+#[tauri::command]
+pub async fn export_nest(
+    app: AppHandle,
+    req: ExportReq,
+    job: String,
+    n: u32,
+) -> Result<String, String> {
+    let have = all_encoders().await;
+    let encoders: Vec<String> = matsuko_core::export::ALPHA_ENCODERS
+        .iter()
+        .filter(|e| have.iter().any(|h| h == *e))
+        .map(|e| e.to_string())
+        .collect();
+    let cancel = Arc::new(AtomicBool::new(false));
+    app.state::<Exports>().begin(&job, cancel.clone());
+    let app2 = app.clone();
+    let job2 = job.clone();
+    let r = tauri::async_runtime::spawn_blocking(move || {
+        let Prepared {
+            project,
+            titles,
+            mut settings,
+            work,
+        } = prepare(&app2, &req)?;
+        settings.alpha = true;
+        let dir = work_dir(&app2, &job2);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let out = dir.join(format!("nest{n:03}.mov"));
+        let mut last = Instant::now() - Duration::from_secs(1);
+        let r = matsuko_core::run::export(
+            &tools::tool_path("ffmpeg"),
+            &project,
+            &titles,
+            &settings,
+            &work,
+            &out,
+            &encoders,
+            &cancel,
+            |p| {
+                if last.elapsed() > Duration::from_millis(250) {
+                    last = Instant::now();
+                    emit(&app2, &job2, "progress", p, json!({"step": "nest"}));
+                }
+            },
+        );
+        matsuko_core::run::clean(&work);
+        r.map(|_| out.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r);
+    app.state::<Exports>().end(&job);
+    r
+}
+
+/// 書き出しに進まなかったとき：ネストしたシーケンスの映像を片付ける
+#[tauri::command]
+pub fn export_nest_end(app: AppHandle, job: String) {
+    matsuko_core::run::clean(&work_dir(&app, &job));
+}
+
+/// 書き出し id の作業用のフォルダー
+fn work_dir(app: &AppHandle, id: &str) -> PathBuf {
+    app.path()
+        .app_cache_dir()
+        .unwrap_or_else(|_| std::env::temp_dir())
+        .join("export")
+        .join(crate::project_safe_id(id))
 }
 
 /// 書き出しを始める。すぐに戻り、進み具合と結果は "export-job" で届く

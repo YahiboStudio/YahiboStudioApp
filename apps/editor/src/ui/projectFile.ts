@@ -7,6 +7,7 @@
    - ブラウザ版では 4GB を超えるファイルは作れない（デスクトップ版は ZIP64 で作る。開くのはどちらも読める）
    - デスクトップ版（src-tauri/src/package.rs）と同じ形なので、互いに開ける
    ================================================================ */
+import { seqOf } from '../core/nest';
 import { webFromFile, webDbOf } from './webProjects';
 import { P, migrate } from './project';
 import { S } from './state';
@@ -321,7 +322,7 @@ function apply(o, z) {
   var lost = np.media.filter(function (m) { return (m.file || m.path) && !m.url; }).length;
   np.media = np.media.filter(function (m) { return m.url || !m.file && !m.path; });
   var ids = {}; np.media.forEach(function (m) { ids[m.id] = 1; });
-  np.clips = (np.clips || []).filter(function (c) { return !c.m || ids[c.m]; });
+  np.clips = (np.clips || []).filter(function (c) { return !c.m || ids[c.m] || seqOf(c.m); });
   resetProject(np);
   S.sel = [];
   /* 素材をこのブラウザに入れる（大きな動画は時間がかかるので、1 つずつ入れて進み具合を出す） */

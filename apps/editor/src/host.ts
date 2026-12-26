@@ -166,6 +166,9 @@ export interface Host {
     /** 作業用のフォルダーがあるディスクの空き容量（バイト） */
     space(): Promise<number>;
     start(req: Record<string, unknown>): Promise<void>;
+    /** ネストしたシーケンスの映像を、透明つきの動画にする（書き出し job の作業用のフォルダーに置く）。場所を返す */
+    nest(req: Record<string, unknown>, job: string, n: number): Promise<string>;
+    nestEnd(job: string): Promise<void>;
     cancel(id: string): Promise<void>;
     onJob(fn: (e: { id: string; state: 'progress' | 'done' | 'error'; p: number; data: Record<string, unknown> | null }) => void): Promise<UnlistenFn>;
   };
@@ -217,6 +220,8 @@ export interface Host {
     note(tr: string, key: number, vel: number): Promise<void>;
     /** MIDI クリップを楽器のプラグインで音にする（48kHz・ステレオの f32） */
     bounce(project: unknown, len: number): Promise<ArrayBuffer>;
+    /** ネストしたシーケンスの音を 1 本に混ぜて WAV にする（場所の長さ・場所・音） */
+    nest(project: unknown, len: number, seq: string): Promise<ArrayBuffer>;
     meters(): Promise<{ peaks: Record<string, [number, number]>; m: number | null; s: number | null; i: number | null } | null>;
     /** スペクトログラム：素材の a〜b 秒を cols 列 × bins 段の明るさ（0〜255、列ごと・低い音から） */
     spec(path: string, a: number, b: number, cols: number, bins: number): Promise<ArrayBuffer>;
@@ -458,6 +463,8 @@ const host: Host = {
       await invoke('save_write', new Uint8Array(await data.arrayBuffer()));
     },
     start: (req) => invoke('export_start', { req }),
+    nest: (req, job, n) => invoke('export_nest', { req, job, n }),
+    nestEnd: (job) => invoke('export_nest_end', { job }),
     codecs: () => invoke('export_codecs'),
     space: () => invoke('export_space'),
     cancel: (id) => invoke('export_cancel', { id }),
@@ -542,6 +549,7 @@ const host: Host = {
     stop: () => invoke('audio_stop'),
     note: (tr, key, vel) => invoke('audio_note', { tr, key, vel }),
     bounce: (project, len) => invoke('audio_bounce', { project, len }),
+    nest: (project, len, seq) => invoke('audio_nest', { project, len, seq }),
     pos: () => invoke('audio_pos'),
     meters: () => invoke('audio_meters'),
     spec: (path, a, b, cols, bins) => invoke('audio_spec', { path, a, b, cols, bins }),

@@ -3,7 +3,9 @@
    画面は音声トラックのクリップを渡し（速さの変わるクリップは、書き出しと同じく速さが一定の区間に分ける）、
    再生中はエンジンのいま聞こえている位置に、映像の時計を合わせる */
 import { HOST } from './desktop';
-import { P } from './project';
+import { M, P } from './project';
+import { seqOf } from '../core/nest';
+import { nestTouch } from './nest';
 import { splitSpeedClips } from './exporter';
 import { ps } from './projectSettings';
 import { toast } from './menus';
@@ -14,7 +16,7 @@ export var NA = { failed: false, sig: '', busy: false, ema: null, from: 0 };
 export function naOn() { return !!(HOST && HOST.audio && !NA.failed); }
 
 var KEEP = ['id', 'tr', 'type', 'start', 'in', 'out', 'm', 'vol', 'fin', 'fout', 'spd', 'sa', 'kf', 'env', 'fic', 'foc', 'xa', 'rev', 'ch', 'sil', 'nt'];
-function payload() {
+export function payload() {
   var tracks = P.tracks.filter(function (t) { return t.kind === 'a'; }).map(function (t) { return { id: t.id, kind: 'a', h: t.h || 40, mute: !!t.mute, solo: !!t.solo, vol: t.vol, pan: t.pan, out: t.out || null, sends: t.sends || [], au: t.au || null, fx: t.fx || [], inst: t.inst || undefined }; });
   var ids = {}; tracks.forEach(function (t) { ids[t.id] = 1; });
   var raw = P.clips.filter(function (c) { return c.type === 'media' && ids[c.tr]; }).map(function (c) {
@@ -23,7 +25,9 @@ function payload() {
   });
   var clips = splitSpeedClips(raw, ps().fps).map(function (c) { delete c.kf; return c; });
   var used = {}; clips.forEach(function (c) { used[c.m] = 1; });
-  var media = P.media.filter(function (m) { return used[m.id]; }).map(function (m) { return { id: m.id, n: m.n, k: m.k, d: m.d || 0, file: m.file || 0, noAudio: m.noAudio || 0, path: m.path || null }; });
+  /* ネストしたシーケンス：1 本に混ぜた WAV（まだできていなければ無音） */
+  var nest = Object.keys(used).filter(seqOf).map(function (k) { var m = M(k); nestTouch(m); return { id: k, n: m.n, k: '音声', d: m.d, file: m.path ? 1 : 0, noAudio: m.noAudio || !m.path ? 1 : 0, path: m.path || null }; });
+  var media = P.media.filter(function (m) { return used[m.id]; }).map(function (m) { return { id: m.id, n: m.n, k: m.k, d: m.d || 0, file: m.file || 0, noAudio: m.noAudio || 0, path: m.path || null }; }).concat(nest);
   return { v: 2, media: media, tracks: tracks, clips: clips, buses: P.buses || [], master: P.master || null };
 }
 

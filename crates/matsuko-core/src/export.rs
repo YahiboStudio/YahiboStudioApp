@@ -137,6 +137,8 @@ pub struct Settings {
     pub audio_pcm: Option<PathBuf>,
     /// 詳しい設定
     pub tune: Tune,
+    /// 背景を透明にする（ネストしたシーケンスの中間ファイル。エンコーダーは ALPHA_ENCODERS）
+    pub alpha: bool,
 }
 
 impl Settings {
@@ -434,6 +436,9 @@ fn audio_args(ext: &str, encoder: &str, st: &Settings) -> (&'static str, Vec<Str
     (e, a)
 }
 
+/// 透明つきの中間ファイルに使えるエンコーダー（好ましい順。MOV に入れる）
+pub const ALPHA_ENCODERS: &[&str] = &["prores_ks", "qtrle"];
+
 /// 書き出しに使える H.264 のエンコーダー（好ましい順）
 pub const H264_ENCODERS: &[&str] = &["h264_videotoolbox", "h264_mf", "libopenh264", "libx264"];
 
@@ -521,7 +526,7 @@ pub fn plan(
     for (i, w) in cuts.windows(2).enumerate() {
         let (a, b) = (w[0], w[1]);
         let seg = match encoder {
-            "prores_ks" | "mjpeg" => "mov",
+            "prores_ks" | "mjpeg" | "qtrle" => "mov",
             _ => "mp4",
         };
         let output = work.join(format!("seg{:05}.{seg}", i + 1));
@@ -906,6 +911,16 @@ fn stack(
                         k -= 1;
                         continue;
                     }
+                    // 透明つきで書き出すとき：色のフィルターで不透明度がなくなるので、掛ける前のものを戻す
+                    let (whole, cur, next) = (next.clone(), cur.clone(), next.clone());
+                    let (cur, next) = if st.alpha {
+                        graph.push(format!(
+                            "[{cur}]split[m{k}p][m{k}q];[m{k}q]alphaextract[m{k}r]"
+                        ));
+                        (format!("m{k}p"), format!("m{k}s"))
+                    } else {
+                        (cur, next)
+                    };
                     let (mw, mh) = (c.mask_w.unwrap_or(100.0), c.mask_h.unwrap_or(100.0));
                     if (mw < 100.0 || mh < 100.0 || c.mask_i.unwrap_or(0.0) >= 0.5 || adj_path(c))
                         && adj_shaped(c)
@@ -934,6 +949,11 @@ fn stack(
                         ));
                     } else {
                         graph.push(format!("[{cur}]null{fx}[{next}]"));
+                    }
+                    if st.alpha {
+                        graph.push(format!(
+                            "[{next}]format=rgba[m{k}t];[m{k}t][m{k}r]alphamerge[{whole}]"
+                        ));
                     }
                 }
                 ClipType::Title => {
@@ -1075,7 +1095,8 @@ fn segment_args(
     // 0 番：黒い画面
     args.extend(["-f", "lavfi", "-i"].map(s));
     let raw = encoder == RAW;
-    let (back, base) = if raw {
+    let clear = raw || st.alpha;
+    let (back, base) = if clear {
         ("black@0", "rgba")
     } else {
         ("black", "yuv420p")
@@ -1083,7 +1104,7 @@ fn segment_args(
     args.push(format!(
         "color=c={back}:s={w}x{h}:r={}{}",
         fps.arg(),
-        if raw { ",format=rgba" } else { "" }
+        if clear { ",format=rgba" } else { "" }
     ));
     let mut graph: Vec<String> = vec![format!("[0:v]setsar=1,format={base}[b0]")];
     let mut cur = "b0".to_string();
@@ -1175,6 +1196,13 @@ fn segment_args(
     );
     graph.push(if raw {
         format!("[{cur}]format=rgba[out]")
+    } else if st.alpha {
+        let pf = if encoder == "qtrle" {
+            "argb"
+        } else {
+            "yuva444p10le"
+        };
+        format!("[{cur}]format=rgba,format={pf}[out]")
     } else {
         // 色の情報は絵の側にも付ける（FFmpeg のバージョンによっては、引数だけでは書き込まれない）
         let tag = if st.tune.tag && encoder != "mjpeg" {
@@ -1199,7 +1227,14 @@ fn segment_args(
         );
         return args;
     }
-    args.extend(encoder_args(encoder, st.video_bitrate, fps, &st.tune));
+    if st.alpha {
+        args.extend(["-c:v", encoder].map(s));
+        if encoder == "prores_ks" {
+            args.extend(["-profile:v", "4444", "-vendor", "apl0", "-alpha_bits", "16"].map(s));
+        }
+    } else {
+        args.extend(encoder_args(encoder, st.video_bitrate, fps, &st.tune));
+    }
     args.extend(["-progress", "pipe:1"].map(s));
     args.push(output.to_string_lossy().into_owned());
     args
@@ -3090,6 +3125,7 @@ mod tests {
             mask_dir: Default::default(),
             audio_pcm: None,
             tune: Tune::default(),
+            alpha: false,
         }
     }
     /// テスト用：ファイルがあることにする（実在するパス）

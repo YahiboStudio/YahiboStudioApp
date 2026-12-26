@@ -68,27 +68,27 @@ function spanOf(s, fps) {
 }
 /** io：{ layer(n, clip, a, b), read(n) → Uint8Array, out(n), write(n, bytes), done(n) → 場所 }。
     draw(cx, W, H, clip, t)：テロップ・画像の絵。each(進み具合 0〜1) が false を返したら中止 */
-export async function bake3(req, fps, io, draw, each) {
+function* bake(req, fps, io, draw, each) {
   var S = plan3(req.from, req.to, fps), W = req.width, H = req.height, proj = req.project, mixC = {}, sheetOf = function (k) { var v = mixC[k] || (mixC[k] = document.createElement('canvas')); v.width = W; v.height = H; var x = v.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); return v; }; if (!S.length) return req;
-  var L = await threeReady(), total = S.reduce(function (n, s) { return n + s.b - s.a; }, 0), done = 0, rn = 0, made = [];
+  var L = yield threeReady(), total = S.reduce(function (n, s) { return n + s.b - s.a; }, 0), done = 0, rn = 0, made = [];
   for (var si = 0; si < S.length; si++) {
     var s = S[si], lay = []; free3('x');
     /* 面に貼るクリップ（s.skin）の絵も、いっしょに用意する。合わせ方の決まりは scene.ts の skinOf */
     var all = s.list.concat(s.skin.map(C).filter(function (c) { return s.list.indexOf(c) < 0; }));
     for (var i = 0; i < all.length; i++) {
       var c = all[i], m = c.type === 'media' ? M(c.m) : null;
-      if (isModel(c)) { if (m) { await modelReady(L, m); await motsReady(c); } lay.push({ c: c, s: 1 }); }
-      else if (m && m.k === '映像') { await io.layer(++rn, c.id, s.a, s.b); lay.push({ c: c, n: rn }); }
+      if (isModel(c)) { if (m) { yield modelReady(L, m); yield motsReady(c); } lay.push({ c: c, s: 1 }); }
+      else if (m && m.k === '映像') { yield io.layer(++rn, c.id, s.a, s.b); lay.push({ c: c, n: rn }); }
       else if (isSolid(c)) lay.push({ c: c, s: 1 });
       else { var v = document.createElement('canvas'); v.width = W; v.height = H; lay.push({ c: c, v: v }); }
     }
     /* 物を手に付けているときは、そのキャラクターの骨も使う（画面に出ていなくても） */
-    for (var hi = 0; hi < s.list.length; hi++) for (var hc = s.list[hi], hn = 0; hc && hn < 32; hc = hc.par ? C(hc.par) : null, hn++) { var hp = hc.parb && C(hc.par), hm = hp && M(hp.m); if (hm && hm.glb) { await modelReady(L, hm); await motsReady(hp); } }
-    await io.out(si);
+    for (var hi = 0; hi < s.list.length; hi++) for (var hc = s.list[hi], hn = 0; hc && hn < 32; hc = hc.par ? C(hc.par) : null, hn++) { var hp = hc.parb && C(hc.par), hm = hp && M(hp.m); if (hm && hm.glb) { yield modelReady(L, hm); yield motsReady(hp); } }
+    yield io.out(si);
     /* 次のコマの読み込みと、前のコマの書き込みは、描いている間に進める */
     var ask = function () { return Promise.all(lay.map(function (q) { return q.n ? io.read(q.n) : null; })); }, next = ask(), wr = null;
     for (var fr = s.a; fr < s.b; fr++) {
-      var t = fr / fps + 1e-6, got = await next; next = fr + 1 < s.b ? ask() : null; if (next) next.catch(function () {});
+      var t = fr / fps + 1e-6, got = yield next; next = fr + 1 < s.b ? ask() : null; if (next) next.catch(function () {});
       var src = function (c) {
         var j = lay.findIndex(function (q) { return q.c.id === c.id; }), q = lay[j];
         if (q.n) { if (!got[j] || !got[j].length) throw new Error('3D に置く映像を読めませんでした'); return { data: got[j], width: W, height: H }; }
@@ -100,9 +100,9 @@ export async function bake3(req, fps, io, draw, each) {
         var p = s.pair, two = [p.a, p.b].map(function (c, n) { var v = sheetOf(n); v.getContext('2d').drawImage(shot([c], { pre: 'x' + n, std: !is3d(c) }), 0, 0); return v; }), mx = sheetOf('m');
         mixTransition(mx.getContext('2d'), p.k, two[0], two[1], Math.max(0, Math.min(1, (t - p.w0) / p.d)), W, H, p.b.xc); flush3(L, mx, W, H);
       } else flush3(L, shot(s.list, {}), W, H);
-      var px = pixels3(W, H); await wr; wr = io.write(si, px); wr.catch(function () {}); done++; if (each && each(done / total) === false) throw new Error('中止しました');
+      var px = pixels3(W, H); yield wr; wr = io.write(si, px); wr.catch(function () {}); done++; if (each && each(done / total) === false) throw new Error('中止しました');
     }
-    await wr; made.push({ s: s, path: await io.done(si) });
+    yield wr; made.push({ s: s, path: yield io.done(si) });
   }
   free3('x');
   /* 3D のクリップとカメラ・ヌルを、できた映像に置き換える。相手が 3D のトランジションは、もう掛かっているので外す（できた映像を、同じトラックのいちばん上に重ねる） */
@@ -117,4 +117,12 @@ export async function bake3(req, fps, io, draw, each) {
     proj.clips.push(n);
   });
   return req;
+}
+/** run：P を使う処理を包む（ネストしたシーケンスを書き出すとき）。await の間は、P を元に戻しておく */
+export async function bake3(req, fps, io, draw, each, run) {
+  var go = run || function (f) { return f(); }, g = go(function () { return bake(req, fps, io, draw, each); }), v, bad = false;
+  for (;;) {
+    var r = go(function () { return bad ? g.throw(v) : g.next(v); }); if (r.done) return r.value;
+    bad = false; try { v = await r.value; } catch (e) { v = e; bad = true; }
+  }
 }

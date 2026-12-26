@@ -1,5 +1,7 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { nestOk } from './nestUi';
+import { seqOf } from '../core/nest';
 import { useMotion } from './motion';
 import { MD_DEF, MODELS, isModel } from '../core/model3';
 import { coHeld } from './collab';
@@ -58,11 +60,11 @@ export function delClips(ids,ripple){var L=ids.map(C).filter(function(c){return 
 export function gapAt(tid,t){return K.gapAt(P,tid,t);}
 /* 素材をトラックに置く（ins=true なら挿入、false なら上書き）。映像の素材は音声もリンクして置く */
 export function freeAudio(a,b){return K.freeAudio(P,a,b);}
-export function placeMedia(m,tid,start,a,b,ins){var r=K.placeMedia(ctx(),m,tid,start,a,b,ins);if(r.error){toast(r.error);return r.made;}if(r.made.length||!(b-a<0.05))S.sel=r.made.map(function(c){return c.id;});return r.made;}
+export function placeMedia(m,tid,start,a,b,ins){if(!nestOk(m))return [];var r=K.placeMedia(ctx(),m,tid,start,a,b,ins);if(r.error){toast(r.error);return r.made;}if(r.made.length||!(b-a<0.05))S.sel=r.made.map(function(c){return c.id;});return r.made;}
 /* V1 に挿入：選んだ V1 のクリップの後ろ、なければ V1 の最後 */
 export function insPoint(){var p=primary();return p&&p.tr==='V1'?cEnd(p):v1End();}
 export function insertSegs(m,segs,t0){var all=[],t=t0;segs.forEach(function(g){all=all.concat(placeMedia(m,'V1',t,g[0],g[1],true));t+=g[1]-g[0];});S.sel=all.map(function(c){return c.id;});return all;}
-export function addToTimeline(m){if(!m.url&&!m.sample)return;if(m.mot)return useMotion(m);if(m.loading)return toast('読み込みが完了するまでお待ちください');
+export function addToTimeline(m){if(!nestOk(m))return;if(!m.url&&!m.sample)return;if(m.mot)return useMotion(m);if(m.loading)return toast('読み込みが完了するまでお待ちください');
   if(m.k==='音声'||m.k==='テイク'){var t=S.t.edit,len=m.d||5;if(!m.url)return toast('サンプル音声は配置できません');mark();var at=freeAudio(t,t+len);if(!at)return toast('音声トラックがありません');placeMedia(m,at,t,0,len,false);changed();toast('「'+m.n+'」を '+at+' の再生ヘッドの位置に置きました');return;}
   if(m.k!=='映像'&&m.k!=='画像')return toast('この種類の素材はタイムラインに置けません');
   if(T('V1')&&T('V1').lock)return toast('V1 がロックされています');
@@ -110,7 +112,7 @@ export function freeTrack(base,ranges,skip){return K.freeTrackAbove(P,base,range
 export function delTrack(id){var t=T(id);if(!t)return;var why=K.cannotDeleteTrack(P,t);if(why)return toast(why);mark();P.tracks.splice(P.tracks.indexOf(t),1);changed();}
 /* コピー・貼り付け・複製 */
 export function copySel(){var L=selClips();if(!L.length)return toast('コピーするクリップを選んでください');S.clipboard=K.copyClips(L);return L;}
-export function pasteAt(t,src,dest){src=src||S.clipboard;if(!src)return toast('貼り付けるものがありません');mark();var made=K.pasteClips(ctx(),t,src,dest||null);
+export function pasteAt(t,src,dest){src=src||S.clipboard;if(!src)return toast('貼り付けるものがありません');if((src.clips||src).some(function(c){var x=c.c||c;return seqOf(x.m)&&!nestOk(M(x.m));}))return;mark();var made=K.pasteClips(ctx(),t,src,dest||null);
   if(!made.length){HIST.pop();return toast('貼り付けられるトラックがありません');}S.sel=made.map(function(c){return c.id;});changed();}
 /* リンク：選んだクリップをまとめる／ほどく */
 export function toggleLink(){var L=selClips();if(!L.length)return toast('クリップを選択してください');mark();

@@ -4,6 +4,7 @@
    それ以外（素材・シーン・仮編集・エフェクト・キーフレーム・録音・テイク・台本の行・書き出しキュー・プレビュー・文字の欄・ページの空いた所）をここで出す。
    ブラウザや WebView の標準のメニュー（再読み込みなど）は出さない
    ================================================================ */
+import { seqId } from '../core/seqs';
 import { keysAt } from '../core/boneKf';
 import { easeNow, easeRecent } from './easePop';
 import { easeNumName } from '../core/keyframes';
@@ -33,6 +34,7 @@ function canUse(m) { return !!m && ((m.url && !m.loading) || (m.sample && m.k !=
 /** 素材（メディアページの一覧・編集ページの素材） */
 function mediaItems(id) {
   var m = M(id); if (!m) return null;
+  if (m.seq) return [['タイムラインに追加', 'addtl@' + id, '', '', !canUse(m) || m.seq === seqId(P)], ['シーケンスを開く', 'nestOpen@' + m.seq, '', '', m.seq === seqId(P)]];
   var o = (m.glb ? [['3D で表示', 'mPlay@' + id, 'Space', '', !canPreview(m)], '-'] : m.k === '映像' || m.k === '音声' || m.k === 'テイク' ? [['再生', 'mPlay@' + id, 'Space', '', !canPreview(m)], '-'] : []).concat([['タイムラインに追加', 'addtl@' + id, '', '', !canUse(m)]]);
   if (m.k === '映像' || m.k === '音声') o.push(['カットページのソースで開く', 'cxSrc@' + id]);
   if (S.page !== 'media') o.push(['メディアページで見る', 'cxMedia@' + id]);

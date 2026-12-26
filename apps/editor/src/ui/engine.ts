@@ -43,6 +43,7 @@ import { PIX } from '../core/fxPix';
 import { alphaBox, floats, fxMoves, pixPad } from './deco';
 import { videoCodec } from '../core/mime';
 import { IDB } from './store';
+import { nestPrep, nestSound, nestSrc, nestWant } from './nest';
 
 /* ================================================================
    再生エンジン：映像トラックを下から重ねて canvas に描き、音声トラックの音を Web Audio に通す。
@@ -113,9 +114,10 @@ function driftFix(e,lt,master,base){base=base||1;var now=performance.now();
   /* 映像（音は出ない）：大きなずれは合わせ直し、小さなずれは速さを少し変えて追いつかせる */
   if(ad>0.5){seek();if(e.playbackRate!==base)e.playbackRate=base;return;}
   var r=base*(ad<0.04?1:e._ema>0?1.05:0.95);if(e.playbackRate!==r){try{e.playbackRate=r;}catch(x){}}}
-export function sync(t,play){var want={},near=[];
+/* 時刻 t に使う映像・音声のクリップを want に集める。vid：映像だけ（ネストしたシーケンスの中。音は 1 本に混ぜたものを鳴らす） */
+function gather(t,play,want,vid){var near=[];
   P.clips.forEach(function(c){if(c.type!=='media')return;var m=M(c.m),tr=T(c.tr);if(!m||!m.url||m.loading||m.k==='画像'||!tr)return;
-    var s=c.start,e=cEnd(c),a=tr.kind==='a';if(a?!audible(tr)||naOn():(m.k!=='映像'||tr.hide))return;
+    var s=c.start,e=cEnd(c),a=tr.kind==='a';if(a?vid||!audible(tr)||naOn():(m.k!=='映像'||tr.hide))return;
     /* 音のクロスフェード（段階 4）：前のクリップは終わりより後ろまで、後ろのクリップは頭より前から鳴らす */
     var xf=a&&xfMap()[c.id];if(xf){s-=xf.xh;e+=xf.xt;}
     if(t>=s-1e-6&&t<e)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in+(t-c.start)),r:rateAt(c,c.in+(t-c.start))};else if(s>t&&s-t<1.5)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in),pre:1};
@@ -132,10 +134,14 @@ export function sync(t,play){var want={},near=[];
     P.clips.forEach(function(c0){if(c0.type!=='media'||!bl[c0.tr])return;var m=M(c0.m);if(!m||!m.url||m.loading||m.k!=='映像')return;
       var c=transView(c0,s0,e0,'b')||transView(c0,s0,e0,'a');if(!c||t<c.start-1e-9||t>=cEnd(c))return;var raw=mediaAt(c,c.in+(t-c.start)),lt=srcClamp(m,raw);
       want[c0.id]={c:c0,m:m,a:false,lt:lt,pre:Math.abs(lt-raw)>1e-3?1:0};});}
+  nestWant(want,play,gather);}
+export function sync(t,play){var want={};gather(t,play,want);
   var master=null,srcKeep={},ctxOn=!!(E.ctx&&E.ctx.state==='running');
   /* ブラウザ版：音声のクリップの素材を、前もってデコードしておく（audioBuf.ts） */
   if(bufOn())P.clips.forEach(function(c){var tr=c.type==='media'&&T(c.tr);if(tr&&tr.kind==='a'){var m=M(c.m);if(m)bufFor(m);}});
   Object.keys(want).forEach(function(id){var w=want[id];
+    /* ネストしたシーケンスの音：1 本に混ぜた音を鳴らす（まだできていなければ鳴らさない） */
+    if(w.a&&w.m.seq){var ns=bufOn()&&play&&!w.pre&&ctxOn&&nestSound(w.c,w.m,t);if(ns){bufPlay(w.c,ns.ab,ns.lt,clipLin(w.c,t-w.c.start));srcKeep[id]=1;master=master||'buf';}return;}
     /* デコード済みの音声は、audio 要素を使わず Web Audio で鳴らす（止まっているときは何もしない） */
     if(w.a&&bufOn()&&!hasSpeed(w.c)){var ab=bufFor(w.m);if(ab&&(!play||ctxOn)){if(E.els[id])dropEl(id);if(play&&!w.pre){
       /* 逆再生：逆さにした音の、同じ範囲を前から読む */
@@ -151,7 +157,7 @@ export function sync(t,play){var want={},near=[];
     if(play&&e.paused){e._grace=performance.now()+800;var pr=e.play();if(pr&&pr.catch)pr.catch(function(){});}if(!play&&!e.paused)e.pause();});
   stopOtherSrc(srcKeep);midiSync(t,play);
   if(E.ctx&&!naOn())mixAt(t,play);
-  Object.keys(E.els).forEach(function(id){if(id in want)return;var e=E.els[id],c=C(id);if(!e.paused)e.pause();if(!c||Math.min(Math.abs(c.start-t),Math.abs(cEnd(c)-t))>30)dropEl(id);});}
+  Object.keys(E.els).forEach(function(id){if(id in want)return;var e=E.els[id],c=C(id)||C(id.split('~')[0]);if(!e.paused)e.pause();if(!c||Math.min(Math.abs(c.start-t),Math.abs(cEnd(c)-t))>30)dropEl(id);});}
 /* E.idle：止まっているとき（トラックバーを動かしているときなど）に映像を描いた回数と、絵がなく「読み込み中」を出した回数（fb は代わりに前の絵・サムネイルを出した回数） */
 /* 再生の様子（テストで途切れを数える）：frames 描いた回数、vframes 映像を描いた回数、blank 間に合わず描けなかった回数、
    stale 止まった映像を描いた回数、maxGap・slow 描く間隔の最大（ミリ秒）と 50 ミリ秒を超えた回数 */
@@ -161,7 +167,7 @@ export function transAt(t){var L=vTracks();for(var i=0;i<L.length;i++){if(L[i].h
 /* 背景を透過して描く（フレームを透過 PNG で書き出すとき） */
 export var NOBG=false;
 export function setNoBg(v){NOBG=!!v;}
-export function drawFrame(cx,W,H,t,skip){if(NOBG)cx.clearRect(0,0,W,H);else{cx.fillStyle='#000';cx.fillRect(0,0,W,H);}
+export function drawFrame(cx,W,H,t,skip){nestPrep(t,W,H);if(NOBG)cx.clearRect(0,0,W,H);else{cx.fillStyle='#000';cx.fillRect(0,0,W,H);}
   var L=vTracks(),to=transAt(t);
   /* トランジションのオブジェクトの間は、それより下のトラック全体を、始まりの映像（A）から終わりの映像（B）へ切り替える */
   if(to){var s=to.c.start,e=cEnd(to.c),below=L.slice(to.ti+1),la=layer('ta',W,H),lb=layer('tb',W,H);
@@ -266,13 +272,14 @@ export function adjust(cx,W,H,c,t){if(c&&E.noFx===c.id)return;var p=colorOf(c||{
     var cz=process(cx.canvas,W,H,W,H,p,fx,H);if(!cz)return;cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation='copy';cx.drawImage(cz,0,0,W,H);cx.restore();}catch(e){}}
 /* t：タイムラインの時刻（キーフレームの値に使う）。E.noFx：エフェクトページの「適用前」で、そのクリップの色補正・エフェクトを外して見せる */
 export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawClip,cx,W,H,c,t);c=fxEval(c,t);var m=M(c.m),src=null,w=0,hh=0;if(!m||m.glb||m.mot||m.k!=='映像'&&m.k!=='画像')return;
-  if((m.url||m.psd)&&!m.loading){if(m.k==='画像'&&m.psd){src=tachieFor(m,c,t);if(src){w=src.width;hh=src.height;}}else if(m.k==='画像'){src=imgFor(m);if(src.complete){w=src.naturalWidth;hh=src.naturalHeight;}}else{src=E.els[c.id]||elFor(c,m,false);if(src.readyState>=2){w=src.videoWidth;hh=src.videoHeight;}if(E.playing){var st=E.stats,lt=c.in+(S.t.edit-c.start);st.vframes++;if(!w){st.blank++;if(st.at.length<40)st.at.push('blank@'+S.t.edit.toFixed(2));}else if(src.paused||src.seeking)st.stale++;else if(Math.abs(src.currentTime-lt)>0.15){st.late++;if(st.at.length<40)st.at.push('late@'+S.t.edit.toFixed(2)+'('+(src.currentTime-lt).toFixed(2)+')');}}}}
+  if(m.seq){if(m.gone)return;src=nestSrc(c,t,W,H);w=src.width;hh=src.height;}
+  else if((m.url||m.psd)&&!m.loading){if(m.k==='画像'&&m.psd){src=tachieFor(m,c,t);if(src){w=src.width;hh=src.height;}}else if(m.k==='画像'){src=imgFor(m);if(src.complete){w=src.naturalWidth;hh=src.naturalHeight;}}else{src=E.els[c.id]||elFor(c,m,false);if(src.readyState>=2){w=src.videoWidth;hh=src.videoHeight;}if(E.playing){var st=E.stats,lt=c.in+(S.t.edit-c.start);st.vframes++;if(!w){st.blank++;if(st.at.length<40)st.at.push('blank@'+S.t.edit.toFixed(2));}else if(src.paused||src.seeking)st.stale++;else if(Math.abs(src.currentTime-lt)>0.15){st.late++;if(st.at.length<40)st.at.push('late@'+S.t.edit.toFixed(2)+'('+(src.currentTime-lt).toFixed(2)+')');}}}}
   var sc=Math.max(0,valueAt(c,'scale',t))/100;cx.save();cx.globalAlpha=Math.max(0,Math.min(1,valueAt(c,'op',t)/100))*fadeOp(c,t-c.start,cLen(c));
   cx.translate(W/2+valueAt(c,'x',t)/100*W,H/2+valueAt(c,'y',t)/100*H);cx.rotate(valueAt(c,'rot',t)*Math.PI/180);
   /* 映像の絵がまだ出ないとき（位置合わせ中・読み込み中）は、そのクリップで最後に描けた絵、なければサムネイルを出す */
   if(!w&&(m.k==='映像'||m.k==='画像')&&(m.url?!m.loading:!!m.thumb)){var fb=E.last[c.id];if(!fb&&m.thumb){var ti=thumbFor(m);if(ti.complete&&ti.naturalWidth)fb=ti;}
     if(fb){E.idle.fb++;if(fb===E.thumbs[m.id])E.idle.thumb=(E.idle.thumb||0)+1;src=fb;w=fb.width||fb.naturalWidth;hh=fb.height||fb.naturalHeight;}}
-  else if(w&&m.k==='映像'&&!E.playing)keepFrame(c.id,src,w,hh);
+  else if(w&&m.k==='映像'&&!m.seq&&!E.playing)keepFrame(c.id,src,w,hh);
   if(!E.playing&&m.k==='映像'&&m.url)E.idle.frames++;
   /* リサイズ（横・縦の倍率）：拡大率と同じく、エフェクトのあと・回転の前に掛ける（書き出しと同じ） */
   var rsq=rsScale(c);if(rsq[0]!==1||rsq[1]!==1)cx.scale(rsq[0],rsq[1]);
@@ -295,7 +302,7 @@ export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(!GEOM.on&&E.noFx!=
         var mp=UBUF_M||0,sk=dw/Math.max(1,Math.round(fw*zf));if(mp&&dw>0&&dh>0){cx.drawImage(src,-dw/2-mp*sk,-dh/2-mp*sk,dw+2*mp*sk,dh+2*mp*sk);cx.restore();return;}}}
     if(dw>0&&dh>0)cx.drawImage(src,-dw/2,-dh/2,dw,dh);}
   else{if(m.url&&!E.playing)E.idle.ph++;var col=m.col||['#333','#222'],g=cx.createLinearGradient(-W/2,-H/2,W/2,H/2);g.addColorStop(0,col[0]);g.addColorStop(1,col[1]);cx.fillStyle=g;cx.fillRect(-W/2*sc,-H/2*sc,W*sc,H*sc);
-    cx.fillStyle='rgba(255,255,255,.78)';cx.font='500 '+Math.round(H*.05*sc)+'px "Noto Sans JP","Noto Sans JP Variable",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(m.n+(m.url?'（読み込み中）':'（見本）'),0,0);}
+    cx.fillStyle='rgba(255,255,255,.78)';cx.font='500 '+Math.round(H*.05*sc)+'px "Noto Sans JP","Noto Sans JP Variable",sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(m.n+(m.seq?'':m.url?'（読み込み中）':'（見本）'),0,0);}
   cx.restore();}
 /* 止まっているときに描けた映像の絵を、クリップごとに 1 枚覚えておく（長い辺 960 まで） */
 export function keepFrame(id,v,w,hh){var k=Math.min(1,960/Math.max(w,hh)),cw=Math.max(1,Math.round(w*k)),ch=Math.max(1,Math.round(hh*k)),c=E.last[id];
@@ -560,7 +567,7 @@ export function progPlay(){if(X&&X.run&&!X.desk)return toast('書き出し中は
 /* 時刻 t に映っている映像のクリップの要素 */
 /* 時刻 t に鳴っている音声のクリップの audio 要素（再生を始める前に、読み込みを待つ） */
 export function activeAudio(t){return P.clips.filter(function(c){var m=c.type==='media'&&M(c.m),tr=T(c.tr);return m&&m.url&&tr&&tr.kind==='a'&&audible(tr)&&t>=c.start-1e-6&&t<cEnd(c);}).map(function(c){return E.els[c.id];}).filter(Boolean);}
-export function activeVideos(t){return P.clips.filter(function(c){var m=c.type==='media'&&M(c.m),tr=T(c.tr);return m&&m.url&&m.k==='映像'&&tr&&tr.kind==='v'&&!tr.hide&&t>=c.start-1e-6&&t<cEnd(c);}).map(function(c){return E.els[c.id];}).filter(Boolean);}
+export function activeVideos(t){return P.clips.filter(function(c){var m=c.type==='media'&&M(c.m),tr=T(c.tr);return m&&m.url&&m.k==='映像'&&tr&&tr.kind==='v'&&!tr.hide&&t>=c.start-1e-6&&t<cEnd(c);}).reduce(function(o,c){return o.concat(M(c.m).seq?Object.keys(E.els).filter(function(k){return k.indexOf(c.id+'~')===0;}).map(function(k){return E.els[k];}):E.els[c.id]);},[]).filter(Boolean);}
 export function clockMs(){return E.useCtx&&E.ctx?E.ctx.currentTime*1000:performance.now();}
 export function progStop(){E.playing=false;naStop();cancelAnimationFrame(E.raf);sync(S.t.edit,false);heads();redrawProg();syncPlayBtn();}
 

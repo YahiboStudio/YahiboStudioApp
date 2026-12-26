@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { nestTouch } from './nest';
 import { S } from './state';
 import { E } from './engine';
 import { SIM, SRC } from './source';
@@ -36,7 +37,7 @@ export function waveSvg(a,fill){var b='';for(var i=0;i<a.length;i++){var hh=Math
    0 dBFS を超えた（音が割れる）ところは、上下の端を赤くする */
 var WCACHE={},WKEYS=[];
 export function waveOf(m,a,b,n,fill,opt){opt=opt||{};n=Math.max(2,Math.min(2000,Math.round(n)));var g=opt.gain==null?1:opt.gain,sp=!!opt.split;
-  var key=(m?m.id:'')+'|'+(m&&m.wf?m.wf.d.length+':'+m.wf.n:m&&m.peaks?'p'+m.peaks.length:'s')+'|'+a.toFixed(3)+'|'+b.toFixed(3)+'|'+n+'|'+g.toFixed(4)+'|'+sp+'|'+(fill||'')+'|'+(opt.fades?opt.fades.map(function(v){return v.toFixed(3);}).join(','):'')+'|'+(opt.gk||'')+'|'+(opt.rev?1:0)+(opt.ch||'');
+  var key=(m?m.id+(m.sv||''):'')+'|'+(m&&m.wf?m.wf.d.length+':'+m.wf.n:m&&m.peaks?'p'+m.peaks.length:'s')+'|'+a.toFixed(3)+'|'+b.toFixed(3)+'|'+n+'|'+g.toFixed(4)+'|'+sp+'|'+(fill||'')+'|'+(opt.fades?opt.fades.map(function(v){return v.toFixed(3);}).join(','):'')+'|'+(opt.gk||'')+'|'+(opt.rev?1:0)+(opt.ch||'');
   if(WCACHE[key])return WCACHE[key];
   var cols=waveCols(m,a,b,n,g);if(!cols)return '';
   /* フェード：クリップの頭と終わりで、波形も小さくする（直線） */
@@ -50,6 +51,8 @@ export function waveOf(m,a,b,n,fill,opt){opt=opt||{};n=Math.max(2,Math.min(2000,
   return out;}
 /** 波形の列（素材の a〜b 秒を n 列）。m.wf・前の形式のピーク・見本の素材（乱数）の順に使う。音のファイルの波形がまだなければ null */
 export function waveCols(m,a,b,n,g){g=g==null?1:g;
+  if(m&&m.seq)nestTouch(m);
+  if(m&&m.seq&&!m.wf)return null;
   if(m&&m.wf&&m.wf.d)return waveColumns(m.wf,a,b,n,g);
   if(m&&m.peaks&&m.d)return peakCols(m,a,b,n,g);
   if(m&&m.file)return null;

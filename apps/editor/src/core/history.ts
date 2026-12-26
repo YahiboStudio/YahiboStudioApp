@@ -1,5 +1,6 @@
 // 変更履歴：プロジェクトの写し（スナップショット）を残し、あとから戻せるようにする。
 // 保存する場所は、デスクトップ版はプロジェクトフォルダーの history.sqlite、ブラウザ版はブラウザ内（IndexedDB）。
+import { seqOf } from './nest';
 import type { Clip, Media, Project, Seq } from './model';
 import { MAIN, canon, eachSeq, openSeq, keepLocks } from './seqs';
 import { cEnd } from './timeline';
@@ -97,7 +98,7 @@ function restoreBody(cur: Project, snap: Project): Restored {
     return { ...m, inP: old.inP, outP: old.outP, r: old.r, marks: old.marks, rate: old.rate };
   });
   let all = 0, kept = 0;
-  const alive = (L: Clip[]) => { const o = L.filter((c) => c.type !== 'media' || (c.m != null && now.has(c.m))); all += L.length; kept += o.length; return o; };
+  const alive = (L: Clip[]) => { const o = L.filter((c) => c.type !== 'media' || (c.m != null && (now.has(c.m) || !!seqOf(c.m)))); all += L.length; kept += o.length; return o; };
   const clips = alive(snap.clips);
   const sq: Partial<Project> = {};
   if (snap.seqs) {
