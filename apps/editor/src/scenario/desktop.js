@@ -78,18 +78,12 @@
       if (r.ok) toSite(); else res();
     }, function () { if (!done) { done = true; clearTimeout(t); res(); } });
   }); });
-  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
-  /* 画面ができたら、今のプロジェクトと置き換えてよいかを聞いてから開く（「プロジェクトファイルを開く…」と同じ処理） */
+  /* 画面ができたら開く（今のプロジェクトは、「開く」の一覧に残る） */
   function openFile(f) {
-    if (typeof dlg !== 'function' || typeof apply !== 'function' || typeof S === 'undefined') return setTimeout(function () { openFile(f); }, 200);
+    if (typeof dlg !== 'function' || typeof swOpen !== 'function' || typeof S === 'undefined') return setTimeout(function () { openFile(f); }, 200);
     if (f.err) { toast('読み込めませんでした'); return; }
-    dlg('<p>「' + esc(f.name) + '」を開きます。今のプロジェクトは置き換わります。</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="b" id="c0">キャンセル</button><button class="b pri" id="c1">開く</button></div>');
-    document.getElementById('c0').onclick = close0;
-    document.getElementById('c1').onclick = function () {
-      close0();
-      var o; try { o = JSON.parse(f.json); } catch (e) { o = null; }
-      if (o && apply(o)) { S.view = 'plan'; render(); flip(); store(); toast('プロジェクトを開きました'); } else toast('読み込めませんでした');
-    };
+    var o; try { o = JSON.parse(f.json); } catch (e) { o = null; }
+    swOpen(o, f.name);
   }
   FILE.then(function (f) { if (!f) return; var go = function () { setTimeout(function () { openFile(f); }, 300); }; if (document.readyState === 'complete') go(); else window.addEventListener('load', go); });
   window.claude = { use: function (n) { return ready.then(function () { return C[n] ? C[n]() : null; }); } };

@@ -1,0 +1,34 @@
+/* メニューバー（Matsuko Editor の #mb・.dd・.it と同じ見た目） */
+.yxm{display:flex;align-items:center;gap:2px;height:28px;flex:none;position:relative}
+.yxm>button{height:22px;padding:0 10px;margin:0;border:0;border-radius:var(--yxr,4px);background:none;color:var(--tx);font:inherit;font-size:13px;line-height:1;white-space:nowrap;cursor:pointer}
+.yxm>button:hover,.yxm>button[aria-expanded=true]{background:var(--bg4)}
+.yxm>.yxm-all{display:none;width:36px;height:32px;padding:0;align-items:center;justify-content:center}
+.yxdd{position:fixed;z-index:60;min-width:260px;max-width:calc(100vw - 8px);padding:4px;overflow-y:auto;box-sizing:border-box;background:var(--bg2);border:1px solid var(--dv);border-radius:var(--yxr2,6px);color:var(--tx);font-size:13px;box-shadow:var(--yxsh,none)}
+.yxdd[hidden]{display:none!important}
+.yxi{display:flex;width:100%;height:32px;align-items:center;gap:8px;margin:0;padding:0 14px 0 8px;border:0;border-radius:var(--yxr,4px);background:none;color:var(--tx);font:inherit;text-align:left;white-space:nowrap;cursor:pointer}
+.yxi:hover:not(:disabled),.yxi:focus-visible{background:var(--bg4);outline:none}.yxi:disabled{color:var(--bd);opacity:1;cursor:default}
+.yxi .ck{width:16px;flex:none;color:var(--lb,var(--ac));font-weight:500}.yxi .lb{flex:1}.yxi .sc{margin-left:24px;color:var(--mu)}
+.yxs{height:1px;margin:4px 6px;background:var(--dv)}.yxh{padding:6px 10px 2px;color:var(--mu);font-size:11px;font-weight:500}
+@media (max-width:860px){.yxm>button:not(.yxm-all){display:none}.yxm>.yxm-all{display:inline-flex}.yxdd.all .yxi{height:42px;font-size:15px}.yxdd.all .sc{display:none}}
+/* ダイアログの枠と、ボタン・入力欄 */
+dialog.yx{position:fixed;inset:0;margin:auto;padding:0;border:1px solid var(--dv);border-radius:var(--yxr2,8px);background:var(--bg2);color:var(--tx);font-size:13px;line-height:1.5;box-shadow:var(--yxsh,none);box-sizing:border-box}
+dialog.yx:not([open]){display:none!important}dialog.yx::backdrop{background:rgba(0,0,0,.45)}
+dialog.yx *{box-sizing:border-box}dialog.yx h2{margin:0;font-size:17px;font-weight:700;color:var(--tx)}dialog.yx p{margin:0}dialog.yx .mu{color:var(--mu)}dialog.yx .er{color:var(--er)}
+dialog.yx button{font-family:inherit;cursor:pointer}dialog.yx button:focus-visible,dialog.yx .inp:focus-visible{outline:2px solid var(--lb,var(--ac));outline-offset:1px}
+.yxb{height:30px;padding:0 14px;border:1px solid var(--bd);border-radius:var(--yxrb,var(--yxr,4px));background:var(--bg2);color:var(--tx);font-size:13px;font-weight:500;white-space:nowrap}
+.yxb:hover:not(:disabled){background:var(--bg4)}.yxb.pri{background:var(--ac);border-color:var(--ac);color:var(--yxon,#fff)}.yxb.pri:hover:not(:disabled){background:var(--ach,var(--ac))}.yxb:disabled{opacity:.45;cursor:default!important}
+dialog.yx .inp{width:100%;height:30px;padding:0 8px;border:1px solid var(--bd);border-radius:var(--yxr,4px);background:var(--bg0);color:var(--tx);font:inherit;font-size:13px}dialog.yx .inp:disabled{opacity:.6}
+.yxnt{display:flex;align-items:flex-start}.yxnt h2{flex:1;margin-bottom:10px!important}
+.yxft{display:flex;gap:8px;justify-content:flex-end;margin-top:auto;padding-top:8px}dialog.yx .npc:hover{box-shadow:none}
+dialog.yx .fd-find input{height:auto;padding:0;background:none!important;box-shadow:none!important}
+@media (max-width:760px){dialog.yx.npd{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;overflow-y:auto}dialog.yx.npd .npg{overflow:visible;flex:none;grid-template-columns:repeat(2,minmax(0,1fr))}dialog.yx.npd .npl{flex:none}dialog.yx.npd .npr{overflow:visible;flex:1 0 auto}dialog.yx .inp{height:38px;font-size:16px}.yxb{height:38px}dialog.yx .fd-btns{flex-wrap:wrap}dialog.yx .fd-sp:not(:empty){flex-basis:100%}}
+/* テーマごとの違い（標準とハイコントラストは角と影なし） */
+:root{--yxr:0px;--yxr2:0px}
+:root[data-skin="adobe"]{--yxr:8px;--yxr2:10px;--yxrb:999px;--yxsh:var(--shadow)}:root[data-skin="mac"]{--yxr:8px;--yxr2:14px;--yxrb:999px;--yxsh:var(--shadow)}
+:root[data-skin="mac"] .yxdd,:root[data-skin="mac"] dialog.yx{background:var(--glSolid)}:root[data-skin="hc"]{--yxon:#000}
+:root[data-skin="win95"] .yxdd,:root[data-skin="win95"] dialog.yx{background:silver;border:0;box-shadow:var(--w98window);color:#222}
+:root[data-skin="win95"] .yxb,:root[data-skin="win95"] .yxb.pri{border:0;background:silver;color:#222;box-shadow:var(--w98raised)}:root[data-skin="win95"] .yxb:active{box-shadow:var(--w98sunken)}
+:root[data-skin="win95"] .yxi:hover:not(:disabled),:root[data-skin="win95"] .yxi:focus-visible,:root[data-skin="win95"] .yxm>button:hover,:root[data-skin="win95"] .yxm>button[aria-expanded=true]{background:navy;color:#fff}
+:root[data-skin="win95"] .yxi:hover .sc,:root[data-skin="win95"] .yxi:hover .ck{color:#fff}:root[data-skin="win95"] dialog.yx .npc,:root[data-skin="win95"] dialog.yx.npd{font-size:12px}
+@media (prefers-reduced-motion:reduce){dialog.yx *{animation:none!important;transition:none!important}}
+:root[data-skin="default"] dialog.yx :is(.fd-pl,.fd-tag,.fd-rb,.npc,input,select,button){border-radius:0}
