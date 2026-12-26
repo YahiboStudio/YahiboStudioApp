@@ -94,6 +94,8 @@ const btn = (label: string, a: string, v = '', k = '') => '<button type="button"
 const field = (id: string, label: string, v = '', x = '') => '<label class="ytm-f"><span>' + h(label) + '</span><input id="' + id + '" maxlength="' + (id === 'ytmCode' ? 400 : 80) + '" autocomplete="off" value="' + h(v) + '"' + x + '></label>';
 const when = (t?: number) => (t ? new Date(t).toLocaleDateString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric' }) : '');
 
+/** 今の画面（スクロールの位置を保ってよいかの見分けに使う） */
+export const teamView = (): string => V + (T ? ':' + T.id : '');
 const inPage = () => !!PG && ['load', 'err', 'list', 'team'].includes(V);
 function frame(title: string, body: string, foot: string, w = 600): void {
   if (PG) {

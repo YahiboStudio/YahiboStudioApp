@@ -5,6 +5,7 @@
    - 数値・色・選ぶ欄は、インスペクタと同じ部品を使う（クリップの代わりに matHost を渡す）
    - 中央の絵は、変わったときだけ描く。クリックで選ぶのと、選んだ所の青い線は、材質の番号を描いた絵から作る
    ================================================================ */
+import { flushScroll } from '../core/keepScroll';
 import { M, P } from './project';
 import { S } from './state';
 import { AFTER } from './engine';
@@ -177,12 +178,12 @@ export function modelEditDraw() {
 function full() {
   var el = document.getElementById('mded'), m = med(); if (!el || !m) return; var L = three(), ps = parts(m);
   if (ps && !ps.list[S.mde.sel]) S.mde.sel = 0; if (ps) ps.list.forEach(function (p) { p.auto = p.n === '材質 ' + (p.i + 1); });
-  var f = document.activeElement, d = el.contains(f) && f.dataset, key = d && ('[data-in="' + (d.in || '') + '"][data-k="' + (d.k || '') + '"]'), qk = d && d.in === 'mdeQ', cv = el.querySelector('[data-mdcv]'), fc = f === cv, sc = [].map.call(el.querySelectorAll('.scroll'), function (x) { return x.scrollTop; }), pos = qk && f.selectionStart, ac = d && d.a && [d.a, d.v];
+  var f = document.activeElement, d = el.contains(f) && f.dataset, key = d && ('[data-in="' + (d.in || '') + '"][data-k="' + (d.k || '') + '"]'), qk = d && d.in === 'mdeQ', cv = el.querySelector('[data-mdcv]'), fc = f === cv, pos = qk && f.selectionStart, ac = d && d.a && [d.a, d.v];
   var th = {}; el.querySelectorAll('[data-mdth]').forEach(function (x) { th[x.dataset.mdth] = x; });
   el.innerHTML = html(m, ps);
   /* 絵は作り直さず、前のものを使う（ちらつかない・ドラッグが途切れない） */
   if (cv) el.querySelector('[data-mdcv]').replaceWith(cv); el.querySelectorAll('[data-mdth]').forEach(function (x) { if (th[x.dataset.mdth]) x.replaceWith(th[x.dataset.mdth]); });
-  el.querySelectorAll('.scroll').forEach(function (x, i) { x.scrollTop = sc[i] || 0; });
+  flushScroll();
   var n = fc ? cv : qk ? el.querySelector('[data-in="mdeQ"]') : d && d.in && d.k ? el.querySelector(key) : ac ? [].find.call(el.querySelectorAll('[data-a="' + ac[0] + '"]'), function (x) { return x.dataset.v === ac[1]; }) : null; if (n) { S.rgMark = Date.now(); /* 描き直しただけなので、元に戻すの記録を増やさない */ n.focus({ preventScroll: true }); if (qk) n.setSelectionRange(pos, pos); }
   paint(); thumbs();
 }

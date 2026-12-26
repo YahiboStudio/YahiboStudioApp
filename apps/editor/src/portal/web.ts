@@ -1,3 +1,5 @@
+import { flushScroll, keepScroll } from '../core/keepScroll';
+import { teamView } from '../team/panel';
 import { type Invite, invNote, keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal, uidRow } from './teamBox';
 import { miniToast, type TeamEnv } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
@@ -475,6 +477,7 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INST = e as
 addEventListener('appinstalled', () => { INST = null; render(); });
 
 const teamEnv = (): TeamEnv => ({ api, me: () => ({ pid: me().pid, name: me().name || '' }), site: location.origin, c: { ov: 'ov', dlg: 'dlg', b: 'b', pri: 'pri', s: '' }, toast: miniToast, href: (id) => SW + '?p=' + encodeURIComponent(id), changed: () => load() });
+keepScroll({ screen: () => st.page + (st.page === 'team' ? '|' + teamView() : '') });
 function render(): void {
   if (waitIme(render)) return;
   const app = document.getElementById('app') as HTMLElement;
@@ -491,9 +494,9 @@ function render(): void {
     '<div class="body"><nav class="nav">' + nav('home', 'ホーム') + nav('apps', 'アプリ') + nav('projects', 'プロジェクト') + (me().ms && st.srv === 'ok' ? teamNav(st.page === 'team', st.inv.length) : '') + (me().ms && st.srv === 'ok' ? nav('account', 'アカウント') : '') + nav('settings', '設定') +
     '<div class="nh">Web 版</div>' + WEB.map((a) => '<a class="na" href="' + h(a.url) + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</a>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + dialog() + wlDlg();
-  back(); backT();
+  back(); backT(); flushScroll();
   afterRender(app, st.page);
-  if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
 async function load(): Promise<void> {

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { flushScroll, keepScroll } from '../core/keepScroll';
 import { groupTeams, openTeams, pjLabel } from '../team/panel';
 import '../ui/imeGuard';
 // Yahibo Media Browser の Web 版（docs/media-browser-plan.md の MB1）。サイトの /media/ に置く。
@@ -730,14 +731,13 @@ async function mountPrev() {
   const cur = document.querySelector('[data-mpv="' + CSS.escape(key) + '"]');
   if (cur && PV.node && PV.node.parentNode !== cur) { cur.appendChild(PV.node); if (PV.was && PV.el) PV.el.play().catch(() => {}); }
 }
-let DRAWN = '';
+/* 右の情報の欄は、別の素材・サイトを選んだら先頭から */
+keepScroll({ screen: (el) => st.tab + '|' + st.view + (el.closest('.rp') ? '|' + (st.msel || '') + '|' + (st.sel || '') : '') });
 function draw() {
   PV.was = !!(PV.el && !PV.el.paused);
   const a = document.activeElement, kin = a && a.dataset && a.dataset.in, keep = kin === 'q' || kin === 'tq' || kin === 'pjq' ? a.selectionStart : null;
-  /* 同じ画面を描き直すときは、スクロールの位置とチェックの欄のフォーカスを保つ */
+  /* 同じ画面を描き直すときは、チェックの欄のフォーカスを保つ（スクロールの位置は core/keepScroll.ts） */
   const pjf = a && a.dataset && /^pj/.test(a.dataset.a || '') ? '[data-a="' + a.dataset.a + '"]' + (a.dataset.v != null ? '[data-v="' + CSS.escape(a.dataset.v) + '"]' : '') : '';
-  const scr = isPj(st.view) && DRAWN === st.view ? ['.main', '.pjl', '.sheet', '.rp', '.nav'].map((q) => { const el = document.querySelector(q); return [q, el ? el.scrollTop : 0]; }) : [];
-  DRAWN = st.view;
   const t = st.tabsList.find((x) => x.id === st.tab);
   if (!t) st.tab = 'home';
   const v = st.view, isMat = v.startsWith('m:') || v.startsWith('dest:') || v.startsWith('cloud:') || v === 'star' || v.startsWith('col:');
@@ -745,10 +745,10 @@ function draw() {
   const has = ((v === 'home' || isMat) && st.msel) || (st.sel && (v === 'mine' || isProj(v))) || (isPj(v) && projHasSel());
   const home = () => '<div class="body' + (has ? ' has-sel' : '') + '">' + nav() + center + '</div>';
   document.getElementById('app').innerHTML = tabs() + (t ? '<div class="body">' + (t.web ? webView(t) : compareView(t)) + '</div>' : home()) + projDlg() + dlg() + fontsDlg();
-  scr.forEach((x) => { const el = document.querySelector(x[0]); if (el && x[1]) el.scrollTop = x[1]; });
+  flushScroll();
   if (pjf) { const el = document.querySelector(pjf); if (el) el.focus({ preventScroll: true }); }
   if (DESK) { if (window.MTB) window.MTB.init(document.getElementById('bar')); place(); }
-  if (keep != null) { const q = document.querySelector('[data-in="' + kin + '"]'); if (q) { q.focus(); q.setSelectionRange(keep, keep); } }
+  if (keep != null) { const q = document.querySelector('[data-in="' + kin + '"]'); if (q) { q.focus({ preventScroll: true }); q.setSelectionRange(keep, keep); } }
   const f = document.querySelector('.sheet input:not([type=checkbox]),.sheet button.pri:not([disabled])'); if (f && st.dlg && st.dlg !== 'menu' && !document.querySelector('.sheet :focus')) f.focus();
   wfFill();
   if (v === 'fonts') fontsAfter();

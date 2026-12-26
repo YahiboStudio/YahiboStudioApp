@@ -27,7 +27,7 @@ export function keepForm(root: ParentNode): () => void {
       if (!o) continue;
       for (const [id, v] of o.v) { const i = f.querySelector<HTMLInputElement>('#' + id); if (i) i.value = v; }
       for (const [id, v] of o.s) { const i = f.querySelector<HTMLSelectElement>('#' + id); if (i && [...i.options].some((x) => x.value === v)) i.value = v; }
-      if (o.at) { const i = f.querySelector<HTMLInputElement>('#' + o.at.id); if (i) { i.focus(); try { i.setSelectionRange(o.at.s, o.at.e); } catch { /* 種類によっては使えない */ } } }
+      if (o.at) { const i = f.querySelector<HTMLInputElement>('#' + o.at.id); if (i) { i.focus({ preventScroll: true }); try { i.setSelectionRange(o.at.s, o.at.e); } catch { /* 種類によっては使えない */ } } }
     }
   };
 }

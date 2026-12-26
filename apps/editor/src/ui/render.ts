@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { flushScroll, keepScroll } from '../core/keepScroll';
 import { easeRefresh } from './easePop';
 import { onPage as tipPage } from './tips';
 import { PHONE, phoneHead, phoneLayout } from './phone';
@@ -68,10 +69,7 @@ if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListen
    種類だけで探すと、上のほうの別の欄に移ってしまい、欄が先頭までスクロールしてしまう */
 function sameIn(pg,f){var d=f.dataset;return [].filter.call(pg.querySelectorAll('[data-in="'+CSS.escape(d.in)+'"]'),function(e){var q=e.dataset;return q.cid===d.cid&&q.k===d.k&&q.key===d.key;});}
 export function draw(){applyProjectSettings();if(S.page!=='fx'&&E)E.noFx=null;var pg=document.getElementById('page'),f=document.activeElement,fk=f&&f.dataset&&f.dataset.in,sw=f&&f.dataset&&f.dataset.sw,fi=fk?sameIn(pg,f).indexOf(f):-1,pos=f&&f.selectionStart;
-  var sc=[].map.call(pg.querySelectorAll('.scroll'),function(e){return e.scrollTop;});
-  pg.innerHTML=R[S.page]();phoneLayout();head();nav();
-  if(lastPage!==S.page)lastPage=S.page;
-  else [].forEach.call(pg.querySelectorAll('.scroll'),function(e,i){if(sc[i])e.scrollTop=sc[i];});
+  pg.innerHTML=R[S.page]();phoneLayout();head();nav();flushScroll();lastPage=S.page;
   if(fk){var n=sameIn(pg,f)[Math.max(0,fi)];if(n){n.focus({preventScroll:true});try{n.setSelectionRange(pos,pos);}catch(e){}}}
   if(sw){var sn=pg.querySelector('[data-sw="'+CSS.escape(sw)+'"]');if(sn){sn.focus({preventScroll:true});if(pos!=null)try{sn.setSelectionRange(pos,pos);}catch(e){}}}
   var box=pg.querySelector('[data-srcbox]');if(box){var m=M(S.src);var el=m&&srcEl(m);if(el)box.appendChild(el);}
@@ -85,6 +83,9 @@ export function go(p){if(!R[p])return;S.mde=null;tipPage(p);stopAll(true);closeM
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
 lastPage=null;
+/* スクロールの位置：ページと、その欄のタブが同じ間だけ保つ。タイムラインなど、自分で位置を管理しているものは除く */
+keepScroll({skip:'[data-body],[data-atlhs],.atl-hs,#phtb,.prl-tb',screen:function(e){var p=e.closest('.pn'),l=p&&p.classList.contains('l'),r=p&&p.classList.contains('r');
+  return S.page+'|'+(l?[S.etab,S.ctab,S.audLt]:r?[S.insTab,S.audRt]:S.page==='script'?[S.swTab]:[]).join();}});
 }
 /* ダイアログが開いたときだけ、中身を浮かび上がらせる（中を描き直しても、くり返さない） */
 (function(){var d=document.getElementById('dlg');if(!d||!window.MutationObserver)return;var was=d.hidden;new MutationObserver(function(){if(was&&!d.hidden){d.classList.add('mkin');clearTimeout(d.__mk);d.__mk=setTimeout(function(){d.classList.remove('mkin');},400);}was=d.hidden;}).observe(d,{attributes:true,attributeFilter:['hidden']});})();

@@ -1,3 +1,5 @@
+import { flushScroll, keepScroll } from '../core/keepScroll';
+import { teamView } from '../team/panel';
 import { type Invite, invNote, keepTeams, teamNav, teamOfCard, teamPage, teamReset, teamSel, teamVal, uidRow } from './teamBox';
 import { miniToast, type TeamEnv } from '../team/panel';
 import { keepForm, waitIme } from './keepForm';
@@ -547,6 +549,7 @@ function ask(): string {
 }
 
 const teamEnv = (): TeamEnv => ({ api, me: () => ({ pid: me()?.pid || '', name: me()?.name || '' }), site: SITE, c: { ov: 'ov', dlg: 'dlg', b: 'b', pri: 'pri', s: '' }, toast: miniToast, open: (id) => openTeam(id), changed: () => loadTeam() });
+keepScroll({ screen: () => st.page + (st.page === 'team' ? '|' + teamView() : '') });
 function render(): void {
   if (waitIme(render)) return;
   const app = document.getElementById('app') as HTMLElement;
@@ -564,9 +567,9 @@ function render(): void {
     '<div class="nh">アプリ</div>' + DESK.map((a) => '<button class="na" data-open="' + a.id + '" title="' + h(a.name) + ' を開く"><span class="lg s ' + a.cls + '">' + a.mark + '</span>' + h(a.name) + '</button>').join('') +
     '<span class="sp"></span></nav><main class="cont">' + body + '</main></div>' + ask() + projDlg() + loginDlg() + wlDlg();
   (window as unknown as { MTB?: { init(e: Element | null): void } }).MTB?.init(app.querySelector('header.top'));
-  back(); backT();
+  back(); backT(); flushScroll();
   afterRender(app, st.page);
-  if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  if (had) { const q = document.getElementById('q') as HTMLInputElement; q.focus({ preventScroll: true }); q.setSelectionRange(q.value.length, q.value.length); }
 }
 
 function check(): void {
