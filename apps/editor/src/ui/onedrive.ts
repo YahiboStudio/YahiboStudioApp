@@ -541,6 +541,8 @@ function openItem(i, ok) {
 }
 
 /** 環境設定の「クラウド」（ブラウザ版） */
+/** 軽い版と、使っていない素材（デスクトップ版の環境設定 prefsDev.ts でも使う） */
+export function toolPrefs(prefRow) { return lightPrefs(prefRow) + (['od', 'gd'].some(clOk) ? prefRow('使っていない素材', btn('調べる…', 'tidyOpen', '', 's')) : ''); }
 export function odPrefs(prefRow) {
   function row(b, pre) {
     var u = b.user();
@@ -550,8 +552,7 @@ export function odPrefs(prefRow) {
   return '<h3>クラウド</h3>' +
     (odOn() ? row(ODB, 'od') : '') + (gdOn() ? row(GD, 'gd') : '') +
     prefRow('保存する場所', '<span class="pdpath pdval">' + [odOn() ? 'OneDrive' : '', gdOn() ? 'Google ドライブ' : ''].filter(Boolean).join('・') + ' › ' + h(DIR) + '</span>') +
-    lightPrefs(prefRow) +
-    (['od', 'gd'].some(clOk) ? prefRow('使っていない素材', btn('調べる…', 'tidyOpen', '', 's')) : '') +
+    toolPrefs(prefRow) +
     (yahibo() ? prefRow('Yahibo アカウント', '<span class="t2">' + h(OD.acct || '') + (ln ? '（' + h(ln) + '）' : '') + '</span>') : '');
 }
 

@@ -3,6 +3,7 @@
    値は PREF（prefs.ts、localStorage の matsuko.pref）に持ち、デスクトップ版は HOST.sys.set で Rust にも渡す */
 import { PREF, savePref, prefRow, renderPrefs } from './prefs';
 import { ACT } from './actions';
+import { toolPrefs } from './onedrive';
 import { HOST } from './desktop';
 import { E, audioInit } from './engine';
 import { RC, REC_PREF, gainLabel, gainSlider, loadDevices, setRecGain } from './recorder';
@@ -219,7 +220,7 @@ function cloudTab() {
     (cur ? prefRow('保存する場所', '<span class="pdpath pdval" title="' + h(dest) + '">' + h(dest) + '</span>') : '') +
     prefRow('見つかったフォルダー', D.clouds === 'busy' ? '<span class="mu">調べています…</span>' :
       L.length ? '<span class="pdclouds">' + L.map(function (f) { return '<span class="pdcloud" title="' + h(f.path) + '"><b>' + h(CLOUD_ICON[f.service] || f.service) + '</b>' + h(f.path) + '</span>'; }).join('') + '</span>' :
-      '<span class="mu">なし</span>');
+      '<span class="mu">なし</span>') + toolPrefs(prefRow);
 }
 
 /** 環境設定のページ（prefs.ts の renderPrefs から） */
