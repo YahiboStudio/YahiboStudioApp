@@ -28,6 +28,7 @@ export async function read(rev) {
   return okDoc(d);
 }
 /** ファイルから開いたとき：まだないものだけを残す */
+export const has = (rev) => tx('readonly', (s) => s.getKey(rev)).then((k) => !!k, () => false);
 export async function adopt(rev, d) { const o = okDoc(d); if (o && /^d[a-z0-9]{6,40}$/.test(rev) && !(await tx('readonly', (s) => s.getKey(rev)))) await write(rev, o); }
 
 /* ---------- 線を描く ---------- */
@@ -95,12 +96,19 @@ function paint(g, k, W, H) {
 function put(g, s, a, b, W, H) { for (let i = a; i < b; i++) { if (s[i].t === 'clr') { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } else paint(g, s[i], W, H); } }
 const loadImg = (u) => new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ng(new Error('画像を読み込めませんでした')); i.src = u; });
 /** カードに入れる 1 枚の画像にする。線がなければ、元の画像をそのまま返す */
-export async function flatten(doc) {
-  if (!hasInk(doc)) { if (doc.bg) return doc.bg; }
-  const im = doc.bg ? await loadImg(doc.bg) : null, k = im ? Math.max(1, Math.min(1600, im.naturalWidth) / doc.w) : 1, out = mk(doc.w * k, doc.h * k), g = out.getContext('2d');
+export async function flatten(doc) { return !hasInk(doc) && doc.bg ? doc.bg : (await canvasOf(doc, 1)).toDataURL('image/jpeg', 0.86); }
+async function canvasOf(doc, z) {
+  const im = doc.bg ? await loadImg(doc.bg) : null, k = im ? Math.max(1, Math.min(1600, im.naturalWidth) / doc.w) : z, out = mk(doc.w * k, doc.h * k), g = out.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height); if (im) g.drawImage(im, 0, 0, out.width, out.height);
   for (const l of doc.L) { if (l.h || firstOf(l.s) >= l.s.length) continue; const c = mk(doc.w * RES, doc.h * RES), t = c.getContext('2d'); t.setTransform(RES, 0, 0, RES, 0, 0); put(t, l.s, firstOf(l.s), l.s.length, doc.w, doc.h); g.imageSmoothingQuality = 'high'; g.globalAlpha = l.o ?? 1; g.drawImage(c, 0, 0, out.width, out.height); g.globalAlpha = 1; }
-  return out.toDataURL('image/jpeg', 0.86);
+  return out;
+}
+/** 書き出し用の絵。線のデータがあれば線から、なければカードの画像から作る。cam：カメラワークの枠も描く */
+export async function picture(c, cam) {
+  let d = null; try { d = await read(c.dw); } catch { /* 画像で続ける */ }
+  let o = d && hasInk(d) ? await canvasOf(d, 1.5) : null; if (!o) { if (!c.img) return null; const im = await loadImg(c.img); o = mk(im.naturalWidth, im.naturalHeight); const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(im, 0, 0); }
+  const v = cam && camOf(c.cam); if (v) { const g = o.getContext('2d'), z = Math.max(1, Math.max(o.width, o.height) / 800); g.save(); g.scale(z, z); camDraw(g, v, ([x, y]) => [x * o.width / z, y * o.height / z], false); g.restore(); }
+  return o;
 }
 
 /* ---------- 設定 ---------- */
@@ -138,7 +146,7 @@ export async function open(h, id = null) {
   const tb = document.querySelector('#mtb,.mtb,.mtb-bar'); if (tb) { const r = tb.getBoundingClientRect(); if (r.top <= 0 && r.height && r.height < 60) el.style.top = r.bottom + 'px'; }
   el.innerHTML = `<div class="ydt"><button type="button" class="b" data-yd="close" aria-label="絵コンテに戻る"><span class="ydk0">絵コンテに</span>戻る</button>${btn('undo', 'un', '元に戻す（Ctrl+Z）')}${btn('redo', 're', 'やり直す（Ctrl+Y）')}<i class="yds"></i><label class="ydr"><span>太さ</span><input type="range" min="0" max="100" data-ydr="s"><output></output></label><label class="ydr ydo">濃さ<input type="range" min="5" max="100" step="5" data-ydr="o"><output></output></label><i class="yds"></i><div class="ydc"></div><i class="yds"></i><button type="button" class="b" data-yd="press" aria-expanded="false">筆圧</button>${btn('lay', 'lay', 'レイヤー（L）', ' aria-expanded="false"')}${btn('flow', 'flow', 'コマの並び（F）', ' aria-expanded="false"')}<span class="ydg"></span><span class="ydn"><button type="button" class="ydi" data-yd="prev" title="前のコマ" aria-label="前のコマ">${sv('back')}</button><b></b><button type="button" class="ydi" data-yd="next" title="次のコマ" aria-label="次のコマ">${sv('next')}</button>${btn('add', 'plus', '新しいコマ')}</span></div>
 <div class="ydl">${btn('pen', 'pen', 'ペン（P）')}${btn('pencil', 'pencil', '鉛筆（N）')}${btn('era', 'era', '消しゴム（E）')}${btn('fill', 'fill', '塗りつぶし（G）')}${btn('shape', 'shape', '図形（U）')}${btn('text', 'text', '文字（T）')}<i></i>${btn('sel', 'sel', '選択して移動・拡大・回転（V）')}${btn('cam', 'cam', 'カメラワークの枠（C）')}${btn('hand', 'hand', '移動（H・スペース）')}<i></i>${btn('clr', 'clr', 'このレイヤーをすべて消す')}</div>
-<div class="ydm"><canvas></canvas><span class="ydst" role="status"></span><div class="ydf" hidden><span>指は移動と拡大に使います</span><button type="button" class="b" data-yd="finger">指で描く</button></div><div class="ydb" hidden></div><div class="ydz">${btn('zo', 'minus', '縮小')}<span></span>${btn('zi', 'plus', '拡大')}${btn('fit', 'fit', '全体を表示（0）')}</div><div class="ydp" hidden></div><div class="ydp ydy" hidden></div><div class="ydp ydx1" hidden></div></div>
+<div class="ydm"><canvas></canvas><span class="ydst" role="status"></span><span class="ydwh" role="status" hidden></span><div class="ydf" hidden><span>指は移動と拡大に使います</span><button type="button" class="b" data-yd="finger">指で描く</button></div><div class="ydb" hidden></div><div class="ydz">${btn('zo', 'minus', '縮小')}<span></span>${btn('zi', 'plus', '拡大')}${btn('fit', 'fit', '全体を表示（0）')}</div><div class="ydp" hidden></div><div class="ydp ydy" hidden></div><div class="ydp ydx1" hidden></div></div>
 <div class="ydw2" hidden><div class="ydk">${btn('play', 'play', '続けて再生')}${btn('onion', 'onion', '前のコマを薄く表示')}${btn('info', 'info', 'コマの情報', ' aria-expanded="false"')}${btn('dup', 'dup', 'コマを複製')}${btn('mvl', 'left', 'コマを前へ移動')}${btn('mvr', 'right', 'コマを後へ移動')}<span></span></div><div class="ydsq" role="group" aria-label="コマの並び"></div></div>`;
   document.body.appendChild(el);
   document.activeElement?.blur?.();
@@ -148,17 +156,18 @@ export async function open(h, id = null) {
   bind(); ui(); D.ro = new ResizeObserver(size); D.ro.observe(D.box); size(); el.focus({ preventScroll: true });
   await load(id);
 }
+const keyOf = (c) => (c ? (c.dw || '') + '|' + (c.name || '') : '');
 async function load(id, from) {
   const me = D; me.busy++; me.live = me.tap = me.las = me.sel = me.drag = null; me.P.clear(); if (me.ta) { me.ta.remove(); me.ta = null; }
   let doc = null, c = id ? me.h.get(id) : null;
   try {
-    if (c && c.dw) doc = await read(c.dw).catch(() => null);
+    if (c && c.dw) { doc = await read(c.dw).catch(() => null); if (!doc && me.h.fetch) { say('線のデータを読み込んでいます…'); if (await me.h.fetch(c.dw)) doc = await read(c.dw).catch(() => null); if (!doc && D === me) me.h.toast('このコマの線のデータがないため、画像の上に描きます'); } if (D !== me) return; }
     if (!doc && c && c.img) { const im = await loadImg(c.img); doc = newDoc(1280, Math.max(1, Math.round(1280 * im.naturalHeight / im.naturalWidth)), c.img); }
   } catch { me.h.toast('画像を読み込めませんでした。新しい用紙を開きます'); }
   if (D !== me) return;
   // 前に開いたときの「元に戻す」は残さない。すべて消したより前の線も、ここで落とす（保存してあるものは変えない）
   const rt = from || RATIO.find((r) => r[0] === me.set.rt)?.slice(1) || [1280, 720]; doc = doc || newDoc(rt[0], rt[1]); doc.L = doc.L.map((l) => ({ ...l, s: l.s.slice(firstOf(l.s)) }));
-  me.free?.(); me.id = id; me.doc = doc; me.act = (doc.L.filter((l) => !l.h).pop() || doc.L[doc.L.length - 1]).id; me.H = [{ L: doc.L, a: me.act, w: doc.w, h: doc.h }]; me.hi = 0; me.C.clear(); me.rev = newRev(); me.free = lock(me.rev); me.dirty = false; me.saved = Promise.resolve();
+  me.free?.(); me.id = id; me.doc = doc; me.act = (doc.L.filter((l) => !l.h).pop() || doc.L[doc.L.length - 1]).id; me.H = [{ L: doc.L, a: me.act, w: doc.w, h: doc.h }]; me.hi = 0; me.C.clear(); me.rev = newRev(); me.free = lock(me.rev); me.dirty = false; me.saved = Promise.resolve(); me.base = keyOf(id && me.h.get(id)); me.h.at?.(id);
   me.bg = doc.bg ? await loadImg(doc.bg).catch(() => null) : null; if (D !== me) return;
   if (id) { me.meta = {}; me.after = null; } me.prev = null; me.busy--; under(); dirty(); fit(); ui(); info(); say('');
 }
@@ -177,10 +186,14 @@ function thumb(el, id, img) {
   const t = TH.get(id); if (t && t.img === img) { el.style.backgroundImage = `url(${t.u})`; return; } if (t) el.style.backgroundImage = `url(${t.u})`;
   const me = D; thq = thq.then(async () => { if (D !== me || !el.isConnected) return; const m = await loadImg(img), k = Math.min(1, 200 / Math.max(m.naturalWidth, m.naturalHeight)), c = mk(m.naturalWidth * k, m.naturalHeight * k), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(m, 0, 0, c.width, c.height); const u = c.toDataURL('image/jpeg', 0.8); TH.set(id, { img, u }); if (el.isConnected) el.style.backgroundImage = `url(${u})`; }).catch(() => {});
 }
+/** 同じコマ・ほかのコマを描いているメンバー（カードの ID → 名前） */
+export function who() { const me = D; if (!me) return; me.sig = ''; ui(); }
+function whoBar() { const m = D.h.who?.() || new Map(), n = D.id && m.get(D.id), b = D.el.querySelector('.ydwh'), t = n ? n.join('さん・') + 'さんも、このコマを描いています' : ''; if (b.textContent !== t) b.textContent = t; b.hidden = !t; return m; }
 function strip() {
+  const W = whoBar(), esc = (x) => String(x).replace(/[&<>"]/g, '');
   if (D.fw.hidden || !D.doc) return; const L = D.h.ids(), C = L.map((i) => D.h.get(i)), S = C.map((c) => secOf(c.sec)), at0 = D.id ? -1 : D.after ? L.indexOf(D.after) + 1 : L.length;
-  const sig = L.map((i, k) => i + ':' + S[k] + ':' + (C[k].img || '').length + ':' + (C[k].name || '') + (camOf(C[k].cam) ? 'c' : '')).join() + '|' + D.id + at0 + secOf(D.meta.sec) + D.busy + D.set.onion + !D.nf.hidden; if (sig === D.sig) return; D.sig = sig;
-  const one = (id, k, sec, cam) => `<button type="button" class="ydth" data-yd="to" data-l="${id}" aria-label="コマ ${k + 1}（${sec} 秒）"${id === (D.id || '') ? ' aria-current="true"' : ''}><i></i><span>${id ? k + 1 : '新規'}<em>${cam ? `<svg viewBox="0 0 24 24" aria-hidden="true">${I.cam}</svg>` : ''}${sec} 秒</em></span></button>`, H = L.map((id, k) => one(id, k, S[k], camOf(C[k].cam)));
+  const sig = L.map((i, k) => i + ':' + S[k] + ':' + (C[k].img || '').length + ':' + (C[k].name || '') + (W.get(i) || '') + (camOf(C[k].cam) ? 'c' : '')).join() + '|' + D.id + at0 + secOf(D.meta.sec) + D.busy + D.set.onion + !D.nf.hidden; if (sig === D.sig) return; D.sig = sig;
+  const one = (id, k, sec, cam) => `<button type="button" class="ydth" data-yd="to" data-l="${id}" aria-label="コマ ${k + 1}（${sec} 秒）"${id === (D.id || '') ? ' aria-current="true"' : ''}><i>${W.get(id) ? `<u>${esc(W.get(id).join('・'))}</u>` : ''}</i><span>${id ? k + 1 : '新規'}<em>${cam ? `<svg viewBox="0 0 24 24" aria-hidden="true">${I.cam}</svg>` : ''}${sec} 秒</em></span></button>`, H = L.map((id, k) => one(id, k, S[k], camOf(C[k].cam)));
   if (at0 >= 0) H.splice(at0, 0, one('', at0, secOf(D.meta.sec), camOf(D.meta.cam))); D.sq.innerHTML = H.join('') + `<button type="button" class="ydth ydad" data-yd="add" aria-label="新しいコマ" title="新しいコマ">${sv('plus')}</button>`;
   const E = [...D.sq.querySelectorAll('.ydth')]; E.forEach((b) => { const id = b.dataset.l, c = id && D.h.get(id); if (c && c.img) thumb(b.firstChild, id, c.img); });
   const a = D.sq.querySelector('[aria-current]'); if (a) { const x = a.offsetLeft - D.sq.offsetLeft; if (x < D.sq.scrollLeft || x + a.offsetWidth > D.sq.scrollLeft + D.sq.clientWidth) D.sq.scrollLeft = x - D.sq.clientWidth / 2 + a.offsetWidth / 2; }
@@ -247,7 +260,10 @@ async function flush() {
   try {
     await me.saved;
     if (!me.id && !me.doc.bg && !hasInk(me.doc)) { me.h.mark(null); me.dirty = false; return; } // 何も描いていない新しいコマは、カードにしない
-    const img = await flatten(me.doc); me.id = me.h.put(me.id, img, me.bad ? '' : me.rev, me.id ? null : { ...me.meta, after: me.after }); me.meta = {}; me.after = null; me.dirty = false; me.h.mark(null);
+    const img = await flatten(me.doc), now = me.id && me.h.get(me.id);
+    // 描いている間に、ほかのメンバーが同じコマを描き直していたら、上書きせずに別のコマとして残す
+    if (now && keyOf(now) !== me.base) { const { sceneId, cap, sec, cam } = now; me.meta = { sceneId, cap, sec, cam }; me.after = me.id; me.id = null; me.h.toast('ほかのメンバーがこのコマを更新したため、別のコマとして追加しました'); }
+    me.id = me.h.put(me.id, img, me.bad ? '' : me.rev, me.id ? null : { ...me.meta, after: me.after }); me.base = keyOf(me.h.get(me.id)); me.h.at?.(me.id); me.meta = {}; me.after = null; me.dirty = false; me.h.mark(null);
     me.free?.(); me.rev = newRev(); me.free = lock(me.rev);
   } finally { me.busy--; }
 }
@@ -297,16 +313,20 @@ function guides(g, scr) {
   g.stroke();
 }
 const CC = ['#4a8fd0', '#d0342c'], curCam = () => D.camd?.v || camOf(card().cam);
-const quad = (f) => { const W = D.doc.w / 1000, H = D.doc.h / 1000, [x, y, w] = f; return [[x * W, y * H], [(x + w) * W, y * H], [(x + w) * W, (y + w) * H], [x * W, (y + w) * H]]; };
+const quad = (f, W = D.doc.w / 1000, H = D.doc.h / 1000) => { const [x, y, w] = f; return [[x * W, y * H], [(x + w) * W, y * H], [(x + w) * W, (y + w) * H], [x * W, (y + w) * H]]; };
 function cams(g, scr) {
-  const v = curCam(); if (!v) return; const on = tool() === 'cam', Q = [v.slice(0, 3), v.slice(3)].map((f) => quad(f).map(scr)); g.lineJoin = 'miter';
+  const v = curCam(); if (v) camDraw(g, v, ([x, y]) => scr([x * D.doc.w, y * D.doc.h]), tool() === 'cam');
+}
+/** at：用紙を 1 とした位置 → 描く先の位置 */
+function camDraw(g, v, at, on) {
+  const Q = [v.slice(0, 3), v.slice(3)].map((f) => quad(f, 1 / 1000, 1 / 1000).map(at)); g.lineJoin = 'miter';
   Q.forEach((q, i) => { g.strokeStyle = CC[i]; g.lineWidth = on ? 2 : 1.5; g.strokeRect(q[0][0], q[0][1], q[2][0] - q[0][0], q[2][1] - q[0][1]); g.fillStyle = CC[i]; g.font = '12px ' + FONT; const n = ['開始', '終了'][i], w = g.measureText(n).width + 10, y = i ? q[2][1] - 18 : q[0][1], x = i ? q[2][0] - w : q[0][0]; g.fillRect(x, y, w, 18); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(n, x + 5, y + 9.5);
     if (on) for (const z of q) { g.fillStyle = '#fff'; g.lineWidth = 1.5; g.fillRect(z[0] - 5, z[1] - 5, 10, 10); g.strokeRect(z[0] - 5, z[1] - 5, 10, 10); } });
   const c = Q.map((q) => [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2]), dx = c[1][0] - c[0][0], dy = c[1][1] - c[0][1]; if (Math.hypot(dx, dy) > 24) { const r = Math.atan2(dy, dx); g.strokeStyle = CC[1]; g.lineWidth = 2; g.beginPath(); g.moveTo(...c[0]); g.lineTo(...c[1]); for (const k of [2.6, -2.6]) { g.moveTo(...c[1]); g.lineTo(c[1][0] + Math.cos(r + k) * 11, c[1][1] + Math.sin(r + k) * 11); } g.stroke(); }
 }
 /** 枠をつかむ。角 → 大きさ、中 → 移動。重なっている所では、小さいほうの枠を先に選ぶ */
 function camGrab(ev) {
-  const v = curCam(); if (!v) return; const [x, y] = pt(ev), r = (ev.pointerType === 'mouse' ? 10 : 20) / D.v.s, F = [v.slice(0, 3), v.slice(3)], Q = F.map(quad); let i = -1, k = -1, d0 = r;
+  const v = curCam(); if (!v) return; const [x, y] = pt(ev), r = (ev.pointerType === 'mouse' ? 10 : 20) / D.v.s, F = [v.slice(0, 3), v.slice(3)], Q = F.map((f) => quad(f)); let i = -1, k = -1, d0 = r;
   Q.forEach((q, a) => q.forEach((z, b) => { const d = Math.hypot(z[0] - x, z[1] - y); if (d <= d0) { d0 = d; i = a; k = b; } }));
   if (i < 0) { const L = [1, 0].filter((a) => x >= Q[a][0][0] && x <= Q[a][2][0] && y >= Q[a][0][1] && y <= Q[a][2][1]).sort((a, b) => F[a][2] - F[b][2]); if (!L.length) return; i = L[0]; }
   D.camd = { pid: ev.pointerId, touch: ev.pointerType === 'touch', i, k, x, y, f: F[i], v: [...v] };

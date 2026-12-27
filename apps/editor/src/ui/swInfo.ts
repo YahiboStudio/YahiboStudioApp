@@ -403,6 +403,8 @@ function img(id) {
     putImg(w.id, id, f, f.name).then(function () {
       /* 画像のファイル名は、Scenario Writer と同じくカードの name に入れる（ほかのメンバーの画面も、これで画像を取りに行く） */
       if (W === w && w.d.get('cards', id, 'name') !== f.name) w.d.set('cards', id, 'name', f.name);
+      /* 前に Scenario Writer で描いた線は、新しい画像と合わないので使わない */
+      if (W === w && w.d.get('cards', id, 'dw')) w.d.set('cards', id, 'dw', '');
       if (onPage() && tab() === 'cards') paint();
     }, function (e) { toast('画像を共有できませんでした：' + String(e && e.message || e)); });
   };
