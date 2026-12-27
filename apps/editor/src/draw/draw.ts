@@ -2,7 +2,7 @@
 // 絵コンテを描く画面（Scenario Writer に埋め込む。scripts/build-shell.mjs が YSD という名前で書き込む）
 // - 使う側は open() に、カードの読み書きをする関数を渡す。ここは画面と線のデータだけを持つ
 // - 線のデータは、このブラウザの IndexedDB（ysw-draw）に、描くたびに新しい番号で残す。前の番号のものは消さないので、カードを「元に戻す」と線も戻る
-import { bounds, bySpeed, curve, firstOf, hasInk, newDoc, okDoc, pencilWidth, penWidth, realPressure, smooth } from './stroke';
+import { bounds, bySpeed, curve, evenInk, firstOf, hasInk, newDoc, okDoc, pencilWidth, penWidth, realPressure, smooth } from './stroke';
 
 /* ---------- 保存 ---------- */
 let dbp = null;
@@ -49,7 +49,7 @@ function dots(g, q, w) {
 }
 /** 1 本の線を描く。g の座標は用紙の px */
 function paint(g, k, W, H) {
-  const q = smooth(k.p, k.t === 'pencil' ? Math.max(0.7, k.s * 0.22) : k.t === 'pen' ? 1.5 : 2.5, k.t === 'pencil' ? 16 : 10); if (!q.length) return;
+  const q = smooth(k.p, k.t === 'pencil' ? Math.max(0.7, k.s * 0.22) : k.t === 'pen' ? 1.5 : 2.5, k.t === 'pencil' ? 24 : 10); if (!q.length) return;
   g.save();
   if (k.t === 'era') { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; dots(g, q, (z) => penWidth(k.s, z[2])); }
   else if (k.t === 'pen') { g.globalAlpha = k.o; g.fillStyle = k.c; dots(g, q, (z) => penWidth(k.s, z[2])); }
@@ -57,7 +57,7 @@ function paint(g, k, W, H) {
     const w = (z) => pencilWidth(k.s, z[2], z[3]), B = bounds(q, w), x = Math.max(0, Math.floor(B[0])), y = Math.max(0, Math.floor(B[1])), x1 = Math.min(W, Math.ceil(B[2])), y1 = Math.min(H, Math.ceil(B[3]));
     if (x1 > x && y1 > y) {
       const c = mk((x1 - x) * RES, (y1 - y) * RES), t = c.getContext('2d'); t.setTransform(RES, 0, 0, RES, -x * RES, -y * RES); t.fillStyle = k.c;
-      for (const z of q) { t.globalAlpha = Math.min(0.75, 0.05 + 0.5 * z[2] * z[2]) / (1 + Math.max(0, z[3] - 30) / 40); t.beginPath(); t.arc(z[0], z[1], w(z) / 2, 0, 6.2832); t.fill(); }
+      const E = evenInk(q, Math.max(0.7, k.s * 0.22)); q.forEach((z, i) => { t.globalAlpha = E[i] * Math.min(0.75, 0.05 + 0.5 * z[2] * z[2]) / (1 + Math.max(0, z[3] - 30) / 40); t.beginPath(); t.arc(z[0], z[1], w(z) / 2, 0, 6.2832); t.fill(); });
       t.globalAlpha = 1; t.globalCompositeOperation = 'destination-out'; t.fillStyle = t.createPattern(grainTile(), 'repeat'); t.setTransform(1, 0, 0, 1, -x * RES, -y * RES); t.fillRect(x * RES, y * RES, c.width, c.height);
       g.globalAlpha = k.o; g.drawImage(c, x, y, x1 - x, y1 - y);
     }
@@ -77,7 +77,7 @@ export async function flatten(doc) {
 
 /* ---------- 設定 ---------- */
 const CKEY = 'ysw.draw.set', COL = ['#26282b', '#8b9097', '#d6d8da', '#d0342c', '#4a8fd0'];
-const DEF = { tool: 'pen', pen: { s: 6, o: 1, c: COL[0] }, pencil: { s: 5, o: 1, c: COL[0] }, era: { s: 40 }, cc: '#2f9e58', k: 3, pr: true, finger: null };
+const DEF = { tool: 'pen', pen: { s: 6, o: 1, c: COL[0] }, pencil: { s: 5, o: 1, c: COL[0] }, era: { s: 40 }, cc: '#2f9e58', k: 3, pr: true, fg: '' };
 const loadSet = () => { try { const j = JSON.parse(localStorage.getItem(CKEY) || '{}'); return { ...DEF, ...j, pen: { ...DEF.pen, ...j.pen }, pencil: { ...DEF.pencil, ...j.pencil }, era: { ...DEF.era, ...j.era } }; } catch { return JSON.parse(JSON.stringify(DEF)); } };
 const I = {
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', pen: '<path d="M4 20l1.2-4.6L16.4 4.2l3.4 3.4L8.6 18.8z"/><path d="M14 6.6l3.4 3.4"/>', pencil: '<path d="M8 3h8v12l-4 6-4-6z"/><path d="M8 15h8M12 3v9"/>',
@@ -88,6 +88,8 @@ const sv = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const btn = (a, k, t, x = '') => `<button type="button" class="ydi" data-yd="${a}" title="${t}" aria-label="${t.replace(/（.*/, '')}"${x}>${sv(k)}</button>`;
 
 let D = null; // 開いている画面
+/** 指で描くか。選んでいないとき（''）は、開いてからペンを使うまでは描ける */
+const finger = () => (D.set.fg ? D.set.fg === 'on' : !D.pen);
 export const isOpen = () => !!D;
 const lock = (rev) => { if (!navigator.locks) return () => {}; let free; navigator.locks.request('ysw-draw-' + rev, () => new Promise((r) => { free = r; })).catch(() => {}); return () => free && free(); };
 /** ほかのタブで描いているものかどうか */
@@ -104,7 +106,7 @@ export async function open(h, id = null) {
   const tb = document.querySelector('#mtb,.mtb,.mtb-bar'); if (tb) { const r = tb.getBoundingClientRect(); if (r.top <= 0 && r.height && r.height < 60) el.style.top = r.bottom + 'px'; }
   el.innerHTML = `<div class="ydt"><button type="button" class="b" data-yd="close" aria-label="絵コンテに戻る"><span class="ydk0">絵コンテに</span>戻る</button>${btn('undo', 'un', '元に戻す（Ctrl+Z）')}${btn('redo', 're', 'やり直す（Ctrl+Y）')}<i class="yds"></i><label class="ydr">太さ<input type="range" min="0" max="100" data-ydr="s"><output></output></label><label class="ydr ydo">濃さ<input type="range" min="5" max="100" step="5" data-ydr="o"><output></output></label><i class="yds"></i><div class="ydc"></div><i class="yds"></i><button type="button" class="b" data-yd="press" aria-expanded="false">筆圧</button><span class="ydg"></span><span class="ydn"><button type="button" class="ydi" data-yd="prev" title="前のコマ" aria-label="前のコマ">${sv('back')}</button><b></b><button type="button" class="ydi" data-yd="next" title="次のコマ" aria-label="次のコマ">${sv('next')}</button>${btn('add', 'plus', '新しいコマ')}</span></div>
 <div class="ydl">${btn('pen', 'pen', 'ペン（P）')}${btn('pencil', 'pencil', '鉛筆（N）')}${btn('era', 'era', '消しゴム（E）')}<i></i>${btn('hand', 'hand', '移動（H・スペース）')}<i></i>${btn('clr', 'clr', '描いた線をすべて消す')}</div>
-<div class="ydm"><canvas></canvas><span class="ydst" role="status"></span><div class="ydz">${btn('zo', 'minus', '縮小')}<span></span>${btn('zi', 'plus', '拡大')}${btn('fit', 'fit', '全体を表示（0）')}</div><div class="ydp" hidden></div></div>`;
+<div class="ydm"><canvas></canvas><span class="ydst" role="status"></span><div class="ydf" hidden><span>指は移動と拡大に使います</span><button type="button" class="b" data-yd="finger">指で描く</button></div><div class="ydz">${btn('zo', 'minus', '縮小')}<span></span>${btn('zi', 'plus', '拡大')}${btn('fit', 'fit', '全体を表示（0）')}</div><div class="ydp" hidden></div></div>`;
   document.body.appendChild(el);
   document.activeElement?.blur?.();
   D.cv = el.querySelector('canvas'); D.g = D.cv.getContext('2d'); D.box = el.querySelector('.ydm'); D.st = el.querySelector('.ydst'); D.pp = el.querySelector('.ydp');
@@ -208,13 +210,16 @@ const keep = () => { try { localStorage.setItem(CKEY, JSON.stringify(D.set)); } 
 function pick(t) { D.set.tool = t; keep(); ui(); dirty(); }
 function press(on) {
   const b = D.el.querySelector('[data-yd=press]'); on = on ?? D.pp.hidden; D.pp.hidden = !on; b.setAttribute('aria-expanded', on); if (!on) return;
-  const s = D.set; D.pp.innerHTML = `<b>筆圧</b><label><input type="checkbox" data-ydk="pr"${s.pr ? ' checked' : ''}> 筆圧で太さと濃さを変える</label><label class="ydr">感度<input type="range" min="1" max="5" data-ydk="k" value="${6 - s.k}"><output>${['かたい', '少しかたい', '標準', '少しやわらかい', 'やわらかい'][5 - s.k]}</output></label><label><input type="checkbox" data-ydk="finger"${s.finger !== false ? ' checked' : ''}> 指で描く</label><p>ペンを使うと、「指で描く」は自動でオフになり、指は移動と拡大に使えます。</p><b>筆圧の確認</b><p>用紙に線を描くと、ここに表示されます。</p><div class="ydq"><i></i></div><p class="ydx">入力：なし</p>`;
+  const s = D.set; D.pp.innerHTML = `<b>筆圧</b><label><input type="checkbox" data-ydk="pr"${s.pr ? ' checked' : ''}> 筆圧で太さと濃さを変える</label><label class="ydr">感度<input type="range" min="1" max="5" data-ydk="k" value="${6 - s.k}"><output>${['かたい', '少しかたい', '標準', '少しやわらかい', 'やわらかい'][5 - s.k]}</output></label><label><input type="checkbox" data-ydk="finger"${finger() ? ' checked' : ''}> 指で描く</label><p>ペンを使うと、「指で描く」は自動でオフになり、指は移動と拡大に使えます。描く画面を開き直すと、元に戻ります。</p><b>筆圧の確認</b><p>用紙に線を描くと、ここに表示されます。</p><div class="ydq"><i></i></div><p class="ydx">入力：なし</p>`;
 }
 function meter(ev, pr) {
   if (D.pp.hidden) return; const x = D.pp.querySelector('.ydx'), i = D.pp.querySelector('.ydq i'); if (!x) return; i.style.width = Math.round(pr * 100) + '%';
   const n = { pen: 'ペン', touch: '指', mouse: 'マウス' }[ev.pointerType] || ev.pointerType, tl = tilt(ev);
   x.textContent = `入力：${n}　筆圧：${ev.pointerType === 'pen' && D.real ? Math.round(ev.pressure * 100) + '%' : '届いていません（速さで太さを変えています）'}${ev.pointerType === 'pen' && tl ? '　傾き：' + Math.round(tl) + '°' : ''}`;
 }
+
+/* 指が移動になっているとき、その場で「指で描く」に変えられるようにする */
+function ask(on) { const b = D.el.querySelector('.ydf'); clearTimeout(D.ft); b.hidden = !on; if (on) D.ft = setTimeout(() => { if (D) b.hidden = true; }, 6000); }
 
 /* ---------- 入力 ---------- */
 const tilt = (ev) => { if (ev.altitudeAngle !== undefined && ev.pointerType === 'pen') return Math.min(90, Math.max(0, 90 - ev.altitudeAngle * 57.2958)); const a = Math.tan((ev.tiltX || 0) / 57.2958), b = Math.tan((ev.tiltY || 0) / 57.2958); return Math.min(90, Math.atan(Math.hypot(a, b)) * 57.2958); };
@@ -236,7 +241,7 @@ function add(ev, list, L) {
     L.pp = p; if (use && D.set.pr && L.k.t !== 'era' && i === list.length - 1) L.pr = p;
     if (L.k.p.length && Math.hypot(x - L.x, y - L.y) * v.s < 1.6) return; // 近すぎる点は、手や画面の細かい揺れなので使わない
     L.x = x; L.y = y;
-    L.k.p.push(Math.round(L.x * 10), Math.round(L.y * 10), Math.round(p * 255), Math.round(L.k.t === 'pencil' ? tilt(q) : 0));
+    L.k.p.push(Math.round(L.x * 10), Math.round(L.y * 10), Math.round(p * 255), Math.round(L.k.t === 'pencil' ? (L.tl = Math.max(tilt(q), tilt(ev)) || L.tl || 0) : 0)); // 傾きの抜けは、直前の値でつなぐ
   });
   return L.pp;
 }
@@ -260,12 +265,12 @@ function bind() {
   const down = (ev) => {
     if (!D.doc || D.busy || D.closing) return; ev.preventDefault(); D.rect = cv.getBoundingClientRect(); try { cv.setPointerCapture(ev.pointerId); } catch { /* 取り込めなくても描ける */ }
     el.focus({ preventScroll: true });
-    if (ev.pointerType === 'pen' && D.set.finger === null) { D.set.finger = false; keep(); if (!D.pp.hidden) press(true); }
+    if (ev.pointerType === 'pen') { ask(false); if (!D.pen) { D.pen = true; if (!D.pp.hidden) press(true); } }
     const [x, y] = loc(ev), pen = [...D.P.values()].some((p) => p.t === 'pen'); D.P.set(ev.pointerId, { t: ev.pointerType, x, y });
     if (ev.pointerType === 'touch') {
       if (pen) return; // ペンで描いている間は、手のひらや指を無視する
       if (touches().length > 1) { if (D.live && D.live.touch) end(D.live.pid, true); D.pan = 'touch'; D.pin = null; return; }
-      if (D.set.finger === false || tool() === 'hand') { D.pan = 'touch'; D.pin = null; return; }
+      if (!finger() || tool() === 'hand') { if (tool() !== 'hand') ask(true); D.pan = 'touch'; D.pin = null; return; }
     } else if (ev.pointerType === 'pen') { if (D.live && D.live.touch) end(D.live.pid, true); D.pan = null; }
     if (tool() === 'hand' || ev.button === 1) { D.pan = ev.pointerId; dirty(); return; }
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
@@ -293,14 +298,14 @@ function bind() {
   on(D.box, 'wheel', (e) => { if (e.target.closest('.ydp')) return; e.preventDefault(); if (!D.doc || D.live) return; const r = cv.getBoundingClientRect(), u = e.deltaMode ? 30 : 1; if (e.ctrlKey || e.metaKey || !(e.shiftKey || (e.deltaX && !e.deltaMode))) zoom(Math.exp(-Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey && Math.abs(e.deltaY) < 40 ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top); else { D.v.x -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * u; D.v.y -= (e.shiftKey ? 0 : e.deltaY) * u; hold(); } }, { passive: false });
   const act = {
     close, undo: () => { if (D.live || D.S.length <= D.base0) return; D.redo.push(D.S.pop()); rebuild(); touch(); }, redo: () => { if (D.live || !D.redo.length) return; const k = D.redo.pop(); D.S.push(k); rebuild(); touch(); },
-    clr: () => { commit({ t: 'clr' }); rebuild(); }, press: () => press(), prev: () => go(-1), next: () => go(1), add: () => go(0), zi: () => zoom(1.25), zo: () => zoom(0.8), fit, pen: () => pick('pen'), pencil: () => pick('pencil'), era: () => pick('era'), hand: () => pick('hand'),
+    finger: () => { D.set.fg = 'on'; keep(); ask(false); if (!D.pp.hidden) press(true); }, clr: () => { commit({ t: 'clr' }); rebuild(); }, press: () => press(), prev: () => go(-1), next: () => go(1), add: () => go(0), zi: () => zoom(1.25), zo: () => zoom(0.8), fit, pen: () => pick('pen'), pencil: () => pick('pencil'), era: () => pick('era'), hand: () => pick('hand'),
   };
   on(el, 'click', (e) => { const b = e.target.closest('[data-yd],[data-ydc]'); if (!b || b.disabled || (!D.doc && b.dataset.yd !== 'close')) return; if (b.dataset.ydc) { D.set[D.set.tool].c = b.dataset.ydc; keep(); ui(); return; } if (D.busy && b.dataset.yd !== 'close') return; act[b.dataset.yd](); });
   on(el, 'input', (e) => {
     const t = e.target, s = D.set;
     if (t.dataset.ydr === 's') { s[s.tool].s = toSize(+t.value); t.nextElementSibling.textContent = s[s.tool].s + ' px'; } else if (t.dataset.ydr === 'o') { s[s.tool].o = +t.value / 100; t.nextElementSibling.textContent = t.value + '%'; }
     else if (t.type === 'color') { s.cc = s[s.tool].c = t.value; t.parentNode.style.background = t.value; t.parentNode.classList.add('on'); el.querySelectorAll('[data-ydc]').forEach((b) => b.setAttribute('aria-pressed', 'false')); el.dataset.col = t.value + t.value; }
-    else if (t.dataset.ydk === 'k') { s.k = 6 - +t.value; t.nextElementSibling.textContent = ['かたい', '少しかたい', '標準', '少しやわらかい', 'やわらかい'][5 - s.k]; } else if (t.dataset.ydk) s[t.dataset.ydk] = t.checked;
+    else if (t.dataset.ydk === 'k') { s.k = 6 - +t.value; t.nextElementSibling.textContent = ['かたい', '少しかたい', '標準', '少しやわらかい', 'やわらかい'][5 - s.k]; } else if (t.dataset.ydk === 'finger') { s.fg = t.checked ? 'on' : 'off'; ask(false); } else if (t.dataset.ydk) s[t.dataset.ydk] = t.checked;
     keep(); dirty();
   });
   // 本体のショートカット（元に戻すなど）が、裏で動かないようにする

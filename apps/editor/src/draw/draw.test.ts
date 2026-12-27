@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bounds, bySpeed, curve, firstOf, hasInk, newDoc, okDoc, pencilWidth, penWidth, realPressure, smooth, type Stroke } from './stroke';
+import { bounds, bySpeed, curve, evenInk, firstOf, hasInk, newDoc, okDoc, pencilWidth, penWidth, realPressure, smooth, type Stroke } from './stroke';
 
 const pen = (p: number[]): Stroke => ({ t: 'pen', c: '#000000', s: 6, o: 1, p });
 describe('絵コンテを描く計算', () => {
@@ -12,6 +12,13 @@ describe('絵コンテを描く計算', () => {
   it('筆圧が 1 点ごとに揺れても、濃さはならされる', () => { const p: number[] = []; for (let i = 0; i < 80; i++) p.push(i * 60, 0, i % 2 ? 200 : 60, 0); const q = smooth(p, 1.1, 16).slice(60, -60).map((z) => z[2]); expect(Math.max(...q) - Math.min(...q)).toBeLessThan(.03); });
   it('まばらで不ぞろいな点でも、円が角ばらず、小さくもならない', () => { const p: number[] = []; for (let i = 0; i < 30; i++) for (const d of [0, .1, .3, .45]) { const a = (i + d) * .35; p.push(Math.round(60 * Math.cos(a)) * 10, Math.round(60 * Math.sin(a)) * 10, 128, 0); } const q = smooth(p, 1.5).slice(20, -20), r = q.map((z) => Math.hypot(z[0], z[1])); expect(Math.min(...r)).toBeGreaterThan(58); expect(Math.max(...r)).toBeLessThan(61); let k = 0; for (let i = 4; i < q.length - 4; i++) { const a = Math.atan2(q[i][1] - q[i - 4][1], q[i][0] - q[i - 4][0]), b = Math.atan2(q[i + 4][1] - q[i][1], q[i + 4][0] - q[i][0]); k = Math.max(k, Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)))); } expect(k).toBeLessThan(.2); });
   it('長い線でも速い', () => { const p: number[] = []; for (let i = 0; i < 4000; i++) p.push(Math.round((640 + 500 * Math.cos(i / 40)) * 10), Math.round((360 + 300 * Math.sin(i / 31)) * 10), 128, 0); const t = performance.now(); smooth(p, 1.5); expect(performance.now() - t).toBeLessThan(400); });
+  it('傾きが 1 点おきに抜けても、点々にならない', () => { const p: number[] = []; for (let i = 0; i < 100; i++) p.push(i * 100, 0, 128, i % 4 ? 55 : 0); const q = smooth(p, 1.1, 24).map((z) => z[3]); expect(Math.max(...q) - Math.min(...q)).toBeLessThan(6); });
+  it('すぐ近くのなぞり直しは濃くせず、離れてから重ねた線は濃くする', () => {
+    const line = (P: number[]) => { const p: number[] = []; for (let i = 0; i < 40; i++) for (const d of P) p.push(Math.round((i + d) * 200), 0, 128, 0); return smooth(p, 1); };
+    const ink = (q: number[][]) => { const E = evenInk(q, 1), B = new Array(900).fill(0); q.forEach((z, i) => { B[Math.max(0, Math.round(z[0] / 4))] += E[i]; }); const c = B.slice(15, 180).sort((x, y) => x - y); return c[c.length - 3] / c[c.length >> 1]; };
+    for (const P of [[.25, .5, .75, 1], [-.7, .2, .6, 1], [-.5, -.25, 0, .25, .5, .75, 1], [1, .25, .5, .75, 1]]) expect(ink(line(P))).toBeLessThan(1.5);
+    const back: number[][] = []; for (let i = 0; i < 200; i++) back.push([i, 0]); for (let i = 200; i > 0; i--) back.push([i, 0]); expect(evenInk(back, 1)[60]).toBe(1);
+  });
   it('範囲は太さを含む', () => { expect(bounds([[10, 10, 1, 0]], () => 8)).toEqual([5, 5, 15, 15]); });
   it('すべて消したあとは、線がない', () => { const d = newDoc(); d.L[0].s.push(pen([0, 0, 9, 0])); expect(hasInk(d)).toBe(true); d.L[0].s.push({ t: 'clr' }); expect(hasInk(d)).toBe(false); expect(firstOf(d.L[0].s)).toBe(2); });
   it('壊れたデータは使わない', () => { expect(okDoc(newDoc(1280, 720, 'data:image/jpeg;base64,AA'))).toBeTruthy(); for (const x of [null, {}, { ...newDoc(), w: 1e9 }, { ...newDoc(), bg: 'https://x.test/a.png' }, { ...newDoc(), L: [{ s: [pen([1, 2, 3])] }] }, { ...newDoc(), L: [{ s: [pen([1, 2, NaN, 0])] }] }]) expect(okDoc(x)).toBeNull(); });

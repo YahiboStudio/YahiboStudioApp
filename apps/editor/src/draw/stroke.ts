@@ -20,6 +20,12 @@ export const realPressure = (p: number) => p > 0 && p !== 0.5 && p !== 1;
 export const penWidth = (size: number, pr: number) => Math.max(0.4, size * (0.12 + 0.88 * pr));
 export const pencilWidth = (size: number, pr: number, tilt: number) => Math.max(0.6, size * (0.55 + 0.45 * pr) * (1 + Math.max(0, tilt - 30) / 60 * 3));
 
+/** 鉛筆の濃さの補正（1 = そのまま）。線の上で 40 px 以内の近くを、すぐになぞり直している所は、その回数で割る。
+ *  まとめて届いた点に前の回の点が混ざる端末（iPad）があり、そのまま重ねると、点々と濃くなるため。離れてから重ねた線は、これまでどおり濃くなる */
+export function evenInk(q: number[][], step: number): number[] {
+  const m = Math.round(40 / step), r = (step * 1.6) ** 2, n = q.length;
+  return q.map((z, i) => { let k = 0; const a = Math.max(0, i - m), b = Math.min(n - 1, i + m); for (let j = a; j <= b; j++) { const x = q[j][0] - z[0], y = q[j][1] - z[1]; if (x * x + y * y < r) k++; } return Math.min(1, Math.min(3, 2 + Math.min(i, n - 1 - i, 1)) / k); });
+}
 /** 詰まりすぎた点を間引き、周りと同じくらいの間隔にする（詰まった所とまばらな所が混ざると、角に見える）。ゆっくり描いて細かく並んだ点は、手の揺れを軽くならす */
 function even(p: number[]): number[][] {
   const P: number[][] = []; for (let k = 0; k + 3 < p.length; k += 4) P.push([p[k] / 10, p[k + 1] / 10, p[k + 2] / 255, p[k + 3]]);
@@ -60,6 +66,9 @@ export function smooth(p: number[], step = 2.5, soft = 10): number[][] {
   const f = 1 - Math.exp(-step / soft);
   for (let i = 1; i < N; i++) out[i][2] = out[i - 1][2] + (out[i][2] - out[i - 1][2]) * f;
   for (let i = N - 2; i >= 0; i--) out[i][2] = out[i + 1][2] + (out[i][2] - out[i + 1][2]) * f;
+  // 傾きは、ゆっくりしか変わらない。1 点だけ抜けて届く端末（iPad）があり、そのまま使うと濃い点が並ぶので、広くならす
+  const F = 1 - Math.exp(-step / 40); let mean = 0; for (const z of out) mean += z[3] / N;
+  let t = mean; for (let i = 0; i < N; i++) out[i][3] = t += (out[i][3] - t) * F; t = out[N - 1][3]; for (let i = N - 1; i >= 0; i--) out[i][3] = t += (out[i][3] - t) * F;
   return out;
 }
 /** 線の太さを含めた範囲 [左, 上, 右, 下] */
