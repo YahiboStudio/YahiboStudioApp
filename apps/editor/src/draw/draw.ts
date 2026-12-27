@@ -116,6 +116,7 @@ const CKEY = 'ysw.draw.set', COL = ['#26282b', '#8b9097', '#d6d8da', '#d0342c', 
 const DEF = { tool: 'pen', pen: { s: 6, o: 1, c: COL[0] }, pencil: { s: 5, o: 1, c: COL[0] }, era: { s: 40 }, fill: { s: 6, o: 1, c: COL[2] }, shape: { s: 6, o: 1, c: COL[0], k: 'arrow' }, text: { s: 40, o: 1, c: COL[0] }, lay: null, flow: null, onion: false, third: false, safe: false, rt: '16:9', cc: '#2f9e58', k: 3, pr: true, fg: '' };
 const loadSet = () => { try { const j = JSON.parse(localStorage.getItem(CKEY) || '{}'); return { ...DEF, ...j, pen: { ...DEF.pen, ...j.pen }, pencil: { ...DEF.pencil, ...j.pencil }, era: { ...DEF.era, ...j.era }, fill: { ...DEF.fill, ...j.fill }, shape: { ...DEF.shape, ...j.shape }, text: { ...DEF.text, ...j.text } }; } catch { return JSON.parse(JSON.stringify(DEF)); } };
 const I = {
+  help: '<path d="M8.500 9a3.500 3.500 0 116 2.500c-1.200 1-2.500 1.500-2.500 3.500"/><path d="M12 18.500v.500"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', pen: '<path d="M4 20l1.2-4.6L16.4 4.2l3.4 3.4L8.6 18.8z"/><path d="M14 6.6l3.4 3.4"/>', pencil: '<path d="M8 3h8v12l-4 6-4-6z"/><path d="M8 15h8M12 3v9"/>',
   era: '<path d="M9 19l-5-5 9.500-9.500 6 6L11 19z"/><path d="M8.600 9.400l6 6M9 19h11"/>', hand: '<path d="M12 3v18M3 12h18M12 3l-2.500 2.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500"/>',
   fill: '<path d="M11 4l8 8-7.500 7.500a1.500 1.500 0 01-2.100 0L4 14.100a1.500 1.500 0 010-2.100z"/><path d="M4 13h14M9 2l4 4"/><path d="M21 15.500s1.500 2 1.500 3a1.500 1.500 0 01-3 0c0-1 1.500-3 1.500-3z"/>', shape: '<rect x="3.500" y="3.500" width="11" height="11"/><circle cx="15" cy="15" r="6"/>', text: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', sel: '<path d="M12 4c5 0 8.500 2.500 8.500 6S17 16 12 16s-8.500-2.500-8.500-6S7 4 12 4z"/><path d="M8 15.500c-2.500.5-3 3 .5 4.500"/>',
@@ -146,11 +147,11 @@ export async function open(h, id = null, meta = null) {
   const tb = document.querySelector('#mtb,.mtb,.mtb-bar'); if (tb) { const r = tb.getBoundingClientRect(); if (r.top <= 0 && r.height && r.height < 60) el.style.top = r.bottom + 'px'; }
   el.innerHTML = `<div class="ydt"><button type="button" class="b" data-yd="close" aria-label="絵コンテに戻る"><span class="ydk0">絵コンテに</span>戻る</button>${btn('undo', 'un', '元に戻す（Ctrl+Z）')}${btn('redo', 're', 'やり直す（Ctrl+Y）')}<i class="yds"></i><label class="ydr"><span>太さ</span><input type="range" min="0" max="100" data-ydr="s"><output></output></label><label class="ydr ydo">濃さ<input type="range" min="5" max="100" step="5" data-ydr="o"><output></output></label><i class="yds"></i><div class="ydc"></div><i class="yds"></i><button type="button" class="b" data-yd="press" aria-expanded="false">筆圧</button>${btn('lay', 'lay', 'レイヤー（L）', ' aria-expanded="false"')}${btn('flow', 'flow', 'コマの並び（F）', ' aria-expanded="false"')}<span class="ydg"></span><span class="ydn"><button type="button" class="ydi" data-yd="prev" title="前のコマ" aria-label="前のコマ">${sv('back')}</button><b></b><button type="button" class="ydi" data-yd="next" title="次のコマ" aria-label="次のコマ">${sv('next')}</button>${btn('add', 'plus', '新しいコマ')}</span></div>
 <div class="ydl">${btn('pen', 'pen', 'ペン（P）')}${btn('pencil', 'pencil', '鉛筆（N）')}${btn('era', 'era', '消しゴム（E）')}${btn('fill', 'fill', '塗りつぶし（G）')}${btn('shape', 'shape', '図形（U）')}${btn('text', 'text', '文字（T）')}<i></i>${btn('sel', 'sel', '選択して移動・拡大・回転（V）')}${btn('cam', 'cam', 'カメラワークの枠（C）')}${btn('hand', 'hand', '移動（H・スペース）')}<i></i>${btn('clr', 'clr', 'このレイヤーをすべて消す')}</div>
-<div class="ydm"><canvas></canvas><span class="ydst" role="status"></span><span class="ydwh" role="status" hidden></span><div class="ydf" hidden><span>指は移動と拡大に使います</span><button type="button" class="b" data-yd="finger">指で描く</button></div><div class="ydb" hidden></div><div class="ydz">${btn('zo', 'minus', '縮小')}<span></span>${btn('zi', 'plus', '拡大')}${btn('fit', 'fit', '全体を表示（0）')}</div><div class="ydp" hidden></div><div class="ydp ydy" hidden></div><div class="ydp ydx1" hidden></div></div>
-<div class="ydw2" hidden><div class="ydk">${btn('play', 'play', '続けて再生')}${btn('onion', 'onion', '前のコマを薄く表示')}${btn('info', 'info', 'コマの情報', ' aria-expanded="false"')}${btn('dup', 'dup', 'コマを複製')}${btn('mvl', 'left', 'コマを前へ移動')}${btn('mvr', 'right', 'コマを後へ移動')}<span></span></div><div class="ydsq" role="group" aria-label="コマの並び"></div></div>`;
+<div class="ydm"><canvas></canvas><button type="button" class="b ydbx" data-yd="bare" hidden>メニューを表示</button><span class="ydst" role="status"></span><span class="ydwh" role="status" hidden></span><div class="ydf" hidden><span>指は移動と拡大に使います</span><button type="button" class="b" data-yd="finger">指で描く</button></div><div class="ydb" hidden></div><div class="ydkh" role="dialog" aria-label="操作の一覧" hidden></div><div class="ydz">${btn('keys', 'help', '操作の一覧（?）', ' aria-expanded="false"')}${btn('zo', 'minus', '縮小')}<span></span>${btn('zi', 'plus', '拡大')}${btn('fit', 'fit', '全体を表示（0）')}</div><div class="ydp" hidden></div><div class="ydp ydy" hidden></div><div class="ydp ydx1" hidden></div></div>
+<div class="ydw2" hidden><div class="ydk">${btn('play', 'play', '続けて再生（Enter）')}${btn('onion', 'onion', '前のコマを薄く表示（O）')}${btn('info', 'info', 'コマの情報（M）', ' aria-expanded="false"')}${btn('dup', 'dup', 'コマを複製（Ctrl+D）')}${btn('mvl', 'left', 'コマを前へ移動')}${btn('mvr', 'right', 'コマを後へ移動')}<span></span></div><div class="ydsq" role="group" aria-label="コマの並び"></div></div>`;
   document.body.appendChild(el);
   document.activeElement?.blur?.();
-  D.cv = el.querySelector('canvas'); D.g = D.cv.getContext('2d'); D.box = el.querySelector('.ydm'); D.st = el.querySelector('.ydst'); D.pp = el.querySelector('.ydp'); D.ly = el.querySelector('.ydy'); D.nf = el.querySelector('.ydx1'); D.fw = el.querySelector('.ydw2'); D.sq = el.querySelector('.ydsq');
+  D.cv = el.querySelector('canvas'); D.g = D.cv.getContext('2d'); D.box = el.querySelector('.ydm'); D.st = el.querySelector('.ydst'); D.pp = el.querySelector('.ydp'); D.ly = el.querySelector('.ydy'); D.nf = el.querySelector('.ydx1'); D.fw = el.querySelector('.ydw2'); D.sq = el.querySelector('.ydsq'); D.kh = el.querySelector('.ydkh');
   if (D.set.tool === 'hand') D.set.tool = 'pen';
   D.ly.hidden = !(D.set.lay ?? innerWidth > 1240) || innerWidth < 900; D.fw.hidden = !(D.set.flow ?? (innerWidth >= 900 && innerHeight >= 700));
   bind(); ui(); D.ro = new ResizeObserver(size); D.ro.observe(D.box); size(); el.focus({ preventScroll: true });
@@ -247,7 +248,7 @@ function save() {
   me.saving = true;
   return me.saved = (async () => {
     await null;
-    while (me.want) { const d = me.want; me.want = null; try { await write(rev, d); me.h.mark({ id: me.id, dw: rev }); me.bad = false; if (D === me && !me.want) say(''); } catch { me.bad = true; if (D === me) say('描いた線を保存できませんでした。ブラウザの空き容量を確認してください', true); } }
+    while (me.want) { const d = me.want; me.want = null; try { await write(rev, d); me.h.mark({ id: me.id, dw: rev }); me.bad = false; if (D === me && !me.want && me.st.classList.contains('bad')) say(''); } catch { me.bad = true; if (D === me) say('描いた線を保存できませんでした。ブラウザの空き容量を確認してください', true); } }
     me.saving = false;
   })();
 }
@@ -363,7 +364,7 @@ const keep = () => { try { localStorage.setItem(CKEY, JSON.stringify(D.set)); } 
 function pick(t) { endText(); drop0(); D.set.tool = t; keep(); ui(); dirty(); }
 function press(on) {
   const b = D.el.querySelector('[data-yd=press]'); on = on ?? D.pp.hidden; D.pp.hidden = !on; b.setAttribute('aria-expanded', on); if (!on) return; D.ly.hidden = D.nf.hidden = true; ui();
-  const s = D.set; D.pp.innerHTML = `<b>筆圧</b><label><input type="checkbox" data-ydk="pr"${s.pr ? ' checked' : ''}> 筆圧で太さと濃さを変える</label><label class="ydr">感度<input type="range" min="1" max="5" data-ydk="k" value="${6 - s.k}"><output>${['かたい', '少しかたい', '標準', '少しやわらかい', 'やわらかい'][5 - s.k]}</output></label><label><input type="checkbox" data-ydk="finger"${finger() ? ' checked' : ''}> 指で描く</label><p>ペンを使うと、「指で描く」は自動でオフになり、指は移動と拡大に使えます。描く画面を開き直すと、元に戻ります。</p><b>筆圧の確認</b><p>用紙に線を描くと、ここに表示されます。</p><div class="ydq"><i></i></div><p class="ydx">入力：なし</p>`;
+  const s = D.set; D.pp.innerHTML = `<b>筆圧</b><label><input type="checkbox" data-ydk="pr"${s.pr ? ' checked' : ''}> 筆圧で太さと濃さを変える</label><label class="ydr">感度<input type="range" min="1" max="5" data-ydk="k" value="${6 - s.k}"><output>${['かたい', '少しかたい', '標準', '少しやわらかい', 'やわらかい'][5 - s.k]}</output></label><label><input type="checkbox" data-ydk="finger"${finger() ? ' checked' : ''}> 指で描く</label><label><input type="checkbox" data-ydk="ge"${gest() ? ' checked' : ''}> 指のジェスチャーを使う</label><p>ペンを使うと、「指で描く」は自動でオフになり、指は移動と拡大に使えます。描く画面を開き直すと、元に戻ります。</p><b>筆圧の確認</b><p>用紙に線を描くと、ここに表示されます。</p><div class="ydq"><i></i></div><p class="ydx">入力：なし</p>`;
 }
 function meter(ev, pr) {
   if (D.pp.hidden) return; const x = D.pp.querySelector('.ydx'), i = D.pp.querySelector('.ydq i'); if (!x) return; i.style.width = Math.round(pr * 100) + '%';
@@ -480,21 +481,66 @@ function pull(ev) {
   D.sel.m = mul(m, d.m); dirty();
 }
 
+/* ---------- 色の取得・指のジェスチャー・操作の一覧 ---------- */
+/** 用紙の見えている色を、今の道具の色にする */
+function pickColor(x, y) {
+  const c = D.set[D.set.tool], { w, h } = D.doc; if (!c || !c.c || D.busy) return; if (x < 0 || y < 0 || x >= w || y >= h) return;
+  const g = mk(1, 1).getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); g.translate(-Math.floor(x), -Math.floor(y)); if (D.bg) g.drawImage(D.bg, 0, 0, w, h);
+  for (const l of D.doc.L) { const q = !l.h && pic(l); if (q) { g.globalAlpha = l.o ?? 1; g.drawImage(q.g.canvas, 0, 0, w, h); } }
+  const v = '#' + [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join(''); c.c = v; if (!COL.includes(v)) D.set.cc = v;
+  if (D.ta) { D.tk.k = { ...D.tk.k, c: v }; fitText(); } keep(); ui(); dirty(); note('色を取得しました');
+}
+function note(t) { say(t); clearTimeout(D.sayT); const me = D; D.sayT = setTimeout(() => { if (D === me && me.st.textContent === t) say(''); }, 1500); }
+const TAP = 350, SLOP = 14;
+const gest = () => D.set.ge !== false;
+/** 指を置いたとき。手のひらの誤動作を防ぐため、ペンを使った直後と、接している面が大きいときは数えない */
+function gDown(ev, x, y) {
+  const n = touches().length, now = performance.now(); clearTimeout(D.lp);
+  if (n === 1) D.ge = { t: now, n: 1, ok: gest() && now - (D.penAt || -1e9) > 700, tap: true, v: { ...D.v }, fit: D.fit, P: new Map() };
+  const G = D.ge; if (!G) return; G.n = Math.max(G.n, n); if (Math.max(ev.width || 0, ev.height || 0) > 70) G.ok = false; if (now - G.t > 250) G.tap = false; G.P.set(ev.pointerId, [x, y, x, y]);
+  if (n === 1 && G.ok && D.set[D.set.tool]?.c) { const at = pt(ev), id = ev.pointerId; D.lp = setTimeout(() => { if (!D || D.ge !== G || G.n > 1 || !G.tap) return; G.ok = false; if (D.live && D.live.pid === id) end(id, true); D.tap = null; pickColor(...at); }, 550); }
+}
+function gMove(ev, x, y) { const G = D.ge, p = G && G.P.get(ev.pointerId); if (!p) return; p[2] = x; p[3] = y; if (G.tap && Math.hypot(x - p[0], y - p[1]) > SLOP) { G.tap = false; clearTimeout(D.lp); } }
+/** 指を離したとき。すべて離れたら、何の操作だったかを決める */
+function gUp(cancel, act) {
+  const G = D.ge; clearTimeout(D.lp); if (!G) return; if (cancel) G.ok = false; if (touches().length) return; D.ge = null; if (!G.ok || G.n < 2 || D.busy) return;
+  const ms = performance.now() - G.t, back = () => { D.v = G.v; D.fit = G.fit; dirty(); };
+  if (G.tap && ms < TAP) {
+    back(); if (G.n === 2) { const un = D.sel || D.hi > 0; act.undo(); note(un ? '元に戻しました' : '元に戻せる操作はありません'); }
+    else if (G.n === 3) { const re = !D.sel && D.hi < D.H.length - 1; act.redo(); note(re ? 'やり直しました' : 'やり直せる操作はありません'); } else if (G.n === 4) act.bare();
+  } else if (G.n === 3 && ms < 700) {
+    const M = [...G.P.values()].map((p) => [p[2] - p[0], p[3] - p[1]]), dir = Math.sign(M[0][0]); if (M.length === 3 && M.every((m) => m[0] * dir > 50 && Math.abs(m[1]) < Math.abs(m[0]) * 0.6)) { back(); if (dir < 0) act.next(); else act.prev(); }
+  }
+}
+const KEYS = [['指のジェスチャー', [['2 本指でタップ', '元に戻す'], ['3 本指でタップ', 'やり直す'], ['4 本指でタップ', 'メニューを隠す・表示'], ['3 本指で左右にスワイプ', '次・前のコマ'], ['2 本指で動かす', '移動・拡大・縮小'], ['1 本指で長押し', '色を取得']]],
+  ['道具', [['P・N・E', 'ペン・鉛筆・消しゴム'], ['X', '消しゴムと前の道具を切り替え'], ['G・U・T', '塗りつぶし・図形・文字'], ['Shift+U', '図形の種類を切り替え'], ['V・C・H', '選択・カメラワーク・移動'], ['スペース（押している間）', '移動'], ['[ ・ ]', '太さ'], ['Shift+[ ・ Shift+]', '濃さ'], ['1〜5', '色を選ぶ'], ['I ・ Alt+クリック', '色を取得']]],
+  ['編集', [['Ctrl+Z', '元に戻す'], ['Ctrl+Y ・ Ctrl+Shift+Z', 'やり直す'], ['Ctrl+A', 'すべて選択'], ['Delete', '選んだ所を削除'], ['Ctrl+Delete', 'レイヤーの線をすべて削除'], ['矢印キー', '選んだ所を移動'], ['↑・↓（選択していないとき）', 'レイヤーを選ぶ'], ['Shift+L', 'レイヤーを追加']]],
+  ['コマ', [[', ・ .', '前・次のコマ'], ['Shift+N', '新しいコマ'], ['Ctrl+D', 'コマを複製'], ['Enter', '続けて再生'], ['O', '前のコマを薄く表示'], ['M', 'コマの情報']]],
+  ['表示', [['Ctrl++ ・ Ctrl+-', '拡大・縮小'], ['0', '全体を表示'], ['L ・ F', 'レイヤー・コマの並び'], ['Shift+F', 'メニューを隠す・表示'], ['?', '操作の一覧'], ['Esc', '閉じる']]]];
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || '');
+function helpUi(on) {
+  const b = D.kh; b.hidden = !on; D.el.querySelector('.ydz [data-yd=keys]').setAttribute('aria-expanded', !!on); if (!on) { D.el.focus({ preventScroll: true }); return; }
+  D.pp.hidden = true; D.el.querySelector('[data-yd=press]').setAttribute('aria-expanded', false);
+  if (!b.innerHTML) b.innerHTML = `<div class="ydh"><b>操作の一覧</b>${btn('keys', 'close', '閉じる（Esc）')}</div><div class="ydkl">${KEYS.map(([t, L]) => `<section><b>${t}</b><dl>${L.map(([k, n]) => `<dt>${MAC ? k.replace(/Ctrl/g, '⌘').replace(/Alt/g, 'Option') : k}</dt><dd>${n}</dd>`).join('')}</dl></section>`).join('')}</div>`; b.querySelector('button').focus({ preventScroll: true });
+}
+
 const touches = () => [...D.P.values()].filter((p) => p.t === 'touch');
 function bind() {
   const cv = D.cv, el = D.el, off = D.off = [], on = (t, k, f, o) => { t.addEventListener(k, f, o); off.push(() => t.removeEventListener(k, f, o)); };
   const down = (ev) => {
     if (!D.doc || D.busy || D.closing) return; ev.preventDefault(); D.rect = cv.getBoundingClientRect(); try { cv.setPointerCapture(ev.pointerId); } catch { /* 取り込めなくても描ける */ }
     const had = !!D.ta; if (had) endText(); else el.focus({ preventScroll: true });
-    if (ev.pointerType === 'pen') { ask(false); if (!D.pen) { D.pen = true; if (!D.pp.hidden) press(true); } }
+    if (ev.pointerType === 'pen') { D.penAt = performance.now(); clearTimeout(D.lp); if (D.ge) D.ge.ok = false; ask(false); if (!D.pen) { D.pen = true; if (!D.pp.hidden) press(true); } }
     const [x, y] = loc(ev), pen = [...D.P.values()].some((p) => p.t === 'pen'); D.P.set(ev.pointerId, { t: ev.pointerType, x, y });
     if (ev.pointerType === 'touch') {
       if (pen) return; // ペンで描いている間は、手のひらや指を無視する
+      gDown(ev, x, y);
       if (touches().length > 1) { if (D.live && D.live.touch) end(D.live.pid, true); D.tap = D.las = D.camd = null; if (D.drag) { D.sel.m = D.drag.m; D.drag = null; } D.pan = 'touch'; D.pin = null; dirty(); return; }
       if (!finger() || tool() === 'hand') { if (tool() !== 'hand') ask(true); D.pan = 'touch'; D.pin = null; return; }
     } else if (ev.pointerType === 'pen') { if (D.live && D.live.touch) end(D.live.pid, true); D.pan = null; }
     if (tool() === 'hand' || ev.button === 1) { D.pan = ev.pointerId; dirty(); return; }
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (ev.altKey && ev.pointerType !== 'touch' && D.set[tool()]?.c && !D.live) { pickColor(...pt(ev)); return; }
     if (D.live || D.las || D.drag || D.camd) return; const t = isEra(ev) ? 'era' : tool();
     if (t === 'sel') { if (D.sel && grab(ev)) return; drop0(); if (can()) D.las = { pid: ev.pointerId, P: [pt(ev)] }; return; }
     if (t === 'cam') { camGrab(ev); return; }
@@ -504,7 +550,7 @@ function bind() {
   };
   const move = (ev) => {
     if (!D.doc) return; if (!D.P.size) D.rect = cv.getBoundingClientRect(); const p = D.P.get(ev.pointerId), [x, y] = loc(ev);
-    if (ev.pointerType !== 'touch') { D.hov = [x, y]; D.eraHov = isEra(ev); dirty(); } else D.hov = null;
+    if (ev.pointerType === 'pen') D.penAt = performance.now(); if (ev.pointerType === 'touch') gMove(ev, x, y); if (ev.pointerType !== 'touch') { D.hov = [x, y]; D.eraHov = isEra(ev); dirty(); } else D.hov = null;
     if (!p) return; const px = p.x, py = p.y; p.x = x; p.y = y;
     if (D.las && D.las.pid === ev.pointerId) { const q = pt(ev), z = D.las.P[D.las.P.length - 1]; if (Math.hypot(q[0] - z[0], q[1] - z[1]) * D.v.s > 3) D.las.P.push(q); dirty(); return; }
     if (D.drag && D.drag.pid === ev.pointerId) { pull(ev); return; }
@@ -527,7 +573,7 @@ function bind() {
     if (D.drag && D.drag.pid === ev.pointerId) { if (cancel) D.sel.m = D.drag.m; D.drag = null; }
     if (D.camd && D.camd.pid === ev.pointerId) { const v = D.camd.v; D.camd = null; if (!cancel) setCard({ cam: v }); }
     if (D.tap && D.tap.pid === ev.pointerId) { const a = D.tap, [x, y] = pt(ev); D.tap = null; if (!cancel && x >= 0 && y >= 0 && x < D.doc.w && y < D.doc.h) { if (a.t === 'fill') fillAt(x, y); else textAt(x, y); } }
-    if (D.live && D.live.pid === ev.pointerId) end(ev.pointerId, cancel, cancel ? null : ev); if (D.pan === ev.pointerId) D.pan = null; if (D.pan === 'touch') { D.pin = null; if (!touches().length) D.pan = null; } dirty(); };
+    if (D.live && D.live.pid === ev.pointerId) end(ev.pointerId, cancel, cancel ? null : ev); if (D.pan === ev.pointerId) D.pan = null; if (D.pan === 'touch') { D.pin = null; if (!touches().length) D.pan = null; } if (ev.pointerType === 'touch') gUp(cancel, act); else if (ev.pointerType === 'pen') D.penAt = performance.now(); dirty(); };
   on(cv, 'pointerdown', down); on(cv, 'pointermove', move); on(cv, 'pointerup', (e) => up(e, false)); on(cv, 'pointercancel', (e) => up(e, e.pointerType === 'touch')); on(cv, 'pointerleave', () => { D.hov = null; dirty(); });
   on(el, 'contextmenu', (e) => e.preventDefault()); for (const k of ['touchstart', 'touchmove']) on(cv, k, (e) => e.preventDefault(), { passive: false }); for (const k of ['gesturestart', 'gesturechange']) on(el, k, (e) => e.preventDefault(), { passive: false });
   on(D.box, 'wheel', (e) => { if (e.target.closest('.ydp')) return; e.preventDefault(); if (!D.doc || D.live) return; const r = cv.getBoundingClientRect(), u = e.deltaMode ? 30 : 1; if (e.ctrlKey || e.metaKey || !(e.shiftKey || (e.deltaX && !e.deltaMode))) zoom(Math.exp(-Math.max(-120, Math.min(120, e.deltaY * u)) * (e.ctrlKey && Math.abs(e.deltaY) < 40 ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top); else { D.v.x -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * u; D.v.y -= (e.shiftKey ? 0 : e.deltaY) * u; hold(); } }, { passive: false });
@@ -544,6 +590,8 @@ function bind() {
     lup: () => swap(1), ldn: () => swap(-1), sdup: copy, sdel: () => drop0(true), sok: () => drop0(), sflip: () => { const [x, y] = mid(); warp(about(x, y, -1, 1, 0)); }, sall: () => { if (can()) select([[0, 0], [D.doc.w, 0], [D.doc.w, D.doc.h], [0, D.doc.h]]); },
     fill: () => pick('fill'), shape: () => pick('shape'), text: () => pick('text'), sel: () => pick('sel'), press: () => press(), prev: () => go(-1), next: () => go(1), add: () => go(0), zi: () => zoom(1.25), zo: () => zoom(0.8), fit, pen: () => pick('pen'), pencil: () => pick('pencil'), era: () => pick('era'), hand: () => pick('hand'),
   };
+  act.keys = () => helpUi(D.kh.hidden); act.bare = () => { const on = el.classList.toggle('ydbr'); el.querySelector('[data-yd=bare]').hidden = !on; if (on) { press(false); D.kh.hidden = true; } };
+  act.wipe = () => { drop0(); act.clr(); };
   const mv = (d) => { if (!D.id || D.busy) return; D.h.move(D.id, d); under(); ui(); };
   const swap = (d) => { endText(); drop0(); const L = [...D.doc.L], i = L.indexOf(lay()), j = i + d; if (!L[j]) return; [L[i], L[j]] = [L[j], L[i]]; change(L); };
   for (const k of ['line', 'arrow', 'rect', 'oval']) act['k-' + k] = () => { D.set.shape.k = k; keep(); ui(); };
@@ -562,6 +610,7 @@ function bind() {
     if (k === 'third' || k === 'safe') { D.set[k] = t.checked; keep(); dirty(); } else if (k === 'rt') ratio(t.value); else if (k === 'sec') { const v = secOf(t.value); t.value = v; setCard({ sec: v }); } else setCard({ [k]: t.value });
   });
   on(el, 'change', (e) => { if (!e.target.dataset.ydv || !D.lv) return; D.lv = false; const L = D.doc.L, n = e.target.dataset.ydv === 'n'; change(L); if (!n) return; const b = D.ly.querySelector('.on .ydnm'); if (b) b.textContent = lay().n; });
+  const near = (d) => { const L = D.doc.L, l = L[L.indexOf(lay()) + d]; if (l) { act.lsel(l.id); note('レイヤー：' + (l.n || 'レイヤー')); } };
   // 本体のショートカット（元に戻すなど）が、裏で動かないようにする
   on(window, 'keydown', (e) => {
     if (D.ta && e.target === D.ta) { e.stopImmediatePropagation(); if (!e.isComposing && e.keyCode !== 229 && (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); endText(e.key === 'Escape'); } return; }
@@ -569,9 +618,12 @@ function bind() {
     if (e.target.matches?.('#ydw input[type=text],#ydw input[type=number],#ydw textarea,#ydw select')) { e.stopImmediatePropagation(); if (!e.isComposing && e.keyCode !== 229 && ((e.key === 'Enter' && !e.target.matches('textarea,select')) || e.key === 'Escape')) { e.target.blur(); el.focus(); } return; }
     if (e.isComposing) return; const k = e.key.toLowerCase(), m = e.ctrlKey || e.metaKey, rng = e.target.matches?.('input[type=range]') && /^(arrow|home|end|page)/.test(k); if (rng || k === 'tab' || ((k === 'enter' || k === ' ') && e.target.closest?.('#ydw button,#ydw input'))) { e.stopImmediatePropagation(); return; }
     if (e.altKey || /^f\d/.test(k)) return; e.stopImmediatePropagation(); if (!D.doc) return;
-    let f = null; if (m) f = k === 'z' ? (e.shiftKey ? act.redo : act.undo) : k === 'y' ? act.redo : k === '0' ? fit : k === 'a' ? () => { pick('sel'); act.sall(); } : k === 's' ? () => save() : k === '+' || k === '=' || k === ';' ? act.zi : k === '-' ? act.zo : k === 'o' || k === 'p' ? () => {} : null;
+    let f = null; if (m) f = k === 'z' ? (e.shiftKey ? act.redo : act.undo) : k === 'y' ? act.redo : k === '0' ? fit : k === 'a' ? () => { pick('sel'); act.sall(); } : k === 's' ? () => save() : k === '+' || k === '=' || k === ';' ? act.zi : k === '-' ? act.zo : k === 'o' || k === 'p' ? () => {} : k === 'd' ? act.dup : k === 'delete' || k === 'backspace' ? act.wipe : null;
+    else if (e.shiftKey && { l: 1, n: 1, u: 1, f: 1 }[k]) f = { l: act.ladd, f: act.bare, n: () => { if (!el.querySelector('[data-yd=add]').disabled) act.add(); }, u: () => { const K = ['line', 'arrow', 'rect', 'oval'], c = D.set.shape; if (tool() === 'shape') c.k = K[(K.indexOf(c.k) + 1) % 4]; act.shape(); } }[k];
+    else if (k === '{' || k === '}') f = () => { const c = D.set[D.set.tool]; if (c && c.o !== undefined) { c.o = Math.min(1, Math.max(0.1, Math.round(c.o * 10 + (k === '}' ? 1 : -1)) / 10)); keep(); ui(); dirty(); } };
+    else if (/^[1-5]$/.test(k)) f = () => { const c = D.set[D.set.tool]; if (c && c.c) { c.c = COL[k - 1]; keep(); ui(); dirty(); } };
     else if (k === ' ') { f = () => { if (!D.hold && !D.live) { D.hold = 'hand'; ui(); dirty(); } }; } else if (k === '[' || k === ']') f = () => { const c = D.set[D.set.tool]; if (c) { c.s = Math.min(D.set.tool === 'fill' ? 20 : 150, Math.max(D.set.tool === 'fill' ? 0 : 1, c.s + (k === ']' ? 1 : -1) * Math.max(1, Math.round(c.s * 0.15)))); keep(); ui(); dirty(); } };
-    else f = { p: act.pen, b: act.pen, n: act.pencil, e: act.era, g: act.fill, u: act.shape, t: act.text, v: act.sel, l: act.lay, f: act.flow, c: act.cam, ...(D.sel ? { delete: act.sdel, backspace: act.sdel, arrowleft: () => warp([1, 0, 0, 1, e.shiftKey ? -10 : -1, 0]), arrowright: () => warp([1, 0, 0, 1, e.shiftKey ? 10 : 1, 0]), arrowup: () => warp([1, 0, 0, 1, 0, e.shiftKey ? -10 : -1]), arrowdown: () => warp([1, 0, 0, 1, 0, e.shiftKey ? 10 : 1]) } : {}), h: act.hand, 0: fit, pageup: act.prev, pagedown: act.next, escape: () => (D.sel ? act.sok() : D.pp.hidden ? close() : press(false)) }[k];
+    else f = { p: act.pen, b: act.pen, n: act.pencil, e: act.era, g: act.fill, u: act.shape, t: act.text, v: act.sel, l: act.lay, f: act.flow, c: act.cam, ...(D.sel ? { delete: act.sdel, backspace: act.sdel, arrowleft: () => warp([1, 0, 0, 1, e.shiftKey ? -10 : -1, 0]), arrowright: () => warp([1, 0, 0, 1, e.shiftKey ? 10 : 1, 0]), arrowup: () => warp([1, 0, 0, 1, 0, e.shiftKey ? -10 : -1]), arrowdown: () => warp([1, 0, 0, 1, 0, e.shiftKey ? 10 : 1]) } : { arrowup: () => near(1), arrowdown: () => near(-1) }), h: act.hand, 0: fit, pageup: act.prev, pagedown: act.next, ',': act.prev, '.': act.next, o: act.onion, m: act.info, enter: act.play, i: () => { if (D.hov) pickColor((D.hov[0] - D.v.x) / D.v.s, (D.hov[1] - D.v.y) / D.v.s); }, x: () => { const t = D.set.tool; if (t === 'era') pick(D.last || 'pen'); else { D.last = t; pick('era'); } }, '?': act.keys, escape: () => (!D.kh.hidden ? helpUi(false) : el.classList.contains('ydbr') ? act.bare() : D.sel ? act.sok() : D.pp.hidden ? close() : press(false)) }[k];
     if (f) { e.preventDefault(); if (!D.busy) f(); }
   }, true);
   on(window, 'keyup', (e) => { if (e.key === ' ' && D.hold) { D.hold = null; ui(); dirty(); } }, true); on(window, 'blur', () => { D.hold = null; ui(); });
