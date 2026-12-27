@@ -12,7 +12,7 @@ import { draw, go } from './render';
 import { A, btn, h, tc } from './util';
 import { ACT } from './actions';
 import { CHANGE_AUTO, CHANGE_LABEL, ROW_TEXT_KEYS, applyLink, diffLink, linkState, rowNumbers, rowText } from '../core/link';
-import { isSwdxProject, looksZip, swdxToLink, unzipSwdx } from '../core/swdx';
+import { isSwdxProject, looksZip, swdxDraws, swdxToLink, unzipSwdx } from '../core/swdx';
 import { eachSeq } from '../core/seqs';
 
 export function scriptSettings() { return (P.settings && P.settings.script) || {}; }
@@ -46,7 +46,7 @@ export function chooseScript(cb) {
   if (HOST) { HOST.script.pick().then(function (p) { if (p) cb({ path: p, name: p.split(/[\\/]/).pop() }); }).catch(function (e) { toast(String(e)); }); return; }
   var i = document.createElement('input'); i.type = 'file'; i.accept = '.json,.swdx,.zip,application/json'; i.hidden = true; document.body.appendChild(i);
   i.addEventListener('change', function () { var f = i.files && i.files[0]; i.remove(); if (!f) return;
-    f.arrayBuffer().then(function (buf) { var u = new Uint8Array(buf); return looksZip(u) ? unzipSwdx(u, inflateRaw) : new TextDecoder().decode(u); })
+    f.arrayBuffer().then(function (buf) { var u = new Uint8Array(buf); if (looksZip(u)) keepDraws(u); return looksZip(u) ? unzipSwdx(u, inflateRaw) : new TextDecoder().decode(u); })
       .then(function (t) { cb({ text: t, name: f.name }); }).catch(function (e) { toast(String(e && e.message || e)); }); });
   i.click();
 }
@@ -70,7 +70,7 @@ export function pickScriptFile() {
   if (!i) { i = document.createElement('input'); i.type = 'file'; i.id = 'scriptIn'; i.accept = '.json,.swdx,.zip,application/json'; i.hidden = true; document.body.appendChild(i);
     i.addEventListener('change', function () { var f = i.files && i.files[0]; if (!f) return; i.value = '';
       /* 台本アプリのプロジェクトファイル（.swdx。ZIP）なら、中の project.json を取り出す */
-      f.arrayBuffer().then(function (buf) { var u = new Uint8Array(buf); return looksZip(u) ? unzipSwdx(u, inflateRaw) : new TextDecoder().decode(u); })
+      f.arrayBuffer().then(function (buf) { var u = new Uint8Array(buf); if (looksZip(u)) keepDraws(u); return looksZip(u) ? unzipSwdx(u, inflateRaw) : new TextDecoder().decode(u); })
         .then(function (t) { setScriptSetting('name', f.name); importText(t, f.name); }).catch(function (e) { toast(String(e && e.message || e)); }); }); }
   i.click();
 }
@@ -96,6 +96,8 @@ export function importText(text, name, auto) {
   }
   importFile(f, name, null, auto);
 }
+/* 絵コンテの線：この端末に置いておき、タイムラインに並べるときに使う（ui/boardTl.ts） */
+function keepDraws(u) { swdxDraws(u, inflateRaw).then(function (L) { if (L.length) return import('../draw/draw').then(function (Y) { L.forEach(function (x) { Y.adopt(x[0], x[1]).catch(function () { }); }); }); }).catch(function () { }); }
 /** 文字起こしで作った台本（台本アプリの台本を取り込むときは、置き換える） */
 export function asrScript() { return !!(P.script && String(P.script.projectId || '').indexOf('asr-') === 0); }
 function prevScript() { return asrScript() ? null : P.script; }
@@ -121,7 +123,7 @@ function importFile(f, name, cards, auto) {
 /* 絵コンテ（Project.script.cards）：.swdx の画像は、長い辺 320px の JPEG に縮める。連携ファイル（画像なし）のときは、前の画像を id で引き継ぐ */
 function shrinkCards(cards) {
   return Promise.all(cards.map(function (c) {
-    var o = { id: c.id, sceneId: c.sceneId, caption: c.caption };
+    var o = { id: c.id, sceneId: c.sceneId, caption: c.caption }; ['dw', 'sec', 'cam'].forEach(function (k) { if (c[k] !== undefined) o[k] = c[k]; });
     if (!c.img) return o;
     return new Promise(function (ok) {
       var im = new Image();
@@ -134,7 +136,7 @@ function shrinkCards(cards) {
 }
 function mergeCards(prev, f) {
   var old = {}; (prev || []).forEach(function (c) { old[c.id] = c; });
-  return (f.cards || []).filter(function (c) { return c && c.id; }).map(function (c) { var o = { id: c.id, sceneId: c.sceneId || '', caption: c.caption || '' }; if (c.hasImage && old[c.id] && old[c.id].img) o.img = old[c.id].img; return o; });
+  return (f.cards || []).filter(function (c) { return c && c.id; }).map(function (c) { var o = { id: c.id, sceneId: c.sceneId || '', caption: c.caption || '' }; if (c.hasImage && old[c.id] && old[c.id].img) o.img = old[c.id].img; if (old[c.id]) ['dw', 'sec', 'cam'].forEach(function (k) { if (old[c.id][k] !== undefined) o[k] = old[c.id][k]; }); return o; });
 }
 /** シーンの絵コンテの画像（最初の 1 枚） */
 export function sceneCard(sid) { var L = P.script && P.script.cards || []; for (var i = 0; i < L.length; i++) if (L[i].sceneId === sid && L[i].img) return L[i]; return null; }

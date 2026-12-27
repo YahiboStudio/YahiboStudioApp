@@ -1895,7 +1895,7 @@ html.phone #page.ph-edit.ph-open>.pc>[data-pvh="editP"]>.mon>canvas[data-prog]{h
 .swr{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:6px;border:1px solid var(--dv);background:var(--bg2)}.swr>b{min-width:24px}#swBody .swr>[aria-label="開始時間"]{width:76px;flex:none}
 .swr[aria-current=true]{background:var(--sel);border-color:var(--ac)}
 .swa{display:flex;gap:6px;align-items:center;flex:none}
-.swcb{display:flex;align-items:center;margin-bottom:16px}.swcb>span{flex:1}
+.swhb{display:flex;align-items:center;margin-bottom:16px}.swhb>span{flex:1}
 .swch{display:flex;align-items:center;gap:8px}.swch>.mu{min-width:28px}.swch>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .swck{display:flex;flex-wrap:wrap;gap:6px 16px}.swck label{display:inline-flex;align-items:center;gap:6px}
 .swcds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}

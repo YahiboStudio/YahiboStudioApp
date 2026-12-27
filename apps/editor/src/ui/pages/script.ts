@@ -71,7 +71,7 @@ function linkView() {
     '<div class="row" style="height:50px;flex:none;gap:10px;padding:0 16px;border-bottom:1px solid var(--dv)">' +
       '<b style="font-size:14px">' + h(s.title || '台本') + '</b><span class="mu">書き出し #' + s.exportSeq + '　取り込み ' + h(new Date(s.importedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</span>' +
       (S.scrNotice ? '<span class="chip c-wn">台本が更新されました</span>' : '') +
-      teamBadge() + '<span class="grow"></span>' + (teamOk() && !st.team ? btn('チームのプロジェクトから…', 'teamPick', '', 's') : '') + (P.scriptBackup ? btn('取り込みを元に戻す', 'scrUndo', '', 's') : '') + btn((HOST && st.path) || st.team ? '取り込む' : '取り込む…', 'scrImport', '', S.scrNotice ? 'pri' : '') + '</div>' +
+      teamBadge() + '<span class="grow"></span>' + (teamOk() && !st.team ? btn('チームのプロジェクトから…', 'teamPick', '', 's') : '') + (P.scriptBackup ? btn('取り込みを元に戻す', 'scrUndo', '', 's') : '') + (!st.team && (s.cards || []).length ? btn('絵コンテを並べる…', 'scrBoard', '', 's') : '') + btn((HOST && st.path) || st.team ? '取り込む' : '取り込む…', 'scrImport', '', S.scrNotice ? 'pri' : '') + '</div>' +
     '<div class="row" style="flex:none;gap:6px;padding:8px 16px;border-bottom:1px solid var(--dv)"><span class="seg">' + seg.map(function (x) { return btn(x[1] + (x[2] !== '' ? ' ' + x[2] : ''), 'scrFilter', x[0], 's' + (f === x[0] ? ' on' : '')); }).join('') + '</span></div>' +
     '<div class="srh"><div>番号</div><div>時間</div><div>図画・音楽</div><div>映像</div><div>内容</div><div>クリップ</div></div>' +
     '<div class="scroll">' + body + '</div></div>';

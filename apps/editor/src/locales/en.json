@@ -3470,5 +3470,17 @@
   "空き容量": "Free space",
   "{0}（全体 {1}）": "{0} of {1}",
   "上限なし": "No limit",
-  "読み取れませんでした": "Could not read"
+  "読み取れませんでした": "Could not read",
+  "絵コンテをタイムラインに並べる": "Place storyboard on timeline",
+  "タイムラインに並べる…": "Place on timeline\u2026",
+  "絵コンテを並べる…": "Place storyboard\u2026",
+  "並べるコマ": "Panels to place",
+  "すべてのコマ": "All panels",
+  "シーン未割り当て": "No scene",
+  "配置する位置": "Position",
+  "シーケンスの先頭": "Start of sequence",
+  "再生ヘッドの位置": "Playhead",
+  "カメラワークをキーフレームにする": "Turn camera moves into keyframes",
+  "並べる": "Place",
+  "絵を更新": "Update pictures"
 }

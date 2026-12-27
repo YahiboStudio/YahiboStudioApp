@@ -139,10 +139,10 @@ export const inUse = async (rev) => { if (!navigator.locks) return false; const 
  * 開く。h は使う側の関数：
  *  ids() カードの ID の並び / get(id) → カード / put(id か null, img, dw, 新しいカードの欄（after：どのカードの次に入れるか）) → 入れたカードの ID / set(id, 欄) / dup(id) → 新しい ID / move(id, ±1) / scenes() → [ID, 名前] の並び / mark({id, dw} か null) 描きかけの印 / toast(文) / closed()
  */
-export async function open(h, id = null) {
+export async function open(h, id = null, meta = null) {
   if (D) return;
   const el = document.createElement('div'); el.id = 'ydw'; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '絵コンテを描く');
-  D = { h, el, id, set: loadSet(), v: { s: 1, x: 0, y: 0 }, P: new Map(), live: null, fit: true, H: [], hi: 0, C: new Map(), meta: {}, after: null, busy: 0 };
+  D = { h, el, id, set: loadSet(), v: { s: 1, x: 0, y: 0 }, P: new Map(), live: null, fit: true, H: [], hi: 0, C: new Map(), meta: { ...meta }, after: meta?.after || null, busy: 0 };
   const tb = document.querySelector('#mtb,.mtb,.mtb-bar'); if (tb) { const r = tb.getBoundingClientRect(); if (r.top <= 0 && r.height && r.height < 60) el.style.top = r.bottom + 'px'; }
   el.innerHTML = `<div class="ydt"><button type="button" class="b" data-yd="close" aria-label="絵コンテに戻る"><span class="ydk0">絵コンテに</span>戻る</button>${btn('undo', 'un', '元に戻す（Ctrl+Z）')}${btn('redo', 're', 'やり直す（Ctrl+Y）')}<i class="yds"></i><label class="ydr"><span>太さ</span><input type="range" min="0" max="100" data-ydr="s"><output></output></label><label class="ydr ydo">濃さ<input type="range" min="5" max="100" step="5" data-ydr="o"><output></output></label><i class="yds"></i><div class="ydc"></div><i class="yds"></i><button type="button" class="b" data-yd="press" aria-expanded="false">筆圧</button>${btn('lay', 'lay', 'レイヤー（L）', ' aria-expanded="false"')}${btn('flow', 'flow', 'コマの並び（F）', ' aria-expanded="false"')}<span class="ydg"></span><span class="ydn"><button type="button" class="ydi" data-yd="prev" title="前のコマ" aria-label="前のコマ">${sv('back')}</button><b></b><button type="button" class="ydi" data-yd="next" title="次のコマ" aria-label="次のコマ">${sv('next')}</button>${btn('add', 'plus', '新しいコマ')}</span></div>
 <div class="ydl">${btn('pen', 'pen', 'ペン（P）')}${btn('pencil', 'pencil', '鉛筆（N）')}${btn('era', 'era', '消しゴム（E）')}${btn('fill', 'fill', '塗りつぶし（G）')}${btn('shape', 'shape', '図形（U）')}${btn('text', 'text', '文字（T）')}<i></i>${btn('sel', 'sel', '選択して移動・拡大・回転（V）')}${btn('cam', 'cam', 'カメラワークの枠（C）')}${btn('hand', 'hand', '移動（H・スペース）')}<i></i>${btn('clr', 'clr', 'このレイヤーをすべて消す')}</div>
@@ -262,7 +262,7 @@ async function flush() {
     if (!me.id && !me.doc.bg && !hasInk(me.doc)) { me.h.mark(null); me.dirty = false; return; } // 何も描いていない新しいコマは、カードにしない
     const img = await flatten(me.doc), now = me.id && me.h.get(me.id);
     // 描いている間に、ほかのメンバーが同じコマを描き直していたら、上書きせずに別のコマとして残す
-    if (now && keyOf(now) !== me.base) { const { sceneId, cap, sec, cam } = now; me.meta = { sceneId, cap, sec, cam }; me.after = me.id; me.id = null; me.h.toast('ほかのメンバーがこのコマを更新したため、別のコマとして追加しました'); }
+    if (now && keyOf(now) !== me.base) { const { sceneId, cap, sec, cam, rid } = now; me.meta = { sceneId, cap, sec, cam, rid }; me.after = me.id; me.id = null; me.h.toast('ほかのメンバーがこのコマを更新したため、別のコマとして追加しました'); }
     me.id = me.h.put(me.id, img, me.bad ? '' : me.rev, me.id ? null : { ...me.meta, after: me.after }); me.base = keyOf(me.h.get(me.id)); me.h.at?.(me.id); me.meta = {}; me.after = null; me.dirty = false; me.h.mark(null);
     me.free?.(); me.rev = newRev(); me.free = lock(me.rev);
   } finally { me.busy--; }
@@ -273,7 +273,7 @@ export async function close() {
   me.free?.(); me.ro.disconnect(); cancelAnimationFrame(me.raf); me.off.forEach((f) => f()); me.el.remove(); D = null; me.h.closed(me.id);
 }
 const go = (d) => hop(async (me) => { // d：-1 前・1 次・0 新しいコマ（今のコマの次に、同じシーン・同じ大きさで作る）
-  const L = me.h.ids(), c = me.id && me.h.get(me.id); if (!d) { const w = me.doc.w, h = me.doc.h; me.after = me.id; me.meta = c && c.sceneId ? { sceneId: c.sceneId } : {}; await load(null, me.bg ? null : [w, h]); return; }
+  const L = me.h.ids(), c = me.id && me.h.get(me.id); if (!d) { const w = me.doc.w, h = me.doc.h; me.after = me.id; me.meta = c ? { ...(c.sceneId && { sceneId: c.sceneId }), ...(c.rid && { rid: c.rid }) } : {}; await load(null, me.bg ? null : [w, h]); return; }
   const j = (me.id ? L.indexOf(me.id) : me.after ? L.indexOf(me.after) + (d < 0 ? 1 : 0) : L.length) + d; if (!L[j]) { ui(); return; } await load(L[j]);
 });
 

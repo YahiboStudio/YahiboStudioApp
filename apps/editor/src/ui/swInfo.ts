@@ -15,6 +15,7 @@ import { openCx, toast } from './menus';
 import { draw } from './render';
 import { SITE } from '../core/site';
 import { HOST } from './desktop';
+import { clock, secOf } from '../draw/flow';
 import { SECS, SwDoc, blankSecs, nid, shiftPos } from '../core/swDoc';
 import { scriptSettings, setScriptSetting } from './scriptLink';
 import { teamApi, teamBase, teamWho } from './onedrive';
@@ -24,6 +25,7 @@ import { curDraw, curUse } from './swCursor';
 import { cardImg, dropImg, needImgs, putImg } from './swImg';
 import { sync as syncSel } from './spectrum';
 import { goalFrom } from './goal';
+import { openBoard } from './boardTl';
 
 var TABS = [['link', 'クリップとの紐づけ'], ['plan', 'プロジェクト'], ['scenes', '構成'], ['cast', 'キャスト'], ['cards', '絵コンテ'], ['rows', '台本']];
 var NAME = { plan: '企画書', scenes: '構成・進捗', cards: '絵コンテ', rows: '台本', memos: 'メモ', cast: 'キャスト' }; /* 変更履歴の書き方（Scenario Writer と同じ） */
@@ -191,7 +193,7 @@ var V = {
   },
   cast: function (d) {
     var L = d.read('cast'), sc = d.read('scenes');
-    return head2('キャスト', '', 'cast') + '<div class="swcb"><span class="mu">' + L.length + ' 人</span>' + (can('cast') ? btn('＋ キャストを追加', 'swAdd', 'cast', 'pri') : '') + '</div>' + (L.map(function (x, i) {
+    return head2('キャスト', '', 'cast') + '<div class="swhb"><span class="mu">' + L.length + ' 人</span>' + (can('cast') ? btn('＋ キャストを追加', 'swAdd', 'cast', 'pri') : '') + '</div>' + (L.map(function (x, i) {
       var on = Array.isArray(x.scenes) ? x.scenes : [];
       return '<div class="swc" data-swid="' + h(x.id) + '"><div class="swch"><span class="mu">' + (i + 1) + '</span><b data-swv="' + h('cast|' + x.id + '|role') + '">' + h(x.role || '') + '</b>' + acts('cast', x.id, i, L.length) + '</div><div class="swg3">' +
         fld('役名・人物名', inp('cast', x, 'role', '役名・人物名')) + fld('演者', inp('cast', x, 'actor', '演者')) + fld('区分', sel('cast', x, 'kind', '区分', [['', '（なし）']].concat(same(KINDS)))) + '</div>' +
@@ -205,7 +207,7 @@ var V = {
     (P.script && P.script.cards || []).forEach(function (c) { if (c.img) im[c.id] = c.img; });
     L.forEach(function (x) { var u = cardImg(W.id, x.id); if (u) im[x.id] = u; });
     if (!W.ro) needImgs(W.id, L, function () { if (onPage() && tab() === 'cards') paint(); });
-    return head2('絵コンテ', '', 'cards') + (L.length ? '<div class="swcds">' + L.map(function (x, i) {
+    return head2('絵コンテ', '', 'cards') + (L.length ? '<div class="swhb"><span class="mu">全 ' + L.length + ' コマ・合計 ' + clock(L.reduce(function (a, c) { return a + secOf(c.sec); }, 0)) + '</span>' + btn('タイムラインに並べる…', 'swBoard', '', 'pri') + '</div>' : '') + (L.length ? '<div class="swcds">' + L.map(function (x, i) {
       return '<div class="swcd" data-swid="' + h(x.id) + '" data-swpk="' + h(x.sceneId || '') + '"' + (x.sceneId && S.swSel === x.sceneId ? ' aria-current="true"' : '') + '><div class="swim">' + (im[x.id] ? '<img src="' + h(im[x.id]) + '" alt="">' : '') + '</div>' + (im[x.id] ? '' : '<div class="mu">画像は共有されていません</div>') +
         (x.name ? '<div class="mu swnm" title="' + h(x.name) + '">' + h(x.name) + '</div>' : '') + fld('シーン', sel('cards', x, 'sceneId', 'シーン', sc)) + inp('cards', x, 'cap', 'カードのメモ', 'メモ（任意）') + (can('cards') ? '<div>' + btn(im[x.id] ? '画像を変更…' : '画像を選ぶ…', 'swImg', x.id, 's') + '</div>' : '') + acts('cards', x.id, i, L.length) + '</div>';
     }).join('') + '</div>' : card('絵コンテはまだありません', 'mu')) + more('cards');
@@ -439,7 +441,7 @@ export function init() {
   var pk = function (e) { var t = e.target.closest && e.target.closest('#swBody [data-swpk]'); if (t) pick(t.dataset.swpk); };
   document.addEventListener('click', pk); document.addEventListener('focusin', pk);
   document.addEventListener('keydown', function (e) { if (e.target && e.target.id === 'swMi' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); memo(); } });
-  ACT.swImg = img;
+  ACT.swImg = img; ACT.swBoard = function () { if (W && W.d) openBoard(W.id, W.d.read('cards'), sceneOpts(W.d.read('scenes'))); };
   ACT.swRe = function () { shut(); draw(); };
   ACT.swAdd = add; ACT.swDel = del; ACT.swDelGo = delGo; ACT.swMemo = memo;
   ACT.swUp = function (v) { mv(v, -1); }; ACT.swDown = function (v) { mv(v, 1); };

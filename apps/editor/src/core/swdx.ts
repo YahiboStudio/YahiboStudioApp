@@ -26,7 +26,7 @@ export interface SwdxProject {
     deleted?: boolean;
     [k: string]: unknown;
   }[];
-  cards?: { id?: string; sceneId?: string; cap?: string; name?: string; img?: string }[];
+  cards?: { id?: string; sceneId?: string; cap?: string; name?: string; img?: string; dw?: string; sec?: unknown; cam?: unknown }[];
   memos?: { id?: string; t?: string; w?: string; uid?: string; ts?: number; tgt?: string }[];
 }
 
@@ -36,6 +36,10 @@ export interface SwdxCard {
   sceneId: string;
   caption: string;
   img?: string;
+  /** 描いた線の ID・秒数・カメラワーク（タイムラインに並べるとき。ui/boardTl.ts） */
+  dw?: string;
+  sec?: unknown;
+  cam?: unknown;
 }
 
 /** 台本アプリの保存内容か */
@@ -85,6 +89,9 @@ export function swdxToLink(s: SwdxProject): { file: LinkFile; cards: SwdxCard[] 
     .map((c) => {
       const o: SwdxCard = { id: c.id as string, sceneId: c.sceneId || '', caption: c.cap || c.name || '' };
       if (c.img && c.img.indexOf('data:image/') === 0) o.img = c.img;
+      if (c.dw) o.dw = c.dw;
+      if (c.sec) o.sec = c.sec;
+      if (Array.isArray(c.cam)) o.cam = c.cam;
       return o;
     });
   return { file, cards };
@@ -153,6 +160,17 @@ export async function unzipSwdx(b: Uint8Array, inflate: (d: Uint8Array) => Promi
   const p = await get('project.json');
   if (!p) throw new Error('.swdx の中に project.json がありません');
   return dec.decode(p);
+}
+
+/** .swdx に入っている、絵コンテの線のデータ（draw/<ID>.json）：[ID, 中身] */
+export async function swdxDraws(b: Uint8Array, inflate: (d: Uint8Array) => Promise<Uint8Array>): Promise<[string, unknown][]> {
+  const out: [string, unknown][] = [], dec = new TextDecoder();
+  for (const e of readZip(b)) {
+    const m = /^draw\/(d[a-z0-9]{6,40})\.json$/.exec(e.name);
+    if (!m || (e.method !== 0 && e.method !== 8)) continue;
+    try { out.push([m[1], JSON.parse(dec.decode(e.method ? await inflate(e.data) : e.data))]); } catch { /* 読めない線は飛ばす（画像で並べる） */ }
+  }
+  return out;
 }
 
 /** ZIP（.swdx）の先頭か */
