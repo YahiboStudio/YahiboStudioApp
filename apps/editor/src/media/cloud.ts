@@ -448,6 +448,31 @@ export async function cloudProjects(pv) {
   }
   return L.filter((x) => /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0).map((x) => Object.assign(x, { pv })).sort((a, b) => b.mt - a.mt);
 }
+/** 自分のクラウドにあるすべての .matsuko（使っていない素材を調べるとき）。Google ドライブはこのアプリが見えるファイルすべて、OneDrive は「Matsuko Editor」の中を 2 段まで。1 つでも読めなければエラー */
+export async function cloudProjectsAll(pv) {
+  const L = [], ok = (n) => /\.matsuko$/i.test(n) && n.indexOf('~$') !== 0;
+  if (pv !== 'od') {
+    let page = '';
+    do {
+      const j = await okJson(await req(pv, GAPI + '/files?q=' + encodeURIComponent("name contains 'matsuko' and trashed=false") + '&fields=' + encodeURIComponent('nextPageToken,files(id,name,size)') + '&pageSize=1000&spaces=drive' + (page ? '&pageToken=' + encodeURIComponent(page) : '')));
+      (j.files || []).forEach((x) => { if (ok(x.name)) L.push({ id: x.id, name: x.name }); }); page = j.nextPageToken || '';
+    } while (page);
+    (await cloudProjects(pv)).forEach((x) => { if (!L.some((y) => y.id === x.id)) L.push({ id: x.id, name: x.name }); });
+    return L;
+  }
+  const walk = async (path, depth) => {
+    let u = GRAPH + '/me/drive/root:/' + path.map(encodeURIComponent).join('/') + ':/children?$select=id,name,file,folder&$top=500';
+    while (u) {
+      const r = await req('od', u); if (r.status === 404 && !depth) return;
+      const j = await okJson(r), sub = [];
+      (j.value || []).forEach((x) => { if (x.folder) { if (depth < 2) sub.push(x.name); } else if (ok(x.name)) L.push({ id: x.id, name: x.name }); });
+      for (const n of sub) await walk(path.concat(n), depth + 1);
+      u = j['@odata.nextLink'] || '';
+    }
+  };
+  await walk([ED_DIR], 0);
+  return L;
+}
 /** クラウドのファイルの一部だけを読む：{ size, range(a, b)→ArrayBuffer } */
 export async function cloudRange(pv, id) {
   let size, get;
@@ -513,10 +538,10 @@ const PDIR = {}; // チームの「.projects」フォルダーの ID（毎回探
 async function pDir(pv, make) { if (PDIR[pv]) return PDIR[pv]; const d = await gSub(pv, PROJ_DIR, make); if (d && isTm(pv)) PDIR[pv] = d; return d; }
 export async function projMediaList(pv, retry) {
   const o = {};
-  if (pv === 'od') { (await odKids(PROJ_DIR)).forEach((x) => { if (x.file) o[x.name] = { id: x.id, size: x.size || 0 }; }); return o; }
+  if (pv === 'od') { (await odKids(PROJ_DIR)).forEach((x) => { if (x.file) o[x.name] = { id: x.id, size: x.size || 0, mt: Date.parse(x.lastModifiedDateTime) || 0 }; }); return o; }
   if (isTm(pv) && !retry && PDIR[pv]) { try { return await projMediaList(pv, true); } catch (e) { if (e.status !== 404) throw e; delete PDIR[pv]; delete G[pv]; } }
   const d = await pDir(pv, false); if (!d) return o;
-  (await gFind(pv, q(d) + ' in parents', 'id,name,size')).forEach((x) => { o[x.name] = { id: x.id, size: +x.size || 0 }; });
+  (await gFind(pv, q(d) + ' in parents', 'id,name,size,modifiedTime')).forEach((x) => { o[x.name] = { id: x.id, size: +x.size || 0, mt: Date.parse(x.modifiedTime) || 0 }; });
   return o;
 }
 /** 素材を 1 つ送る（ブラウザ版）。{ id } を返す */

@@ -67,6 +67,7 @@ import { init as iSw } from './swInfo';
 import { init as iSwCur } from './swCursor';
 import { init as iTm } from './teamMng';
 import { init as iTmd } from './teamMedia';
+import { init as iTidy } from './cloudTidy';
 import { init as iDz } from './dropZone';
 import { init as iSq } from './seqs';
 import { init as iNest } from './nestUi';
@@ -139,7 +140,7 @@ iTh();
 iMb();
 iSw();iSwCur();
 iTm();
-iTmd();iDz();
+iTmd(); iTidy();iDz();
 iSq(); iNest();
 iFd();iAp();iMs(); // 保存・開くの画面
 i26();

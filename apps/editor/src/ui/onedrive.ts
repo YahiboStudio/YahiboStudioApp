@@ -548,6 +548,7 @@ export function odPrefs(prefRow) {
   return '<h3>クラウド</h3>' +
     (odOn() ? row(ODB, 'od') : '') + (gdOn() ? row(GD, 'gd') : '') +
     prefRow('保存する場所', '<span class="pdpath pdval">' + [odOn() ? 'OneDrive' : '', gdOn() ? 'Google ドライブ' : ''].filter(Boolean).join('・') + ' › ' + h(DIR) + '</span>') +
+    (['od', 'gd'].some(clOk) ? prefRow('使っていない素材', btn('調べる…', 'tidyOpen', '', 's')) : '') +
     (yahibo() ? prefRow('Yahibo アカウント', '<span class="t2">' + h(OD.acct || '') + (ln ? '（' + h(ln) + '）' : '') + '</span>') : '');
 }
 
@@ -1222,7 +1223,7 @@ function odMedia() {
 }
 /* ---------- 素材ブラウザ：つないだクラウドの「Yahibo Media」を自動で並べる・クラウドへ素材を追加する（ブラウザ版） ---------- */
 var AUTO = { at: 0, busy: 0, tm: 0 };
-function clOk(pv) { if (!OD.cfg) return false; CL.cfg = { od: OD.cfg.clientId || '', gd: OD.cfg.googleId || '' }; return pv === 'gd' ? gdOn() && !!GD.user() : odOn() && !!odUser(); }
+export function clOk(pv) { if (!OD.cfg) return false; CL.cfg = { od: OD.cfg.clientId || '', gd: OD.cfg.googleId || '' }; return pv === 'gd' ? gdOn() && !!GD.user() : odOn() && !!odUser(); }
 /** つないだクラウドの素材を一覧に出す（force：すぐに読み直す） */
 /** only：チームの素材だけ（編集のページ。10 分に 1 度） */
 export function libAuto(force, only) {

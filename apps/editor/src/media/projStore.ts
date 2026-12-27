@@ -29,6 +29,14 @@ export async function localProjects() {
   }
   return out.sort((a, b) => b.at - a.at);
 }
+/** この端末のすべてのプロジェクトの中身（素材を使っているかを調べるとき）。読めないものがあればエラー（なくなったデータベースは飛ばす） */
+export async function localContents() {
+  if (DESK) return (await call('pm_projects')).map((x) => x.project);
+  let s = null; try { s = localStorage.getItem(WEB_KEY); } catch (e) { }
+  const out = [];
+  for (const e of parseLib(s).list) { const p = await readWeb(e.db); if (p) out.push(p); }
+  return out;
+}
 const norm = (p) => { ['media', 'clips', 'tracks'].forEach((k) => { if (!Array.isArray(p[k])) p[k] = []; }); return p; };
 
 /** つながっているクラウドの .matsuko。中身（project）は開いたときに読む */

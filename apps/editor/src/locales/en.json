@@ -3440,5 +3440,18 @@
   "古い順": "Oldest first",
   "サイズの大きい順": "Largest first",
   "フォルダーごとに表示": "Show by folder",
-  "フォルダー": "Folder"
+  "フォルダー": "Folder",
+  "使っていない素材": "Unused media",
+  "調べる…": "Check\u2026",
+  "使っていない素材を調べる…": "Find unused media\u2026",
+  "使っていないクラウドの素材": "Unused cloud media",
+  "使っていない素材はありません。": "No unused media.",
+  "ごみ箱に移す…": "Move to trash\u2026",
+  "ごみ箱に移す": "Move to trash",
+  "プロジェクトを調べています…": "Checking projects\u2026",
+  "読み込めないプロジェクトがあるため、使っていない素材を判定できません。": "Some projects could not be read, so unused media cannot be determined.",
+  "ほかの PC やブラウザだけに保存したプロジェクトと、「Matsuko Editor」フォルダーの外に移した OneDrive のプロジェクトは調べていません。変更履歴から前の版に戻すと、ごみ箱に移した素材は表示されません。": "Projects saved only on other PCs or browsers, and OneDrive projects moved outside the \"Matsuko Editor\" folder, are not checked. If you restore an earlier version from history, media moved to the trash will not appear.",
+  "クラウドに接続してから調べてください": "Connect to a cloud service first",
+  "素材を選択してください": "Select media first",
+  "時間がたったため、もう一度調べます": "Checking again because some time has passed"
 }

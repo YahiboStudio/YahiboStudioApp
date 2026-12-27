@@ -153,7 +153,7 @@ function webBtns(tab) {
   if (tab === 'team') return tmPvs().some(cloudWrite) ? [btn('メディアを読み込む…', 'libUpPick', 'team')] : [];
   if (tab !== 'cloud') return [];
   var st = libCloudState(), b = [];
-  if (st.od === 'ok' || st.gd === 'ok') b.push(btn('メディアを読み込む…', 'libUpPick'));
+  if (st.od === 'ok' || st.gd === 'ok') b.push(btn('メディアを読み込む…', 'libUpPick'), btn('使っていない素材を調べる…', 'tidyOpen'));
   else if (st.od === 'login' || st.gd === 'login') b.push(btn('クラウドに接続', 'libConnPick'));
   return b;
 }
