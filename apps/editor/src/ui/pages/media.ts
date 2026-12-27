@@ -91,8 +91,8 @@ R.media=function(){
   return '<div class="pn l" style="width:240px">'+ph('ビン')+'<div class="scroll">'+bins+'</div></div>'+
   '<div class="pc'+(libWhere()!=='proj'?' mlibon':'')+'" data-dz="'+h(libWhere()!=='proj'?cloudDz():projDz(String(S.bin||'').indexOf('b:')===0?S.bin.slice(2):''))+'"><div class="row" style="height:50px;flex:none;gap:10px;padding:0 12px;border-bottom:1px solid var(--dv)">'+
     '<input class="inp" type="search" placeholder="素材を検索" aria-label="素材を検索" value="'+h(S.mq)+'" data-in="mq" style="width:150px">'+
-    '<select class="inp" aria-label="種別で絞り込み" data-in="mtype">'+[['','すべての種別'],['映像','映像'],['音声','音声'],['テイク','テイク'],['画像','画像'],['台本','台本']].map(function(o){return '<option value="'+o[0]+'"'+(S.mtype===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
-    '<select class="inp" aria-label="並び順" data-in="msort">'+[['name','名前順'],['len','長い順'],['code','記号順']].map(function(o){return '<option value="'+o[0]+'"'+(S.msort===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
+    (libWhere()!=='proj'?'':'<select class="inp" aria-label="種別で絞り込み" data-in="mtype">'+[['','すべての種別'],['映像','映像'],['音声','音声'],['テイク','テイク'],['画像','画像'],['台本','台本']].map(function(o){return '<option value="'+o[0]+'"'+(S.mtype===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
+    '<select class="inp" aria-label="並び順" data-in="msort">'+[['name','名前順'],['len','長い順'],['code','記号順']].map(function(o){return '<option value="'+o[0]+'"'+(S.msort===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>')+
     '<span class="grow"></span><span class="seg">'+btn('リスト','mview','list',S.mview==='list'?'on':'')+btn('サムネイル','mview','thumb',S.mview==='thumb'?'on':'')+'</span>'+btn('素材サイト','mbSites')+(HOST?btn('ダウンロードした素材','mbDl'):'')+btn('＋ 読み込み','imp')+'</div>'+
     body+'<div class="row" style="height:44px;flex:none;gap:12px;padding:0 16px;border-top:1px solid var(--dv);background:var(--bg2)">'+foot+'</div></div>'+
   '<div class="pn r" style="width:'+insWidth()+'px">'+(right||ph('素材の詳細'))+'</div>';

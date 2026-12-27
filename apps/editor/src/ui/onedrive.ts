@@ -31,7 +31,7 @@ import { TM, tmList, tmCached, tmOn as TM_ON, tmWho } from './teamDrive';
 import { LIB } from './library';
 import { importFiles } from './importWeb';
 import { draw } from './render';
-import { kindOfName } from '../core/library';
+import { dirOf, kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
 import { curKd, fresh } from './teamMedia';
 import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmFolder, tmSame, tmUse, token as mcToken } from '../media/cloud';
@@ -1238,7 +1238,7 @@ export function libAuto(force, only) {
     return Promise.all(pvs.concat(tmGo ? tms : []).map(function (pv) {
     return mcList(pv).then(function (r) {
       var where = cloudName(pv);
-      return { pv: pv, items: r.items.map(function (x) { var it = webItem(pv, { id: x.id, name: x.name, size: x.size, mt: x.mt, thumb: x.thumb }, x.meta, where); if (isTm(pv)) { it.tm = pv; it.fid = x.id; it.by = x.by || ''; it.byId = x.byId || ''; it.kd = kdOf(x.name, x.kd); it.used = !!x.used; if (x.added) it.at = x.added; } return it; }).filter(function (x) { return x.kind !== 'その他'; }) };
+      return { pv: pv, items: r.items.map(function (x) { var it = webItem(pv, { id: x.id, name: x.name, size: x.size, mt: x.mt, thumb: x.thumb }, x.meta, where); it.dir = x.picked ? '' : dirOf(x.rel); if (isTm(pv)) { it.tm = pv; it.fid = x.id; it.by = x.by || ''; it.byId = x.byId || ''; it.kd = kdOf(x.name, x.kd); it.used = !!x.used; if (x.added) it.at = x.added; } return it; }).filter(function (x) { return x.kind !== 'その他'; }) };
     }, function () { return null; });
   })); }).then(function (R) {
     R.forEach(function (r) {

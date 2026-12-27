@@ -1016,6 +1016,8 @@ a.b{text-decoration:none;display:inline-flex;align-items:center}
 /* 素材ブラウザ（library.ts） */
 .asw{flex:none;display:flex;margin:10px 12px 0}.asw .b{flex:1;min-width:0;padding:0 4px}
 .lbh{flex:none;display:flex;flex-direction:column;gap:8px;padding:8px 12px 8px;border-bottom:1px solid var(--dv)}
+.lbvw{padding-top:0}.lbh:has(+.lbvw){border-bottom:0}.lbcr{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11.5px;color:var(--tx2)}.lbcr button{border:0;background:none;color:inherit;padding:2px 0;font:inherit;cursor:pointer}.lbcr button:hover{color:var(--tx);text-decoration:underline}.lbcr b{color:var(--tx);font-weight:500}
+.lbr.lbdir{cursor:pointer}.lbi.k-dir{background:var(--bg3);color:var(--tx2)}
 .lbseg{display:flex}.lbseg .b{flex:1;padding:0 2px;min-width:0;font-size:10.5px;letter-spacing:-.03em}
 .lbd{padding:10px 14px 4px;font-size:11px;color:var(--tx3,var(--tx2));font-weight:600}
 .lbr{display:flex;align-items:center;gap:10px;padding:6px 12px;cursor:grab;border-radius:6px;margin:0 6px}

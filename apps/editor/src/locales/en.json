@@ -3434,5 +3434,11 @@
   "配置したシーケンスをダブルクリックすると、そのシーケンスを開いて編集できます。": "Double-click a placed sequence to open and edit it.",
   "3D の動き": "3D motion",
   "3D の動き（1 文字ずつ）": "3D motion (per character)",
-  "1 文字ずつ、3D で動かします": "Animates each character in 3D"
+  "1 文字ずつ、3D で動かします": "Animates each character in 3D",
+  "並べ替え": "Sort",
+  "新しい順": "Newest first",
+  "古い順": "Oldest first",
+  "サイズの大きい順": "Largest first",
+  "フォルダーごとに表示": "Show by folder",
+  "フォルダー": "Folder"
 }

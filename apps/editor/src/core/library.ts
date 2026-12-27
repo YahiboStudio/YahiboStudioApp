@@ -77,3 +77,43 @@ export function parseTags(s: string): string[] {
   String(s || '').split(/[,、，\s]+/).map((x) => x.trim().slice(0, 20)).filter(Boolean).forEach((x) => { if (!out.includes(x)) out.push(x); });
   return out.slice(0, 20);
 }
+
+/** 素材のあるフォルダー（「Yahibo Media」からの相対の場所。区切りは /）。rel はファイルまでの場所 */
+export function dirOf(rel: string): string {
+  const i = String(rel || '').lastIndexOf('/');
+  return i > 0 ? rel.slice(0, i) : '';
+}
+/** PC のファイルの場所から、「Yahibo Media」より下のフォルダー。その外なら、保存先のフォルダーより下 */
+export function dirInPc(path: string, root: string): string {
+  const n = (x: string) => String(x || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  const p = dirOf(n(path)), r = n(root), low = p.toLowerCase();
+  const m = low.lastIndexOf('/yahibo media/');
+  if (m >= 0) return p.slice(m + 14);
+  if (low.endsWith('/yahibo media')) return '';
+  return r && low.startsWith(r.toLowerCase() + '/') ? p.slice(r.length + 1) : '';
+}
+/** cur の直下のフォルダー（名前・中の素材の数・新しい日付）と、cur に直接ある素材 */
+export function folderView<T extends { at?: number }>(L: T[], cur: string, dir: (x: T) => string): { dirs: { name: string; path: string; n: number; at: number }[]; files: T[] } {
+  const by = new Map<string, { name: string; path: string; n: number; at: number }>(), files: T[] = [], pre = cur ? cur + '/' : '';
+  L.forEach((x) => {
+    const d = dir(x);
+    if (d === cur) { files.push(x); return; }
+    if (!d.startsWith(pre)) return;
+    const name = d.slice(pre.length).split('/')[0], g = by.get(name);
+    if (g) { g.n++; g.at = Math.max(g.at, x.at || 0); } else by.set(name, { name, path: pre + name, n: 1, at: x.at || 0 });
+  });
+  return { dirs: [...by.values()].sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true })), files };
+}
+/** 並べ替え：new 新しい順・old 古い順・name 名前順・big 大きい順 */
+export type LibSort = 'new' | 'old' | 'name' | 'big';
+export function libSort<T extends { name: string; at?: number; size?: number }>(L: T[], by: string): T[] {
+  const nm = (a: T, b: T) => a.name.localeCompare(b.name, 'ja', { numeric: true });
+  return L.slice().sort(by === 'name' ? nm : by === 'big' ? (a, b) => (b.size || 0) - (a.size || 0) || nm(a, b)
+    : by === 'old' ? (a, b) => (a.at || Infinity) - (b.at || Infinity) || nm(a, b) : (a, b) => (b.at || 0) - (a.at || 0) || nm(a, b));
+}
+/** 大きさの表示（1.2 GB・34 MB・5 KB） */
+export function sizeText(n: number): string {
+  const u: [number, string][] = [[1 << 30, 'GB'], [1 << 20, 'MB'], [1024, 'KB']];
+  for (const [d, t] of u) if (n >= d) { const v = n / d; return (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10) + ' ' + t; }
+  return n > 0 ? n + ' B' : '';
+}

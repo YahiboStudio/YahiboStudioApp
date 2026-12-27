@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { libSortSet } from './library';
 import { multiTitles } from './fanout';
 import { nestCx } from './nestUi';
 import { useMotion } from './motion';
@@ -196,7 +197,7 @@ document.addEventListener('input',function(e){var k=e.target.dataset&&e.target.d
   else if(k==='fxColor'){var hc=hostById(e.target.dataset.cid);if(hc){if(!e.target._marked){mark();e.target._marked=1;}hc[e.target.dataset.k]=e.target.value;redrawProg();saveP();}}});
 document.addEventListener('focusin',function(e){var k=e.target.dataset&&e.target.dataset.in;if(k==='asrText'){e.target._m=0;asrPick(e.target.dataset.cid,true);}if(k==='ttext'||k==='cp'&&Date.now()-(S.rgMark||0)>500)mark();});
 document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.dataset.in;if(!k)return;
-  if(k==='mtype'){S.mtype=e.target.value;draw();}else if(k==='msort'){S.msort=e.target.value;draw();}else if(k==='countin')S.countin=e.target.checked;
+  if(k==='libsort')libSortSet(e.target.value);else if(k==='mtype'){S.mtype=e.target.value;draw();}else if(k==='msort'){S.msort=e.target.value;draw();}else if(k==='countin')S.countin=e.target.checked;
   else if(k==='tfont'){var tf=selTitle();if(tf){mark();tf.font=e.target.value;if(fontById(tf.font).weight)delete tf.weight;changed();}}
   else if(k==='scrRelink'){if(e.target.value){var lsr=linksOfRow(e.target.dataset.row);lsr.forEach(function(l){relink(l.id,e.target.value);});}}
   else if(k==='clipLink'){if(e.target.value)linkClips(e.target.value,[e.target.dataset.cid]);}
