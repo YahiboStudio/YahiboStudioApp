@@ -339,6 +339,8 @@ function camPull(ev) {
 }
 const line2 = (g, P, close) => { for (const [c, w] of [['#fff', 3], ['#26282b', 1.2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); P.forEach((z, i) => (i ? g.lineTo(z[0], z[1]) : g.moveTo(z[0], z[1]))); if (close) g.closePath(); g.stroke(); } };
 const tool = () => D.hold || D.set.tool, cur = () => D.set[D.live?.k.t === 'era' || D.eraHov ? 'era' : tool()] || D.set.pen;
+/** スライダーの塗り。--rg は、つまみの位置（0〜1） */
+export function fillRange(root) { for (const e of root.querySelectorAll('input[type=range]')) { const a = +e.min || 0, b = e.max === '' ? 100 : +e.max; e.style.setProperty('--rg', String(b > a ? Math.min(1, Math.max(0, (+e.value - a) / (b - a))) : 0)); } }
 const toSize = (v) => Math.max(1, Math.round(Math.pow(v / 100, 2) * 149 + 1)), fromSize = (s) => Math.round(Math.sqrt((s - 1) / 149) * 100);
 function ui() {
   const s = D.set, t = s.tool, el = D.el, q = (x) => el.querySelector(x), c = s[t], gap = t === 'fill';
@@ -353,7 +355,7 @@ function ui() {
   dis('undo', !D.sel && !D.ta && D.hi <= 0); dis('redo', !!D.sel || D.hi >= D.H.length - 1); dis('clr', !D.doc || blank(lay())); dis('prev', D.busy || (i < 0 ? !L.length : i === 0)); dis('next', D.busy || i < 0 || i >= L.length - 1); dis('add', D.busy || (i < 0 && (!D.doc || D.doc.L.every(blank))));
   // 用紙の上の帯：図形の種類・選択の操作
   const b = q('.ydb'), ic = (a, k, n, x = '') => btn(a, k, n, x), cm = t === 'cam' && curCam(), cn = cm && (CAMS.find((x) => x[2].join() === cm.join())?.[0] || 'own'), key = t + (t === 'shape' ? c.k : t === 'sel' ? !!D.sel : cn || ''); if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = t === 'shape' ? [['line', '直線'], ['arrow', '矢印'], ['rect', '四角'], ['oval', '円']].map(([k, n]) => ic('k-' + k, k, n, ` aria-pressed="${c.k === k}"`)).join('') : t === 'cam' ? `<select data-ydcam aria-label="カメラワーク"><option value="">カメラワークなし</option>${CAMS.map((x) => `<option value="${x[0]}"${x[0] === cn ? ' selected' : ''}>${x[1]}</option>`).join('')}${cn === 'own' ? `<option value="own" selected>${camName(cm)}（調整済み）</option>` : ''}</select>` : t !== 'sel' ? '' : D.sel ? ic('sdup', 'dup', '複製') + ic('sflip', 'flip', '左右反転') + ic('sdel', 'clr', '選んだ所を削除（Delete）') + ic('sok', 'ok', '選択を解除（Esc）') : '<span>囲んだ所を選びます</span><button type="button" class="b" data-yd="sall">すべて選ぶ</button>'; b.hidden = !b.innerHTML; }
-  q('[data-yd=lay]').setAttribute('aria-expanded', !D.ly.hidden); q('[data-yd=flow]').setAttribute('aria-expanded', !D.fw.hidden); layers(); strip();
+  q('[data-yd=lay]').setAttribute('aria-expanded', !D.ly.hidden); q('[data-yd=flow]').setAttribute('aria-expanded', !D.fw.hidden); layers(); strip(); fillRange(el);
 }
 /** レイヤーの一覧（上にあるものを上に表示） */
 function layers() {
@@ -369,6 +371,7 @@ function lineUi(on) { on = on ?? D.pn.hidden; D.pn.hidden = !on; D.el.querySelec
 function press(on) {
   const b = D.el.querySelector('[data-yd=press]'); on = on ?? D.pp.hidden; D.pp.hidden = !on; b.setAttribute('aria-expanded', on); if (!on) return; D.ly.hidden = D.nf.hidden = D.pn.hidden = true; D.el.querySelector('[data-yd=line]').setAttribute('aria-expanded', false); ui();
   const s = D.set; D.pp.innerHTML = `<b>筆圧</b><label><input type="checkbox" data-ydk="pr"${s.pr ? ' checked' : ''}> 筆圧で太さと濃さを変える</label><label class="ydr">感度<input type="range" min="1" max="5" data-ydk="k" value="${6 - s.k}"><output>${['かたい', '少しかたい', '標準', '少しやわらかい', 'やわらかい'][5 - s.k]}</output></label><label><input type="checkbox" data-ydk="finger"${finger() ? ' checked' : ''}> 指で描く</label><label><input type="checkbox" data-ydk="ge"${gest() ? ' checked' : ''}> 指のジェスチャーを使う</label><p>ペンを使うと、「指で描く」は自動でオフになり、指は移動と拡大に使えます。描く画面を開き直すと、元に戻ります。</p><b>筆圧の確認</b><p>用紙に線を描くと、ここに表示されます。</p><div class="ydq"><i></i></div><p class="ydx">入力：なし</p>`;
+  fillRange(D.pp);
 }
 function meter(ev, pr) {
   if (D.pp.hidden) return; const x = D.pp.querySelector('.ydx'), i = D.pp.querySelector('.ydq i'); if (!x) return; i.style.width = Math.round(pr * 100) + '%';
@@ -603,7 +606,7 @@ function bind() {
   for (const k of ['line', 'arrow', 'rect', 'oval']) act['k-' + k] = () => { D.set.shape.k = k; keep(); ui(); };
   on(el, 'click', (e) => { const b = e.target.closest('[data-yd],[data-ydc]'); if (!b || b.disabled || (!D.doc && b.dataset.yd !== 'close')) return; if (b.dataset.ydc) { D.set[D.set.tool].c = b.dataset.ydc; if (D.ta) { D.tk.k = { ...D.tk.k, c: b.dataset.ydc }; fitText(); D.ta.focus(); } keep(); ui(); if (slim() && !D.ta) lineUi(false); return; } if (D.busy && b.dataset.yd !== 'close') return; act[b.dataset.yd](b.dataset.l); });
   on(el, 'input', (e) => {
-    const t = e.target, s = D.set; if (t === D.ta) return;
+    const t = e.target, s = D.set; if (t === D.ta) return; if (t.type === 'range') fillRange(t.parentNode);
     if (t.dataset.ydf || t.dataset.ydcam !== undefined) return;
     if (t.dataset.ydv) { if (t.dataset.ydv === 'o') t.nextElementSibling.textContent = t.value + '%'; const A = lay(), v = t.dataset.ydv === 'o' ? { o: +t.value / 100 } : { n: t.value.trim() || A.n }; D.doc.L = D.doc.L.map((l) => (l === A ? { ...l, ...v } : l)); D.lv = true; dirty(); return; }
     if (t.dataset.ydr === 's') { s[s.tool].s = s.tool === 'fill' ? Math.round(+t.value / 5) : toSize(+t.value); t.nextElementSibling.textContent = el.querySelector('.ydpb span').textContent = s[s.tool].s + ' px'; if (D.ta) { D.tk.k = { ...D.tk.k, s: s.text.s }; fitText(); } } else if (t.dataset.ydr === 'o') { s[s.tool].o = +t.value / 100; t.nextElementSibling.textContent = t.value + '%'; }

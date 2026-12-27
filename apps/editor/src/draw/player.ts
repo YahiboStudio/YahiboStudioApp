@@ -21,7 +21,7 @@ export function play(h, id = null, done = () => {}) {
     if (m && m.complete && m.naturalWidth) { const a = m.naturalWidth, b = m.naturalHeight, s = Math.min(W / a, H / b), w = a * s, h2 = b * s, f = camAt(c.cam, u / S[i]); g.imageSmoothingQuality = 'high'; g.drawImage(m, f[0] / 1000 * a, f[1] / 1000 * b, f[2] / 1000 * a, f[2] / 1000 * b, (W - w) / 2, (H - h2) / 2, w, h2); }
     else if (!c.img) { g.fillStyle = '#9a9a9a'; g.font = `${15 * k}px sans-serif`; g.textAlign = 'center'; g.fillText('画像がありません', W / 2, H / 2); }
     if (cur !== i) { cur = i; need(i); cap.textContent = [`${i + 1} / ${C.length}`, sc.get(c.sceneId), c.cap].filter(Boolean).join('　'); }
-    R.value = t; O.textContent = `${clock(Math.floor(t))} / ${clock(all)}`;
+    R.value = t; R.style.setProperty('--rg', all ? t / all : 0); O.textContent = `${clock(Math.floor(t))} / ${clock(all)}`;
   };
   const tick = (now) => { raf = 0; if (!on) return; const m = im.get(cur); if (last && !(m && !m.complete)) t = Math.min(all, t + Math.min(0.25, (now - last) / 1000)); last = now; if (t >= all) { set(false); paint(); return; } paint(); raf = requestAnimationFrame(tick); };
   const set = (v) => { on = v; last = 0; if (v && t >= all) t = 0; const b = el.querySelector('[data-yv=play]'), n = v ? '一時停止（スペース）' : '再生（スペース）'; b.innerHTML = sv(v ? 'pause' : 'play'); b.title = n; b.setAttribute('aria-label', n); if (v && !raf) raf = requestAnimationFrame(tick); };
