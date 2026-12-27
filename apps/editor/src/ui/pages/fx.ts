@@ -544,9 +544,8 @@ function controls(c) {
   if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + trColorRow(c, tq.k) + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + ibt('削除', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
   /* 色補正を付けていない映像・画像も、インスペクタと同じく色補正を変えられるように */
   /* 足したエフェクトは、音量・台本行の下（クリップの色の上）に出す */
-  out += insEnd + fxs + insClr;
-  /* アニメーションは、いちばん下に出す（インスペクタと同じ） */
-  if (tit) out += tanimSec(c);
+  /* アニメーションは、3D・立体化のすぐ下に出す（インスペクタと同じ） */
+  out += insEnd + (tit ? tanimSec(c) : '') + fxs + insClr;
   return out;
 }
 

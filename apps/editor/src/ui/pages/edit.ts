@@ -444,11 +444,11 @@ var NOFX=0;
 export function inspectorSecs(c){var keep=S.sel;if(c&&primary()!==c)S.sel=[c.id];var r;NOFX=1;try{r=inspector();}finally{S.sel=keep;NOFX=0;}
   return r.html.split(/(?=<div class="fs[" ])/).filter(function(x){return x.indexOf('<div class="fs')===0;}).map(function(x){var m=/data-a="sec" data-v="([^"]*)"/.exec(x);return {key:m?m[1]:'',html:x};});}
 export function inspector(){var r=inspector0(),c=primary();
+  /* アニメーションは、3D・立体化のすぐ下（足したエフェクトの上）に出す（エフェクトのページは自分で出す） */
+  if(c&&!NOFX&&c.type==='title'&&c.st!=='credit'&&(S.sel.length===1||multiTitles()))r.html+=tanimSec(c);
   /* エフェクトのページで足したエフェクトも、ここで変えられるように（エフェクトのページは自分で出すので除く） */
   if(c&&!NOFX){var vc=S.sel.map(C).filter(function(x){return x&&T(x.tr).kind==='v';});if(vc.length===1||multiTitles())r.html+=addedFx(vc[0]||c);}
-  if(c)r.html+=fsec('clipclr','クリップの色',null,colorChips(c),1);
-  /* アニメーションは、いちばん下に出す（エフェクトのページは自分で出す） */
-  if(c&&!NOFX&&c.type==='title'&&c.st!=='credit'&&(S.sel.length===1||multiTitles()))r.html+=tanimSec(c);return r;}
+  if(c)r.html+=fsec('clipclr','クリップの色',null,colorChips(c),1);return r;}
 function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(!c)return {name:'',html:fsec('clip','クリップ',null,'')};
   var mt=multiTitles();
