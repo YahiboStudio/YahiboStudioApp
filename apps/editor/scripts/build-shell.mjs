@@ -31,9 +31,9 @@ const min = (await transform(css, { loader: 'css', minify: true })).code.trim();
 const p = join(root, '..', '..', 'src', 'yahibo-scenario-writer.html'), s = readFileSync(p, 'utf8'), a = /\/\*shellCss\*\/[\s\S]*?\/\*\/shellCss\*\//, b = /\/\*shellJs\*\/[\s\S]*?\/\*\/shellJs\*\//;
 const dc = /\/\*drawCss\*\/[\s\S]*?\/\*\/drawCss\*\//, dj = /\/\*drawJs\*\/[\s\S]*?\/\*\/drawJs\*\//;
 if (!a.test(s) || !b.test(s) || !dc.test(s) || !dj.test(s)) throw new Error('Scenario Writer に部品を書き込む場所が見つかりません');
-// 絵コンテを描く画面（src/draw/）
+// 絵コンテを描く画面（src/draw/）とボード（src/board/）
 const djs = (await build({ entryPoints: [join(root, 'src/draw/draw.ts')], bundle: true, write: false, format: 'iife', globalName: 'YSD', minify: true, target: 'es2020', charset: 'utf8' })).outputFiles[0].text.trim();
-const dcss = (await transform(readFileSync(join(root, 'src/draw/draw.css'), 'utf8'), { loader: 'css', minify: true })).code.trim();
+const dcss = (await transform(readFileSync(join(root, 'src/draw/draw.css'), 'utf8') + readFileSync(join(root, 'src/board/board.css'), 'utf8'), { loader: 'css', minify: true })).code.trim();
 put(p, s.replace(a, () => '/*shellCss*//* 生成物：apps/editor/src/shell/ */' + min + '/*/shellCss*/').replace(b, () => '/*shellJs*//* 生成物：apps/editor/src/shell/shell.ts */' + js.replace(/<\/script/g, '<\\/script') + '/*/shellJs*/')
   .replace(dc, () => '/*drawCss*//* 生成物：apps/editor/src/draw/ */' + dcss + '/*/drawCss*/').replace(dj, () => '/*drawJs*//* 生成物：apps/editor/src/draw/ */' + djs.replace(/<\/script/g, '<\\/script') + '/*/drawJs*/'));
-console.log(`build-shell: css ${Math.round(min.length / 1024)} KB・js ${Math.round(js.length / 1024)} KB・絵コンテを描く画面 ${Math.round((djs.length + dcss.length) / 1024)} KB`);
+console.log(`build-shell: css ${Math.round(min.length / 1024)} KB・js ${Math.round(js.length / 1024)} KB・絵コンテとボードの画面 ${Math.round((djs.length + dcss.length) / 1024)} KB`);

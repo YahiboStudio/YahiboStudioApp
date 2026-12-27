@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { apply, area, ends, fitTo, hit, ink, inside, okBoard, shape, shapeP, wrap, type Item, type Items } from './model';
+
+const st = { c: '#000', s: 4, o: 1 }, W = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 5 : 10), 0);
+describe('ボード', () => {
+  it('線の向きを保つ', () => { const l = { ...shape('arrow', 100, 80, 20, 10, st), z: 1 }; expect(ends(l)).toEqual([100, 80, 20, 10]); expect(shapeP(l).slice(0, 2)).toEqual([800, 700]); });
+  it('当たり判定：四角は線の上だけ、付箋は中も', () => {
+    const r = { ...shape('rect', 0, 0, 100, 100, st), z: 1 }; expect(hit(r, 50, 50, 5)).toBe(false); expect(hit(r, 1, 50, 5)).toBe(true);
+    expect(hit({ k: 'note', t: '', x: 0, y: 0, w: 100, h: 100, z: 1 }, 50, 50, 0)).toBe(true);
+  });
+  it('手描きの線は、負の位置でも元の場所に戻る', () => {
+    const p = [-500, -300, 255, 0, -400, -300, 255, 0, -300, -200, 255, 0], i = ink({ t: 'pencil', p, ...st })!;
+    expect(i.p![0] / 10 + i.x).toBeCloseTo(-50); expect(i.x).toBeLessThan(-50); expect(i.g!.every((v) => v >= 0 && v < 96)).toBe(true);
+    expect(hit({ ...i, z: 1 }, -40, -30, 1)).toBe(true); expect(hit({ ...i, z: 1 }, -40, 0, 1)).toBe(false);
+  });
+  it('大きさを変えると、文字も同じ比で変わる', () => { const t: Item = { k: 'text', t: 'a', x: 10, y: 10, w: 20, h: 10, z: 1, ...st, s: 10 }, u = fitTo(t, [0, 0, 100, 100], [0, 0, 200, 200]); expect([u.x, u.w, u.s]).toEqual([20, 40, 20]); });
+  it('折り返し', () => {
+    expect(wrap('あいうえお', 30, W).map((x) => x.t)).toEqual(['あいう', 'えお']);
+    expect(wrap('あいう。え', 30, W).map((x) => x.t)).toEqual(['あいう。', 'え']);
+    expect(wrap('abc defgh', 30, W).map((x) => x.t)).toEqual(['abc ', 'defgh']);
+    expect(wrap('abcdefghij', 25, W).map((x) => x.t)).toEqual(['abcde', 'fghij']);
+    expect(wrap('題\n\n文', 30, W).map((x) => [x.t, x.b])).toEqual([['題', true], ['', false], ['文', false]]);
+  });
+  it('壊れたものだけを取り除き、知らない種類は残す', () => {
+    const o = okBoard({ v: 1, items: { aaaa: { k: 'note', t: 'x', x: 0, y: 0, w: 1, h: 1, z: 1 }, bbbb: { k: 'ink', x: 0, y: 0, w: 1, h: 1, z: 1 }, cccc: { k: 'future', x: 0, y: 0, w: 1, h: 1, z: 1 }, dddd: { k: 'note', t: 'x', x: NaN, y: 0, w: 1, h: 1, z: 1 } } })!;
+    expect(Object.keys(o.items)).toEqual(['aaaa', 'cccc']); expect(okBoard({ v: 2, items: {} })).toBe(null); expect(okBoard([])).toBe(null);
+  });
+  it('元に戻す', () => { const a: Item = { k: 'note', t: 'a', x: 0, y: 0, w: 1, h: 1, z: 1 }, L: Items = {}; apply(L, [['x', null, a]]); expect(L.x).toBe(a); apply(L, [['x', null, a]], true); expect(L.x).toBeUndefined(); });
+  it('囲んだ範囲と、描く範囲', () => { expect(inside([[0, 0], [10, 0], [10, 10], [0, 10]], 5, 5)).toBe(true); expect(inside([[0, 0], [10, 0], [10, 10]], 1, 9)).toBe(false); expect(area({ ...shape('arrow', 0, 0, 10, 10, st), z: 1 })[0]).toBeLessThan(-14); });
+});
