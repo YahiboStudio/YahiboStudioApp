@@ -194,6 +194,23 @@ export function charMove(c: any, id: string): boolean {
   c.kf = { ...(c.kf || {}), ...kf };
   return true;
 }
+/** 文字ごとの動きをなくす */
+export function charClear(c: any): void {
+  CHAR_KEYS.forEach((k) => { if (c.kf && c.kf[k]) clearKf(c, k as any); delete c[k]; });
+  delete c.ch3;
+}
+/* 動きの見分け：項目ごとの、はじめの 2 つのキーフレームと数（3 つまで）。長さを変えても同じものとして扱う */
+const moveSig = (c: any): string => JSON.stringify(CHAR_KEYS.map((k) => {
+  const L: Kf[] = (c.kf && c.kf[k]) || [];
+  return L.length ? [Math.min(3, L.length), ...L.slice(0, 2).flatMap((q) => [Math.round((q.t - L[0].t) * 1000), q.v, q.e || ''])] : c[k] || 0;
+}));
+/** いまの文字ごとの動き：プリセットの id。3D でない・付けていなければ ''、手で変えたものは 'x' */
+export function charMoveOf(c: any): string {
+  if (!isChar3(c) || !c.d3) return '';
+  const now = moveSig(c), base = { in: c.in, out: c.out, label: c.label, chD: c.chD };
+  const m = CHAR_MOVES.find(([id]) => { const o: any = { ...base }; charMove(o, id); return moveSig(o) === now; });
+  return m ? m[0] : 'x';
+}
 /** 文字ごとの動きがあるか（モーションブラー） */
 export const charMoves = (c: any): boolean => isChar3(c) && CHAR_KEYS.some((k) => c.kf && c.kf[k] && c.kf[k].length > 1);
 

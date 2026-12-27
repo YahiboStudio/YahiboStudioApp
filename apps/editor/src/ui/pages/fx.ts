@@ -374,8 +374,8 @@ var UNIT_KEYS = { sel: ['slS', 'slX', 'slY', 'slW', 'slH', 'slR', 'slF', 'slE', 
   stCrop: ['cpL', 'cpR', 'cpT', 'cpB'], stMask: ['mkS', 'mkX', 'mkY', 'mkW', 'mkH', 'mkF', 'mkInv', 'mkR', 'mkN', 'mkIn'], stShadow: ['shOp', 'shX', 'shY', 'shB', 'shC'] };
 FXN.forEach(function (d) { UNIT_TITLE[d.id] = d.name; UNIT_KEYS[d.id] = fxnKeys(d.id); });
 /* 無効にするときにしまう値。人物の切り抜き・顔を隠すは、調べた結果（sg・fc）を選択範囲と共用しているので、種類だけをしまう */
-var OFF_KEYS = { seg: ['sgM'], face: ['fcM'], tanim: ['tin', 'tout'] };
-function animOn(c) { return !!(c.tin && c.tin.k || c.tout && c.tout.k); }
+var OFF_KEYS = { seg: ['sgM'], face: ['fcM'], tanim: ['tin', 'tout', 'ch3'] };
+function animOn(c) { return !!(c.tin && c.tin.k || c.tout && c.tout.k || c.ch3 && c.d3); }
 function keyOn(c, key) { return key === 'tanim' ? animOn(c) : unitOn(c, key, hasColor(c)); }
 /** 無効にしているか（しまったあとに同じものを付け直していれば、有効として扱う） */
 function isOff(c, key) { return !!fxStash(c, key) && !keyOn(c, key); }
@@ -532,7 +532,6 @@ function controls(c) {
   /* トラッキング：左の一覧から付けたもの（trM）か、追跡の結果があるときだけ。× で外す（結果も消す） */
   if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを削除" title="削除"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
   if (c.type === 'adj' && !isAux(c)) out += fsec('mask', '範囲', null, maskForm(c), 1);
-  if (c.type === 'title' && c.st !== 'credit') out += tanimSec(c);
   /* テロップの背景・位置などは、インスペクタと同じく「テロップ」の項目（insTop）に入っている */
   if (c.type !== 'adj' && canKf(c) && !(c.type === 'title' && !isShape(c))) out += fsec('fxmotion', 'モーション', null, motionForm(c), 1);
   var tit = c.type === 'title' && c.st !== 'credit', fxs = '';
@@ -546,6 +545,8 @@ function controls(c) {
   /* 色補正を付けていない映像・画像も、インスペクタと同じく色補正を変えられるように */
   /* 足したエフェクトは、音量・台本行の下（クリップの色の上）に出す */
   out += insEnd + fxs + insClr;
+  /* アニメーションは、いちばん下に出す（インスペクタと同じ） */
+  if (tit) out += tanimSec(c);
   return out;
 }
 

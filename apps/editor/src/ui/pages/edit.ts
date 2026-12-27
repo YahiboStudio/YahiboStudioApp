@@ -52,7 +52,7 @@ import { FX_KF, kfTarget } from '../fxkf';
 import { holdBones } from '../three/hold';
 import { EX_NAMES, exKey, exLabel, mouthOf, vr } from '../../core/vrm3';
 import { exNameOf, mixes } from '../../core/modelEdit';
-import { CAM_MOVES, CHAR_KEYS, CHAR_MOVES, CHAR_ORD, camFxKeys, curved, isChar3 } from '../../core/cam3';
+import { CAM_MOVES, CHAR_KEYS, CHAR_MOVES, CHAR_ORD, camFxKeys, charMoveOf, curved, isChar3 } from '../../core/cam3';
 import { pathKeys, pathOf } from '../view3';
 import { poseSec } from '../poseUi';
 import { motSec } from '../motion';
@@ -327,7 +327,7 @@ export function styleForms(c){var sec=function(key,title,body){return styleOn(c,
 export function titleAnimForm(c){var row=function(lb,key,list){var a=c[key]||{},k=a.k||'';
     return '<div class="fg"><span>'+lb+'</span><span class="row" style="gap:6px;min-width:0"><select class="inp grow" data-in="tanimK" data-key="'+key+'" aria-label="'+lb+'の動き">'+list.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===k?' selected':'')+'>'+h(x[1])+'</option>';}).join('')+'</select>'+
       '<input class="inp" type="number" min="0.1" max="5" step="0.1" data-in="tanimD" data-key="'+key+'" value="'+(a.d||ANIM_DEF)+'" aria-label="'+lb+'の長さ（秒）" style="width:64px"'+(k?'':' disabled')+'><span class="mu">秒</span></span></div>';};
-  return '<div style="display:flex;flex-direction:column;gap:6px;padding:4px 0">'+row('登場','tin',TITLE_IN)+row('退場','tout',TITLE_OUT)+'</div>';}
+  return '<div style="display:flex;flex-direction:column;gap:6px;padding:4px 0">'+row('登場','tin',TITLE_IN)+row('退場','tout',TITLE_OUT)+'</div>'+charForm(c);}
 /* 立体化（core/solid.ts）：厚さ・角の形・面ごとの質感・3D の回転 */
 function exSel(c,label,key,list){var v=ev(c,key);return '<div class="fg"><span>'+label+'</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="'+key+'" aria-label="'+label+'">'+list.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+h(x[1])+'</option>';}).join('')+'</select></div>';}
 /* 面に貼るクリップ（core/skin3.ts）：いっしょに映る時間があるものを先に出す */
@@ -398,8 +398,9 @@ function dofForm(c){var r=chk3(c,'ピントをぼかす','df',1);if(!c.df)return
   var L=P.clips.filter(function(x){return (is3d(x)||isNull3(x))&&x.start<cEnd(c)&&cEnd(x)>c.start;}).sort(function(a,b){return a.start-b.start;}),nm=function(x){var m=x.m&&M(x.m);return (x.type==='title'?String(x.label||'テロップ').split('\n')[0]:x.label||(m?m.n:''))||'クリップ';};
   return r+sel4(c,'合わせる所','dfT',[['','距離で決める'],['at','目標点']].concat(L.map(function(x){return [x.id,h(nm(x).slice(0,24)+'（'+x.tr+'・'+mmss(x.start)+'）')];})))+(c.dfT?'':numRow('ピントの距離',c,'dfD'))+numRow('絞り',c,'dfA')+numRow('ぼけの量',c,'dfB');}
 function shakeForm(c){return chk3(c,'揺らす','sk',1)+(c.sk?numRow('位置の揺れ',c,'skP')+numRow('向きの揺れ',c,'skR')+numRow('速さ',c,'skF'):'');}
-function charForm(c){var r=chk3(c,'1 文字ずつ動かす','ch3',1);if(!c.ch3)return r;
-  return r+pickRow(c,'プリセット','charMv',CHAR_MOVES)+numRow('位置 X',c,'chX')+numRow('位置 Y',c,'chY')+numRow('位置 Z',c,'chZ')+numRow('回転 X',c,'chA')+numRow('回転 Y',c,'chB')+numRow('回転 Z',c,'chC')+numRow('不透明度',c,'chO')+sub3('時間差')+numRow('1 文字の遅れ',c,'chD')+sel4(c,'順番','chN',CHAR_ORD);}
+/* アニメーションの欄の「3D の動き」：1 文字ずつの 3D。選ぶと、クリップの 3D もオンになる */
+function charForm(c){if(c.st==='shape')return '';var k=charMoveOf(c),r='<div class="fg"><span>3D の動き</span><select class="inp" data-in="charMv" data-cid="'+c.id+'" aria-label="3D の動き（1 文字ずつ）" title="1 文字ずつ、3D で動かします">'+[['','なし']].concat(CHAR_MOVES,[['x','カスタム']]).map(function(x){return '<option value="'+x[0]+'"'+(x[0]===k?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';if(!k)return r;
+  return r+numRow('位置 X',c,'chX')+numRow('位置 Y',c,'chY')+numRow('位置 Z',c,'chZ')+numRow('回転 X',c,'chA')+numRow('回転 Y',c,'chB')+numRow('回転 Z',c,'chC')+numRow('不透明度',c,'chO')+sub3('時間差')+numRow('1 文字の遅れ',c,'chD')+sel4(c,'順番','chN',CHAR_ORD);}
 var LENS=[15,20,24,35,50,85,135,200];
 function camForm(c){var f=num3(c,'fl',S.t.edit),fw=Math.round(2*Math.atan(18/f)*1800/Math.PI)/10;
   return '<div class="fg"><span>種類</span><select class="inp" data-in="cam1" data-cid="'+c.id+'" aria-label="カメラの種類"><option value="">目標点を見る</option><option value="1"'+(c.c1?' selected':'')+'>向きを直接決める</option></select></div>'+
@@ -445,20 +446,22 @@ export function inspectorSecs(c){var keep=S.sel;if(c&&primary()!==c)S.sel=[c.id]
 export function inspector(){var r=inspector0(),c=primary();
   /* エフェクトのページで足したエフェクトも、ここで変えられるように（エフェクトのページは自分で出すので除く） */
   if(c&&!NOFX){var vc=S.sel.map(C).filter(function(x){return x&&T(x.tr).kind==='v';});if(vc.length===1||multiTitles())r.html+=addedFx(vc[0]||c);}
-  if(c)r.html+=fsec('clipclr','クリップの色',null,colorChips(c),1);return r;}
+  if(c)r.html+=fsec('clipclr','クリップの色',null,colorChips(c),1);
+  /* アニメーションは、いちばん下に出す（エフェクトのページは自分で出す） */
+  if(c&&!NOFX&&c.type==='title'&&c.st!=='credit'&&(S.sel.length===1||multiTitles()))r.html+=tanimSec(c);return r;}
 function inspector0(){var L=S.sel.map(C).filter(Boolean),c=primary();
   if(!c)return {name:'',html:fsec('clip','クリップ',null,'')};
   var mt=multiTitles();
-  if(mt&&mt.indexOf(c)>=0)return {name:'テロップ（'+mt.length+' 個）',html:fsec('clip','テロップ（'+mt.length+' 個）',null,titleForm(c,1,titleMotion(c)),1)+(c.st!=='credit'?tanimSec(c):'')};
+  if(mt&&mt.indexOf(c)>=0)return {name:'テロップ（'+mt.length+' 個）',html:fsec('clip','テロップ（'+mt.length+' 個）',null,titleForm(c,1,titleMotion(c)),1)};
   var pair=L.length===2&&L[0].link&&L[0].link===L[1].link;
   if(L.length>1&&!pair){var tot=L.reduce(function(a,x){return a+cLen(x);},0);
     return {name:L.length+' 個を選択',html:fsec('clip','選んだクリップ',null,kv('数',L.length+' 個')+kv('合計の長さ',mmss(tot))+'<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+ibt('削除','delSel','','s')+ibt('リップル削除','rdel','','s')+ibt(L.some(function(x){return x.link;})?'リンク解除':'リンク','lnk','','s')+ibt('コピー','copy','','s')+'</div>')};}
   if(isModel(c)&&c.type==='title')return {name:(MODELS.filter(function(x){return x[0]===c.md;})[0]||[0,'3D の物'])[1],html:fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+ibt('再生ヘッドへ移動','tToHead','','s')+ibt('削除','delSel','','s')+'</div>')+fsec('motion','モーション・不透明度',null,motionForm(c),1)+fsec('md3','形と質感',null,modelForm(c),1)+fsec('place3','3D',null,place3Form(c),1)};
-  if(isShape(c))return {name:'図形',html:fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+ibt('再生ヘッドへ移動','tToHead','','s')+ibt('削除','delSel','','s')+'</div>')+fsec('shape','図形',null,motionRows(c)+shapeForm(c),1)+fsec('place3','3D',null,place3Form(c),1)+fsec('solid','立体化',null,solidForm(c),1)+tanimSec(c)};
+  if(isShape(c))return {name:'図形',html:fsec('clip','クリップ',null,'<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(1)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.5" data-in="tdur" value="'+cLen(c).toFixed(1)+'" aria-label="長さ（秒）"></div><div class="row" style="gap:8px">'+ibt('再生ヘッドへ移動','tToHead','','s')+ibt('削除','delSel','','s')+'</div>')+fsec('shape','図形',null,motionRows(c)+shapeForm(c),1)+fsec('place3','3D',null,place3Form(c),1)+fsec('solid','立体化',null,solidForm(c),1)};
   if(c.type==='trans')return {name:'トランジション',html:fsec('trans','トランジション',null,'<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">'+TRANSITIONS.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.tk?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select></div>'+trColorRow(c,c.tk)+
     '<div class="fg"><span>開始（秒）</span><input class="inp" type="number" step="0.1" min="0" data-in="tstart" value="'+c.start.toFixed(2)+'" aria-label="開始（秒）"></div><div class="fg"><span>長さ（秒）</span><input class="inp" type="number" step="0.1" min="0.1" data-in="tdur" value="'+cLen(c).toFixed(2)+'" aria-label="長さ（秒）"></div>'+
     '<div class="row" style="gap:8px;padding-top:8px">'+ibt('再生ヘッドへ移動','tToHead','','s')+ibt('削除','delSel','','s')+'</div>')};
-  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('place3','3D',null,place3Form(c),1)+(c.d3?fsec('char3','文字の 3D アニメーション',null,charForm(c),1):'')+fsec('solid','立体化',null,solidForm(c),1)+tanimSec(c):'')};
+  if(c.type==='title')return {name:'テロップ',html:fsec('clip','テロップ',null,titleForm(c,0,titleMotion(c)),1)+(c.st!=='credit'?fsec('place3','3D',null,place3Form(c),1)+fsec('solid','立体化',null,solidForm(c),1):'')};
   var m=c.m?M(c.m):null,a=pair?L.filter(function(x){return T(x.tr).kind==='a';})[0]:T(c.tr).kind==='a'?c:null,v=T(c.tr).kind==='v'?c:null;
   var info=kv('素材',h(m?m.n:c.label||'—'))+kv('トラック',c.tr+(a&&v?' / '+a.tr:''))+kv('開始',tc(c.start))+(c.type==='media'&&!c.nt?kv('イン',tc(mediaAt(c,c.in)),'cinf-in')+kv('アウト',tc(mediaAt(c,c.out)),'cinf-out'):'')+kv('長さ',mmss(cLen(c)),'cinf-len')+
     '<div class="row" style="gap:6px;flex-wrap:wrap;padding:8px 12px 2px">'+ibt('再生ヘッドで分割','split','','s')+ibt('削除','delSel','','s')+ibt('リップル削除','rdel','','s')+(c.link||pair?ibt('リンク解除','lnk','','s'):'')+'</div>';

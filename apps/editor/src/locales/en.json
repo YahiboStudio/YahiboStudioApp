@@ -3431,5 +3431,8 @@
   "削除したシーケンスを配置したクリップ {0}件は書き出されません": "{0} clips using a deleted sequence won't be exported",
   "選んだクリップを右クリックして「シーケンスにまとめる…」を選ぶと、1 つのクリップとして扱えます。": "Right-click the selected clips and choose \"Combine into Sequence…\" to handle them as a single clip.",
   "シーケンスを追加すると、素材のパネルに「シーケンス」が表示され、ほかのシーケンスの中に配置できます。": "When you add a sequence, \"Sequence\" appears in the media panel and you can place it inside other sequences.",
-  "配置したシーケンスをダブルクリックすると、そのシーケンスを開いて編集できます。": "Double-click a placed sequence to open and edit it."
+  "配置したシーケンスをダブルクリックすると、そのシーケンスを開いて編集できます。": "Double-click a placed sequence to open and edit it.",
+  "3D の動き": "3D motion",
+  "3D の動き（1 文字ずつ）": "3D motion (per character)",
+  "1 文字ずつ、3D で動かします": "Animates each character in 3D"
 }
