@@ -71,3 +71,9 @@ export function snap(k: string, x0: number, y0: number, x: number, y: number): [
   if (k === 'line' || k === 'arrow') { const l = Math.hypot(dx, dy), a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4); return [x0 + Math.cos(a) * l, y0 + Math.sin(a) * l]; }
   const l = Math.max(Math.abs(dx), Math.abs(dy)); return [x0 + (dx < 0 ? -l : l), y0 + (dy < 0 ? -l : l)];
 }
+/** 操作 1 つを動かす（用紙の大きさを変えるとき、絵を真ん中に保つ） */
+export function shift<T extends { p?: number[]; d?: number[][]; m?: number[] }>(s: T, dx: number, dy: number): T {
+  const f = (a: number[], n: number) => a.map((v, i) => (i % n === 0 ? v + Math.round(dx * 10) : i % n === 1 ? v + Math.round(dy * 10) : v)), o = { ...s };
+  if (s.p) o.p = f(s.p, 4); if (s.d) o.d = s.d.map((q) => f(q, 2)); if (s.m) o.m = mul([1, 0, 0, 1, dx, dy], mul(s.m as Mat, [1, 0, 0, 1, -dx, -dy]));
+  return o;
+}
