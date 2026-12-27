@@ -3453,5 +3453,18 @@
   "ほかの PC やブラウザだけに保存したプロジェクトと、「Matsuko Editor」フォルダーの外に移した OneDrive のプロジェクトは調べていません。変更履歴から前の版に戻すと、ごみ箱に移した素材は表示されません。": "Projects saved only on other PCs or browsers, and OneDrive projects moved outside the \"Matsuko Editor\" folder, are not checked. If you restore an earlier version from history, media moved to the trash will not appear.",
   "クラウドに接続してから調べてください": "Connect to a cloud service first",
   "素材を選択してください": "Select media first",
-  "時間がたったため、もう一度調べます": "Checking again because some time has passed"
+  "時間がたったため、もう一度調べます": "Checking again because some time has passed",
+  "軽い版の動画": "Light versions of videos",
+  "30 MB 以上の動画の軽い版をクラウドに保存する": "Save light versions of videos of 30 MB or more to the cloud",
+  "ブラウザ版やスマホで軽く編集できます。クラウドの容量を使います。": "Makes editing lighter in the browser version and on phones. Uses cloud storage space.",
+  "軽い版の動画で編集": "Edit with light versions",
+  "スマホ・タブレットだけ": "Phones and tablets only",
+  "常に使う": "Always",
+  "元の動画を受け取る": "Download original video",
+  "元の動画に切り替えました": "Switched to the original video",
+  "元の動画を受け取っています": "Downloading original videos",
+  "元の動画を受け取っています…": "Downloading original videos\u2026",
+  "軽い版": "Light",
+  "次にクラウドに保存したときから、軽い版も保存します": "Light versions will be saved from the next cloud save",
+  "元の動画を保存する空き容量がありません": "Not enough free space to store the original video"
 }

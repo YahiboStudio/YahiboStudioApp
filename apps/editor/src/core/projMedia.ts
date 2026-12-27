@@ -97,7 +97,7 @@ export function makeMedia(x: NewMedia): Media {
 /** ほかのプロジェクトに写す素材：その PC・プロジェクトだけの項目を除く */
 export function copyMedia(m: Media, id: string): Media {
   const o = JSON.parse(JSON.stringify(m)) as Media & Record<string, unknown>;
-  ['c', 'cSet', 'bin', 'url', 'loading', 'missing', 'proxyPath', 'rel', 'cm', 'ack', 'take', 'adopt', 'sample'].forEach((k) => { delete o[k]; });
+  ['c', 'cSet', 'bin', 'url', 'loading', 'missing', 'proxyPath', 'rel', 'cm', 'clt', 'ack', 'take', 'adopt', 'sample'].forEach((k) => { delete o[k]; });
   o.id = id;
   if (o.path) o.px = o.np ? 0 : -1;
   return o;
@@ -138,7 +138,7 @@ export function applyOps(p: Project, ops: PmOp[]): PmResult {
       const m = by(o.id) as (Media & Record<string, unknown>) | undefined; if (!m) return;
       if (o.path) m.path = o.path;
       m.f = o.f; m.size = o.size;
-      delete m.missing; delete m.rel; delete m.cm; delete m.tmf;
+      delete m.missing; delete m.rel; delete m.cm; delete m.tmf; delete (m as { clt?: unknown }).clt;
       r.linked.push(m.id);
     } else if (o.t === 'swap') {
       const to = by(o.to); if (to && by(o.from) && o.to !== o.from) { r.clips += swapClips(p.clips, o.from, to); mapOthers(p, (L) => { r.clips += swapClips(L, o.from, to); return L; }); }

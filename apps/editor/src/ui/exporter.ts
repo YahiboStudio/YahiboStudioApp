@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { fullAll, fullUsed, hasLight, videosReady } from './cloudLight';
 import { jobTune } from './exportPresets';
 import { deskPrep } from './tachie';
 import { recordUse } from './mediaState';
@@ -90,6 +91,9 @@ export function xStart(j){
   /* キューに入れたときのシーケンスを書き出す */
   if(j.sq&&!goSeq(j.sq)){j.st='err';j.msg='シーケンスが見つかりません';draw();return;}
   if(HOST)return deskStart(j);if(!P.clips.length){j.st='err';j.msg='タイムラインが空です';draw();return;}
+  /* 軽い版で編集していた動画は、元を受け取ってから書き出す */
+  if(hasLight()&&!j.full){j.st='run';j.p=0;j.msg='元の動画を受け取っています…';X={j:j,run:true,prep:true};draw();
+    fullUsed().then(function(){var c=X&&X.cancel;X=null;j.msg='';j.full=1;if(c){j.st='err';j.msg='中止しました';draw();xNext();return;}X={j:j,run:true,prep:true};videosReady(j.set.from||0).then(function(){var c2=X&&X.cancel;X=null;if(c2){j.st='err';j.msg='中止しました';draw();xNext();return;}xStart(j);});},function(e){X=null;j.st='err';j.msg='元の動画を受け取れませんでした：'+String(e&&e.message||e);draw();xNext();});return;}
   /* ネストしたシーケンスの音を、先に作っておく */
   if(nestOrder(P).length&&!j.nst){j.st='run';j.p=0;j.msg='シーケンスの音声を準備しています…';X={j:j,run:true,prep:true};draw();
     nestReady().then(function(){var c=X&&X.cancel;X=null;j.msg='';j.nst=1;if(c){j.st='err';j.msg='中止しました';draw();xNext();return;}xStart(j);},function(e){X=null;j.st='err';j.msg=String(e&&e.message||e);draw();xNext();});return;}
@@ -290,6 +294,10 @@ try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('d
 var IMG_FMT=[{id:'pngA',label:'PNG（背景を透過）',ext:'png',mime:'image/png'},{id:'png',label:'PNG',ext:'png',mime:'image/png'},{id:'jpg',label:'JPEG',ext:'jpg',mime:'image/jpeg'},{id:'webp',label:'WebP',ext:'webp',mime:'image/webp'},{id:'psd',label:'PSD（トラックごとのレイヤー）',ext:'psd',mime:'image/vnd.adobe.photoshop'}],FKEY='matsuko.frameFmt';
 export function exportFrame(){
   if(!canSave())return;
+  if(hasLight()){var p0=P,t0=S.t.edit,at0={};P.clips.forEach(function(c){if(c.m&&(seqOf(c.m)||c.start<=t0&&t0<=c.start+(c.out-c.in)))at0[c.m]=1;});var nst=P.clips.some(function(c){return c.m&&seqOf(c.m);});
+    if(nst||P.media.some(function(m){return m.clt&&at0[m.id];}))return (nst?fullUsed():fullAll(at0)).then(function(){if(P===p0)return videosReady(t0).then(frameDlg);},function(e){toast('元の動画を受け取れませんでした：'+(e&&e.message||e));});}
+  frameDlg();}
+function frameDlg(){
   var t=S.t.edit,name=(projName()||(P.sample?D.title:'')||'フレーム').replace(/[\\/:*?"<>|]/g,'_')+'_'+tc(t).replace(/:/g,'-'),last='png';
   try{last=localStorage.getItem(FKEY)||'png';}catch(e){}
   exportDlg({title:'フレームを画像で書き出す',name:name,formats:IMG_FMT,fmt:last,onPick:function(d,f){

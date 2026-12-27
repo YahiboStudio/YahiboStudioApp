@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { lightOf } from '../core/cloudLight';
 import { webCur, webKeepCopy, webUnsaved } from './webProjects';
 /* ================================================================
    同時編集（docs/next-features-plan.md の「共同作業」C2）
@@ -280,7 +281,7 @@ function mediaHooks() {
       var th = m.thumb && m.thumb.length < 40000 ? m.thumb : undefined;
       if (HOST) return Promise.resolve({ size: m.size || 0, th: th, read: function (a, b) {
         return fetch(HOST.media.url(m.path), { headers: { Range: 'bytes=' + a + '-' + (b - 1) } }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(function (x) { return new Uint8Array(x); }); } });
-      return IDB.get('files', id).then(function (f) { return f && f.arrayBuffer ? { size: f.size, th: th, read: function (a, b) { return f.slice(a, b).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } } : null; });
+      return IDB.get('files', id).then(function (f) { return f && f.arrayBuffer && !lightOf(m, f.size) /* 軽い版は渡さない */ ? { size: f.size, th: th, read: function (a, b) { return f.slice(a, b).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } } : null; });
     },
     sink: function (id, size, th) {
       var m = mediaOf(id) || {}, p = P, name = m.f || m.n || 'media', parts = [], path = '';

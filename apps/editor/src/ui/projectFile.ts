@@ -7,6 +7,8 @@
    - ブラウザ版では 4GB を超えるファイルは作れない（デスクトップ版は ZIP64 で作る。開くのはどちらも読める）
    - デスクトップ版（src-tauri/src/package.rs）と同じ形なので、互いに開ける
    ================================================================ */
+import { fullFile } from './cloudLight';
+import { lightOf } from '../core/cloudLight';
 import { seqOf } from '../core/nest';
 import { webFromFile, webDbOf } from './webProjects';
 import { P, migrate } from './project';
@@ -108,7 +110,8 @@ function safe(s) { return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, 
 /** cm：クラウドに置いた素材（素材の ID → { pv, id, n, size }）。その素材はファイルに入れない（差分の保存：onedrive.ts） */
 export function buildProjectFile(cm) { return buildFile(cm || null); }
 /** クラウドの素材を受け取る（onedrive.ts が入れる）：(pv, id) → Blob */
-export var CM = { get: null };
+/** list：クラウドに置いてある素材の一覧（(pv) → 名前ごと）。light：軽い版を探す（cloudLight.ts） */
+export var CM = { get: null, list: null, light: null };
 /** クラウドに置いた素材（m.cm）を受け取り、zip の中の素材と同じように読めるようにする */
 function cmFill(o, z, src) {
   var files = o.meta.files || (o.meta.files = {}), blobs = {}, db = src ? webDbOf(src) : null;
@@ -116,28 +119,37 @@ function cmFill(o, z, src) {
   if (!L.length) return Promise.resolve(z);
   if (!CM.get) return Promise.reject(new Error('クラウドに接続してから開いてください'));
   /* 素材は 3 つずつ同時に受け取る（1 つずつより速い） */
-  var reused = 0, done = 0, next = 0;
+  var reused = 0, done = 0, next = 0, LT = {}, nl = 0;
   function one(m) {
+    var lt = LT[m.id]; delete m.clt;
     return Promise.resolve(db ? oldFile(db, m.id) : null).then(function (b) {
       if (b && (!m.cm.size || b.size === m.cm.size)) { reused++; return b; }
+      if (lt && b && b.size === lt.size) { reused++; m.clt = lightRef(m); return b; }
       progressShow('素材を受け取っています', m.f || m.n || ''); progressSet(done / L.length, '素材 ' + (done + 1) + '／' + L.length + '：' + (m.f || m.n || ''));
-      return CM.get(m.cm.pv, m.cm.id);
+      if (!lt) return CM.get(m.cm.pv, m.cm.id);
+      /* 軽い版を受け取れなければ、元を受け取る */
+      return CM.get(lt.pv, lt.id).then(function (x) { if (x.size !== lt.size) throw new Error('size'); nl++; m.clt = lightRef(m); return new File([x], 'light.mp4', { type: 'video/mp4' }); }).catch(function () { delete m.clt; return CM.get(m.cm.pv, m.cm.id); });
     }).then(function (b) { var k = 'cm/' + m.id; blobs[k] = b; files[m.id] = k; z.map[k] = { name: k, method: 0, size: b.size }; done++; progressSet(done / L.length); });
   }
   function worker() { if (next >= L.length) return Promise.resolve(); var m = L[next++]; return one(m).then(worker); }
-  var W = []; for (var w = 0; w < Math.min(3, L.length); w++) W.push(worker());
-  return Promise.all(W).then(function () {
+  return (CM.light ? CM.light(L) : Promise.resolve({})).then(function (o) {
+    LT = o; var W = []; for (var w = 0; w < Math.min(3, L.length); w++) W.push(worker());
+    return Promise.all(W);
+  }).then(function () {
     progressHide();
-    if (reused) toast('前に開いたときの素材を ' + reused + ' 件使いました');
+    if (nl) setTimeout(function () { toast(nl + ' 件の動画を、軽い版で受け取りました。書き出すときは元の動画を使います'); }, 3000); else if (reused) toast('前に開いたときの素材を ' + reused + ' 件使いました');
     return { map: z.map, blob: function (x) { return blobs[x.name] || z.blob(x); } };
   }, function (e) { progressHide(); throw e; });
 }
+function lightRef(m) { return { pv: m.cm.pv, id: m.cm.id, n: m.cm.n || '', size: m.cm.size }; }
 function buildFile(cm) {
   var name = safe(projName() || (P.sample ? D.title : '無題のプロジェクト')) || 'project';
-  var proj = JSON.parse(JSON.stringify(P, function (k, v) { return k === 'url' || k === 'loading' ? undefined : v; }));
+  var proj = JSON.parse(JSON.stringify(P, function (k, v) { return k === 'url' || k === 'loading' || k === 'clt' ? undefined : v; }));
   var files = P.media.filter(function (m) { return m.file && !(cm && cm[m.id]); });
   proj.media.forEach(function (m) { if (cm && cm[m.id]) m.cm = cm[m.id]; else delete m.cm; });
-  return Promise.all(files.map(function (m) { return IDB.get('files', m.id).then(function (b) { return b && b.arrayBuffer ? { m: m, b: b } : null; }); })).then(function (L) { /* ない素材では b が true になる */
+  /* 手元にあるのが軽い版なら、元を受け取ってから入れる（1 つずつ） */
+  var full = files.reduce(function (q, m) { return q.then(function () { return m.clt || m.cm ? IDB.get('files', m.id) : null; }).then(function (b) { var r = b && b.arrayBuffer && lightOf(m, b.size); return r ? fullFile(m, r) : null; }); }, Promise.resolve());
+  return full.then(function () { return Promise.all(files.map(function (m) { return IDB.get('files', m.id).then(function (b) { return b && b.arrayBuffer ? { m: m, b: b } : null; }); })); }).then(function (L) { /* ない素材では b が true になる */
     L = L.filter(Boolean);
     /* 進み具合：素材を読み終えたバイト数 */
     var total = L.reduce(function (a, x) { return a + x.b.size; }, 0), done = 0;

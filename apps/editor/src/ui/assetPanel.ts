@@ -5,6 +5,7 @@
    - プロジェクト：検索・絞り込み・読み込む、種類とビンのチップ、種類ごとのまとまり（開閉）、サムネイル（大きさを変えられる）とリスト
    - サムネイル：記号・長さ・使用中・権利の点。マウスを乗せると映像の中身を見られ、＋で追加。ダブルクリックでも追加
    - 右クリック：cxmenu.ts の素材のメニュー（このファイルの assetCx を足す） */
+import { lightCx } from './cloudLight';
 import { useMotion } from './motion';
 import { coText } from './collab';
 import { S } from './state';
@@ -91,7 +92,7 @@ function card(m, cols) {
   var cd = code(m), d = dur(m);
   return '<div class="apc' + (on ? ' on' : '') + '"' + (can ? ' data-am="' + m.id + '"' : '') + A('asel', m.id) + ' title="' + h(m.n) + '">' +
     '<div class="apth" style="background:' + bg(m) + '"' + (m.k === '映像' && m.url && !m.seq ? ' data-scv="' + m.id + '"' : '') + '>' + coLab(m) + (m.seq && m.seq === seqId(P) ? '<span class="apb tl">編集中</span>' : '') + wv +
-      (cd ? '<span class="apb tl">' + h(cd) + '</span>' : '') + (d ? '<span class="apb br">' + d + '</span>' : '') +
+      (cd || m.clt ? '<span class="apb tl">' + h(cd) + (m.clt ? (cd ? '・' : '') + '軽い版' : '') + '</span>' : '') + (d ? '<span class="apb br">' + d + '</span>' : '') +
       (isUsed(m) ? '<span class="apu" title="使用中">' + SV('<path d="M5 12l5 5 9-10"/>').replace('width="16" height="16"', 'width="10" height="10"').replace('stroke-width="1.8"', 'stroke-width="3.2"') + '</span>' : '') +
       (can ? '<button class="apadd" aria-label="' + (m.mot ? addLab(m) : '「' + h(m.n) + '」をタイムラインに追加') + '" title="' + addLab(m) + '"' + A('addtl', m.id) + '>' + ic('plus', 14) + '</button>' : '') +
     '</div><div class="apn">' + (m.seq ? '' : rdot(m)) + '<span>' + h(m.n) + '</span></div></div>';
@@ -207,7 +208,7 @@ export function assetCx(id) {
   var m = M(id); if (!m || S.page !== 'edit') return [];
   var can = canUse(m);
   return [['再生ヘッドに挿入', 'apIns@' + id, '', '', !can], ['再生ヘッドに上書き', 'apOvr@' + id, '', '', !can], '-',
-    ['名前を変更', 'apRen@' + id], ['ビンへ移動…', 'apMove@' + id], ['似た素材を探す', 'mbFind@' + id]].concat(HOST && m.path ? [['フォルダーで表示', 'apReveal@' + id]] : []);
+    ['名前を変更', 'apRen@' + id], ['ビンへ移動…', 'apMove@' + id], ['似た素材を探す', 'mbFind@' + id]].concat(lightCx(m)).concat(HOST && m.path ? [['フォルダーで表示', 'apReveal@' + id]] : []);
 }
 
 var CLK = { id: null, t: 0 };

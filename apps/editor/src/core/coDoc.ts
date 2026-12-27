@@ -18,7 +18,7 @@ type Obj = Record<string, unknown>;
 /** 並びで持つもの（どれも id がある） */
 export const LISTS = ['media', 'tracks', 'clips', 'bins', 'buses', 'tgroups'] as const;
 /** 素材の、PC ごとに違う項目。サムネイル（thumb）と波形（peaks・wf）は大きいので送らず、それぞれの PC のものを使う。coBy：ほかの人が追加した、手元にない素材 */
-export const LOCAL = ['url', 'loading', 'path', 'proxyPath', 'missing', 'px', 'thumb', 'peaks', 'wf', 'coBy'] as const;
+export const LOCAL = ['url', 'loading', 'path', 'proxyPath', 'missing', 'px', 'thumb', 'peaks', 'wf', 'coBy', 'clt'] as const;
 /** プロジェクトの、PC ごとに違う項目（保存先のファイルの場所など）。送らない */
 export const LOCAL_TOP = ['saveFile', 'saveId', 'scriptBackup', 'seq'] as const;
 const SKIP_TOP: readonly string[] = [...LISTS, ...LOCAL_TOP, 'seqs'];

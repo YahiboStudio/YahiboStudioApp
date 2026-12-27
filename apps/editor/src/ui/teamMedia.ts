@@ -4,6 +4,7 @@
    - チームの保存先の「Yahibo Media」。一覧は library.ts、読み書きは media/cloud.ts。Media Browser と同じフォルダー
    - ここは、追加（プロジェクトの素材・ドロップ）・ダウンロード前の再生・種類の変更・削除
    ================================================================ */
+import { fullAll } from './cloudLight';
 import { S } from './state';
 import { M, P } from './project';
 import { addToTimeline } from './editOps';
@@ -64,7 +65,7 @@ function addTo(pv, id) {
   /* 次の保存から、写しを作らずにチームの素材を参照する */
   x.each = function (fid) { if (x.size) { m.tmf = { pv: pv, id: fid, size: x.size }; } };
   if (HOST) return sendPaths(pv, [x]);
-  fetch(m.url).then(function (r) { return r.blob(); }).then(function (b) { x.size = b.size; libUp(pv, [new File([b], n, { type: b.type })], x.meta, x.each); }, function (e) { toast('追加できませんでした：' + err(e)); });
+  (m.clt ? (function (o) { o[id] = 1; return fullAll(o); })({}) : Promise.resolve()).then(function () { return fetch(m.url); }).then(function (r) { return r.blob(); }).then(function (b) { x.size = b.size; libUp(pv, [new File([b], n, { type: b.type })], x.meta, x.each); }, function (e) { toast('追加できませんでした：' + err(e)); });
 }
 /** 編集のページの「プロジェクト」に並べるチームの素材。もう読み込んだものは、プロジェクトの素材として出るので除く。[{ pv, name, items }] */
 export function panelTeams() {

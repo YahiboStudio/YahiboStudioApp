@@ -39,7 +39,7 @@ export var RECENT;
 /** プロジェクトの名前：名前を変えていればその名前、なければ（デスクトップ版は）フォルダーの名前 */
 export function projName(){return P&&P.name?P.name:HOST&&HOST.project.current?HOST.project.current.name:null;}
 /* project.json に書く形。詳しい波形（wf）は大きいので、プロジェクトの cache/wave に置く（開くたびに読み直す） */
-export function forDisk(){return JSON.parse(JSON.stringify(P,function(k,v){return k==='url'||k==='loading'||k==='wf'||k==='cm'?undefined:v;}));}
+export function forDisk(){return JSON.parse(JSON.stringify(P,function(k,v){return k==='url'||k==='loading'||k==='wf'||k==='cm'||k==='clt'?undefined:v;}));}
 /* プロジェクトがまだなければ「無題のプロジェクト」を書類フォルダーに作る（素材を読み込んだときなど） */
 export function ensureProject(){if(!HOST)return Promise.resolve();if(HOST.project.current)return Promise.resolve(HOST.project.current);
   if(P.sample)resetProject(emptyProject());
@@ -106,7 +106,9 @@ export var lateDraw;
 export function drawWhenIdle(){if(lateDraw)return;lateDraw=setTimeout(function again(){var a=document.activeElement,busy=PDOWN||(a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='range'&&a.type!=='checkbox'))||a&&a.isContentEditable);
   if(busy){lateDraw=setTimeout(again,400);return;}lateDraw=0;draw();},120);}
 export var PDOWN;
-export function onJob(e){var m=M(e.id),j=JOBS[e.id]=JOBS[e.id]||{};if(!m){delete JOBS[e.id];return;}
+/* クラウドの軽い版を作る作業（cloudLight.ts）：作業の ID → 終わったときの受け取り先 */
+export var LTJ={};
+export function onJob(e){var lj=LTJ[e.id];if(lj){if(e.state==='done'){delete LTJ[e.id];lj.ok((e.data||{}).proxyPath||'');}else if(e.state==='error'){delete LTJ[e.id];lj.ng(new Error((e.data||{}).message||'error'));}return;}var m=M(e.id),j=JOBS[e.id]=JOBS[e.id]||{};if(!m){delete JOBS[e.id];return;}
   if(e.state==='progress'){j[e.kind]=e.p;if(e.kind==='proxy'){m.px=e.p;[].forEach.call(document.querySelectorAll('[data-pxt="'+m.id+'"]'),function(x){x.innerHTML=jobText(m,x.hasAttribute('data-short'));});
     var b=document.querySelector('[data-jobbar]'),t=document.querySelector('[data-jobpct]');if(b&&JOBS[e.id].proxy!=null){b.style.width=Math.round(e.p*100)+'%';if(t)t.textContent=Math.round(e.p*100)+'%';}}return;}
   delete j[e.kind];if(!Object.keys(j).length)delete JOBS[e.id];var d=e.data||{};
