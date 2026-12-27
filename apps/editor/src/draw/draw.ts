@@ -49,7 +49,7 @@ function dots(g, q, w) {
 }
 /** 1 本の線を描く。g の座標は用紙の px */
 function paint(g, k, W, H) {
-  const q = smooth(k.p, k.t === 'pencil' ? Math.max(0.7, k.s * 0.22) : 2.5); if (!q.length) return;
+  const q = smooth(k.p, k.t === 'pencil' ? Math.max(0.7, k.s * 0.22) : k.t === 'pen' ? 1.5 : 2.5, k.t === 'pencil' ? 16 : 10); if (!q.length) return;
   g.save();
   if (k.t === 'era') { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; dots(g, q, (z) => penWidth(k.s, z[2])); }
   else if (k.t === 'pen') { g.globalAlpha = k.o; g.fillStyle = k.c; dots(g, q, (z) => penWidth(k.s, z[2])); }
@@ -220,19 +220,30 @@ function meter(ev, pr) {
 const tilt = (ev) => { if (ev.altitudeAngle !== undefined && ev.pointerType === 'pen') return Math.min(90, Math.max(0, 90 - ev.altitudeAngle * 57.2958)); const a = Math.tan((ev.tiltX || 0) / 57.2958), b = Math.tan((ev.tiltY || 0) / 57.2958); return Math.min(90, Math.atan(Math.hypot(a, b)) * 57.2958); };
 const loc = (ev) => { const r = D.rect; return [ev.clientX - r.left, ev.clientY - r.top]; };
 const isEra = (ev) => ev.pointerType === 'pen' && (ev.button === 5 || (ev.buttons & 32) || ev.button === 2 || (ev.buttons & 2));
-function add(ev, L) {
-  const [cx, cy] = loc(ev), v = D.v, x = (cx - v.x) / v.s, y = (cy - v.y) / v.s, dt = Math.max(1, ev.timeStamp - L.at), d = Math.hypot(x - L.x, y - L.y);
-  if (ev.pointerType === 'pen' && realPressure(ev.pressure)) D.real = true;
-  let p = D.set.pr ? (ev.pointerType === 'pen' && D.real ? curve(ev.pressure, D.set.k) : (L.pr = bySpeed(d * v.s / dt, L.pr))) : (L.k.t === 'pencil' ? 0.6 : 1);
-  if (L.k.t === 'era') p = 1;
-  if (L.k.p.length && d * v.s < 0.7) { L.pmax = p; return p; }
-  const m = !L.k.p.length ? 1 : ev.pointerType === 'pen' ? 0.7 : 0.5; L.x += (x - L.x) * m; L.y += (y - L.y) * m; L.at = ev.timeStamp;
-  L.k.p.push(Math.round(L.x * 10), Math.round(L.y * 10), Math.round(p * 255), Math.round(L.k.t === 'pencil' ? tilt(ev) : 0)); return p;
+/* 1 回に届いた点（まとめて届いたものを含む）を線に足す。
+   まとめて届いた点は、時刻が全部同じだったり、筆圧が 0 だったりする端末がある。速さは「1 回分の長さ ÷ 前回からの時間」で測り、筆圧の抜けは前後でつなぐ */
+function add(ev, list, L) {
+  const v = D.v, at = (q) => { const [x, y] = loc(q); return [(x - v.x) / v.s, (y - v.y) / v.s]; }, isPen = ev.pointerType === 'pen', dt = Math.max(1, ev.timeStamp - L.at), from = L.pr;
+  if (isPen && (realPressure(ev.pressure) || list.some((q) => realPressure(q.pressure)))) D.real = true;
+  const use = isPen && D.real; let len = 0, px = L.rx, py = L.ry;
+  for (const q of list) { const [x, y] = at(q); len += Math.hypot(x - px, y - py); px = x; py = y; } L.rx = px; L.ry = py; L.at = ev.timeStamp;
+  if (!D.set.pr) L.pr = L.k.t === 'pencil' ? 0.6 : 1; else if (!use && L.k.p.length) L.pr = bySpeed(len * v.s / dt, L.pr, dt);
+  if (L.k.t === 'era') L.pr = 1;
+  list.forEach((q, i) => {
+    const [x, y] = at(q), r = (i + 1) / list.length; let p = from + (L.pr - from) * r;
+    if (use && D.set.pr && L.k.t !== 'era') { const w = q.pressure > 0 || !(ev.pressure > 0) ? curve(q.pressure, D.set.k) : from + (curve(ev.pressure, D.set.k) - from) * r; p = L.k.p.length ? L.pp + (w - L.pp) * 0.5 : w; }
+    if (!L.k.p.length || !D.set.pr || L.k.t === 'era') p = use && D.set.pr && L.k.t !== 'era' ? p : L.pr;
+    L.pp = p; if (use && D.set.pr && L.k.t !== 'era' && i === list.length - 1) L.pr = p;
+    if (L.k.p.length && Math.hypot(x - L.x, y - L.y) * v.s < 1.6) return; // 近すぎる点は、手や画面の細かい揺れなので使わない
+    L.x = x; L.y = y;
+    L.k.p.push(Math.round(L.x * 10), Math.round(L.y * 10), Math.round(p * 255), Math.round(L.k.t === 'pencil' ? tilt(q) : 0));
+  });
+  return L.pp;
 }
 function begin(ev, t) {
   const c = D.set[t], [cx, cy] = loc(ev), x = (cx - D.v.x) / D.v.s, y = (cy - D.v.y) / D.v.s;
-  const L = D.live = { pid: ev.pointerId, touch: ev.pointerType === 'touch', x, y, at: ev.timeStamp, t0: ev.timeStamp, pr: 0.5, k: { t, ...(t === 'era' ? {} : { c: c.c, o: c.o }), s: c.s, p: [] } };
-  meter(ev, add(ev, L)); eraLive(L); dirty();
+  const L = D.live = { pid: ev.pointerId, touch: ev.pointerType === 'touch', x, y, rx: x, ry: y, at: ev.timeStamp, pr: 0.5, pp: 0.5, k: { t, ...(t === 'era' ? {} : { c: c.c, o: c.o }), s: c.s, p: [] } };
+  meter(ev, add(ev, [ev], L)); eraLive(L); dirty();
 }
 /* 消しゴムは、描きながら用紙に当てる */
 function eraLive(L) { if (L.k.t !== 'era') return; const p = L.k.p, a = Math.max(0, (L.done || 0) - 8); if (p.length > (L.done || 0)) { paint(D.b, { ...L.k, p: p.slice(a) }, D.doc.w, D.doc.h); L.done = p.length; } }
@@ -240,8 +251,8 @@ function end(pid, cancel, ev) {
   const L = D.live; if (!L || L.pid !== pid) return; D.live = null; L.more = null;
   if (cancel) { if (L.k.t === 'era') rebuild(); dirty(); return; }
   if (ev && L.k.p.length > 4) { const [cx, cy] = loc(ev), x = (cx - D.v.x) / D.v.s, y = (cy - D.v.y) / D.v.s; if (Math.hypot(x - L.x, y - L.y) > 0.3) { const n = L.k.p.length; L.k.p.push(Math.round(x * 10), Math.round(y * 10), L.k.p[n - 2], L.k.p[n - 1]); } }
-  if (L.k.t === 'era') eraLive(L); else paint(D.b, L.k, D.doc.w, D.doc.h);
-  commit(L.k); dirty();
+  if (L.k.t !== 'era') paint(D.b, L.k, D.doc.w, D.doc.h);
+  commit(L.k); if (L.k.t === 'era') rebuild(); dirty();
 }
 const touches = () => [...D.P.values()].filter((p) => p.t === 'touch');
 function bind() {
@@ -265,7 +276,7 @@ function bind() {
     if (ev.pointerType !== 'touch') { D.hov = [x, y]; D.eraHov = isEra(ev); dirty(); } else D.hov = null;
     if (!p) return; const px = p.x, py = p.y; p.x = x; p.y = y;
     if (D.live && D.live.pid === ev.pointerId) {
-      let c = ev.getCoalescedEvents ? ev.getCoalescedEvents() : []; if (!c.length) c = [ev]; let pr; c.forEach((q) => { pr = add(q, D.live); }); meter(ev, pr);
+      let c = ev.getCoalescedEvents ? ev.getCoalescedEvents() : []; if (!c.length) c = [ev]; meter(ev, add(ev, c, D.live));
       if (D.live.k.t === 'era') eraLive(D.live); else { const L = D.live, n = L.k.p.length, f = ev.getPredictedEvents ? ev.getPredictedEvents().slice(0, 2) : []; L.more = [];
         for (const q of f.length ? f : [ev]) { const [a, b] = loc(q); L.more.push(Math.round((a - D.v.x) / D.v.s * 10), Math.round((b - D.v.y) / D.v.s * 10), L.k.p[n - 2], L.k.p[n - 1]); } }
       dirty(); return;
