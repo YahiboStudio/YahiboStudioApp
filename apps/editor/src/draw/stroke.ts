@@ -1,14 +1,29 @@
 // 絵コンテを描く部品：線のデータと、線を描く計算（画面には触らない）
 /** 1 点は 4 つの数：x・y（0.1 px 単位）、筆圧（0〜255）、傾き（0〜90 度） */
-export interface Stroke { t: 'pen' | 'pencil' | 'era' | 'clr'; c?: string; s?: number; o?: number; p?: number[] }
-export interface Doc { v: 1; w: number; h: number; bg?: string; L: { id: string; n: string; s: Stroke[] }[] }
+export type Kind = 'pen' | 'pencil' | 'era' | 'clr' | 'fill' | 'line' | 'arrow' | 'rect' | 'oval' | 'text' | 'xf';
+/** 1 回の操作。レイヤーごとに順番に足していき、最初から描き直すと同じ絵になる
+ *  - fill：d が塗る形の輪郭 / line・arrow：p は 2 点 / rect・oval：p は四隅 / text：x が文字、p は左上と、そこから右へ 100 px の点
+ *  - xf：p で囲んだ所を切り取り、m で動かして貼る。m がなければ削除、u があれば元を残す（複製） */
+export interface Stroke { t: Kind; c?: string; s?: number; o?: number; p?: number[]; d?: number[][]; x?: string; m?: number[]; u?: 1 }
+/** o：レイヤーの濃さ、h：非表示。並びは下から上 */
+export interface Layer { id: string; n: string; s: Stroke[]; o?: number; h?: 1 }
+export interface Doc { v: 1; w: number; h: number; bg?: string; L: Layer[] }
+export const MAXL = 6;
 
-export const newDoc = (w = 1280, h = 720, bg = ''): Doc => ({ v: 1, w, h, ...(bg ? { bg } : {}), L: [{ id: 'a', n: '線', s: [] }] });
+export const newDoc = (w = 1280, h = 720, bg = ''): Doc => ({ v: 1, w, h, ...(bg ? { bg } : {}), L: [{ id: 'r', n: '下描き', s: [] }, { id: 'f', n: '塗り', s: [] }, { id: 'a', n: '線', s: [] }] });
+const nums = (a: any, k = 1) => Array.isArray(a) && a.length % k === 0 && a.every(Number.isFinite);
 /** ファイルやほかの端末から来たデータを確かめる。描けない形のものは null */
 export function okDoc(d: any): Doc | null {
-  if (!d || d.v !== 1 || !(d.w > 0 && d.w <= 8000) || !(d.h > 0 && d.h <= 8000) || !Array.isArray(d.L) || !d.L.length) return null;
+  if (!d || d.v !== 1 || !(d.w > 0 && d.w <= 8000) || !(d.h > 0 && d.h <= 8000) || !Array.isArray(d.L) || !d.L.length || d.L.length > 20) return null;
   if (d.bg !== undefined && !/^data:image\/(png|jpeg|webp);base64,/.test(String(d.bg))) return null;
-  for (const l of d.L) { if (!l || !Array.isArray(l.s)) return null; for (const s of l.s) { if (!s || (s.t !== 'clr' && (!Array.isArray(s.p) || s.p.length % 4 || !s.p.every(Number.isFinite)))) return null; } }
+  const min: Record<string, number> = { line: 8, arrow: 8, rect: 16, oval: 16, text: 8, xf: 12 };
+  for (const l of d.L) {
+    if (!l || !Array.isArray(l.s) || (l.o !== undefined && !Number.isFinite(l.o))) return null;
+    for (const s of l.s) {
+      if (!s || (s.t !== 'clr' && !nums(s.p, 4)) || (min[s.t] && s.p.length < min[s.t])) return null;
+      if ((s.t === 'fill' && !(Array.isArray(s.d) && s.d.every((q: any) => nums(q, 2)))) || (s.t === 'text' && typeof s.x !== 'string') || (s.t === 'xf' && s.m !== undefined && !(nums(s.m) && s.m.length === 6))) return null;
+    }
+  }
   return d as Doc;
 }
 /** 筆圧の感度（1 やわらかい … 3 標準 … 5 かたい）を筆圧に当てる */
@@ -79,4 +94,4 @@ export function bounds(q: number[][], w: (a: number[]) => number): [number, numb
 }
 /** 今見えている線の始まり（最後の「すべて消す」の次） */
 export const firstOf = (s: Stroke[], n = s.length) => { for (let i = n - 1; i >= 0; i--) if (s[i].t === 'clr') return i + 1; return 0; };
-export const hasInk = (d: Doc) => d.L.some((l) => l.s.slice(firstOf(l.s)).some((s) => s.t !== 'era'));
+export const hasInk = (d: Doc) => d.L.some((l) => l.s.slice(firstOf(l.s)).some((s) => s.t !== 'era' && s.t !== 'xf'));
