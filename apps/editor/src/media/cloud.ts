@@ -448,6 +448,12 @@ export async function cloudProjects(pv) {
   }
   return L.filter((x) => /\.matsuko$/i.test(x.name) && x.name.indexOf('~$') !== 0).map((x) => Object.assign(x, { pv })).sort((a, b) => b.mt - a.mt);
 }
+/** 自分のクラウドの空き容量。{ limit（無制限・不明なら 0）, free } */
+export async function cloudQuota(pv) {
+  if (pv === 'od') { const q = (await okJson(await req('od', GRAPH + '/me/drive?$select=quota'))).quota || {}; return { limit: +q.total || 0, free: Math.max(0, +q.remaining || 0) }; }
+  const q = (await okJson(await req(pv, GAPI + '/about?fields=' + encodeURIComponent('storageQuota(limit,usage)')))).storageQuota || {};
+  return { limit: +q.limit || 0, free: Math.max(0, (+q.limit || 0) - (+q.usage || 0)) };
+}
 /** 自分のクラウドにあるすべての .matsuko（使っていない素材を調べるとき）。Google ドライブはこのアプリが見えるファイルすべて、OneDrive は「Matsuko Editor」の中を 2 段まで。1 つでも読めなければエラー */
 export async function cloudProjectsAll(pv) {
   const L = [], ok = (n) => /\.matsuko$/i.test(n) && n.indexOf('~$') !== 0;

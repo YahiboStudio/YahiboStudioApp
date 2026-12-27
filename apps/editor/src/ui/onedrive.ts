@@ -36,7 +36,8 @@ import { draw } from './render';
 import { dirOf, kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
 import { curKd, fresh } from './teamMedia';
-import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmFolder, tmSame, tmUse, token as mcToken } from '../media/cloud';
+import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmFolder, tmSame, tmUse, cloudQuota, token as mcToken } from '../media/cloud';
+import { sizeText } from '../core/library';
 import { IDB, flushWeb, syncUnsaved } from './store';
 import { coJoining, coKept, coLack, coLead, coLive, coSaved, coTeam } from './collab';
 import { E } from './engine';
@@ -542,7 +543,19 @@ function openItem(i, ok) {
 
 /** 環境設定の「クラウド」（ブラウザ版） */
 /** 軽い版と、使っていない素材（デスクトップ版の環境設定 prefsDev.ts でも使う） */
-export function toolPrefs(prefRow) { return lightPrefs(prefRow) + (['od', 'gd'].some(clOk) ? prefRow('使っていない素材', btn('調べる…', 'tidyOpen', '', 's')) : ''); }
+/* 空き容量：環境設定の「クラウド」を開いたときだけ読む（5 分は読み直さない） */
+var QT = {};
+function quotaText(q) { return !q ? '調べています…' : q.err ? '読み取れませんでした' : !q.limit ? '上限なし' : sizeText(q.free) + '（全体 ' + sizeText(q.limit) + '）'; }
+function quotaRow(prefRow) {
+  var L = ['od', 'gd'].filter(clOk); if (!L.length) return '';
+  L.forEach(function (pv) {
+    var q = QT[pv]; if (q && (q.busy || Date.now() - q.at < 300000)) return;
+    QT[pv] = { busy: 1, v: q && q.v };
+    cloudQuota(pv).catch(function () { return { err: 1 }; }).then(function (v) { QT[pv] = { v: v, at: v.err ? 0 : Date.now() }; var e = document.querySelector('[data-quota="' + pv + '"]'); if (e) e.textContent = quotaText(v); });
+  });
+  return prefRow('空き容量', '<span class="t2" style="display:flex;flex-direction:column;gap:4px;text-align:right">' + L.map(function (pv) { return '<span>' + (pv === 'od' ? 'OneDrive' : 'Google ドライブ') + '　<span data-quota="' + pv + '">' + quotaText(QT[pv].v) + '</span></span>'; }).join('') + '</span>');
+}
+export function toolPrefs(prefRow) { return quotaRow(prefRow) + lightPrefs(prefRow) + (['od', 'gd'].some(clOk) ? prefRow('使っていない素材', btn('調べる…', 'tidyOpen', '', 's')) : ''); }
 export function odPrefs(prefRow) {
   function row(b, pre) {
     var u = b.user();
@@ -1172,9 +1185,9 @@ export function init(rerender) {
     odReload: function () { odOpen(); },
     odOpenItem: openItem,
     gdLogin: function () { PV = 'gd'; ACT.odLogin(true); },
-    gdLogout: function () { PV = 'gd'; odLogout().then(function () { afterCfg(); }); },
+    gdLogout: function () { PV = 'gd'; odLogout().then(function () { QT = {}; afterCfg(); }); },
     odLogin: function (keep) { if (keep !== true) PV = 'od'; odLogin().then(function () { afterCfg(); }, function (e) { if (e && e.message !== 'cancel' && e.message !== 'popup') toast('ログインできませんでした：' + e.message); }); },
-    odLogout: function () { PV = 'od'; odLogout().then(function () { afterCfg(); }); },
+    odLogout: function () { PV = 'od'; odLogout().then(function () { QT = {}; afterCfg(); }); },
     teamShare: shareStart, shareAny: function (v) { shareTo(v, 'any'); }, shareConn: shareConn,
     shareStop: shareStop,
     shareStopOk: shareStopOk, shareMove: shareMove, shareMoveOk: shareMoveOk,

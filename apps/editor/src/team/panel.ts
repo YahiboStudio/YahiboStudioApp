@@ -70,7 +70,7 @@ let PG: HTMLElement | null = null;
 let E: TeamEnv, BOX: HTMLElement | null = null, BACK: Element | null = null;
 let V: View = 'load', ERR = '', PICK = false, BUSY = false, ED = '', N = 0;
 let L: Team[] | null = null, T: { id: string; name: string; code: string; mem: Record<string, Mem>; inv: Inv[]; st?: Store } | null = null;
-/* チームの保存先（TM4）。quota：残りの容量（lost：接続が切れている）。stores：前に自分が接続した Google ドライブ */
+/* チームの保存先（TM4）。quota：空き容量（lost：接続が切れている）。stores：前に自分が接続した Google ドライブ */
 interface Store { store?: { email?: string } | null; quota?: { limit: number; used: number; lost?: boolean } | null; stores?: string[]; recent?: Mat[] }
 /** チームの素材（サーバーの tmedia・最近の素材） */
 export interface Mat { id: string; name: string; size: number; at: number; by: string; kd: string }
@@ -147,7 +147,7 @@ const stApi = (id: string, b: unknown) => E.api('p/' + encodeURIComponent(id) + 
 const gb = (n: number) => { const x = n / 1073741824; return (x >= 100 ? Math.round(x) : Math.max(0, Math.floor(x * 10) / 10)) + ' GB'; };
 function storeBox(t: Team | null, adm: boolean): string {
   const s = T?.st, q = s?.quota, on = !!t?.store, con = (l: string, p = '') => (canCon() ? btn(l, 'conn', '', p || 's') : '');
-  if (on) return '<div class="ytm-l"><div class="ytm-r"><div class="ytm-n"><b>Google ドライブ</b><span class="ytm-mu"><span data-noi18n>' + h(s?.store?.email || '') + '</span>' + (q && !q.lost && q.limit ? '　残り ' + gb(q.limit - q.used) + '（全体 ' + gb(q.limit) + '）' : '') + '</span>' +
+  if (on) return '<div class="ytm-l"><div class="ytm-r"><div class="ytm-n"><b>Google ドライブ</b><span class="ytm-mu"><span data-noi18n>' + h(s?.store?.email || '') + '</span>' + (q && !q.lost && q.limit ? '　空き容量 ' + gb(q.limit - q.used) + '（全体 ' + gb(q.limit) + '）' : '') + '</span>' +
     (q?.lost ? '<span class="ytm-er">接続が切れています。' + (adm ? (canCon() ? '接続し直してください。' : 'ブラウザ版で接続し直してください。') : '管理者に、接続し直すように伝えてください。') + '</span>' : '') + '</div>' + (adm ? (q?.lost ? con('接続し直す') : '') + btn('接続を解除…', 'stoff', '', 's') : '') + '</div></div>';
   return '<div class="ytm-l"><div class="ytm-r"><div class="ytm-n"><span>まだありません</span><span class="ytm-mu">' + (adm ? '接続すると、動画のプロジェクトと素材をチームで共有できます。ファイルは、接続した人の Google ドライブに保存されます。' + (canCon() ? '' : '新しい接続は、ブラウザ版で行えます。') : '管理者が接続すると、動画のプロジェクトと素材をチームで共有できます。') + '</span></div>' +
     (adm ? (s?.stores || []).map((x) => '<button type="button" class="' + E.c.b + ' ' + E.c.s + ' ytm-s" data-ytm="stuse" data-v="' + h(x) + '"><span data-noi18n>' + h(x) + '</span>&nbsp;を使う</button>').join('') + con('Google ドライブを接続') : '') + '</div></div>';

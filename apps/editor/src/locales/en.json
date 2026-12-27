@@ -2720,7 +2720,7 @@
  "{0} 人を招待しました": "Invited {0} people",
  "ユーザー ID を入力してください": "Enter a user ID",
  "あとで決める": "Decide later",
- "残り {0}（全体 {1}）": "{0} left of {1}",
+ "空き容量 {0}（全体 {1}）": "{0} free of {1}",
  "接続が切れています。接続し直してください。": "Disconnected. Please reconnect.",
  "接続が切れています。ブラウザ版で接続し直してください。": "Disconnected. Please reconnect in the browser version.",
  "接続が切れています。管理者に、接続し直すように伝えてください。": "Disconnected. Ask an administrator to reconnect.",
@@ -3466,5 +3466,9 @@
   "元の動画を受け取っています…": "Downloading original videos\u2026",
   "軽い版": "Light",
   "次にクラウドに保存したときから、軽い版も保存します": "Light versions will be saved from the next cloud save",
-  "元の動画を保存する空き容量がありません": "Not enough free space to store the original video"
+  "元の動画を保存する空き容量がありません": "Not enough free space to store the original video",
+  "空き容量": "Free space",
+  "{0}（全体 {1}）": "{0} of {1}",
+  "上限なし": "No limit",
+  "読み取れませんでした": "Could not read"
 }
