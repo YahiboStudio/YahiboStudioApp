@@ -2,7 +2,7 @@
 #ydw .ydbn{width:min(320px,38vw);height:34px;min-height:0;margin:0;padding:0 8px;border:1px solid transparent;border-radius:0;background:none;box-shadow:none;color:var(--tx);font:inherit;font-weight:500;text-align:center;text-overflow:ellipsis;user-select:text;-webkit-user-select:text}#ydw .ydbn:hover,#ydw .ydbn:focus{border-color:var(--bd)}
 #ydw.ydbo[data-tool=ptr] canvas{cursor:default}#ydw.ydbo[data-tool=note] canvas{cursor:copy}#ydw.ydbo[data-tool=las] canvas,#ydw.ydbo[data-tool=link] canvas,#ydw.ydbo[data-tool=frame] canvas{cursor:crosshair}
 #ydw.ydbo .ydpb:disabled,#ydw.ydbo .yds:has(+.ydpb:disabled){visibility:hidden}
-#ydw .ydcs{width:26px;height:26px;min-width:0;min-height:0;margin:0 4px;padding:0;border:1px solid var(--bd);border-radius:0;box-shadow:none;cursor:pointer;flex:none}#ydw .ydcs[aria-pressed=true]{outline:2px solid var(--tx);outline-offset:1px}
+#ydw .ydcs{width:26px;height:26px;min-width:0;min-height:0;margin:0 4px;padding:0;border:1px solid var(--bd);border-radius:50%!important;box-shadow:none;cursor:pointer;flex:none}#ydw .ydcs[aria-pressed=true]{outline:2px solid var(--tx);outline-offset:1px}
 #ydw .ydnt{padding:14px;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;outline:1.5px solid #26282b}
 .bdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:20px}
 .bdc{background:var(--p);border:1px solid var(--bd)}.bdc .bdo{display:block;width:100%;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--tx);text-align:left;font:inherit;cursor:pointer;min-height:0}
