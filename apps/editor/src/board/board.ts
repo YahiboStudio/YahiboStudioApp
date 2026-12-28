@@ -6,10 +6,11 @@ import { FONT, XY, isShape, mk, paint, trail } from '../draw/ink';
 import { COL, FINGER_ASK, LINE_BTN, LINE_PANEL, add, ask, btn, finger, gDown, gMove, gUp, helpUi, isEra, lineInput, lineSync, lineUi, loadSet, loc, meter, note, press, say, slim, sv, touches, I as IC } from '../draw/kit';
 import { snap } from '../draw/geo';
 import { penWidth, smooth } from '../draw/stroke';
-import { LAB, MAXN, NOTE, apply, area, boxOf, canLink, chain, clone, curveOf, ends, fitTo, group, hit, hitCurve, ink, inOrder, inside, isLine, join, meet, okBoard, seqOf, shape, shapeP, units, within, words, wrap } from './model';
+import { LAB, MAXN, NOTE, apply, area, boxOf, canLink, chain, clone, curveOf, ends, fitTo, group, hit, hitCurve, ink, inOrder, inside, isLine, join, meet, okBoard, rebased, seqOf, shape, shapeP, units, within, words, wrap } from './model';
+import * as co from './co';
 import * as store from './store';
 
-export { store };
+export { co, store };
 const CKEY = 'ysw.board.set', INK = '#26282b';
 const DEF = { tool: 'pen', pen: { s: 4, o: 1, c: COL[0] }, pencil: { s: 5, o: 1, c: COL[0] }, era: { s: 24 }, fill: {}, shape: { s: 3, o: 1, c: COL[0], k: 'arrow' }, text: { s: 24, o: 1, c: COL[0] }, cc: '#2f9e58', k: 3, pr: true, fg: '', nc: 'y' };
 IC.ptr = '<path d="M6 3.500l12.500 8.500-5.700 1.200L9.600 18.500z"/>'; IC.note = '<path d="M4 4h16v10l-6 6H4z"/><path d="M20 14h-6v6"/>'; IC.front = '<path d="M5 4h14M12 20V8M6.500 13.500L12 8l5.500 5.500"/>'; IC.rear = '<path d="M5 20h14M12 4v12M6.500 10.500L12 16l5.500-5.500"/>';
@@ -38,7 +39,7 @@ function pencilPic(i) {
 const IM = new Map();
 function photo(f) {
   let v = IM.get(f); if (v) return v; v = { im: null, bad: false }; IM.set(f, v);
-  v.job = store.image(f).then(async (b) => { if (!b) throw new Error('NONE'); v.u = URL.createObjectURL(b); const im = new Image(); im.src = v.u; await im.decode(); v.im = im; }).catch(() => { v.bad = true; }).then(() => { if (D && D.items) damage(Object.values(D.items).filter((i) => i.f === f).map(area)); }); return v;
+  const T = D && D.co && D.h.team, id = D && D.id; v.job = store.image(f).then((b) => b || (T ? co.fetchImage(T, id, f) : null)).then(async (b) => { if (!b) throw new Error('NONE'); v.u = URL.createObjectURL(b); const im = new Image(); im.src = v.u; await im.decode(); v.im = im; }).catch(() => { v.bad = true; }).then(() => { if (D && D.items) damage(Object.values(D.items).filter((i) => i.f === f).map(area)); }); return v;
 }
 function draw(g, i) {
   g.save(); g.translate(i.x, i.y);
@@ -99,9 +100,20 @@ function frame() {
   if (o && (o.t === 'mar' || o.t === 'frame')) box(g, scr([Math.min(o.x, o.x1), Math.min(o.y, o.y1)]), scr([Math.max(o.x, o.x1), Math.max(o.y, o.y1)]), true); if (o && o.t === 'las') { const P = o.P.map(scr); for (const [c, w] of [['#fff', 3], [INK, 1.2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); } }
   if (D.sel.size && !D.ta) { const S = picked(); if (S.length) { const b = boxOf(S), l = S.length === 1 && isLine(S[0]); if (!l) { if (S.length > 1 && S.length < 200) for (const i of S) box(g, scr([i.x, i.y]), scr([i.x + i.w, i.y + i.h])); box(g, scr([b[0], b[1]]), scr([b[2], b[3]])); } for (const p of knobs(S).map(scr)) { g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.rect(p[0] - 5, p[1] - 5, 10, 10); g.fill(); g.stroke(); } } }
   if (D.hov && !D.pan && /^(pen|pencil|era)$/.test(D.eraHov ? 'era' : tool())) { const r = Math.max(1.5, D.set[D.eraHov ? 'era' : tool()].s / 2 * v.s); for (const [c, w] of [['#fff', 2.5], [INK, 1]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(D.hov[0], D.hov[1], r, 0, 6.2832); g.stroke(); } }
+  if (D.co && D.co.peers.size) { mates(g, scr); aware(); }
   D.el.querySelector('.ydz span').textContent = Math.round(v.s * 100) + '%';
 }
 function box(g, a, b, f) { const x = a[0], y = a[1], w = b[0] - x, h = b[1] - y; if (f) { g.fillStyle = 'rgba(38,40,43,.06)'; g.fillRect(x, y, w, h); } for (const [c, l] of [['#fff', 3], [INK, 1.2]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(x, y, w, h); } }
+/** ほかのメンバーのカーソル・選んでいるもの */
+function mates(g, scr) {
+  for (const p of D.co.peers.values()) {
+    const s = p.s; if (!s) continue; g.strokeStyle = p.c; g.lineWidth = 2; for (const id of Array.isArray(s.sel) ? s.sel.slice(0, 12) : []) { const i = D.items[id] && now(id); if (i && i.k !== 'link') { const a = scr([i.x, i.y]), b = scr([i.x + i.w, i.y + i.h]); g.strokeRect(a[0] - 2, a[1] - 2, b[0] - a[0] + 4, b[1] - a[1] + 4); } }
+    if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) continue; const [x, y] = scr([s.x, s.y]); g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.lineTo(x + 4.500, y + 12); g.lineTo(x + 11, y + 11.500); g.closePath(); g.fillStyle = p.c; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
+    if (p.n) { g.font = `12px ${FONT}`; const w = Math.min(160, g.measureText(p.n).width + 12); g.fillStyle = p.c; g.fillRect(x + 11, y + 14, w, 20); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(p.n, x + 17, y + 24.500, w - 12); }
+  }
+}
+/** 自分のカーソルと、選んでいるものを知らせる */
+const aware = () => { if (!D.co || !D.co.peers.size) return; const h = D.hov, w = h && [(h[0] - D.v.x) / D.v.s, (h[1] - D.v.y) / D.v.s]; D.co.aware({ ...(w ? { x: Math.round(w[0]), y: Math.round(w[1]) } : {}), sel: [...D.sel].slice(0, 12) }); };
 /** 一覧に出す小さな絵 */
 function thumb() {
   const L = order().map((x) => x[1]); if (!L.length) return ''; const c = mk(480, 270), g = c.getContext('2d'), B = join(L.map(area)), s = Math.min(1, 456 / (B[2] - B[0]), 246 / (B[3] - B[1])); g.fillStyle = '#fff'; g.fillRect(0, 0, 480, 270);
@@ -109,41 +121,73 @@ function thumb() {
 }
 
 /* ---------- 開く・保存・元に戻す ---------- */
-/** h：toast(文) / closed() 閉じたあと */
-export async function open(h, id) {
+/** 同時編集を始める。はじめて開くボードは、中身が届くのを待つ */
+async function joinTeam(me, meta) {
+  const alive = () => D === me, C = me.co = co.link(me.h.team, me.id, meta, {
+    get: (k) => (k.startsWith('t:') ? me.to[k.slice(2)] : me.items[k]),
+    doc: (all, to, pd) => { if (!me.items) return; const ch = { ...all }; for (const k in me.items) if (!(k in all) && !(k in pd)) ch[k] = null; me.to = { ...Object.fromEntries(Object.entries(me.to).filter(([k]) => 't:' + k in pd)), ...to }; remote(me, ch); },
+    ops: (ch) => remote(me, ch), to: (ch) => { for (const k in ch) { if (ch[k]) me.to[k] = ch[k]; else delete me.to[k]; } if (alive()) dirty(); },
+    name: (t) => { if (!t || !alive()) return; me.name = t; if (document.activeElement !== me.nm) me.nm.value = t; store.save(me.id, { name: t }); },
+    peers: () => { if (alive() && me.el) who(me); }, state: (t) => { me.net = t; if (alive() && me.st) say(me, t, !!t); }, save: () => { me.chg = true; if (alive() && !me.wait) save(); },
+    write: (w) => { me.view = !w; if (alive() && !me.wait) { cancel(); endText(true); me.sel = new Set(); mode(me); ui(); dirty(); } },
+    gone: async () => { if (!alive() || me.wait) return; endText(); const keep = Object.keys(C.pd).length > 0; me.co = null; me.edit = false; me.dead = !keep; if (keep) await store.save(me.id, { sv: 0, ep: '', v: 0, pd: {} }); me.chg = keep; await close(true); me.h.toast(keep ? 'このボードは、ほかのメンバーが削除しました。送っていない変更があるため、このブラウザに残しました' : 'このボードは、ほかのメンバーが削除しました'); },
+    deny: (r) => me.h.toast(r === 'big' ? 'ボードが大きすぎるため、この変更は保存できませんでした' : r === 'perm' ? 'ボードを編集する権限がないため、保存できませんでした' : 'この変更は保存できませんでした'),
+  });
+  me.view = !me.h.write; C.start(); if (C.ep) return true;
+  return Promise.race([C.first, new Promise((r) => setTimeout(() => r(null), 12000))]);
+}
+/** ほかのメンバーが変えたもの。元に戻す記録には入れない */
+function remote(me, ch) {
+  const P = Object.entries(ch).map(([id, b]) => [id, me.items[id] || null, b]).filter(([, a, b]) => a !== b); if (!P.length) return; apply(me.items, P); if (D !== me || me.wait) return;
+  D.ord = null; for (const [id, , b] of P) if (!b) { D.sel.delete(id); if (D.lk === id) D.lk = null; } damage(P.flatMap(([, a, b]) => [a, b]).filter((i) => i && i.k !== 'link').map(area));
+  if (D.show) { const o = D.show, id = o.L[o.i]; o.L = o.L.filter((k) => D.items[k]); if (!o.L.length) stop(); else { o.i = Math.max(0, o.L.includes(id) ? o.L.indexOf(id) : Math.min(o.i, o.L.length - 1)); look(); } } if (!D.ta) ui(); else dirty();
+}
+/** 今、同じボードを開いているメンバー */
+function who(me) { const L = [...me.co.peers.values()], n = me.el.querySelector('.ydus'), N = [...new Map(L.map((p) => [p.u || p.id, p])).values()]; n.hidden = !N.length; n.title = N.map((p) => p.n || 'メンバー').join('、'); n.setAttribute('aria-label', 'このボードを開いているメンバー：' + n.title); n.replaceChildren(...N.slice(0, 4).map((p) => { const i = document.createElement('i'); i.style.background = p.c; i.textContent = [...(p.n || '？')][0]; return i; }), ...(N.length > 4 ? ['+' + (N.length - 4)] : [])); dirty(); }
+/** 閲覧だけのとき：道具と、変える操作を隠す */
+function mode(me) { me.el.classList.toggle('ydvo', !!me.view); me.nm.readOnly = !!me.view; me.nm.title = me.view ? '' : 'ボードの名前'; if (me.view) { press(me, false); lineUi(me, false); } size(); }
+/** h：toast(文) / closed() 閉じたあと / team チームのとき（co.ts の T） / write 編集できるか。srv：チームのボードの一覧の欄（この端末だけのボードなら、なし） */
+export async function open(h, id, srv) {
   if (D) return; D = { h, id, set: loadSet(CKEY, DEF), v: { s: 1, x: 0, y: 0 }, P: new Map(), sel: new Set(), hide: new Set(), H: [], hi: 0, wait: true }; const me = D; let meta, doc;
   if (navigator.locks) { const ok = await new Promise((r) => { navigator.locks.request('ysw-board-' + id, { ifAvailable: true }, (l) => { if (!l) { r(false); return null; } r(true); return new Promise((f) => { me.free = f; }); }).catch(() => r(true)); }); if (!ok) { D = null; h.toast('このボードは、ほかのタブで開いています'); return; } }
-  try { meta = await store.get(id); doc = await store.read(id); } catch { /* 下で知らせる */ }
+  try { meta = srv ? await store.mirror(h.team.key, srv) : await store.get(id); doc = await store.read(id); } catch { /* 下で知らせる */ }
+  if (srv && meta && doc) {
+    if (!meta.sv) { await store.save(id, { sv: 1, ep: '', v: 0, pd: {} }); meta = { ...meta, ep: '', v: 0, pd: {} }; } meta.name = srv.name || meta.name; D.items = { ...doc.items }; D.to = { ...doc.to }; if (!meta.ep) h.toast('ボードを読み込んでいます…');
+    const ok = await joinTeam(me, meta); if (!ok) { me.co.stop(); me.free?.(); D = null; h.toast(ok === null ? 'サーバーに接続できないため、ボードを開けませんでした' : 'このボードは、ほかのメンバーが削除しました'); h.closed(); return; } doc = { v: 1, items: D.items, to: D.to };
+  }
   if (!meta || !doc) { me.free?.(); D = null; h.toast('ボードを読み込めませんでした'); h.closed(); return; }
   const el = document.createElement('div'); el.id = 'ydw'; el.className = 'ydbo'; el.tabIndex = -1; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'ボード'); D.el = el;
   const tb = document.querySelector('#mtb,.mtb,.mtb-bar'); if (tb) { const r = tb.getBoundingClientRect(); if (r.top <= 0 && r.height && r.height < 60) el.style.top = r.bottom + 'px'; }
-  el.innerHTML = `<div class="ydt"><span class="ydtl">${btn('close', 'back', 'ボードの一覧に戻る')}<i class="yds"></i>${btn('undo', 'un', '元に戻す（Ctrl+Z）')}${btn('redo', 're', 'やり直す（Ctrl+Y）')}<i class="yds"></i>${LINE_BTN}</span><span class="ydn"><input type="text" class="ydbn" maxlength="60" aria-label="ボードの名前" title="ボードの名前"></span><span class="ydtr">${btn('flow', 'seq', 'カードの順番（O）', ' aria-expanded="false"')}</span></div>
+  el.innerHTML = `<div class="ydt"><span class="ydtl">${btn('close', 'back', 'ボードの一覧に戻る')}<i class="yds"></i>${btn('undo', 'un', '元に戻す（Ctrl+Z）')}${btn('redo', 're', 'やり直す（Ctrl+Y）')}<i class="yds"></i>${LINE_BTN}</span><span class="ydn"><input type="text" class="ydbn" maxlength="60" aria-label="ボードの名前" title="ボードの名前"></span><span class="ydtr"><span class="ydus" role="img" hidden></span>${btn('flow', 'seq', 'カードの順番（O）', ' aria-expanded="false"')}</span></div>
 <div class="ydl">${btn('ptr', 'ptr', '選択して移動（V）')}${btn('hand', 'hand', '用紙を移動（H・スペース）')}<i></i>${btn('note', 'note', '付箋（K）')}${btn('text', 'text', '文字（T）')}${btn('img', 'img', '画像を追加（G）')}${btn('shape', 'shape', '図形（U）')}${btn('link', 'link', 'カードをつなぐ（L）')}${btn('frame', 'frame', '枠（F）')}<i></i>${btn('pen', 'pen', 'ペン（P）')}${btn('pencil', 'pencil', '鉛筆（N）')}${btn('era', 'era', '消しゴム（E）')}${btn('las', 'sel', '囲んで選択（Q）')}</div>
 <div class="ydm"><canvas></canvas><button type="button" class="b ydbx" data-yd="bare" hidden>メニューを表示</button><span class="ydst" role="status"></span>${FINGER_ASK}<div class="ydb" hidden></div><div class="ydkh" role="dialog" aria-label="操作の一覧" hidden></div><div class="ydz">${btn('keys', 'help', '操作の一覧（?）', ' aria-expanded="false"')}${btn('zo', 'minus', '縮小')}<span></span>${btn('zi', 'plus', '拡大')}${btn('fit', 'fit', '全体を表示（0）')}</div><div class="ydp" hidden></div>${LINE_PANEL}<div class="ydcv" role="dialog" aria-label="変換" hidden></div><div class="ydpl" hidden>${btn('sprev', 'back', '前のカード（←）')}<span role="status"></span>${btn('snext', 'next', '次のカード（→）')}${btn('send', 'close', '終わる（Esc）')}</div></div>
 <div class="ydw2" hidden><div class="ydk">${btn('play', 'play', '1 枚ずつ表示（Shift+Enter）')}${btn('chain', 'chain', 'つながりの順に並べる')}${btn('sout', 'seqx', '選んだカードを順番から削除')}${btn('mvl', 'left', '前へ移動')}${btn('mvr', 'right', '後へ移動')}${btn('cvq', 'conv', '順番のカードをまとめて変換')}<span></span></div><div class="ydsq" role="group" aria-label="カードの順番"></div></div><input type="file" class="ydfi" accept="image/*" multiple hidden>`;
   document.body.appendChild(el); document.activeElement?.blur?.();
   D.cv = el.querySelector('canvas'); D.g = D.cv.getContext('2d'); D.box = el.querySelector('.ydm'); D.st = el.querySelector('.ydst'); D.pp = el.querySelector('.ydp'); D.kh = el.querySelector('.ydkh'); D.pn = el.querySelector('.ydpn'); D.nm = el.querySelector('.ydbn'); D.fw = el.querySelector('.ydw2'); D.sq = el.querySelector('.ydsq'); D.pl = el.querySelector('.ydpl'); D.cvp = el.querySelector('.ydcv'); D.fi = el.querySelector('.ydfi');
   D.items = { ...doc.items }; D.to = { ...doc.to }; D.name = D.nm.value = meta.name; if (!/^(note|text|shape|pen|pencil|ptr|link|frame)$/.test(D.set.tool)) D.set.tool = 'pen'; D.wait = false;
-  bind(); D.ro = new ResizeObserver(size); D.ro.observe(D.box); size(); fit(); ui(); el.focus({ preventScroll: true });
+  if (D.co) { who(D); if (D.net) say(D, D.net, true); }
+  bind(); D.ro = new ResizeObserver(size); D.ro.observe(D.box); size(); if (D.view) mode(D); fit(); ui(); if (D.co) save(); el.focus({ preventScroll: true });
 }
-const put = (P) => { const L = P.flatMap(([, a, b]) => [a, b]).filter((i) => i && i.k !== 'link').map(area); D.ord = null; for (const [id, , b] of P) if (!b) D.sel.delete(id); damage(L); D.chg = true; ui(); save(); };
+const put = (P) => { const L = P.flatMap(([, a, b]) => [a, b]).filter((i) => i && i.k !== 'link').map(area); D.ord = null; for (const [id, , b] of P) if (!b) D.sel.delete(id); damage(L); D.chg = D.own = true; D.co?.mark(P.map((p) => p[0])); ui(); save(); };
 /** ch：ID → 新しい中身（削除は null）。自分の操作だけを記録し、元に戻せるようにする */
 function change(ch) {
+  if (D.view) return;
   for (const [id, l] of links()) if (ch[l.a] === null || ch[l.b] === null) ch[id] = null; // 相手を削除した線も削除する
   const P = Object.entries(ch).map(([id, b]) => [id, D.items[id] || null, b]).filter(([, a, b]) => a !== b); if (!P.length) return;
   apply(D.items, P); D.H.length = D.hi; D.H.push(P); if (D.H.length > 300) D.H.shift(); D.hi = D.H.length; put(P);
 }
-function step(d) { const P = D.H[d < 0 ? D.hi - 1 : D.hi]; if (!P || D.op || D.live) return; D.hi += d; apply(D.items, P, d < 0); put(P); }
+function step(d) { const R = D.H[d < 0 ? D.hi - 1 : D.hi]; if (!R || D.op || D.live || D.view) return; D.hi += d; const P = rebased(D.items, R, d < 0); apply(D.items, P); if (P.length) put(P); else ui(); }
 /** 0.4 秒に 1 回、まとめて保存する */
 function save() { if (!D.sv) { const me = D; D.sv = setTimeout(() => { me.sv = 0; write(me); }, 400); } }
 function write(me, o = {}) {
   if (!me.chg && !Object.keys(o).length) return me.job || Promise.resolve(true); const doc = me.chg ? { v: 1, items: { ...me.items }, to: { ...me.to } } : null; me.chg = false; clearTimeout(me.sv); me.sv = 0;
-  return me.job = (me.job || Promise.resolve()).then(() => store.save(me.id, { ...o, ...(doc ? { n: Object.keys(doc.items).length } : {}) }, doc)).then((ok) => { if (!ok) throw new Error('NONE'); me.edit = me.edit || !!doc; if (D === me && me.st.classList.contains('bad')) say(me, ''); return true; })
+  return me.job = (me.job || Promise.resolve()).then(() => store.save(me.id, { ...o, ...(doc ? { n: Object.keys(doc.items).length } : {}), ...(me.co ? { sv: 1, ep: me.co.ep, v: me.co.v, pd: structuredClone(me.co.pd) } : {}) }, doc)).then((ok) => { if (!ok) throw new Error('NONE'); me.edit = me.edit || (!!doc && (!me.co || me.own)); if (D === me && !me.net && me.st.classList.contains('bad')) say(me, ''); return true; })
     .catch((e) => { if (doc) me.chg = true; if (D === me) say(me, String(e.message) === 'NONE' ? 'このボードは削除されているため、保存できませんでした' : '変更を保存できませんでした。ブラウザの空き容量を確認してください', true); return false; });
 }
 export async function close(force) {
-  const me = D; if (!me || me.closing || me.wait) return; me.closing = true; endText(); cancel(); me.nm.blur(); const chg = me.chg || me.edit; let t = null; if (chg) try { t = thumb(); } catch { /* 小さな絵がなくても閉じる */ }
-  const ok = await write(me, t === null ? {} : { thumb: t }); if (!ok && !force) { me.closing = false; me.h.toast('保存できていない変更があります。もう一度閉じると、変更を残さずに閉じます'); me.nope = true; return; }
+  const me = D; if (!me || me.closing || me.wait) return; me.closing = true; endText(); cancel(); me.nm.blur(); const chg = me.dead ? false : me.co ? me.own : me.chg || me.edit; let t = null; if (chg) try { t = thumb(); } catch { /* 小さな絵がなくても閉じる */ }
+  if (me.co) { await me.co.end(); me.chg = true; }
+  const ok = me.dead || await write(me, t === null ? {} : { thumb: t }); if (me.co && chg && !me.view && t !== null) me.h.team.api(`p/${me.h.team.pj}/bd`, { op: 'set', id: me.id, thumb: t.length <= 80000 ? t : '', n: Object.keys(me.items).length }).catch(() => {}).then(() => me.h.saved?.()); if (!ok && !force) { me.closing = false; me.h.toast('保存できていない変更があります。もう一度閉じると、変更を残さずに閉じます'); me.nope = true; return; }
   me.free?.(); me.ro.disconnect(); cancelAnimationFrame(me.raf); clearTimeout(me.rt); clearTimeout(me.sv); clearTimeout(me.sayT); me.off.forEach((f) => f()); me.el.remove(); D = null; pics.clear(); picN = 0; for (const v of IM.values()) if (v.u) URL.revokeObjectURL(v.u); IM.clear(); me.h.closed();
 }
 
@@ -187,16 +231,16 @@ function stack(d) { const S = ids().sort((a, b) => D.items[a].z - D.items[b].z);
 const nudge = (x, y) => change(Object.fromEntries(deep(ids()).map((id) => [id, { ...D.items[id], x: D.items[id].x + x, y: D.items[id].y + y }])));
 
 /* ---------- 文を書く ---------- */
-function edit(id, fresh) { const i = D.items[id] || fresh; if (!i || !/^(note|text|frame)$/.test(i.k)) return; endText(); const t = D.ta = document.createElement('textarea'); t.className = 'ydtx' + (i.k === 'note' ? ' ydnt' : ''); t.setAttribute('aria-label', { note: '付箋の文', text: '文字', frame: '枠の名前' }[i.k]); if (i.k === 'frame') t.rows = 1; t.value = i.t; D.tk = { id, i, fresh: !!fresh }; D.box.insertBefore(t, D.box.children[1]); t.addEventListener('input', () => { fitText(); }); if (!fresh) hideSet([id]); fitText(); ui(); dirty(); t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); }
+function edit(id, fresh) { const i = D.items[id] || fresh; if (!i || D.view || !/^(note|text|frame)$/.test(i.k)) return; endText(); const t = D.ta = document.createElement('textarea'); t.className = 'ydtx' + (i.k === 'note' ? ' ydnt' : ''); t.setAttribute('aria-label', { note: '付箋の文', text: '文字', frame: '枠の名前' }[i.k]); if (i.k === 'frame') t.rows = 1; t.value = i.t; D.tk = { id, i, fresh: !!fresh }; D.box.insertBefore(t, D.box.children[1]); t.addEventListener('input', () => { fitText(); }); if (!fresh) hideSet([id]); fitText(); ui(); dirty(); t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); }
 function fitText() {
   const t = D.ta, { i } = D.tk, v = D.v, n = i.k === 'note', fr = i.k === 'frame', s = n ? FS : fr ? 14 : i.s, b = n ? [i.w, Math.max(i.h, noteH(t.value, i.w))] : textBox(t.value, s);
   Object.assign(t.style, { left: i.x * v.s + v.x + 'px', top: (i.y - (fr ? LAB / 2 + 9.5 : 0)) * v.s + v.y + 'px', width: b[0] + (n ? 0 : s) + 'px', height: b[1] + 'px', transform: `scale(${v.s})`, font: `${s}px/${n ? NL + 'px' : 1.35} ${FONT}`, color: n || fr ? INK : i.c, background: n ? (NOTE[i.c] || NOTE.y)[1] : 'none' });
 }
 /** 書き終える。no：変えずにやめる */
 function endText(no) {
-  const t = D && D.ta; if (!t) return false; const { id, i, fresh } = D.tk, x = t.value.replace(/\s+$/, ''); D.ta = D.tk = null; t.remove(); if (!fresh) hideSet([]);
-  if (i.k === 'frame') { const v = { ...i, t: x.replace(/\n/g, ' ').slice(0, 60) }; if (!no && v.t !== i.t) change({ [id]: v }); ui(); dirty(); D.el.focus({ preventScroll: true }); return true; }
-  const n = i.k === 'note', b = n ? [i.w, Math.max(i.h, noteH(x, i.w))] : textBox(x, i.s), v = { ...i, t: x, w: b[0], h: b[1] };
+  const t = D && D.ta; if (!t) return false; const { id, i, fresh } = D.tk, x = t.value.replace(/\s+$/, ''); D.ta = D.tk = null; t.remove(); if (!fresh) hideSet([]); const c = (!fresh && D.items[id]) || i;
+  if (i.k === 'frame') { const v = { ...c, t: x.replace(/\n/g, ' ').slice(0, 60) }; if (!no && v.t !== i.t) change({ [id]: v }); ui(); dirty(); D.el.focus({ preventScroll: true }); return true; }
+  const n = i.k === 'note', b = n ? [c.w, Math.max(c.h, noteH(x, c.w))] : textBox(x, c.s), v = { ...c, t: x, w: b[0], h: b[1] };
   if (fresh) { if ((x && !no) || (n && !no)) { if (room()) { D.sel = new Set(n ? [id] : []); change({ [id]: { ...v, z: top() } }); } } } else if (!no && (x !== i.t)) change({ [id]: !x && !n ? null : v });
   ui(); dirty(); D.el.focus({ preventScroll: true }); return true;
 }
@@ -206,7 +250,7 @@ function size() { if (!D) return; const r = D.box.getBoundingClientRect(), k = M
 function fit() { const L = order().map((e) => e[1]); if (!L.length) D.v = { s: 1, x: Math.round(D.bw / 2), y: Math.round(D.bh / 2) }; else { const b = join(L.map(area)), p = 40, s = Math.min(1, Math.max(0.05, Math.min((D.bw - p * 2) / (b[2] - b[0]), (D.bh - p * 2) / (b[3] - b[1])))); D.v = { s, x: (D.bw - (b[0] + b[2]) * s) / 2, y: (D.bh - (b[1] + b[3]) * s) / 2 }; } dirty(); }
 function zoom(k, x = D.bw / 2, y = D.bh / 2) { let s = Math.min(8, Math.max(0.05, D.v.s * k)); const r = s / D.v.s; D.v = { s, x: x - (x - D.v.x) * r, y: y - (y - D.v.y) * r }; D.zt = performance.now(); dirty(); }
 const pan = (x, y) => { D.v.x += x; D.v.y += y; dirty(); };
-const tool = () => D.hold || D.set.tool, TOOLS = ['ptr', 'hand', 'note', 'text', 'shape', 'link', 'frame', 'pen', 'pencil', 'era', 'las'];
+const tool = () => D.hold || (D.view ? 'hand' : D.set.tool), TOOLS = ['ptr', 'hand', 'note', 'text', 'shape', 'link', 'frame', 'pen', 'pencil', 'era', 'las'];
 const keep = () => { try { localStorage.setItem(CKEY, JSON.stringify(D.set)); } catch { /* 設定は残せなくても使える */ } };
 function pick(t) { endText(); if (t !== 'ptr' && t !== 'hand') D.sel = new Set(); D.set.tool = t; D.lk = D.pasteBar = null; keep(); ui(); dirty(); }
 function ui() {
@@ -239,7 +283,7 @@ async function convert(k, over) {
   try {
     const G = L.map((g) => (g.length > 1 ? g : group(me.items, g[0]))); if (k === 'c') { say(me, '画像を作成しています…'); await Promise.all(G.flat().map((x) => me.items[x]).filter((i) => i && i.k === 'img').map((i) => photo(i.f).job)); if (D !== me) return; }
     const E = []; for (let n = 0; n < L.length; n++) { const id = L[n][0]; if (!me.items[id]) continue; E.push({ id, to: over && !none ? made(id, k) : null, ...(none ? { t: '', x: '' } : words(me.items, id)), s: none ? null : made(id, 's'), img: k === 'c' ? small(G[n].filter((x) => me.items[x]), 1280, 720, 6, 24) : null }); if (k === 'c' && n % 4 === 3) { await new Promise((r) => setTimeout(r)); if (D !== me) return; } }
-    const N = me.h.conv(k, E); if (!N) return; if (!none) { E.forEach((e, n) => { me.to = { ...me.to, [e.id]: { ...me.to[e.id], [k]: N[n] } }; }); me.chg = true; save(); }
+    const N = me.h.conv(k, E); if (!N) return; if (!none) { E.forEach((e, n) => { me.to = { ...me.to, [e.id]: { ...me.to[e.id], [k]: N[n] } }; }); me.chg = me.own = true; me.co?.mark(E.map((e) => 't:' + e.id)); save(); }
     const up = E.filter((e) => e.to).length, add = E.length - up, u = k === 's' ? 'シーン' : k === 'r' ? '行' : 'コマ'; say(me, ''); note(me, `${KIND[k][1]}${add ? `に ${add} ${u}を追加しました` : `の ${up} ${u}を書き換えました`}${add && up ? `（${up} ${u}は書き換え）` : ''}`); ui(); dirty();
   } catch { if (D === me) { say(me, ''); me.h.toast('変換できませんでした'); } } finally { me.cvb = false; }
 }
@@ -249,13 +293,13 @@ const setSeq = (L) => { const ch = {}; for (const id of seqOf(D.items)) if (!L.i
 function small(L, w, h, max = 1.2, pad = 4) { const c = mk(w, h), g = c.getContext('2d'), I = L.map((k) => D.items[k]).sort((a, b) => a.z - b.z), b = max > 2 && !canLink(D.items[L[0]]) ? join(I.map(area)) : area(D.items[L[0]]), s = Math.min(max, (w - pad * 2) / (b[2] - b[0]), (h - pad * 2) / (b[3] - b[1])); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.setTransform(s, 0, 0, s, w / 2 - (b[0] + b[2]) / 2 * s, h / 2 - (b[1] + b[3]) / 2 * s); I.forEach((i) => draw(g, i)); return c.toDataURL('image/jpeg', max > 2 ? 0.86 : 0.8); }
 function strip() {
   D.el.querySelector('[data-yd=flow]').setAttribute('aria-expanded', !D.fw.hidden); if (D.fw.hidden) return; const L = seqOf(D.items), G = L.map((id) => group(D.items, id)), key = G.flatMap((g) => g.map((k) => D.items[k])), sel = ids(), sig = L.join() + '|' + sel.join() + [...IM.values()].filter((v) => v.im).length, q = (k) => D.fw.querySelector(`[data-yd=${k}]`), n = sel.length === 1 ? L.indexOf(sel[0]) : -1;
-  q('play').disabled = q('cvq').disabled = !L.length; q('chain').disabled = !links().length; q('sout').disabled = !sel.some((k) => L.includes(k)); q('mvl').disabled = n <= 0; q('mvr').disabled = n < 0 || n >= L.length - 1; D.fw.querySelector('.ydk span').textContent = L.length + ' 枚';
+  q('play').disabled = !L.length; q('cvq').disabled = !L.length || D.view; q('chain').disabled = !links().length || D.view; q('sout').disabled = !sel.some((k) => L.includes(k)); q('mvl').disabled = n <= 0; q('mvr').disabled = n < 0 || n >= L.length - 1; D.fw.querySelector('.ydk span').textContent = L.length + ' 枚';
   if (sig === D.sig && key.length === D.skey.length && key.every((x, i) => x === D.skey[i])) return; const T = D.tc || (D.tc = new Map()); D.sig = sig; D.skey = key;
   D.sq.innerHTML = L.map((id, i) => { const I = G[i].map((k) => D.items[k]), wait = I.some((x) => x.k === 'img' && !photo(x.f).im); let t = T.get(id); if (!t || wait || t.I.length !== I.length || t.I.some((x, j) => x !== I[j])) { t = { I: wait ? [] : I, u: small(G[i], 224, 126) }; T.set(id, t); } return `<button type="button" class="ydth" data-yd="see" data-l="${id}" aria-label="${i + 1} 枚目"${D.sel.has(id) ? ' aria-current="true"' : ''}><i style="background-image:url(${t.u})"></i><span>${i + 1}</span></button>`; }).join('') || '<p class="ydno">カードを選んで「順番に追加」を押すと、ここに並びます。カードをつないであるときは、「つながりの順に並べる」も使えます。</p>';
   const a = D.sq.querySelector('[aria-current]'); if (a) { const x = a.offsetLeft - D.sq.offsetLeft; if (x < D.sq.scrollLeft || x + a.offsetWidth > D.sq.scrollLeft + D.sq.clientWidth) D.sq.scrollLeft = x - D.sq.clientWidth / 2 + a.offsetWidth / 2; }
 }
 /** カードが画面の外なら、真ん中に出す */
-function see(id) { const i = D.items[id]; if (!i) return; D.sel = new Set([id]); if (D.set.tool !== 'ptr') { D.set.tool = 'ptr'; keep(); } const v = D.v, x = i.x * v.s + v.x, y = i.y * v.s + v.y; if (x < 0 || y < 0 || x + i.w * v.s > D.bw || y + i.h * v.s > D.bh) { const s = Math.min(v.s, (D.bw - 80) / i.w, (D.bh - 80) / i.h); D.v = { s, x: D.bw / 2 - (i.x + i.w / 2) * s, y: D.bh / 2 - (i.y + i.h / 2) * s }; } ui(); dirty(); }
+function see(id) { const i = D.items[id]; if (!i) return; if (!D.view) D.sel = new Set([id]); if (!D.view && D.set.tool !== 'ptr') { D.set.tool = 'ptr'; keep(); } const v = D.v, x = i.x * v.s + v.x, y = i.y * v.s + v.y; if (x < 0 || y < 0 || x + i.w * v.s > D.bw || y + i.h * v.s > D.bh) { const s = Math.min(v.s, (D.bw - 80) / i.w, (D.bh - 80) / i.h); D.v = { s, x: D.bw / 2 - (i.x + i.w / 2) * s, y: D.bh / 2 - (i.y + i.h / 2) * s }; } ui(); dirty(); }
 function play() { endText(); const L = seqOf(D.items); if (!L.length) { note(D, '順番に入っているカードがありません'); return; } const n = ids().map((k) => L.indexOf(k)).find((k) => k >= 0); D.show = { L, i: n > 0 ? n : 0, v: { ...D.v } }; press(D, false); lineUi(D, false); D.kh.hidden = true; D.el.classList.add('ydbr'); D.el.querySelector('[data-yd=bare]').hidden = true; D.pl.hidden = false; look(); }
 function look() { const o = D.show, id = o.L[o.i], b = area(D.items[id]), m = Math.min(60, D.bw * 0.05), s = Math.min(5, (D.bw - m * 2) / (b[2] - b[0]), (D.bh - m * 2 - 50) / (b[3] - b[1])); D.only = new Set(group(D.items, id)); D.v = { s, x: (D.bw - (b[0] + b[2]) * s) / 2, y: (D.bh - 50 - (b[1] + b[3]) * s) / 2 }; D.base = null; D.pl.querySelector('span').textContent = `${o.i + 1} / ${o.L.length}`; D.pl.querySelector('[data-yd=sprev]').disabled = !o.i; D.pl.querySelector('[data-yd=snext]').disabled = o.i >= o.L.length - 1; dirty(); }
 const turn = (d) => { const o = D.show, i = o.i + d; if (i < 0 || i >= o.L.length) return; o.i = i; look(); };
@@ -304,7 +348,7 @@ function drop(o, ev) {
   if (o.t === 'mar') { ui(); return; }
   if (o.t === 'frame') { const w = Math.abs(o.x1 - o.x), h = Math.abs(o.y1 - o.y); if (Math.min(w, h) * D.v.s < 16) { note(D, '枠を置く範囲をドラッグします'); return; } const z = order()[0]?.[1].z ?? 1, id = newId(); if (!room()) return; D.set.tool = 'ptr'; keep(); D.sel = new Set([id]); change({ [id]: { k: 'frame', t: '枠', x: Math.round(Math.min(o.x, o.x1)), y: Math.round(Math.min(o.y, o.y1)), w: Math.round(w), h: Math.round(h), z: z - 1 } }); edit(id); D.ta.select(); return; }
   if (o.t === 'link') { if (o.on) { if (o.a && o.b) tie(o.a, o.b); else note(D, o.a ? 'つなぐ先のカードの上で離します' : 'カードの上から始めます'); } else if (o.a) { if (D.lk && D.lk !== o.a) tie(D.lk, o.a); else { D.lk = D.lk ? null : o.a; ui(); } } else { D.lk = null; ui(); } dirty(); return; }
-  if (N) { D.hide = new Set(); change(N); for (const id in N) if (D.items[id] !== N[id]) damage([area(D.items[id])]); return; }
+  if (N) { for (const id in N) if (!D.items[id]) delete N[id]; D.hide = new Set(); change(N); for (const id in N) if (D.items[id] !== N[id]) damage([area(D.items[id])]); return; }
   if (D.hide.size) hideSet([]); if (o.on) return;
   if (o.t === 'tap') { if (o.none) { pickSel([]); return; } const s = D.set, id = newId(); if (o.k === 'note') { s.tool = 'ptr'; edit(id, { k: 'note', t: '', x: Math.round(x - 100), y: Math.round(y - 60), w: 200, h: 120, c: s.nc }); } else { s.tool = 'ptr'; edit(id, { k: 'text', t: '', x: Math.round(x), y: Math.round(y - s.text.s * 0.7), w: 0, h: 0, c: s.text.c, s: s.text.s, o: s.text.o }); } return; }
   if (o.t === 'move') { const id = at(x, y, tol(ev)), t = performance.now(); if (id && D.tapd && D.tapd.id === id && t - D.tapd.t < 400 && /note|text|frame/.test(D.items[id].k)) { D.tapd = null; pickSel([id]); edit(id); return; } D.tapd = { id, t }; if (o.ids.length > 1) pickSel(id ? [id] : []); else if (!id) pickSel([]); }
@@ -340,7 +384,7 @@ function bind() {
     if (t === 'era') { D.op = { ...o, t: 'era', del: new Set() }; rub(D.op, wx, wy); return; } if (t === 'las') { D.op = { ...o, t: 'las', P: [[wx, wy]] }; return; } begin(ev, t);
   };
   const move = (ev) => {
-    if (!D.P.size) D.rect = cv.getBoundingClientRect(); const p = D.P.get(ev.pointerId), [x, y] = loc(D, ev); if (ev.pointerType === 'pen') D.penAt = performance.now(); if (ev.pointerType === 'touch') gMove(D, ev, x, y); if (ev.pointerType !== 'touch') { D.hov = [x, y]; D.eraHov = isEra(ev); if (/^(pen|pencil|era)$/.test(tool()) || D.eraHov) dirty(); } else D.hov = null;
+    if (!D.P.size) D.rect = cv.getBoundingClientRect(); const p = D.P.get(ev.pointerId), [x, y] = loc(D, ev); if (ev.pointerType === 'pen') D.penAt = performance.now(); if (ev.pointerType === 'touch') gMove(D, ev, x, y); if (ev.pointerType !== 'touch') { D.hov = [x, y]; aware(); D.eraHov = isEra(ev); if (/^(pen|pencil|era)$/.test(tool()) || D.eraHov) dirty(); } else D.hov = null;
     if (!p) return; const px = p.x, py = p.y; p.x = x; p.y = y; const L = D.live, o = D.op;
     if (L && L.pid === ev.pointerId) {
       if (isShape(L.k.t)) { let [a, b] = pt(ev); if (ev.shiftKey) [a, b] = snap(L.k.t, L.x, L.y, a, b); const q = (m, n) => [m * 10, n * 10, 0, 0]; L.k.p = L.k.t === 'line' || L.k.t === 'arrow' ? [...q(L.x, L.y), ...q(a, b)] : [...q(L.x, L.y), ...q(a, L.y), ...q(a, b), ...q(L.x, b)]; dirty(); return; }
@@ -361,15 +405,15 @@ function bind() {
   on(el, 'click', (e) => { const b = e.target.closest('[data-yd],[data-ydc]'); if (!b || b.disabled) return; if (b.dataset.yd !== 'close') D.nope = false; if (b.dataset.ydc) { D.set[D.set.tool].c = b.dataset.ydc; keep(); ui(); if (slim()) lineUi(D, false); return; } if (D.ta && b.dataset.yd !== 'undo') { endText(); if (b.dataset.yd === 'close') { act.close(); return; } } act[b.dataset.yd]?.(b.dataset.l); });
   on(el, 'input', (e) => { const t = e.target; if (t === D.ta || t === D.nm || t === D.fi) return; lineInput(D, t); keep(); dirty(); });
   on(D.fi, 'change', () => { if (D.fi.files.length) photos(D.fi.files, [(D.bw / 2 - D.v.x) / D.v.s, (D.bh / 2 - D.v.y) / D.v.s]); });
-  on(el, 'dragover', (e) => { e.preventDefault(); e.stopPropagation(); }); on(el, 'drop', (e) => { e.preventDefault(); e.stopPropagation(); if (D.show || !e.dataTransfer.files.length) return; D.rect = cv.getBoundingClientRect(); endText(); photos(e.dataTransfer.files, pt(e)); });
-  const inText = (e) => D.show || D.ta || e.target.matches?.('input,textarea');
+  on(el, 'dragover', (e) => { e.preventDefault(); e.stopPropagation(); }); on(el, 'drop', (e) => { e.preventDefault(); e.stopPropagation(); if (D.show || D.view || !e.dataTransfer.files.length) return; D.rect = cv.getBoundingClientRect(); endText(); photos(e.dataTransfer.files, pt(e)); });
+  const inText = (e) => D.show || D.view || D.ta || e.target.matches?.('input,textarea');
   const cut = (e, no) => { if (inText(e)) return; const N = clip(); if (!N) return; e.preventDefault(); e.stopImmediatePropagation(); CLIP = N; e.clipboardData.setData(MIME, JSON.stringify({ v: 1, items: N })); e.clipboardData.setData('text/plain', Object.values(N).filter((i) => i.k === 'note' || i.k === 'text').map((i) => i.t).join('\n\n')); if (no) del(); };
   on(document, 'copy', (e) => cut(e, false), true); on(document, 'cut', (e) => cut(e, true), true);
   on(document, 'paste', (e) => {
     if (inText(e)) return; e.preventDefault(); e.stopImmediatePropagation(); const c = e.clipboardData, m = c.getData(MIME); if (m) { let d = null; try { d = okBoard(JSON.parse(m)); } catch { /* 使えない中身 */ } if (d) paste(d.items, mid()); return; } if (c.files.length) { photos(c.files, mid()); return; }
     const t = c.getData('text/plain').replace(/\r/g, '').trim().slice(0, 4000); if (!t) return; const [x, y] = mid(), h = Math.max(120, noteH(t, 240)); D.set.tool = 'ptr'; keep(); place({ k: 'note', t, x: Math.round(x - 120), y: Math.round(y - h / 2), w: 240, h, c: D.set.nc }, true);
   }, true);
-  on(D.nm, 'change', () => { const n = D.nm.value.trim(); if (!n || n === D.name) { D.nm.value = D.name; return; } D.name = D.nm.value = n; write(D, { name: n }); });
+  on(D.nm, 'change', () => { const n = D.nm.value.trim(); if (!n || n === D.name) { D.nm.value = D.name; return; } D.name = D.nm.value = n; write(D, { name: n }); const me = D; if (me.co) me.h.team.api(`p/${me.h.team.pj}/bd`, { op: 'set', id: me.id, name: n }).then(() => me.co?.rename(n)).catch(() => me.h.toast('名前を保存できませんでした')); });
   on(document, 'visibilitychange', () => { if (document.hidden) write(D); }); on(window, 'pagehide', () => { endText(); write(D); });
   on(window, 'keydown', (e) => {
     const quiet = e.isComposing || e.keyCode === 229;
@@ -384,7 +428,7 @@ function bind() {
     else if (k === ' ') f = () => { if (!D.hold && !D.live && !D.op) { D.hold = 'hand'; ui(); dirty(); } };
     else f = { v: act.ptr, h: act.hand, k: act.note, t: act.text, u: act.shape, p: act.pen, b: act.pen, n: act.pencil, e: act.era, q: act.las, g: act.img, l: act.link, f: act.frame, o: act.flow, m: act.cv, s: act.line, 0: fit, '?': act.keys, x: () => { const t = D.set.tool; if (t === 'era') pick(D.last || 'pen'); else { D.last = t; pick('era'); } }, i: () => { if (D.hov) pickColor([(D.hov[0] - D.v.x) / D.v.s, (D.hov[1] - D.v.y) / D.v.s]); },
       ']': () => (S ? stack(1) : thick(1)), '[': () => (S ? stack(-1) : thick(-1)), escape: () => (D.cvs ? (cvShut(), el.focus({ preventScroll: true })) : !D.kh.hidden ? helpUi(D, false) : el.classList.contains('ydbr') ? act.bare() : S || D.lk || D.pasteBar ? (D.lk = D.pasteBar = null, pickSel([])) : !D.pp.hidden ? press(D, false) : !D.pn.hidden ? lineUi(D, false) : act.close()), ...(S ? { delete: del, backspace: del, enter: act.edit, arrowleft: () => nudge(-n, 0), arrowright: () => nudge(n, 0), arrowup: () => nudge(0, -n), arrowdown: () => nudge(0, n) } : {}) }[k];
-    if (f) { e.preventDefault(); if (!D.op && !D.live) f(); }
+    if (D.view && !(/^(0|\?|o|escape)$/.test(k) || (m && /^[-+=;s]$/.test(k)) || (e.shiftKey && /^(enter|f)$/.test(k)) || k === ' ')) f = null; if (f) { e.preventDefault(); if (!D.op && !D.live) f(); }
   }, true);
   on(window, 'keyup', (e) => { if (e.key === ' ' && D.hold) { D.hold = null; ui(); dirty(); } }, true); on(window, 'blur', () => { D.hold = null; ui(); });
 }

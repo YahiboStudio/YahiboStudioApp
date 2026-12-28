@@ -140,6 +140,18 @@ export function wrap(t: string, w: number, width: (s: string, head: boolean) => 
 export type Patch = [string, Item | null, Item | null][];
 export const apply = (items: Items, P: Patch, back = false) => { for (const [id, a, b] of P) { const v = back ? a : b; if (v) items[id] = v; else delete items[id]; } };
 
+/** 記録した変更を、今の中身に当てる形にする。あいだに同じものをほかのメンバーが変えていたら、自分が変えた欄だけを戻す（やり直す） */
+export function rebased(items: Items, P: Patch, back = false): Patch {
+  const out: Patch = [];
+  for (const [id, x, y] of P) {
+    const a: any = back ? y : x, b: any = back ? x : y, c: any = items[id] || null; let v: any;
+    if (c === a) v = b; else if (!b) v = null; else if (!a) v = c || b; else if (!c) continue;
+    else { v = { ...c }; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) { if (b[k] === undefined) delete v[k]; else v[k] = b[k]; } }
+    if (v !== c) out.push([id, c, v]);
+  }
+  return out;
+}
+
 /* ---------- 変換 ---------- */
 /** カードの文を、題（1 行目）と残りに分ける。枠は名前が題。カードの上に置いた文字は、上から順に続ける */
 export function words(items: Items, id: string): { t: string; x: string } {

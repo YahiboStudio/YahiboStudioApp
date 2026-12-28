@@ -18,6 +18,8 @@ export async function create(pj, name, doc = { v: 1, items: {} }, o = {}) {
   if (!name) { let n = L.length + 1; while (L.some((x) => x.name === 'ボード ' + n)) n++; name = 'ボード ' + n; }
   const id = newId(), at = Date.now(); await tx('readwrite', (l, d) => { l.put({ thumb: '', n: 0, ...o, id, pj, name, at, made: at }); d.put(doc, id); }); return id;
 }
+/** チームのボードの、この端末の写し。まだなければ作る（枚数の上限は、サーバーで数える） */
+export const mirror = async (pj, x) => { const m = await get(x.id); if (m) return m; const o = { id: x.id, pj, name: x.name, thumb: x.thumb || '', n: x.n || 0, at: x.at || Date.now(), sv: 1, ep: '', v: 0, pd: {} }; await tx('readwrite', (l, d) => { l.put(o); d.put({ v: 1, items: {} }, x.id); }); return o; };
 export async function copy(id, pj, name) { const m = await get(id), d = await read(id); if (!m || !d) throw new Error('NONE'); return create(pj || m.pj, name || m.name, d, { thumb: m.thumb, n: m.n }); }
 export async function remove(id) { const f = refs(await read(id).catch(() => null)); await tx('readwrite', (l, d) => { l.delete(id); d.delete(id); }); if (f.size) await tidy(f).catch(() => {}); }
 export const removeAll = async (pj) => { for (const x of await list(pj)) await remove(x.id); };

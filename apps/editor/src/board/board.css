@@ -16,3 +16,8 @@
 #ydw .ydcv{position:absolute;left:50%;top:62px;transform:translateX(-50%);z-index:3;width:260px;max-width:calc(100% - 16px);background:var(--p);border:1px solid var(--bd);padding:4px 0;user-select:none}#ydw .ydcv[hidden]{display:none}#ydw .ydcv.ydcq{left:8px;top:auto;bottom:8px;transform:none}
 #ydw .ydcv button{display:block;width:100%;min-height:36px;margin:0;padding:6px 14px;border:0;border-radius:0;box-shadow:none;background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer}#ydw .ydcv button:hover:not(:disabled),#ydw .ydcv button:focus-visible{background:color-mix(in srgb,var(--tx) 12%,transparent);outline:0}#ydw .ydcv button:disabled{color:var(--mu);opacity:.6;cursor:default}
 #ydw .ydcv p{margin:0;padding:8px 14px;color:var(--mu);line-height:1.6}#ydw .ydcv i{display:block;height:1px;margin:4px 0;background:var(--ln)}@media (pointer:coarse){#ydw .ydcv{top:72px}#ydw .ydcv button{min-height:44px}}
+/* チーム */
+#ydw .ydus{display:flex;align-items:center;gap:3px;margin-right:6px;color:var(--mu);font-size:12px}#ydw .ydus[hidden]{display:none}#ydw .ydus i{width:24px;height:24px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:12px;font-weight:600}
+#ydw.ydvo .ydl{visibility:hidden;width:0;height:0;min-width:0;min-height:0;padding:0;border:0;overflow:hidden}#ydw.ydvo .ydtl .yds,#ydw.ydvo [data-yd=undo],#ydw.ydvo [data-yd=redo],#ydw.ydvo [data-yd=line],#ydw.ydvo .ydb,#ydw.ydvo .ydk [data-yd]:not([data-yd=play]){display:none!important}
+#bdl .bdc .bdi .bdl1{display:block;color:var(--tx);white-space:normal}
+@media (max-width:560px){#ydw .ydus i:nth-of-type(n+3){display:none}}

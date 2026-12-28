@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { units, words, inOrder, apply, area, chain, clone, curveOf, group, hitCurve, seqOf, within, ends, fitTo, hit, ink, inside, okBoard, shape, shapeP, wrap, type Item, type Items } from './model';
+import { units, words, inOrder, apply, area, chain, clone, curveOf, group, hitCurve, seqOf, within, ends, fitTo, hit, ink, inside, okBoard, shape, shapeP, wrap, type Item, type Items, rebased } from './model';
 
 const st = { c: '#000', s: 4, o: 1 }, W = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 5 : 10), 0);
 describe('ボード', () => {
@@ -45,4 +45,12 @@ describe('ボード', () => {
     expect(Object.keys(okBoard({ v: 1, items: { aaaa: c(0, 0), l1xx: l('aaaa', 'zzzz'), iiii: { ...c(0, 0), k: 'img', f: '../x' } } })!.items)).toEqual(['aaaa']);
   });
   it('囲んだ範囲と、描く範囲', () => { expect(inside([[0, 0], [10, 0], [10, 10], [0, 10]], 5, 5)).toBe(true); expect(inside([[0, 0], [10, 0], [10, 10]], 1, 9)).toBe(false); expect(area({ ...shape('arrow', 0, 0, 10, 10, st), z: 1 })[0]).toBeLessThan(-14); });
+});
+it('元に戻す：ほかのメンバーが変えた欄は残し、自分が変えた欄だけを戻す', () => {
+  const a = { k: 'note', t: 'あ', x: 0, y: 0, w: 200, h: 120, z: 1, c: 'y' }, b = { ...a, x: 50 }, P: any = [['aaaa', a, b]];
+  expect(rebased({ aaaa: b }, P, true)).toEqual([['aaaa', b, a]]); // 誰も変えていない
+  const c = { ...b, c: 'g' }; expect(rebased({ aaaa: c }, P, true)[0][2]).toEqual({ ...a, c: 'g' }); // 色を変えられた
+  expect(rebased({}, P, true)).toEqual([]); // 削除された：戻さない
+  expect(rebased({ aaaa: c }, [['aaaa', null, a]] as any, true)[0][2]).toBeNull(); // 自分が置いたもの
+  expect(rebased({}, [['aaaa', a, null]] as any, true)[0][2]).toEqual(a); // 自分が削除したもの
 });
