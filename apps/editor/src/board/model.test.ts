@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, area, ends, fitTo, hit, ink, inside, okBoard, shape, shapeP, wrap, type Item, type Items } from './model';
+import { apply, area, chain, clone, curveOf, group, hitCurve, seqOf, within, ends, fitTo, hit, ink, inside, okBoard, shape, shapeP, wrap, type Item, type Items } from './model';
 
 const st = { c: '#000', s: 4, o: 1 }, W = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 5 : 10), 0);
 describe('ボード', () => {
@@ -26,5 +26,15 @@ describe('ボード', () => {
     expect(Object.keys(o.items)).toEqual(['aaaa', 'cccc']); expect(okBoard({ v: 2, items: {} })).toBe(null); expect(okBoard([])).toBe(null);
   });
   it('元に戻す', () => { const a: Item = { k: 'note', t: 'a', x: 0, y: 0, w: 1, h: 1, z: 1 }, L: Items = {}; apply(L, [['x', null, a]]); expect(L.x).toBe(a); apply(L, [['x', null, a]], true); expect(L.x).toBeUndefined(); });
+  it('つなぐ線・枠・順番', () => {
+    const c = (x: number, y: number, o = {}): Item => ({ k: 'note', t: '', x, y, w: 100, h: 60, z: 1, ...o }), l = (a: string, b: string): Item => ({ k: 'link', a, b, x: 0, y: 0, w: 0, h: 0, z: 0 });
+    expect(curveOf(c(0, 0), c(200, 0))).toEqual([100, 30, 150, 30, 150, 30, 200, 30]); expect(curveOf(c(0, 200), c(0, 0)).slice(0, 2)).toEqual([50, 200]); expect(hitCurve(curveOf(c(0, 0), c(200, 0)), 150, 33, 5)).toBe(true);
+    const I: Items = { aaaa: c(0, 0), bbbb: c(200, 0), cccc: c(400, 0), dddd: c(200, 100), l1xx: l('bbbb', 'cccc'), l2xx: l('aaaa', 'bbbb'), l3xx: l('aaaa', 'dddd') };
+    expect(chain(I)).toEqual(['aaaa', 'bbbb', 'cccc', 'dddd']); I.l4xx = l('cccc', 'aaaa'); expect(chain(I)).toHaveLength(4);
+    const f: Item = { k: 'frame', t: '枠', x: 190, y: -10, w: 120, h: 300, z: 0 }; I.ffff = f; expect(within(I, f, 'ffff')).toEqual(['bbbb', 'dddd']); expect(group(I, 'ffff')).toHaveLength(3); expect(hit(f, 250, 200, 5)).toBe(false); expect(hit(f, 200, -20, 0)).toBe(true);
+    let n = 0; const o = clone({ ...I, aaaa: c(0, 0, { q: 1 }) }, ['aaaa', 'bbbb'], () => 'new' + n++, 10, 10, 5); expect(Object.keys(o)).toEqual(['new0', 'new1', 'new2']); expect(o.new2.a).toBe('new0'); expect(o.new0.q).toBeUndefined();
+    expect(seqOf({ aaaa: c(0, 0, { q: 2 }), bbbb: c(0, 0, { q: 1 }), cccc: c(0, 0) })).toEqual(['bbbb', 'aaaa']);
+    expect(Object.keys(okBoard({ v: 1, items: { aaaa: c(0, 0), l1xx: l('aaaa', 'zzzz'), iiii: { ...c(0, 0), k: 'img', f: '../x' } } })!.items)).toEqual(['aaaa']);
+  });
   it('囲んだ範囲と、描く範囲', () => { expect(inside([[0, 0], [10, 0], [10, 10], [0, 10]], 5, 5)).toBe(true); expect(inside([[0, 0], [10, 0], [10, 10]], 1, 9)).toBe(false); expect(area({ ...shape('arrow', 0, 0, 10, 10, st), z: 1 })[0]).toBeLessThan(-14); });
 });

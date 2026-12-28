@@ -1,6 +1,6 @@
 /* ボード。画面は絵コンテ（draw.css の #ydw）と同じで、違う所だけを書く */
 #ydw .ydbn{width:min(320px,38vw);height:34px;min-height:0;margin:0;padding:0 8px;border:1px solid transparent;border-radius:0;background:none;box-shadow:none;color:var(--tx);font:inherit;font-weight:500;text-align:center;text-overflow:ellipsis;user-select:text;-webkit-user-select:text}#ydw .ydbn:hover,#ydw .ydbn:focus{border-color:var(--bd)}
-#ydw.ydbo[data-tool=ptr] canvas{cursor:default}#ydw.ydbo[data-tool=note] canvas{cursor:copy}#ydw.ydbo[data-tool=las] canvas{cursor:crosshair}
+#ydw.ydbo[data-tool=ptr] canvas{cursor:default}#ydw.ydbo[data-tool=note] canvas{cursor:copy}#ydw.ydbo[data-tool=las] canvas,#ydw.ydbo[data-tool=link] canvas,#ydw.ydbo[data-tool=frame] canvas{cursor:crosshair}
 #ydw.ydbo .ydpb:disabled,#ydw.ydbo .yds:has(+.ydpb:disabled){visibility:hidden}
 #ydw .ydcs{width:26px;height:26px;min-width:0;min-height:0;margin:0 4px;padding:0;border:1px solid var(--bd);border-radius:0;box-shadow:none;cursor:pointer;flex:none}#ydw .ydcs[aria-pressed=true]{outline:2px solid var(--tx);outline-offset:1px}
 #ydw .ydnt{padding:14px;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;outline:1.5px solid #26282b}
@@ -9,4 +9,7 @@
 .bdc .bdt{display:block;aspect-ratio:16/9;background:#fff center/cover no-repeat;border-bottom:1px solid var(--bd)}.bdc .bdi{display:block;padding:10px 12px 4px}.bdc .bdi b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bdc .bdi span{color:var(--mu);font-size:13px}
 .bdb{display:flex;justify-content:flex-end;padding:0 4px 4px}.bdb button{width:34px;height:34px;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--tx);display:grid;place-items:center;cursor:pointer}.bdb svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (pointer:coarse){#ydw .ydcs{width:34px;height:34px}.bdb button{width:44px;height:44px}#ydw .ydbn{height:40px;font-size:16px}}
-@media (max-width:560px){#ydw .ydbn{width:auto;min-width:0;flex:1}#ydw.ydbo .ydn{flex:1;min-width:0}#ydw.ydbo .ydtr{display:none}#ydw .ydcs{margin:0 2px;width:28px;height:28px}#ydw.ydbo .ydb{max-width:calc(100% - 12px);overflow-x:auto}}
+@media (max-width:560px){#ydw .ydbn{width:auto;min-width:0;flex:1}#ydw.ydbo .ydn{flex:1;min-width:0}#ydw .ydcs{margin:0 2px;width:28px;height:28px}#ydw.ydbo .ydb{max-width:calc(100% - 12px);overflow-x:auto}}
+#ydw .ydpl{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:var(--p);border:1px solid var(--bd);padding:3px;z-index:2}#ydw .ydpl[hidden]{display:none}#ydw.ydbo.ydbr .ydm>.ydpl:not([hidden]){display:flex}#ydw .ydpl span{min-width:64px;text-align:center}
+#ydw .ydno{margin:0;padding:14px 6px;color:var(--mu);max-width:560px;user-select:none}
+@media (max-width:900px){#ydw.ydbo .ydl .ydi{width:min(44px,8vw)}}@media (max-width:560px){#ydw.ydbo .ydl [data-yd=hand]{display:none}#ydw.ydbo .ydtr{display:flex}#ydw.ydbo .ydl .ydi svg{width:21px;height:21px}}
