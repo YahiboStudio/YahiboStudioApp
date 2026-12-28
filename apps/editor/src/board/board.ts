@@ -99,11 +99,21 @@ function frame() {
   for (const id of o && o.t === 'link' ? [o.a, o.b] : [D.lk]) { const i = id && D.items[id]; if (i) box(g, scr([i.x, i.y]), scr([i.x + i.w, i.y + i.h])); }
   if (o && (o.t === 'mar' || o.t === 'frame')) box(g, scr([Math.min(o.x, o.x1), Math.min(o.y, o.y1)]), scr([Math.max(o.x, o.x1), Math.max(o.y, o.y1)]), true); if (o && o.t === 'las') { const P = o.P.map(scr); for (const [c, w] of [['#fff', 3], [INK, 1.2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); } }
   if (D.sel.size && !D.ta) { const S = picked(); if (S.length) { const b = boxOf(S), l = S.length === 1 && isLine(S[0]); if (!l) { if (S.length > 1 && S.length < 200) for (const i of S) box(g, scr([i.x, i.y]), scr([i.x + i.w, i.y + i.h])); box(g, scr([b[0], b[1]]), scr([b[2], b[3]])); } for (const p of knobs(S).map(scr)) { g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.rect(p[0] - 5, p[1] - 5, 10, 10); g.fill(); g.stroke(); } } }
+  if (!o) drawGrips(g, scr);
   if (D.hov && !D.pan && /^(pen|pencil|era)$/.test(D.eraHov ? 'era' : tool())) { const r = Math.max(1.5, D.set[D.eraHov ? 'era' : tool()].s / 2 * v.s); for (const [c, w] of [['#fff', 2.5], [INK, 1]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(D.hov[0], D.hov[1], r, 0, 6.2832); g.stroke(); } }
   if (D.co && D.co.peers.size) { mates(g, scr); aware(); }
   D.el.querySelector('.ydz span').textContent = Math.round(v.s * 100) + '%';
 }
 function box(g, a, b, f) { const x = a[0], y = a[1], w = b[0] - x, h = b[1] - y; if (f) { g.fillStyle = 'rgba(38,40,43,.06)'; g.fillRect(x, y, w, h); } for (const [c, l] of [['#fff', 3], [INK, 1.2]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(x, y, w, h); } }
+/** つなぐための矢印：選択の道具のとき、カードの右端の真ん中に出す。ほかのカードに隠れているものと、小さく表示しているものは、選んでいるときだけ */
+function grips() {
+  if (D.ta || D.show || tool() !== 'ptr') return []; const O = order(), v = D.v; if (D.gpo !== O) { D.gpo = O; D.gps = O.flatMap(([id, i], n) => { if (!canLink(i)) return []; const x = i.x + i.w, y = i.y + i.h / 2; let c = false; for (let m = n + 1; m < O.length && !c; m++) { const j = O[m][1]; c = canLink(j) && j.k !== 'frame' && x >= j.x && x <= j.x + j.w && y >= j.y && y <= j.y + j.h; } return [[id, x, y, c]]; }); }
+  return D.gps.filter(([id, x, y, c]) => { const i = D.items[id], px = x * v.s + v.x, py = y * v.s + v.y; return px > -20 && py > -20 && px < D.bw + 20 && py < D.bh + 20 && ((D.sel.has(id) && D.sel.size === 1) || (!c && Math.min(i.w, i.h) * v.s >= 44)); });
+}
+function gripAt(ev) { const [x, y] = pt(ev), m = (ev.pointerType === 'mouse' ? 13 : 20) / D.v.s; let b = null, d = m; for (const [id, a, c] of grips()) { const r = Math.hypot(a - x, c - y); if (r <= d) { d = r; b = id; } } return b; }
+function drawGrips(g, scr) {
+  for (const [id, x, y] of grips()) { const p = scr([x, y]), on = D.lk === id || D.gh === id; g.beginPath(); g.arc(p[0], p[1], 11, 0, 6.2832); g.fillStyle = on ? INK : '#fff'; g.fill(); g.strokeStyle = on ? INK : '#6e6e6e'; g.lineWidth = 1.2; g.stroke(); g.strokeStyle = on ? '#fff' : INK; g.lineWidth = 1.6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(p[0] - 5, p[1]); g.lineTo(p[0] + 5, p[1]); g.moveTo(p[0] + 1, p[1] - 4); g.lineTo(p[0] + 5, p[1]); g.lineTo(p[0] + 1, p[1] + 4); g.stroke(); }
+}
 /** ほかのメンバーのカーソル・選んでいるもの */
 function mates(g, scr) {
   for (const p of D.co.peers.values()) {
@@ -139,7 +149,7 @@ async function joinTeam(me, meta) {
 /** ほかのメンバーが変えたもの。元に戻す記録には入れない */
 function remote(me, ch) {
   const P = Object.entries(ch).map(([id, b]) => [id, me.items[id] || null, b]).filter(([, a, b]) => a !== b); if (!P.length) return; apply(me.items, P); if (D !== me || me.wait) return;
-  D.ord = null; for (const [id, , b] of P) if (!b) { D.sel.delete(id); if (D.lk === id) D.lk = null; } damage(P.flatMap(([, a, b]) => [a, b]).filter((i) => i && i.k !== 'link').map(area));
+  D.ord = null; for (const [id, , b] of P) if (!b) { D.sel.delete(id); if (D.lk === id) D.lk = null; if (D.op?.t === 'link' && D.op.a === id) cancel(); else if (D.op?.b === id) D.op.b = null; } damage(P.flatMap(([, a, b]) => [a, b]).filter((i) => i && i.k !== 'link').map(area));
   if (D.show) { const o = D.show, id = o.L[o.i]; o.L = o.L.filter((k) => D.items[k]); if (!o.L.length) stop(); else { o.i = Math.max(0, o.L.includes(id) ? o.L.indexOf(id) : Math.min(o.i, o.L.length - 1)); look(); } } if (!D.ta) ui(); else dirty();
 }
 /** 今、同じボードを開いているメンバー */
@@ -304,7 +314,7 @@ function play() { endText(); const L = seqOf(D.items); if (!L.length) { note(D, 
 function look() { const o = D.show, id = o.L[o.i], b = area(D.items[id]), m = Math.min(60, D.bw * 0.05), s = Math.min(5, (D.bw - m * 2) / (b[2] - b[0]), (D.bh - m * 2 - 50) / (b[3] - b[1])); D.only = new Set(group(D.items, id)); D.v = { s, x: (D.bw - (b[0] + b[2]) * s) / 2, y: (D.bh - 50 - (b[1] + b[3]) * s) / 2 }; D.base = null; D.pl.querySelector('span').textContent = `${o.i + 1} / ${o.L.length}`; D.pl.querySelector('[data-yd=sprev]').disabled = !o.i; D.pl.querySelector('[data-yd=snext]').disabled = o.i >= o.L.length - 1; dirty(); }
 const turn = (d) => { const o = D.show, i = o.i + d; if (i < 0 || i >= o.L.length) return; o.i = i; look(); };
 function stop() { if (!D.show) return; D.v = D.show.v; D.show = D.only = null; D.base = null; D.pl.hidden = true; D.el.classList.remove('ydbr'); ui(); dirty(); D.el.focus({ preventScroll: true }); }
-const KEYS = [['指のジェスチャー', [['2 本指でタップ', '元に戻す'], ['3 本指でタップ', 'やり直す'], ['4 本指でタップ', 'メニューを隠す・表示'], ['2 本指で動かす', '移動・拡大・縮小'], ['1 本指で長押し（ペン・鉛筆）', '色を取得'], ['付箋・文字を 2 回タップ', '文を編集'], ['1 枚ずつ表示中にタップ', '左側は前、右側は次のカード']]],
+const KEYS = [['指のジェスチャー', [['2 本指でタップ', '元に戻す'], ['3 本指でタップ', 'やり直す'], ['4 本指でタップ', 'メニューを隠す・表示'], ['2 本指で動かす', '移動・拡大・縮小'], ['1 本指で長押し（ペン・鉛筆）', '色を取得'], ['カードの右端の矢印をドラッグ', 'ほかのカードにつなぐ'], ['付箋・文字を 2 回タップ', '文を編集'], ['1 枚ずつ表示中にタップ', '左側は前、右側は次のカード']]],
   ['道具', [['V ・ H', '選択・用紙を移動'], ['スペース（押している間）', '用紙を移動'], ['K ・ T ・ U', '付箋・文字・図形'], ['Shift+U', '図形の種類を切り替え'], ['G ・ L ・ F', '画像を追加・カードをつなぐ・枠'], ['P ・ N ・ E', 'ペン・鉛筆・消しゴム'], ['X', '消しゴムと前の道具を切り替え'], ['Q', '囲んで選択'], ['S', '色・太さ・濃さ'], ['1〜5', '色を選ぶ'], ['I ・ Alt+クリック', '色を取得']]],
   ['編集', [['Ctrl+Z', '元に戻す'], ['Ctrl+Y ・ Ctrl+Shift+Z', 'やり直す'], ['Ctrl+A', 'すべて選択'], ['Shift+クリック', '選択に追加・解除'], ['Ctrl+C ・ X ・ V', 'コピー・切り取り・貼り付け（画像と文も）'], ['Ctrl+D', '複製'], ['M', '構成・台本・絵コンテに変換'], ['Delete', '削除'], ['矢印キー', '選んだものを移動'], ['] ・ [', '最前面・最背面へ（選んでいるとき）'], ['[ ・ ]', '太さ（ペンなど）'], ['Enter', '文を編集']]],
   ['表示', [['Ctrl++ ・ Ctrl+-', '拡大・縮小'], ['0', '全体を表示'], ['O', 'カードの順番'], ['Shift+Enter', '1 枚ずつ表示'], ['Shift+F', 'メニューを隠す・表示'], ['?', '操作の一覧'], ['Esc', '選択を解除・閉じる']]]];
@@ -331,7 +341,7 @@ function grab(ev) {
 }
 /** 押した所の、つなげるもの。枠は、中のカードより後に見る */
 const card = (x, y, ev) => { const id = at(x, y, tol(ev)); if (id && canLink(D.items[id])) return id; const L = order(); for (let n = L.length - 1; n >= 0; n--) { const i = L[n][1]; if (canLink(i) && i.k !== 'frame' && x >= i.x && y >= i.y && x <= i.x + i.w && y <= i.y + i.h) return L[n][0]; } return null; };
-function tie(a, b) { D.lk = null; if (links().some(([, l]) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) { note(D, 'この 2 つは、つながっています'); ui(); return; } if (room()) change({ [newId()]: { k: 'link', a, b, x: 0, y: 0, w: 0, h: 0, z: 0 } }); }
+function tie(a, b) { D.lk = null; if (!D.items[a] || !D.items[b]) { ui(); return; } if (links().some(([, l]) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) { note(D, 'この 2 つは、つながっています'); ui(); return; } if (room()) change({ [newId()]: { k: 'link', a, b, x: 0, y: 0, w: 0, h: 0, z: 0 } }); }
 function drag(o, ev) {
   const [x, y] = pt(ev);
   if (o.t === 'mar') { o.x1 = x; o.y1 = y; const b = [Math.min(o.x, x), Math.min(o.y, y), Math.max(o.x, x), Math.max(o.y, y)]; D.sel = new Set([...o.was, ...order().filter(([, i]) => meet([i.x, i.y, i.x + Math.max(1, i.w), i.y + Math.max(1, i.h)], b)).map((e) => e[0])]); dirty(); return; }
@@ -347,7 +357,7 @@ function drop(o, ev) {
   if (o.t === 'las') { const L = o.P.length > 2 ? order().filter(([, i]) => inside(o.P, i.x + i.w / 2, i.y + i.h / 2)).map((e) => e[0]) : []; if (L.length) { D.set.tool = 'ptr'; pickSel(L); } else note(D, '囲んだ所に、選べるものがありません'); return; }
   if (o.t === 'mar') { ui(); return; }
   if (o.t === 'frame') { const w = Math.abs(o.x1 - o.x), h = Math.abs(o.y1 - o.y); if (Math.min(w, h) * D.v.s < 16) { note(D, '枠を置く範囲をドラッグします'); return; } const z = order()[0]?.[1].z ?? 1, id = newId(); if (!room()) return; D.set.tool = 'ptr'; keep(); D.sel = new Set([id]); change({ [id]: { k: 'frame', t: '枠', x: Math.round(Math.min(o.x, o.x1)), y: Math.round(Math.min(o.y, o.y1)), w: Math.round(w), h: Math.round(h), z: z - 1 } }); edit(id); D.ta.select(); return; }
-  if (o.t === 'link') { if (o.on) { if (o.a && o.b) tie(o.a, o.b); else note(D, o.a ? 'つなぐ先のカードの上で離します' : 'カードの上から始めます'); } else if (o.a) { if (D.lk && D.lk !== o.a) tie(D.lk, o.a); else { D.lk = D.lk ? null : o.a; ui(); } } else { D.lk = null; ui(); } dirty(); return; }
+  if (o.t === 'link') { if (o.on) { if (o.a && o.b) tie(o.a, o.b); else note(D, o.a ? 'つなぐ先のカードの上で離します' : 'カードの上から始めます'); } else if (o.a) { if (D.lk && D.lk !== o.a) tie(D.lk, o.a); else { D.lk = D.lk ? null : o.a; if (D.lk && tool() === 'ptr') note(D, 'つなぐ先のカードを選びます'); ui(); } } else { D.lk = null; ui(); } dirty(); return; }
   if (N) { for (const id in N) if (!D.items[id]) delete N[id]; D.hide = new Set(); change(N); for (const id in N) if (D.items[id] !== N[id]) damage([area(D.items[id])]); return; }
   if (D.hide.size) hideSet([]); if (o.on) return;
   if (o.t === 'tap') { if (o.none) { pickSel([]); return; } const s = D.set, id = newId(); if (o.k === 'note') { s.tool = 'ptr'; edit(id, { k: 'note', t: '', x: Math.round(x - 100), y: Math.round(y - 60), w: 200, h: 120, c: s.nc }); } else { s.tool = 'ptr'; edit(id, { k: 'text', t: '', x: Math.round(x), y: Math.round(y - s.text.s * 0.7), w: 0, h: 0, c: s.text.c, s: s.text.s, o: s.text.o }); } return; }
@@ -379,12 +389,12 @@ function bind() {
     if (tool() === 'hand' || ev.button === 1) { D.pan = ev.pointerId; dirty(); return; } if (ev.pointerType === 'mouse' && ev.button !== 0) return; if (D.live || D.op) return;
     if (ev.altKey && ev.pointerType !== 'touch' && D.set[tool()]?.c) { pickColor(pt(ev)); return; }
     const t = isEra(ev) ? 'era' : tool(), [wx, wy] = pt(ev), o = { pid: ev.pointerId, touch: ev.pointerType === 'touch', x: wx, y: wy, sx: ev.clientX, sy: ev.clientY, ids: [], from: {} };
-    if (t === 'ptr') { if (had && !at(wx, wy, tol(ev))) { pickSel([]); return; } grab(ev); return; } if (t === 'note' || t === 'text') { if (had) return; D.op = { ...o, t: 'tap', k: t }; if (o.touch) { D.pan = 'touch'; D.pin = null; } return; }
+    if (t === 'ptr') { const gp = gripAt(ev); if (gp && !ev.shiftKey) { D.op = { ...o, t: 'link', a: gp, b: null, x1: wx, y1: wy }; dirty(); return; } if (D.lk) { const c = card(wx, wy, ev); if (c && c !== D.lk) { tie(D.lk, c); dirty(); return; } D.lk = null; dirty(); } if (had && !at(wx, wy, tol(ev))) { pickSel([]); return; } grab(ev); return; } if (t === 'note' || t === 'text') { if (had) return; D.op = { ...o, t: 'tap', k: t }; if (o.touch) { D.pan = 'touch'; D.pin = null; } return; }
     if (t === 'frame') { D.op = { ...o, t, x1: wx, y1: wy }; return; } if (t === 'link') { D.op = { ...o, t, a: card(wx, wy, ev), b: null, x1: wx, y1: wy }; return; }
     if (t === 'era') { D.op = { ...o, t: 'era', del: new Set() }; rub(D.op, wx, wy); return; } if (t === 'las') { D.op = { ...o, t: 'las', P: [[wx, wy]] }; return; } begin(ev, t);
   };
   const move = (ev) => {
-    if (!D.P.size) D.rect = cv.getBoundingClientRect(); const p = D.P.get(ev.pointerId), [x, y] = loc(D, ev); if (ev.pointerType === 'pen') D.penAt = performance.now(); if (ev.pointerType === 'touch') gMove(D, ev, x, y); if (ev.pointerType !== 'touch') { D.hov = [x, y]; aware(); D.eraHov = isEra(ev); if (/^(pen|pencil|era)$/.test(tool()) || D.eraHov) dirty(); } else D.hov = null;
+    if (!D.P.size) D.rect = cv.getBoundingClientRect(); const p = D.P.get(ev.pointerId), [x, y] = loc(D, ev); if (ev.pointerType === 'pen') D.penAt = performance.now(); if (ev.pointerType === 'touch') gMove(D, ev, x, y); if (ev.pointerType !== 'touch') { D.hov = [x, y]; aware(); if (!D.op && !D.P.size) { const h = tool() === 'ptr' ? gripAt(ev) : null; if (h !== D.gh) { D.gh = h; cv.style.cursor = h ? 'crosshair' : ''; dirty(); } } D.eraHov = isEra(ev); if (/^(pen|pencil|era)$/.test(tool()) || D.eraHov) dirty(); } else D.hov = null;
     if (!p) return; const px = p.x, py = p.y; p.x = x; p.y = y; const L = D.live, o = D.op;
     if (L && L.pid === ev.pointerId) {
       if (isShape(L.k.t)) { let [a, b] = pt(ev); if (ev.shiftKey) [a, b] = snap(L.k.t, L.x, L.y, a, b); const q = (m, n) => [m * 10, n * 10, 0, 0]; L.k.p = L.k.t === 'line' || L.k.t === 'arrow' ? [...q(L.x, L.y), ...q(a, b)] : [...q(L.x, L.y), ...q(a, L.y), ...q(a, b), ...q(L.x, b)]; dirty(); return; }
