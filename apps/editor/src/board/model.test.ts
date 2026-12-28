@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, area, chain, clone, curveOf, group, hitCurve, seqOf, within, ends, fitTo, hit, ink, inside, okBoard, shape, shapeP, wrap, type Item, type Items } from './model';
+import { units, words, inOrder, apply, area, chain, clone, curveOf, group, hitCurve, seqOf, within, ends, fitTo, hit, ink, inside, okBoard, shape, shapeP, wrap, type Item, type Items } from './model';
 
 const st = { c: '#000', s: 4, o: 1 }, W = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 5 : 10), 0);
 describe('ボード', () => {
@@ -26,6 +26,14 @@ describe('ボード', () => {
     expect(Object.keys(o.items)).toEqual(['aaaa', 'cccc']); expect(okBoard({ v: 2, items: {} })).toBe(null); expect(okBoard([])).toBe(null);
   });
   it('元に戻す', () => { const a: Item = { k: 'note', t: 'a', x: 0, y: 0, w: 1, h: 1, z: 1 }, L: Items = {}; apply(L, [['x', null, a]]); expect(L.x).toBe(a); apply(L, [['x', null, a]], true); expect(L.x).toBeUndefined(); });
+  it('変換する文と順番', () => {
+    const c = (k: any, t: any, x: number, y: number, o = {}): Item => ({ k, t, x, y, w: 100, h: 60, z: 1, ...o });
+    const I: Items = { aaaa: c('note', '題\n\n内容\n続き', 0, 0, { q: 2 }), bbbb: c('note', '', 0, 100), iiii: { ...c('img', undefined, 300, 0, { q: 1 }), f: 'gaaaaaaaa.jpg' }, tttt: c('text', '外観', 310, 10, { z: 5, w: 40, h: 20 }), ffff: c('frame', '導入', -10, -10, { z: 0, w: 120, h: 200 }) };
+    expect(words(I, 'aaaa')).toEqual({ t: '題', x: '内容\n続き' }); expect(words(I, 'bbbb')).toEqual({ t: '', x: '' }); expect(words(I, 'iiii')).toEqual({ t: '外観', x: '' }); expect(words(I, 'ffff').t).toBe('導入'); expect(words(I, 'ffff').x).toContain('内容');
+    expect(units(I, ['iiii', 'tttt', 'aaaa', 'ffff'])).toEqual(['iiii', 'aaaa']); expect(units(I, ['ffff'])).toEqual(['ffff']); expect(units(I, ['tttt'])).toEqual(['tttt']);
+    expect(inOrder(I, ['bbbb', 'aaaa', 'iiii'])).toEqual(['iiii', 'aaaa', 'bbbb']);
+    expect(okBoard({ v: 1, items: I, to: { aaaa: { s: 'scn_1', z: 3 }, zzzz: { r: 'x' }, bbbb: { c: 5 } } })!.to).toEqual({ aaaa: { s: 'scn_1' } }); expect(okBoard({ v: 1, items: I })).not.toHaveProperty('to');
+  });
   it('つなぐ線・枠・順番', () => {
     const c = (x: number, y: number, o = {}): Item => ({ k: 'note', t: '', x, y, w: 100, h: 60, z: 1, ...o }), l = (a: string, b: string): Item => ({ k: 'link', a, b, x: 0, y: 0, w: 0, h: 0, z: 0 });
     expect(curveOf(c(0, 0), c(200, 0))).toEqual([100, 30, 150, 30, 150, 30, 200, 30]); expect(curveOf(c(0, 200), c(0, 0)).slice(0, 2)).toEqual([50, 200]); expect(hitCurve(curveOf(c(0, 0), c(200, 0)), 150, 33, 5)).toBe(true);

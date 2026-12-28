@@ -9,7 +9,7 @@ import { bounds, pencilWidth, penWidth, smooth } from '../draw/stroke';
  *  - q：カードの順番（小さいものから）。ないものは順番に入っていない */
 export interface Item { q?: number; a?: string; b?: string; k: string; x: number; y: number; w: number; h: number; z: number; t?: any; c?: string; s?: number; o?: number; p?: number[]; w0?: number; h0?: number; g?: number[]; f?: any }
 export type Items = Record<string, Item>;
-export interface Board { v: 1; items: Items }
+export interface Board { v: 1; items: Items; to?: Record<string, Made> }
 export type Box = [number, number, number, number];
 export const MAXN = 3000, MAXB = 30;
 export const NOTE: Record<string, [string, string]> = { y: ['黄', '#f7e9a8'], b: ['青', '#cfe0f0'], g: ['緑', '#d3e6d2'], w: ['白', '#ffffff'] };
@@ -18,6 +18,8 @@ export const NOTE: Record<string, [string, string]> = { y: ['黄', '#f7e9a8'], b
 export const IMG = /^g[a-z0-9]{8,40}\.(jpg|png|webp)$/;
 const num = (v: any) => Number.isFinite(v) && Math.abs(v) < 1e7;
 /** ファイルから来たデータを確かめる。使えないものだけを取り除く。ボードでなければ null */
+/** カードから変換したものの ID：s 構成のシーン / r 台本の行 / c 絵コンテのコマ。元に戻す操作には入れない（台本の側に残るため） */
+export interface Made { s?: string; r?: string; c?: string }
 export function okBoard(d: any): Board | null {
   if (!d || d.v !== 1 || !d.items || typeof d.items !== 'object' || Array.isArray(d.items)) return null;
   const items: Items = {};
@@ -33,7 +35,8 @@ export function okBoard(d: any): Board | null {
     items[id] = i;
   }
   for (const [id, i] of Object.entries(items)) if (i.k === 'link' && !(items[i.a!] && items[i.b!])) delete items[id]; // 相手のない線
-  return { v: 1, items };
+  const to: Record<string, Made> = {}; if (d.to && typeof d.to === 'object') for (const id of Object.keys(items)) { const m = d.to[id], o: Made = {}; if (m && typeof m === 'object') for (const k of ['s', 'r', 'c'] as const) if (typeof m[k] === 'string' && m[k].length < 80) o[k] = m[k]; if (Object.keys(o).length) to[id] = o; }
+  return Object.keys(to).length ? { v: 1, items, to } : { v: 1, items };
 }
 export const isLine = (i: Item) => i.k === 'shape' && (i.t === 'line' || i.t === 'arrow');
 /** 線・矢印の両端 */
@@ -136,3 +139,16 @@ export function wrap(t: string, w: number, width: (s: string, head: boolean) => 
 /** 変更の記録：[ID, 前, 後]。ないものは null。前後を入れ替えると元に戻る */
 export type Patch = [string, Item | null, Item | null][];
 export const apply = (items: Items, P: Patch, back = false) => { for (const [id, a, b] of P) { const v = back ? a : b; if (v) items[id] = v; else delete items[id]; } };
+
+/* ---------- 変換 ---------- */
+/** カードの文を、題（1 行目）と残りに分ける。枠は名前が題。カードの上に置いた文字は、上から順に続ける */
+export function words(items: Items, id: string): { t: string; x: string } {
+  const L = group(items, id).map((k) => items[k]).filter((i) => i.k === 'note' || i.k === 'text' || i.k === 'frame'), [me, ...re] = items[id].t !== undefined ? L : [null, ...L];
+  re.sort((a, b) => a!.y - b!.y || a!.x - b!.x); const all = [me, ...re].filter(Boolean).map((i) => String(i!.t).trim()).filter(Boolean).join('\n').split('\n'); return { t: all[0].trim(), x: all.slice(1).join('\n').trim() };
+}
+/** 選んだものから、変換するカードを決める。中のカードも選んでいる枠と、ほかのカードの上に置いた文字・図形は除く（二重に変換しない） */
+export function units(items: Items, ids: string[]): string[] {
+  const L = ids.filter((k) => canLink(items[k])), C = L.filter((k) => items[k].k !== 'frame' || !within(items, items[k], k).some((x) => L.includes(x))), on = new Set(C.filter((k) => /^(note|img|frame)$/.test(items[k].k)).flatMap((k) => group(items, k).slice(1))); return C.filter((k) => !on.has(k));
+}
+/** 変換する順：順番に入っているカード、残りは上・左から */
+export const inOrder = (items: Items, ids: string[]) => ids.slice().sort((a, b) => { const p = items[a], q = items[b]; return (p.q ?? 1e9) - (q.q ?? 1e9) || p.y - q.y || p.x - q.x; });
