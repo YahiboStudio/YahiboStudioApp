@@ -26,6 +26,7 @@ import { seqBtn, seqMulti, seqName } from '../seqs';
 import { seqId } from '../../core/seqs';
 import { goalSec } from '../goal';
 import { lenClock } from '../../core/goal';
+import { contestRow, workChecks, workLen } from '../works';
 import { jobTune, noEst, presetFile, presetName, presetPanel, tuneBtn } from '../exportPresets';
 /* 書き出しのラウドネス（デスクトップ版）：そのまま・目標の LUFS */
 function lufsOf(label){var t=LUFS_TARGETS.filter(function(x){return x[1]===label;})[0];return t?t[0]:null;}
@@ -33,7 +34,7 @@ function lufsOf(label){var t=LUFS_TARGETS.filter(function(x){return x[1]===label
 /* ---- 出力 ---- */
 export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c){if(c.m)used[c.m]=1;});
   if(!P.clips.length)o.push(['er','タイムライン','クリップがありません。編集ページかカットページで追加してください']);
-  else{var g=goalSec(),df=g?Math.round(d)-g:0;o.push(!g?['ok','尺',mmss(d)+'（目標なし）','目標を設定','goalSet']:[Math.abs(df)<=15?'ok':'wn','尺',mmss(d)+'（目標 '+lenClock(g)+'）'+(Math.abs(df)<=15?'':'　目標より '+lenClock(Math.abs(df))+(df<0?' 短い':' 長い')),'変更','goalSet']);}
+  else{var g=goalSec(),wl=workLen(),df=g?Math.round(wl)-g:0;o.push(!g?['ok','尺',mmss(d)+'（目標なし）','目標を設定','goalSet']:[Math.abs(df)<=15?'ok':'wn','尺',mmss(wl)+'（目標 '+lenClock(g)+'）'+(Math.abs(df)<=15?'':'　目標より '+lenClock(Math.abs(df))+(df<0?' 短い':' 長い')),'変更','goalSet']);}
   if(S.x&&S.x.range==='イン点〜アウト点'){var rr=xRange();o.push(P.pin!=null||P.pout!=null?['ok','範囲',tc(rr[0])+' 〜 '+tc(rr[1])+'（'+mmss(rr[1]-rr[0])+'）']:['wn','範囲','イン点・アウト点が設定されていません。編集ページで I・O キーを押して設定してください']);}
   var wn=Object.keys(used).map(M).filter(function(m){return m&&m.r==='wn';});
   o.push(wn.length?['wn','権利情報','要確認の素材 '+wn.length+'件（'+wn.map(function(m){return m.n;}).join('、')+'）','確認する','chk']:['ok','権利情報','要確認の素材はありません']);
@@ -43,6 +44,7 @@ export function checks(){var o=[],d=progDur(),used={};P.clips.forEach(function(c
   var cn=creditCount();if(cn)o.push(['ok','クレジット','素材サイト '+cn+'件','クレジット一覧','credits']);
   allowCheck(false);if(ALLOW.list.length)o.push(ALLOW.miss.length?['wn','チームの素材','チームで許可されていない素材 '+ALLOW.miss.length+'件（'+ALLOW.miss.map(function(m){return m.n;}).join('、')+'）']:['ok','チームの素材','すべてチームで許可された素材です']);
   termsCheck(false);if(TERMS.list.length)o.push(['wn','利用規約','規約が変わった素材サイト '+TERMS.list.length+'件（'+TERMS.list.map(function(x){return x.name;}).join('、')+'）','確かめる','termsDlg']);
+  o=o.concat(workChecks());
   var smp=P.clips.filter(function(c){var m=c.m&&M(c.m);return m&&!m.url;}).length;
   o.push(smp?['wn','サンプル素材','サンプルクリップ '+smp+'件は、映像は色の画面、音声は無音で書き出されます']:['ok','素材ファイル','すべて読み込んだファイルを使います']);
   var nm=nestMiss();if(nm.gone)o.push(['wn','シーケンス','削除したシーケンスを配置したクリップ '+nm.gone+'件は書き出されません']);if(nm.miss.length)o.push(['er','シーケンスの素材','配置したシーケンスの中に、見つからない素材があります（'+nm.miss.join('、')+'）。メディアページで「再リンク」をクリックしてください']);
@@ -124,7 +126,7 @@ R.export=function(){
       return '<div class="row" data-qrow="'+q.id+'" style="height:43px;gap:12px;padding:0 16px;border-bottom:1px solid var(--dv)"><span style="width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+h(q.n)+'">'+h(q.n)+'</span><span class="grow">'+st+'</span><span class="row" style="gap:6px">'+btns+'</span></div>';}).join('')
       :'')+'</div></div><div class="xr">'+ph('出力形式')+'<div class="scroll xts">'+tiles()+'</div></div></div></div>'+
   '<div class="pn r" style="width:'+insWidth()+'px">'+ph(dvd?'DVD の設定':'書き出し設定',dvd?'':'<span class="x">'+h(presetName())+'</span>')+'<div class="scroll" style="padding:4px 14px">'+
-    (seqMulti()?[['シーケンス',seqBtn('w')]]:[]).concat(burn?[]:[['ファイル名','<span class="row" style="gap:6px"><input class="inp grow" aria-label="ファイル名" data-in="xfile" value="'+h(x.file)+'"><span class="mu">.'+ext+'</span></span>']]).concat([['範囲',sel('範囲',D.opts.range,x.range||'シーケンス全体','width:100%','xrange')]].concat(dvd||!f?[]:[['コーデック',cds.length>1?sel('コーデック',cds.map(codecName),codecName(f[0]),'width:100%','xcodec'):'<span>'+h(codecName(f[0]))+'</span>']]))
+    [['コンテスト',contestRow()]].concat(seqMulti()?[['シーケンス',seqBtn('w')]]:[]).concat(burn?[]:[['ファイル名','<span class="row" style="gap:6px"><input class="inp grow" aria-label="ファイル名" data-in="xfile" value="'+h(x.file)+'"><span class="mu">.'+ext+'</span></span>']]).concat([['範囲',sel('範囲',D.opts.range,x.range||'シーケンス全体','width:100%','xrange')]].concat(dvd||!f?[]:[['コーデック',cds.length>1?sel('コーデック',cds.map(codecName),codecName(f[0]),'width:100%','xcodec'):'<span>'+h(codecName(f[0]))+'</span>']]))
      .concat(dvd?(burn?[['ドライブ',burnTargets().length?sel('ドライブ',burnTargets(),burnTarget(),'width:100%','xdst'):'<span class="mu">見つかりません</span>']]:[]).concat([['方式',sel('方式',DVD_STD,DVD_STD[dvdPal()?1:0],'width:100%','xdstd')],['画面の比率',sel('画面の比率',DVD_ASP,DVD_ASP[dvdAspect()==='4:3'?1:0],'width:100%','xasp')],['チャプター',sel('チャプター',CHAPS,x.chap||CHAPS[0],'width:100%','xchap')],['ディスク名','<input class="inp" style="width:100%" aria-label="ディスク名" data-in="xdisc" value="'+h(x.disc!=null?x.disc:x.file)+'">']]):x.audio?(raw?[]:[['音声',sel('音声',D.opts.au,x.au,'width:100%','xau')]]):[['解像度',sel('解像度',D.opts.res,x.res,'width:100%','xres')],['フレームレート',sel('フレームレート',D.opts.fps,x.fps,'width:100%','xfps')]].concat(raw?[]:[['ビットレート',sel('ビットレート',D.opts.br,x.br,'width:100%','xbr')],['音声',sel('音声',D.opts.au,x.au,'width:100%','xau')]]))
      .concat([['ラウドネス',sel('ラウドネス',['そのまま'].concat(LUFS_TARGETS.map(function(t){return t[1];})),x.lufs||'そのまま','width:100%','xlufs')]])
      .concat(creditCount()&&!burn?[['クレジット','<label class="ck"><input type="checkbox" data-in="xcrtxt"'+(x.crTxt?' checked':'')+'> 文も保存する</label>']]:[])

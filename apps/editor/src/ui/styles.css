@@ -2084,3 +2084,8 @@ html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
 .goale{position:absolute;right:0;top:0;z-index:3;pointer-events:none}
 .goall{position:absolute;top:0;bottom:0;border-left:2px solid var(--tx);opacity:.55;z-index:3;pointer-events:none}
 .atl-rul .atl-ln .goalf span{position:static;left:auto;top:auto;color:var(--bg1)}
+/* 台本に反映（works.ts） */
+.wkl{max-height:min(46vh,380px);overflow:auto;border-top:1px solid var(--dv)}
+.wkr{display:grid;grid-template-columns:minmax(0,1fr) 210px 74px;gap:12px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--dv)}
+.wkr .chip{text-align:center}.wkn{display:grid;min-width:0}.wkn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){.wkr{grid-template-columns:minmax(0,1fr) 74px}.wkr select{grid-column:1/-1;grid-row:2;min-height:40px}}

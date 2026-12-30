@@ -56,6 +56,9 @@ export function seqBtn(cls) {
   var n = seqName(), t = lkText(seqId(P)), nm = n + (t ? '（' + t + '）' : '');
   return '<button class="b s seqb' + (cls ? ' ' + cls : '') + '" aria-haspopup="menu" aria-label="シーケンス：' + h(nm) + '" title="シーケンス：' + h(nm) + '"' + A('seqMenu') + '>' + (t ? LK : '') + '<span>' + h(n) + '</span><small>▾</small></button>';
 }
+export function seqEdit(f, msg) { return edit(f, msg); }
+/** 前のバージョンを開いているメンバーがいて、シーケンスを追加できないとき true */
+export function seqOld() { return old(); }
 function edit(f, msg) { if (busy()) return; stopAll(); keep(); mark(); f(); arrive(); changed(); toast(msg); }
 
 function no() { toast(lockName(lockOf(seqId(P))) + 'さんがロックしているシーケンスは変更できません'); }

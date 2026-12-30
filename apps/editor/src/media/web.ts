@@ -24,6 +24,7 @@ import { playerCtlHtml, bindPlayerCtl } from '../ui/playerCtl';
 import { typed } from '../core/mime';
 import { PROJ_ACT, isPj, projChange, projClose, projDlg, projDlgOpen, projEnter, projHasSel, projInit, projInput, projLoad, projNav, projPanel, projPrev, projUsing, projView } from './projects';
 import { FONT_ACT, fontsAfter, fontsChange, fontsCount, fontsDlg, fontsInit, fontsInput, fontsView } from './fonts';
+import { WORKS_ACT, worksChange, worksDlg, worksInit } from './works';
 import { gaSet, handCode, handKey, unseal } from '../core/gauth';
 import { listen } from '@tauri-apps/api/event';
 
@@ -113,9 +114,10 @@ TEAM.api = API; TEAM.who = () => (logged() ? me() : null);
 /** 保存できるチームの保存先 */
 const tmW = () => tmPvs().filter(cloudWrite);
 async function loadProjects() {
-  if (!logged()) { st.projects = []; TEAM.list = []; return; }
+  if (!logged()) { st.projects = []; st.allPj = []; TEAM.list = []; return; }
   const j = await api('projects');
   const L = (j.projects || []).filter((p) => p && p.id);
+  st.allPj = L;
   /* サイトの一覧・使ってよい素材は、チームに 1 つ */
   st.projects = groupTeams(L);
   TEAM.list = L.filter((p) => p.store).map((p) => ({ id: p.id, team: p.team, teamName: p.teamName, name: pjLabel(p) || '無題のプロジェクト', viewer: !(p.roles || []).some((r) => r !== '閲覧者'), admin: (p.roles || []).includes('管理者') }));
@@ -446,9 +448,13 @@ function homeView() {
   return '<main class="main"><section class="sec"><div class="sh"><h2>よく使う操作</h2></div>' + hero + '</section>' +
     '<section class="sec"><div class="sh"><h2>素材サイト</h2><span class="grow"></span>' + btn('view', 'mine', 'すべて') + '</div>' + cards + '</section>' + recent + '</main>';
 }
+/** Scenario Writer の企画書に書けるプロジェクトがあるか */
+function canWork() { return logged() && workPjs().length > 0; }
+function workPjs() { return (st.allPj || []).filter((p) => (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
+worksInit({ st, DESK, SITE, API, api, me, h, btn, sheet, toast, call, pjs: workPjs, mat: (k) => mats().find((m) => m.key === k), text: loadText, siteOf: (id) => st.mine.find((s) => s.id === id), draw: () => draw(), close: () => ACT.close(), kind: catOf, day: fmtDay });
 function termsView() {
   const L = st.mine.filter((x) => x.terms);
-  return '<main class="main"><div class="hd"><h1>規約の写し</h1></div>' + (L.length ? '<table class="tbl"><thead><tr><th class="c-nm">素材サイト</th><th class="c-t">最後の写し</th><th class="c-op"></th></tr></thead><tbody>' +
+  return '<main class="main"><div class="hd"><h1>規約の写し</h1><span class="grow"></span>' + (canWork() ? btn('wkDocs', null, svg('down') + '<span>添付書類をまとめる…</span>') : '') + '</div>' + (L.length ? '<table class="tbl"><thead><tr><th class="c-nm">素材サイト</th><th class="c-t">最後の写し</th><th class="c-op"></th></tr></thead><tbody>' +
     L.map((x) => '<tr data-a="termsGo" data-v="' + h(x.id) + '"><td class="c-nm">' + fv(x) + '<span class="nmw"><b>' + h(x.name) + '</b><span class="mu">' + h(hostOf(x.terms)) + '</span></span></td><td class="c-t">' + termsCellOf('me', x) + '</td><td class="c-op">' + btn('termsGo', x.id, '開く', 'sm') + '</td></tr>').join('') + '</tbody></table>' : '<div class="empty">規約のページを登録したサイトはありません</div>') + '</main>';
 }
 function kvRow(k, v) { return '<div class="kvg"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
@@ -483,7 +489,7 @@ function matPanel() {
     allowRows +
     (x.cloud ? (DESK ? '<button class="btn pri wide" data-a="tmSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' : '') + '<div class="row">' + btn('cDl', x.key, svg('down') + 'ダウンロード', DESK ? '' : 'pri') + (s && s.terms ? openLink(s.terms, '規約のページ', '', s.id) : '') + (ed && tmCanDel(x.cloud.pv, x.cloud) ? (tmX(x) && x.kind === '音声' ? btn('tmKd', x.key, catOf(x) === 'se' ? '音楽に変更' : '効果音に変更') : '') + btn('cDel', x.key, '削除', 'dng') : '') + '</div>'
       : '<button class="btn pri wide" data-a="matSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' +
-      '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', s.id, '規約を見る') : '') + '</div>') + toT +
+      '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', s.id, '規約を見る') : '') + '</div>') + toT + (canWork() ? btn('wkAdd', x.key, '使用した著作物に追加…', 'wide') : '') +
     '</div></aside>';
 }
 /* Matsuko Editor で書き出したときの、使ったプロジェクトの記録（localStorage の ymb.used。素材の場所ごと。デスクトップ版） */
@@ -628,6 +634,7 @@ function foldUni(d) {
 /* ---------- ダイアログ ---------- */
 function sheet(title, body, foot) { return '<div class="shade" data-a="shade"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">' + title + '</h2>' + body + '<div class="ft">' + foot + '</div></div></div>'; }
 function dlg() {
+  const wd = worksDlg(); if (wd) return wd;
   if (st.dlg === 'cred') {
     const f = st.form, sites = st.mine;
     return sheet('クレジットを追加',
@@ -1065,6 +1072,7 @@ const ACT = {
   }),
   ...FONT_ACT,
   ...PROJ_ACT,
+  ...WORKS_ACT,
   credOpen: (v) => {
     const x = mats().find((m) => m.key === v); if (!x) return;
     const c = x.meta.cred || {};
@@ -1257,6 +1265,7 @@ document.addEventListener('change', (e) => {
   const el = e.target, k = el.dataset && el.dataset.ch; if (!k) return;
   if (fontsChange(k, el)) return;
   if (projChange(k, el)) return;
+  if (worksChange(k, el)) return;
   if (k === 'credSite') { const s = st.mine.find((y) => y.id === el.value); st.form.site = el.value; if (s) { st.form.name = s.name; if (s.credit) st.form.credit = s.credit; } draw(); return; }
   const x = mats().find((m) => m.key === st.msel);
   if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }

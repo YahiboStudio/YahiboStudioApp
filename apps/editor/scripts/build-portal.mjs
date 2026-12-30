@@ -20,7 +20,7 @@ const pwa = '<meta name="theme-color" content="#141414">\n<meta name="apple-mobi
 html = html.replace('</title>\n', '</title>\n' + pwa);
 if (!html.includes('rel="manifest"')) throw new Error('PWA の設定を入れられませんでした');
 html = html
-  .replace('</head>', '<!-- 生成物：apps/editor の npm run build:web で作る。直接編集しない（元は apps/editor/src/portal/web.ts） -->\n<style>\n' + css + '\n</style>\n</head>')
-  .replace('</body>', '<script type="module">\n' + js.replaceAll('</script', '<\\/script') + '</script>\n</body>');
+  .replace('</head>', () => '<!-- 生成物：apps/editor の npm run build:web で作る。直接編集しない（元は apps/editor/src/portal/web.ts） -->\n<style>\n' + css + '\n</style>\n</head>')
+  .replace('</body>', () => '<script type="module">\n' + js.replaceAll('</script', '<\\/script') + '</script>\n</body>');
 writeFileSync(join(root, '..', '..', 'src', 'yahibo-portal.html'), html);
 console.log(`build-portal: src/yahibo-portal.html（${Math.round(html.length / 1024)} KB）`);

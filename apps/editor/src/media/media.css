@@ -85,6 +85,7 @@ td.c-nm>*{vertical-align:middle}
 .ft{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px}
 .form{display:flex;flex-direction:column;gap:12px}
 .form input:not([type=checkbox]):not([type=radio]),.form textarea{height:30px;padding:0 9px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);outline:0}
+.form select{height:30px;padding:0 7px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:inherit;font:inherit;width:100%}
 .form textarea{height:auto;padding:6px 9px;resize:vertical}
 .form input:focus,.form textarea:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--acs)}
 .cks{display:flex;flex-wrap:wrap;gap:6px 14px}
@@ -366,3 +367,7 @@ td.ckc,th.ckc{width:30px;padding-right:0}
 .mt .c-n,.mt .c-t2{white-space:nowrap}
 @media (max-width:760px){.pjh{width:96px;height:54px}.phd .row{width:100%}}
 .tkds{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+/* 使用した著作物・添付書類（works.ts） */
+.wkds{max-height:44vh;overflow:auto;border-top:1px solid var(--bd)}
+.wkd{display:flex;gap:12px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid var(--bd)}
+.wkd .grow{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.wkno{width:22px;flex:none;color:var(--er,#d00000)}.wkf{display:flex;gap:8px}.wkf span{min-width:0}

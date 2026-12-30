@@ -16,7 +16,7 @@ if (!css || !js) throw new Error('dist-media/media-web.html から CSS か JavaS
 html = html.replace('</title>\n', '</title>\n<meta name="theme-color" content="#ececee">\n<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,' +
   encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1d1d1f"/><text x="16" y="22" font-family="sans-serif" font-weight="700" font-size="17" fill="#fff" text-anchor="middle">B</text></svg>') + '">\n');
 html = html
-  .replace('</head>', '<!-- 生成物：apps/editor の npm run build:web で作る。直接編集しない（元は apps/editor/src/media/web.ts） -->\n<style>\n' + css + '\n</style>\n</head>')
-  .replace('</body>', '<script type="module">\n' + js.replaceAll('</script', '<\\/script') + '</script>\n</body>');
+  .replace('</head>', () => '<!-- 生成物：apps/editor の npm run build:web で作る。直接編集しない（元は apps/editor/src/media/web.ts） -->\n<style>\n' + css + '\n</style>\n</head>')
+  .replace('</body>', () => '<script type="module">\n' + js.replaceAll('</script', '<\\/script') + '</script>\n</body>');
 writeFileSync(join(root, '..', '..', 'src', 'yahibo-media.html'), html);
 console.log(`build-media: src/yahibo-media.html（${Math.round(html.length / 1024)} KB）`);
