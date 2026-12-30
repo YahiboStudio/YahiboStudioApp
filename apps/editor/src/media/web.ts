@@ -188,8 +188,8 @@ function openCompare(sc, site, a, b) {
 function list() { return isProj(st.view) ? st.team[st.view] || [] : st.mine; }
 function proj() { return st.projects.find((p) => p.id === st.view) || null; }
 function canEdit() { if (!isProj(st.view)) return true; const p = proj(); return !!(p && (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
-async function saveSite(s) {
-  if (!isProj(st.view)) {
+async function saveSite(s, sc = scopeOf()) {
+  if (sc === 'me') {
     if (logged()) await api('media/sites', { id: s.id, data: siteData(s) });
     const L = st.mine.filter((x) => x.id !== s.id).concat([s]); st.mine = L;
     if (!logged()) ls(LKEY, JSON.stringify(L));
@@ -197,8 +197,8 @@ async function saveSite(s) {
   }
   const t = me();
   if (!s.by && t) { s.by = t.pid; s.byName = (st.acct && st.acct.name) || t.name || ''; }
-  await api('p/' + encodeURIComponent(st.view) + '/write', { op: 'set', path: 'media/sites/' + s.id, data: siteData(s) });
-  st.team[st.view] = list().filter((x) => x.id !== s.id).concat([s]);
+  await api('p/' + encodeURIComponent(sc) + '/write', { op: 'set', path: 'media/sites/' + s.id, data: siteData(s) });
+  st.team[sc] = (st.team[sc] || []).filter((x) => x.id !== s.id).concat([s]);
 }
 async function delSite(id) {
   if (!isProj(st.view)) {
@@ -336,6 +336,8 @@ function hashKey(t) { let x = 2166136261; for (let i = 0; i < t.length; i++) { x
 /** チームの「使ってよい素材」に入っているプロジェクト */
 function allowIn(x) { const k = dupKey(x.name, x.size); return st.projects.filter((p) => (st.allow[p.id] || []).some((a) => dupKey(a.name, a.size) === k)); }
 /* ---------- 素材（ダウンロードと、ほかの保存先にある素材） ---------- */
+/** サイトのある場所（自分・チーム）。自分の登録を優先する */
+function siteHome(id) { if (!id) return ''; if (st.mine.some((x) => x.id === id)) return 'me'; return Object.keys(st.team).find((k) => st.team[k].some((x) => x.id === id)) || ''; }
 function siteAny(id) { if (!id) return null; return st.mine.find((x) => x.id === id) || Object.keys(st.team).map((k) => st.team[k].find((x) => x.id === id)).find(Boolean) || null; }
 /** クラウドの素材（デスクトップ版は、チームの保存先だけ） */
 function cloudMats() {
@@ -364,7 +366,7 @@ function finish(L) {
   const now = Date.now();
   L.forEach((x) => {
     x.meta = metaOfX(x);
-    const cr = x.meta.cred; if (cr && (cr.name || cr.credit)) { x.ctx = Object.assign({}, x.ctx, { site: cr.site || '', scope: 'me', name: cr.name || '', credit: cr.credit || '', manual: true }); if (cr.page) x.page = cr.page; }
+    const cr = x.meta.cred; if (cr && (cr.name || cr.credit)) { x.ctx = Object.assign({}, x.ctx, { site: cr.site || '', scope: siteHome(cr.site) || 'me', name: cr.name || '', credit: cr.credit || '', manual: true }); if (cr.page) x.page = cr.page; }
     x.kind = kindOfName(x.name); x.site = siteAny(x.ctx.site);
     x.exp = expState(x.meta.exp || '', now);
     const l = x.ctx.site ? (st.latest[x.ctx.scope || 'me'] || {})[x.ctx.site] : null;
@@ -472,10 +474,17 @@ function termsView() {
 }
 function kvRow(k, v) { return '<div class="kvg"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
 function termsCellOf(sc, s) { const l = (st.latest[sc] || {})[s.id]; if (st.chg[tkey(sc, s.id)]) return '<span class="tag warn">規約が変わりました</span>'; return l ? '<span class="mu">' + fmtDay(l.at) + '</span>' : '<span class="mu">なし</span>'; }
+const lkb = (a, v, label) => ' <button class="lnkb" data-a="' + a + '" data-v="' + h(v) + '">' + label + '</button>';
+/** 素材の「利用規約」の欄：規約のページと、設定・変更のボタン */
+function termsRow(x, s, sc, ed) {
+  const can = s ? canEditScope(sc) : ed;
+  return (s && s.terms ? '<span class="lnk" title="' + h(s.terms) + '">' + h(s.terms.replace(/^https?:\/\//, '')) + '</span>' : '<span class="t-wn">未設定</span>') + (can ? lkb('tsetMat', x.key, s && s.terms ? '変更…' : '設定…') : '');
+}
 function matPanel() {
   const x = mats().find((m) => m.key === st.msel);
   if (!x) return '';
-  const stt = matState(x), s = x.site, l = x.ctx.tat ? x.ctx.tat : 0, chg = x.ctx.scope && x.ctx.site && st.chg[tkey(x.ctx.scope, x.ctx.site)];
+  const hm = siteHome(x.ctx.site), lt = hm && x.site ? (st.latest[hm] || {})[x.site.id] : null;
+  const stt = matState(x), s = x.site, l = x.ctx.tat || (lt ? lt.at : 0), chg = x.ctx.scope && x.ctx.site && st.chg[tkey(x.ctx.scope, x.ctx.site)];
   const kv = (k, v) => v ? '<span class="k">' + k + '</span><span class="v">' + v + '</span>' : '';
   const star = !!x.meta.star, au = x.kind === '音声' && DESK;
   const dups = x.dup > 1 ? mats().filter((m) => m !== x && dupKey(m.name, m.size) === dupKey(x.name, x.size)) : [];
@@ -492,7 +501,8 @@ function matPanel() {
       : '<div class="mprev k-' + catOf(x) + '">' + svg(catOf(x) === 'visual' ? 'image' : catOf(x) === 'se' ? 'bell' : 'note') + '<span>' + h(EXT(x.name)) + '</span></div>') +
     '<div><div class="mnm">' + h(x.name) + '</div><div class="mu">' + h([x.kind, fmtSize(x.size)].filter(Boolean).join('・')) + '</div></div>' +
     '<div class="kvg">' + kv('ダウンロード元', (x.ctx.name ? h(x.ctx.name) : '<span class="t-wn">未設定</span>') + (ed ? ' <button class="lnkb" data-a="credOpen" data-v="' + h(x.key) + '">' + (x.meta.cred ? 'クレジットを編集' : x.ctx.name ? 'クレジットを変更' : 'クレジットを追加') + '</button>' : '')) + kv('ページ', x.page ? '<span class="lnk" title="' + h(x.page) + '">' + h(x.page.replace(/^https?:\/\//, '')) + '</span>' : '') +
-    kv('クレジット', h(x.ctx.credit || (s && s.credit) || '')) + kv('規約の写し', (l ? h(fmtDay(l)) : '—') + (chg ? '・<span class="t-wn">変更あり</span>' : '')) +
+    kv('クレジット', h(x.ctx.credit || (s && s.credit) || '')) + kv('利用規約', termsRow(x, s, hm, ed)) + kv('規約の写し', (l ? h(fmtDay(l)) : '—') + (chg ? '・<span class="t-wn">変更あり</span>' : '') +
+      (s && logged() ? (lt ? lkb('termsGo', hm + '|' + s.id, '写しを表示') : s.terms && canEditScope(hm) ? lkb('termsNow', hm + '|' + s.id, '写しを保存…') : '') : '')) +
     kv('保存先', h(x.where.filter(Boolean).join('・'))) + (tmX(x) && x.cloud.added ? kv('追加したメンバー', x.cloud.by ? '<span data-noi18n>' + h(x.cloud.by) + '</span>' : '') + kv('追加した日', h(new Date(x.cloud.added).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }))) : '') + kv('使ったプロジェクト', usedIn(x)) + kv('状態', '<span class="st st-' + stt[0] + '">' + h(stt[1]) + '</span>') +
     (x.old ? kv('規約', '<span class="t-wn">写しが 90 日以上前</span>') : '') +
     (dups.length ? kv('重複', h(dups.map((m) => m.name + '（' + m.where.filter(Boolean).join('・') + '）').join('、'))) : '') + '</div>' +
@@ -502,7 +512,7 @@ function matPanel() {
     allowRows +
     (x.cloud ? (DESK ? '<button class="btn pri wide" data-a="tmSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' : '') + '<div class="row">' + btn('cDl', x.key, svg('down') + 'ダウンロード', DESK ? '' : 'pri') + (s && s.terms ? openLink(s.terms, '規約のページ', '', s.id) : '') + (ed && tmCanDel(x.cloud.pv, x.cloud) ? (tmX(x) && x.kind === '音声' ? btn('tmKd', x.key, catOf(x) === 'se' ? '音楽に変更' : '効果音に変更') : '') + btn('cDel', x.key, '削除', 'dng') : '') + '</div>'
       : '<button class="btn pri wide" data-a="matSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' +
-      '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', 'me|' + s.id, '規約を見る') : '') + '</div>') + toT + (canWork() ? btn('wkAdd', x.key, '使用した著作物に追加…', 'wide') : '') +
+      '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', (hm || 'me') + '|' + s.id, '規約を見る') : '') + '</div>') + toT + (canWork() ? btn('wkAdd', x.key, '使用した著作物に追加…', 'wide') : '') +
     '</div></aside>';
 }
 /* Matsuko Editor で書き出したときの、使ったプロジェクトの記録（localStorage の ymb.used。素材の場所ごと。デスクトップ版） */
@@ -605,7 +615,12 @@ function panel() {
 }
 
 function termsBox(s, ed) {
-  if (!s.terms) return '';
+  const own = scopeOf(), L0 = st.copies[tkey(own, s.id)];
+  if (!s.terms && !ed && !(L0 && L0.length)) return '';
+  const set = ed ? '<div class="fld"><label>利用規約</label>' + (s.terms ? '<div class="val">' + h(s.terms) + '</div>' : '') + '<div class="row">' + btn('tset', own + '|' + s.id, s.terms ? '規約の URL を変更…' : '利用規約を設定…') + '</div></div>' : '';
+  return set + (s.terms || logged() ? copiesBox(s, ed) : '');
+}
+function copiesBox(s, ed) {
   if (!logged()) return '<div class="fld"><label>規約の写し</label><div>' + loginBtn('btn') + '</div></div>';
   const sc = scopeOf(), k = tkey(sc, s.id), L = st.copies[k], chg = st.chg[k];
   let body = '';
@@ -614,7 +629,7 @@ function termsBox(s, ed) {
   else body = '<ul class="cps">' + L.map((c, i) => '<li><span class="grow"><b>' + fmtAt(c.at) + '</b><span class="mu">' + c.len.toLocaleString() + ' 文字' + (c.id[0] === 'm' ? '・手動' : '') + (c.sel ? '・抜粋' : '') + (c.shots ? '・画像 ' + c.shots : '') + (i === L.length - 1 ? '・最初の写し' : '') + (c.byName ? '・' + h(c.byName) : '') + '</span></span>' +
     btn('cmp', c.id, i < L.length - 1 ? '比べる' : '見る', 'sm') + '</li>').join('') + '</ul>';
   return '<div class="fld"><label>規約の写し</label>' + (chg ? '<div class="warnbox">規約が変わりました</div>' : st.chgm[k] ? '<div class="mu">選択していない部分が変わりました</div>' : '') +
-    (ed ? '<div class="row">' + btn('termsSave', s.id, st.saving === s.id ? '保存しています…' : '規約を保存…', chg ? 'pri' : '') + (sc === 'me' && L && L.length && canShare() ? btn('tsShare', s.id + '|' + L[0].id, 'チームに共有…') : '') + btn('tMan', sc + '|' + s.id, '手動で追加…') + '</div>' : '') + body + '</div>';
+    (ed ? '<div class="row">' + (!s.terms ? '' : btn('termsSave', s.id, st.saving === s.id ? '保存しています…' : '規約を保存…', chg ? 'pri' : '')) + (sc === 'me' && L && L.length && canShare() ? btn('tsShare', s.id + '|' + L[0].id, 'チームに共有…') : '') + btn('tMan', sc + '|' + s.id, '手動で追加…') + '</div>' : '') + body + '</div>';
 }
 function compareView(t) {
   const s = siteIn(t.scope, t.site), L = st.copies[tkey(t.scope, t.site)] || [];
@@ -652,6 +667,18 @@ function foldUni(d) {
 function sheet(title, body, foot) { return '<div class="shade" data-a="shade"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">' + title + '</h2>' + body + '<div class="ft">' + foot + '</div></div></div>'; }
 function dlg() {
   const wd = worksDlg() || termsDlg() || shotsDlg() || loginsDlg(); if (wd) return wd;
+  if (st.dlg === 'tset') {
+    const f = st.form, S = f.key ? setSites() : [];
+    return sheet(f.had ? '利用規約の URL を変更' : '利用規約を設定',
+      '<form id="tf" class="form" autocomplete="off">' + (f.file ? '<p class="mu" style="margin:0 0 10px">' + h(f.file) + '</p>' : '') +
+      (f.key && !f.fix ? '<label class="fld"><span>素材サイト</span><select data-ch="tsetSite"><option value="">新しいサイトを登録</option>' + S.map((o) => '<option value="' + h(o.sc + '|' + o.s.id) + '"' + (f.pick === o.sc + '|' + o.s.id ? ' selected' : '') + '>' + h(o.s.name + (o.sc === 'me' ? '' : '（' + o.name + '）')) + '</option>').join('') + '</select></label>'
+        : '<div class="fld"><span>素材サイト</span><div>' + h(f.name) + '</div></div>') +
+      (f.pick ? '' : '<label class="fld"><span>サイトの名前</span><input data-in="f" name="name" value="' + h(f.name || '') + '" maxlength="80"></label><label class="fld"><span>サイトの URL</span><input data-in="f" name="url" value="' + h(f.url || '') + '" inputmode="url" placeholder="https://"></label>') +
+      '<label class="fld"><span>利用規約のページ</span><input data-in="f" name="terms" value="' + h(f.terms || '') + '" inputmode="url" placeholder="https://"></label>' +
+      '<p class="mu" style="margin:0">同じサイトの素材すべてに反映されます。</p>' +
+      (st.err ? '<p class="er">' + h(st.err) + '</p>' : '') + '</form>',
+      btn('close', null, 'キャンセル') + '<button class="btn pri" type="submit" form="tf"' + (st.busy ? ' disabled' : '') + '>保存</button>');
+  }
   if (st.dlg === 'cred') {
     const f = st.form, sites = st.mine;
     return sheet('クレジットを追加',
@@ -1101,6 +1128,21 @@ const ACT = {
   ...FONT_ACT,
   ...PROJ_ACT,
   ...WORKS_ACT,
+  tset: (v) => {
+    const i = v.indexOf('|'), s = siteIn(v.slice(0, i), v.slice(i + 1)); if (!s) return;
+    st.form = { pick: v, fix: true, name: s.name, terms: s.terms || '', had: !!s.terms }; st.err = ''; st.dlg = 'tset'; draw();
+  },
+  tsetMat: (v) => {
+    const x = mats().find((m) => m.key === v); if (!x) return;
+    const sc = siteHome(x.ctx.site);
+    if (sc) { ACT.tset(sc + '|' + x.ctx.site); st.form.file = x.name; draw(); return; }
+    const at = x.page || '', hs = at ? hostOf(at) : '', o = hs && setSites().find((y) => hostOf(y.s.url) === hs);
+    let url = ''; try { url = at ? new URL(at).origin + '/' : ''; } catch (e) { url = ''; }
+    st.form = { key: v, file: x.name, pick: '', name: x.ctx.name || '', url, terms: '', credit: x.ctx.credit || '' };
+    if (o) tsetPick(o.sc + '|' + o.s.id);
+    st.err = ''; st.dlg = 'tset'; draw();
+  },
+  termsNow: (v) => { ACT.termsGo(v); ACT.termsSave(v.slice(v.indexOf('|') + 1)); },
   credOpen: (v) => {
     const x = mats().find((m) => m.key === v); if (!x) return;
     const c = x.meta.cred || {};
@@ -1203,7 +1245,7 @@ const ACT = {
   sel: (v) => {
     st.sel = v || ''; draw();
     const s = list().find((x) => x.id === st.sel), sc = scopeOf();
-    if (!s || !s.terms || !logged()) return;
+    if (!s || !logged()) return;
     if (!st.copies[tkey(sc, s.id)]) loadCopies(sc, s.id).then(draw, () => { st.copies[tkey(sc, s.id)] = []; draw(); });
     checkTerms(sc, s);
   },
@@ -1246,6 +1288,27 @@ const ACT = {
     toast(picks.length + ' 件を追加しました');
   }),
 };
+/** 利用規約を設定できるサイト（自分・編集できるチーム） */
+function setSites() { return st.mine.map((s) => ({ sc: 'me', name: '', s })).concat(st.projects.filter((p) => canEditScope(p.id)).flatMap((p) => (st.team[p.id] || []).map((s) => ({ sc: p.id, name: p.name || '無題のチーム', s })))); }
+function tsetPick(v) { const o = setSites().find((y) => y.sc + '|' + y.s.id === v), f = st.form; f.pick = o ? v : ''; if (o) { f.name = o.s.name; f.terms = o.s.terms || ''; } }
+async function tsetSave() {
+  const f = st.form, i = (f.pick || '').indexOf('|'), sc = f.pick ? f.pick.slice(0, i) : 'me', old = f.pick ? siteIn(sc, f.pick.slice(i + 1)) : null, terms = (f.terms || '').trim();
+  const bad = (t) => { st.err = t; draw(); };
+  if (f.pick && !old) return bad('素材サイトが見つかりません');
+  if (!old && !(f.url || '').trim()) return bad('サイトの URL を入力してください');
+  if (!terms && !(old && old.terms)) return bad('利用規約のページの URL を入力してください');
+  const s = cleanSite(old ? Object.assign({}, old, { terms }) : { name: f.name, url: f.url, terms, kinds: [], credit: f.credit || '', created: Date.now() }, old ? old.id : newSiteId());
+  if (!s) return bad('サイトの URL が正しくありません');
+  if (terms && !s.terms) return bad('利用規約のページの URL が正しくありません');
+  if (!old && hasSite(st.mine, s.url)) return bad('このサイトはすでに登録されています。上の「素材サイト」から選んでください');
+  await run(async () => {
+    await saveSite(s, sc);
+    const x = f.key && mats().find((m) => m.key === f.key);
+    /* サイトがまだ決まっていない素材は、選んだサイトの素材にする。クレジットはそのまま */
+    if (x && x.ctx.site !== s.id) setMetaX(x, { cred: { site: s.id, name: x.ctx.name || s.name, credit: x.ctx.credit || s.credit || '', page: x.page || '' } });
+    toast(terms ? '利用規約を保存しました' : '利用規約の URL を削除しました');
+  });
+}
 async function submit() {
   const f = st.form, isNew = st.dlg === 'add';
   const s = cleanSite(Object.assign({}, f, { created: isNew ? Date.now() : f.created }), isNew ? newSiteId() : f.id);
@@ -1299,6 +1362,7 @@ document.addEventListener('change', (e) => {
   if (termsChange(k, el)) return;
   if (shotsChange(k, el)) return;
   if (loginsChange(k, el)) return;
+  if (k === 'tsetSite') { tsetPick(el.value); st.err = ''; draw(); return; }
   if (k === 'credSite') { const s = st.mine.find((y) => y.id === el.value); st.form.site = el.value; if (s) { st.form.name = s.name; if (s.credit) st.form.credit = s.credit; } draw(); return; }
   const x = mats().find((m) => m.key === st.msel);
   if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }
@@ -1448,6 +1512,7 @@ function destToggle(key, on) {
 }
 document.addEventListener('submit', (e) => {
   if (e.target.id === 'sf') { e.preventDefault(); submit(); return; }
+  if (e.target.id === 'tf') { e.preventDefault(); tsetSave(); return; }
   if (e.target.dataset.f === 'wq') {
     e.preventDefault();
     const a = e.target.querySelector('input'), u = toUrl(a.value);
