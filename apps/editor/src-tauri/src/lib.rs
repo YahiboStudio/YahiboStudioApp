@@ -229,6 +229,8 @@ pub fn run() {
             mediabrowser::mb_tab_go,
             mediabrowser::mb_tab_ctx,
             mediabrowser::mb_tab_capture,
+            mediabrowser::mb_tab_scroll,
+            mediabrowser::mb_tab_png,
             mediabrowser::mb_downloads,
             mediabrowser::mb_download_forget,
             mediabrowser::mb_open_path,

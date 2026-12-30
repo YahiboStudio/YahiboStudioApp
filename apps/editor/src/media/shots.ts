@@ -4,7 +4,7 @@
 // - 自分だけの写し：接続しているクラウドの同じ場所。クラウドがなければ、この端末（IndexedDB）
 // - 読んだ画像は端末に覚えて、同じものを何度も取りに行かない
 import { cloudBlob, cloudDelete, cloudExpired, cloudOn, cloudUser, cloudWrite, termsPut } from './cloud';
-import { cleanEd, paintShot, toBox } from '../core/shotEdit';
+import { cleanEd, paintShot, scrollYs, toBox } from '../core/shotEdit';
 
 let X = null, V = null, M = null; // 道具・見る画面・手動で追加する画面
 export function shotsInit(x) { X = x; }
@@ -102,7 +102,7 @@ export function shotsSec(sc, site, id) {
   if (!LOC[k]) { loadLoc(k).then(() => { if (LOC[k].length) X.draw(); }); }
   const loc = LOC[k] || [], L = (c.shots || []).concat(loc), ed = X.canEditScope(sc), old = X.oldShot(id); if (!L.length && !ed && !old) return '';
   const warn = sc !== 'me' && loc.length ? '<div class="shw"><span>' + loc.length + ' 件はこの端末だけにあり、メンバーには表示されません' + (where(sc) ? '' : '。チームの保存場所を設定すると共有できます') + '</span>' + (where(sc) && ed ? X.btn('shSend', k, 'チームに共有', 'sm') : '') + '</div>' : '';
-  return '<section class="shs" data-shk="' + X.h(k) + '"><div class="sh"><h2>画像</h2><span class="mu">' + (L.length ? L.length + ' 件' : '') + '</span><span class="grow"></span>' + (old && ed ? X.btn('shOld', k, '以前のスクリーンショットを追加', 'sm') : '') + (ed ? X.btn('shAdd', k, '画像を追加…', 'sm') : '') + '</div>' + warn +
+  return '<section class="shs" data-shk="' + X.h(k) + '"><div class="sh"><h2>画像</h2><span class="mu">' + (L.length ? L.length + ' 件' : '') + '</span><span class="grow"></span>' + (old && ed ? X.btn('shOld', k, '以前のスクリーンショットを追加', 'sm') : '') + (ed && CANCAP() ? X.btn('shLive', k, '画面を撮影…', 'sm') : '') + (ed ? X.btn('shAdd', k, '画像を追加…', 'sm') : '') + '</div>' + warn +
     (L.length ? '<div class="shg">' + L.map((x, i) => '<button class="sht" data-a="shOpen" data-v="' + X.h(k + '|' + i) + '" title="' + X.h(x.name) + '">' + (x.type === 'application/pdf' ? '<span class="shp">PDF</span>' : '<img data-shi="' + X.h(x.id) + '" alt="">') + '<span class="mu">' + X.h(x.name) + '</span></button>').join('') + '</div>' : ed ? '<p class="mu shd">ここにドラッグするか、コピーした画像を貼り付けて追加できます</p>' : '') + '</section>';
 }
 const TH = {}; // 画像と編集 → 小さい絵
@@ -127,6 +127,8 @@ export async function shotPages(sc, site, id) {
 const TOOLS = [['c', '切り抜き'], ['b', '黒塗り'], ['r', '枠線']];
 export function shotsDlg() {
   const st = X && X.st; if (!st) return '';
+  if (C && st.dlg !== C.dlg) capEnd(); // ほかの操作で閉じたら、画面の共有も終える
+  if (C) return capDlg();
   if (st.dlg === 'shv' && V) {
     const x = V.L[V.i], ed = V.can, pdf = x.type === 'application/pdf';
     if (V.del) return X.sheet('画像を削除', '<p>「' + X.h(x.name) + '」を削除しますか？</p>' + (V.sc === 'me' ? '' : '<p class="mu">チームのメンバー全員の画面から削除されます。</p>') + err(), X.btn('shDelNo', null, 'キャンセル') + X.btn('shDelOk', null, '削除', 'dng'));
@@ -146,6 +148,7 @@ const err = () => (X.st.err ? '<p class="er">' + X.h(X.st.err) + '</p>' : '');
 let IMG = { id: '', m: null };
 /** 編集の画面に絵を描く（描き直しのあと） */
 export async function shotsStage() {
+  if (C) capStage();
   if (!V || X.st.dlg !== 'shv' || V.del) return; const x = V.L[V.i], v = V; if (x.type === 'application/pdf') return;
   if (IMG.id !== x.id) { try { const m = await createImageBitmap(await shotBlob(v.sc, x)); if (IMG.m) IMG.m.close(); IMG = { id: x.id, m }; } catch (e) { if (V === v && !X.st.err) { X.st.err = e.message || '画像を表示できませんでした'; X.draw(); } return; } }
   if (V === v && V.L[V.i] === x) paint();
@@ -185,7 +188,101 @@ const can = () => X && (X.st.dlg === 'tman' || (!X.st.dlg && document.querySelec
 document.addEventListener('dragover', (e) => { if (can() && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 document.addEventListener('drop', (e) => { if (!can() || !e.dataTransfer.files.length) return; e.preventDefault(); if (!take(imgs(e.dataTransfer))) X.toast('画像か PDF を追加できます'); });
 
+/* ---------- 画面の撮影（docs/terms-copy-plan.md の T2） ----------
+   ブラウザ版：画面の共有で規約のタブを選んでもらい、そこから撮る。デスクトップ版：Media Browser の中で開いているページを撮る。
+   範囲を選んだときは、その範囲だけを保存する（外側は残さない） */
+const CANCAP = () => !X.DESK && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !matchMedia('(pointer: coarse)').matches;
+let C = null; // { dlg, sc, site, id, stream, video, cv: 撮った画面, box, n: 追加した数 }
+function capEnd() { if (C && C.stream) C.stream.getTracks().forEach((t) => t.stop()); C = null; }
+function capDlg() {
+  const st = X.st, b = st.busy ? ' disabled' : '';
+  if (C.dlg === 'shpick') return X.sheet('規約の画面を撮影', '<div class="shpk"><button class="btn" data-a="shSnap">表示中の画面</button><p class="mu">撮影したあとで、必要な範囲を選べます。</p><button class="btn" data-a="shFull">ページ全体</button><p class="mu">上から下まで自動でスクロールして撮影します。</p></div>', X.btn('shCapEnd', null, 'キャンセル'));
+  if (C.cv) return X.sheet('撮影した画面', '<div class="shvw"><p class="mu">必要な範囲だけを保存するときは、ドラッグして選んでください。</p><div class="shst"><canvas id="shcp" class="tool"></canvas></div>' + err() + '</div>',
+    (C.box ? X.btn('shBoxNo', null, '範囲の選択を解除') : '') + '<span class="grow"></span>' + X.btn(C.stream ? 'shRetake' : 'shCapEnd', null, C.stream ? '撮り直す' : 'キャンセル') + '<button class="btn pri" data-a="shCapAdd"' + b + '>' + (C.box ? '選んだ範囲を追加' : '追加') + '</button>').replace('class="sheet"', 'class="sheet wide"');
+  return X.sheet('画面を撮影', '<div class="shvw"><p class="mu">規約のページを表示して「撮影」を押してください。ページをスクロールすると、続けて撮影できます。</p><div class="shst shlv" id="shlv"></div>' + (C.n ? '<p class="mu">' + C.n + ' 件を追加しました</p>' : '') + err() + '</div>',
+    X.btn('shCapEnd', null, C.n ? '終了' : 'キャンセル') + '<button class="btn pri" data-a="shShoot"' + b + '>撮影</button>').replace('class="sheet"', 'class="sheet wide"');
+}
+function capStage(tmp) {
+  if (!C) return; const v = document.getElementById('shlv'); if (v && C.video && C.video.parentNode !== v) { v.appendChild(C.video); C.video.play().catch(() => { }); }
+  const c = document.getElementById('shcp'), b = tmp || C.box; if (c && C.cv) paintShot(c, C.cv, C.cv.width, C.cv.height, b ? { c: b } : null, 1640, true);
+}
+let CD = null;
+const cat = (e) => { const r = document.getElementById('shcp').getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+document.addEventListener('pointerdown', (e) => { if (!C || !C.cv || e.button || e.target.id !== 'shcp') return; e.preventDefault(); try { e.target.setPointerCapture(e.pointerId); } catch (x) { } CD = cat(e); });
+document.addEventListener('pointermove', (e) => { if (CD && C && document.getElementById('shcp')) capStage(toBox(CD, cat(e))); });
+document.addEventListener('pointerup', (e) => { if (!CD) return; const a = CD; CD = null; if (!C || !document.getElementById('shcp')) return; const b = toBox(a, cat(e)); if (b) C.box = b; X.draw(); });
+document.addEventListener('pointercancel', () => { CD = null; capStage(); });
+const two = (n) => String(n).padStart(2, '0');
+function shotName(i) { const d = new Date(); return '規約の画面 ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + (i ? ' (' + i + ')' : ''); }
+/** PNG にする。大きいときは JPEG */
+async function toFile(c, i) {
+  const b = await new Promise((ok) => c.toBlob(ok, 'image/png')); if (!b) throw new Error('画像を作成できませんでした');
+  if (b.size <= 6e6) return new File([b], shotName(i) + '.png', { type: 'image/png' });
+  return new File([await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9))], shotName(i) + '.jpg', { type: 'image/jpeg' });
+}
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); return c; };
+/** 画像を付ける写し。まだなければ、画像だけの写しを作る */
+async function copyFor(sc, site, url) {
+  const L = (await X.api('media/terms?scope=' + encodeURIComponent(sc) + '&site=' + encodeURIComponent(site))).copies || []; if (L.length) return L[0].id;
+  const j = await X.api('media/terms/text', { scope: sc, site, url, plain: '画像だけの写し（' + X.at(Date.now()) + '）' }); return j.copy ? j.copy.id : j.last.id;
+}
+const nap = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+const png = async (tab) => createImageBitmap(new Blob([await X.call('mb_tab_png', { id: tab })], { type: 'image/png' }));
+/** ページ全体：スクロールしながら撮り、つなぐ。長いページは何枚かに分ける */
+async function fullPage(tab) {
+  const PART = 5000, MAX = 80, out = [], parts = {}; let W = 0, k = 0, cut = false;
+  const go = (act, y) => X.call('mb_tab_scroll', { id: tab, act, y });
+  const flush = async (upto, h) => { for (const i of Object.keys(parts).map(Number).sort((a, b) => a - b)) if ((i + 1) * PART <= upto) { const p = parts[i]; delete parts[i]; const n = Math.min(PART, h - i * PART); if (n < 1) continue; const c = canvas(W, Math.max(1, Math.round(n * k))); c.getContext('2d').drawImage(p, 0, 0); p.width = 0; out.push(await toFile(c, out.length + 1)); c.width = 0; } };
+  let b = await go('begin', 0), url = b.url;
+  try {
+    for (let i = 0; ; i++) {
+      const ys = scrollYs(b.h, b.vh, MAX); if (i >= ys.length) { cut = b.h > ys[ys.length - 1] + b.vh + 1; break; }
+      b = await go('move', ys[i]); if (b.url !== url || X.st.tab !== tab || X.st.dlg) throw new Error('撮影中にページやタブが切り替わったため、中止しました'); await nap(i ? 260 : 400);
+      if (i % 4 === 0) X.toast('ページ全体を撮影しています（' + (i + 1) + '/' + ys.length + '）');
+      const m = await png(tab); if (!W) { W = Math.min(m.width, 1600); k = W / b.w; }
+      for (let q = Math.floor(b.y / PART); q * PART < b.y + b.vh; q++) { if (!parts[q]) parts[q] = canvas(W, Math.round(PART * k)); parts[q].getContext('2d').drawImage(m, 0, (b.y - q * PART) * k, W, m.height * W / m.width); }
+      m.close(); await flush(b.y, b.h);
+    }
+    await flush(Infinity, Math.min(b.h, b.y + b.vh));
+  } finally { await go('end', 0).catch(() => { }); }
+  if (out.length === 1) out[0] = new File([out[0]], out[0].name.replace(' (1)', ''), { type: out[0].type });
+  return { files: out, url, cut };
+}
+
 export const SHOTS_ACT = {
+  /* ブラウザ版：押したときに、すぐ画面の共有を始める（押した操作の中でしか始められない） */
+  shLive: async (v) => {
+    const [sc, site, id] = v.split('|'); let s;
+    try { const o = { video: { frameRate: 5 }, audio: false, selfBrowserSurface: 'exclude' }; if (window.CaptureController) { o.controller = new window.CaptureController(); try { o.controller.setFocusBehavior('no-focus-change'); } catch (e) { } } s = await navigator.mediaDevices.getDisplayMedia(o); }
+    catch (e) { if (!e || e.name !== 'NotAllowedError') X.toast('画面を撮影できませんでした'); return; }
+    capEnd(); const video = document.createElement('video'); video.muted = true; video.playsInline = true; video.srcObject = s;
+    C = { dlg: 'shlive', sc, site, id, stream: s, video, n: 0 }; const me = C;
+    s.getVideoTracks()[0].addEventListener('ended', () => { if (C === me) { C.stream = null; if (C.cv) X.draw(); else { capEnd(); X.close(); } } });
+    X.st.err = ''; X.st.busy = false; X.st.dlg = 'shlive'; X.draw();
+  },
+  shShoot: () => { const v = C.video; if (!v.videoWidth) { X.st.err = '画面を読み込んでいます。少し待ってから、もう一度押してください'; X.draw(); return; } X.st.err = ''; const c = canvas(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0); C.cv = c; C.box = null; X.draw(); },
+  shRetake: () => { C.cv = null; C.box = null; X.st.err = ''; X.draw(); },
+  shBoxNo: () => { C.box = null; X.draw(); },
+  shCapEnd: () => { capEnd(); X.close(); },
+  shCapAdd: () => busy(async () => {
+    const me = C, m = me.cv, b = me.box || [0, 0, 1, 1], w = Math.max(1, Math.round(b[2] * m.width)), h = Math.max(1, Math.round(b[3] * m.height)), c = canvas(w, h);
+    c.getContext('2d').drawImage(m, -Math.round(b[0] * m.width), -Math.round(b[1] * m.height)); const f = await toFile(c, 0);
+    if (!me.id) me.id = await copyFor(me.sc, me.site, me.url);
+    const n = await addShots(me.sc, me.site, me.id, [f]); if (!n) throw new Error('画像を追加できませんでした');
+    if (C !== me) return; me.n += n; me.cv = null; me.box = null; if (!me.stream) { capEnd(); X.close(); }
+  }),
+  /* デスクトップ版：開いているページ */
+  shPick: (v) => { const t = X.tab(v); if (!t || X.st.saving) return; C = { dlg: 'shpick', sc: t.scope, site: t.site, tab: v, n: 0 }; X.st.err = ''; X.st.busy = false; X.st.dlg = 'shpick'; X.draw(); },
+  shSnap: async () => {
+    const me = C; X.st.dlg = ''; C = null; X.st.saving = me.tab; X.draw(); let cv = null;
+    try { await nap(450); const b = await X.call('mb_tab_scroll', { id: me.tab, act: 'end', y: -1 }), m = await png(me.tab); cv = canvas(m.width, m.height); cv.getContext('2d').drawImage(m, 0, 0); m.close(); me.url = b.url; } catch (e) { X.toast((e && e.message) || String(e)); }
+    X.st.saving = ''; if (cv && !X.st.dlg) { C = Object.assign(me, { cv, dlg: 'shcap' }); X.st.dlg = 'shcap'; } X.draw();
+  },
+  shFull: async () => {
+    const me = C; X.st.dlg = ''; C = null; X.st.saving = me.tab; X.draw();
+    try { await nap(450); const r = await fullPage(me.tab), id = await copyFor(me.sc, me.site, r.url); const n = await addShots(me.sc, me.site, id, r.files); if (n && r.cut) X.toast('ページが長いため、途中まで追加しました'); } catch (e) { X.toast((e && e.message) || String(e)); }
+    X.st.saving = ''; X.draw();
+  },
   shAdd: (v) => { const [sc, site, id] = v.split('|'); files((L) => addShots(sc, site, id, L)); },
   shOpen: async (v) => { const [sc, site, id, i] = v.split('|'); try { V = { sc, site, id, can: X.canEditScope(sc), L: await shotsOf(sc, site, id) }; if (!V.L[+i]) return; show(+i); X.st.dlg = 'shv'; X.draw(); } catch (e) { X.toast(e.message || String(e)); } },
   shGo: (v) => busy(async () => { if (V.can) await saveEd(); show(V.i + +v); X.st.busy = true; }),

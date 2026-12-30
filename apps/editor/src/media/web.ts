@@ -460,7 +460,7 @@ function canWork() { return logged() && workPjs().length > 0; }
 function workPjs() { return (st.allPj || []).filter((p) => (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
 worksInit({ st, DESK, SITE, API, api, me, h, btn, sheet, toast, call, pjs: workPjs, mat: (k) => mats().find((m) => m.key === k), copy: loadText, siteOf: (sc, id) => siteIn(sc || 'me', id), canEditScope, shareCopy, shotPages, loadTm: (id) => Promise.all([st.team[id] ? 0 : loadTeam(id), loadLatest(id)]), draw: () => draw(), close: () => ACT.close(), kind: catOf, day: fmtDay });
 termsInit({ st, api, me, h, btn, sheet, toast, day: fmtDay, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadTeam, loadCopies, loadLatest, shareShots });
-shotsInit({ st, DESK, api, call, h, btn, sheet, toast, day: fmtDay, at: fmtAt, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadCopies, oldShot: (id) => (DESK ? shotOf(id) : ''), dropShot: (id) => setShot(id, ''), readShot,
+shotsInit({ st, DESK, tab: (id) => st.tabsList.find((x) => x.id === id), api, call, h, btn, sheet, toast, day: fmtDay, at: fmtAt, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadCopies, oldShot: (id) => (DESK ? shotOf(id) : ''), dropShot: (id) => setShot(id, ''), readShot,
   done: async (sc, site, j, id) => { await termsDone(sc, site, j, ''); if (!(j.saved && j.changed && j.last)) openCompare(sc, site, '', id); } });
 function termsView() {
   /* 自分のサイトと、チームのサイト。チームの写しは、メンバー全員が見られる */
@@ -845,6 +845,7 @@ function webView(t) {
   const bar = '<div class="wbar">' + ib('go', 'back', 'back', '戻る') + ib('go', 'forward', 'fwd', '進む') + (t.loading ? ib('go', 'stop', 'x', '止める') : ib('go', 'reload', 'reload', '再読み込み')) +
     '<form id="af" class="addr"><input data-in="addr" value="' + h(t.url) + '" placeholder="URL" aria-label="URL" spellcheck="false" autocomplete="off"></form>' +
     (canTerms ? btn('webTerms', t.id, st.saving === t.id ? '保存しています…' : '規約を保存', 'sm') : '') +
+    (s && t.url && logged() && canEditScope(t.scope) ? btn('shPick', t.id, '画面を撮影…', 'sm') : '') +
     ib('pane', null, 'pane', st.pane ? 'パネルを閉じる' : 'パネルを開く', st.pane ? 'on' : '') + '</div>';
   return '<main class="web">' + bar + '<div class="wvw">' + (t.url ? '<div class="wv" id="wv"></div>' : startPage(t)) + (st.pane && t.url ? webPane(t, s) : '') + '</div></main>';
 }

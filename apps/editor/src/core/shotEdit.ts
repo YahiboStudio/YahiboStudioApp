@@ -37,3 +37,8 @@ export function slices(w: number, h: number, pw: number, ph: number): [number, n
   const o: [number, number][] = [], lap = Math.round(one * 0.03);
   for (let y = 0; ; y += one - lap) { const n = Math.min(one, h - y); o.push([y, n]); if (y + n >= h) return o; }
 }
+/** ページ全体を撮るときのスクロールの位置（最後は下端にそろえる） */
+export function scrollYs(h: number, vh: number, max: number): number[] {
+  const o = [0], end = Math.max(0, h - vh); for (let y = vh; y < end + vh - 1 && o.length < max; y += vh) o.push(Math.min(y, end));
+  return o;
+}

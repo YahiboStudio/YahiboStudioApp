@@ -841,6 +841,68 @@ pub async fn mb_tab_capture(app: AppHandle, id: String) -> Result<Capture, Strin
     })
 }
 
+/// 撮影するページの大きさと位置（CSS の画素）
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct PageBox {
+    pub url: String,
+    /// 今のスクロールの位置
+    pub y: f64,
+    /// 表示している範囲の幅・高さ
+    pub w: f64,
+    pub vh: f64,
+    /// ページ全体の高さ
+    pub h: f64,
+}
+
+/// 画面から：ページ全体を撮るためにスクロールする。act は begin（準備）・move（y へ）・end（元に戻す）。
+/// 位置を固定した部分は、2 枚目から何度も写らないように隠し、end で元に戻す
+#[tauri::command]
+pub async fn mb_tab_scroll(
+    app: AppHandle,
+    id: String,
+    act: String,
+    y: f64,
+) -> Result<PageBox, String> {
+    let v = app.get_webview(&label(&id)).ok_or("タブがありません")?;
+    let n = match act.as_str() {
+        "begin" => 0,
+        "move" => 1,
+        "end" => 2,
+        _ => return Err("形が違います".into()),
+    };
+    let y = if y.is_finite() { y.max(0.0) } else { 0.0 };
+    let url = v.url().map(|u| u.to_string()).unwrap_or_default();
+    let (tx, rx) = tokio::sync::oneshot::channel::<String>();
+    let tx = Mutex::new(Some(tx));
+    v.eval_with_callback(
+        &format!("({})({n},{y})", include_str!("mbscroll.js").trim()),
+        move |s| {
+            if let Some(t) = tx.lock().unwrap().take() {
+                let _ = t.send(s);
+            }
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let raw = tokio::time::timeout(std::time::Duration::from_secs(10), rx)
+        .await
+        .map_err(|_| "ページの応答がありませんでした")?
+        .map_err(|_| "ページの応答がありませんでした")?;
+    let mut b: PageBox = serde_json::from_str(&raw).unwrap_or_default();
+    if b.vh < 1.0 || b.w < 1.0 {
+        return Err("ページの大きさを取得できませんでした".into());
+    }
+    b.url = url;
+    Ok(b)
+}
+
+/// 画面から：開いているページの、表示している範囲の画像（PNG）
+#[tauri::command]
+pub async fn mb_tab_png(app: AppHandle, id: String) -> Result<tauri::ipc::Response, String> {
+    let v = app.get_webview(&label(&id)).ok_or("タブがありません")?;
+    Ok(tauri::ipc::Response::new(shot_png(&v).await?))
+}
+
 /// 時刻（ミリ秒）を「20261212-153000」の形（UTC）にする。ファイルの名前が重ならないようにするためのもの
 pub fn stamp(ms: u64) -> String {
     let s = ms / 1000;
