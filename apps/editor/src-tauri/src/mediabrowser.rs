@@ -104,7 +104,7 @@ fn ok_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 24 && id.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-fn label(id: &str) -> String {
+pub fn label(id: &str) -> String {
     format!("mbt-{id}")
 }
 

@@ -25,6 +25,7 @@ import { typed } from '../core/mime';
 import { PROJ_ACT, isPj, projChange, projClose, projDlg, projDlgOpen, projEnter, projHasSel, projInit, projInput, projLoad, projNav, projPanel, projPrev, projUsing, projView } from './projects';
 import { FONT_ACT, fontsAfter, fontsChange, fontsCount, fontsDlg, fontsInit, fontsInput, fontsView } from './fonts';
 import { TERMS_ACT, canShare, pickAndSave, shareCopy, termsChange, termsDlg, termsInit } from './terms';
+import { LOGINS_ACT, fillBtn, loginPane, loginsChange, loginsDlg, loginsInit, loginsLeave, loginsLoad } from './logins';
 import { SHOTS_ACT, addShots, shareShots, shotPages, shotsChange, shotsDlg, shotsFill, shotsInit, shotsSec, shotsStage } from './shots';
 import { pickText } from '../core/termsSel';
 import { WORKS_ACT, worksChange, worksDlg, worksInit } from './works';
@@ -460,6 +461,7 @@ function canWork() { return logged() && workPjs().length > 0; }
 function workPjs() { return (st.allPj || []).filter((p) => (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
 worksInit({ st, DESK, SITE, API, api, me, h, btn, sheet, toast, call, pjs: workPjs, mat: (k) => mats().find((m) => m.key === k), copy: loadText, siteOf: (sc, id) => siteIn(sc || 'me', id), canEditScope, shareCopy, shotPages, loadTm: (id) => Promise.all([st.team[id] ? 0 : loadTeam(id), loadLatest(id)]), draw: () => draw(), close: () => ACT.close(), kind: catOf, day: fmtDay });
 termsInit({ st, api, me, h, btn, sheet, toast, day: fmtDay, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadTeam, loadCopies, loadLatest, shareShots });
+loginsInit({ st, DESK, call, h, btn, sheet, toast, draw: () => draw(), tab: (id) => st.tabsList.find((x) => x.id === id), sites: () => st.mine.concat(...Object.values(st.team || {})) });
 shotsInit({ st, DESK, tab: (id) => st.tabsList.find((x) => x.id === id), api, call, h, btn, sheet, toast, day: fmtDay, at: fmtAt, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadCopies, oldShot: (id) => (DESK ? shotOf(id) : ''), dropShot: (id) => setShot(id, ''), readShot,
   done: async (sc, site, j, id) => { await termsDone(sc, site, j, ''); if (!(j.saved && j.changed && j.last)) openCompare(sc, site, '', id); } });
 function termsView() {
@@ -649,7 +651,7 @@ function foldUni(d) {
 /* ---------- ダイアログ ---------- */
 function sheet(title, body, foot) { return '<div class="shade" data-a="shade"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">' + title + '</h2>' + body + '<div class="ft">' + foot + '</div></div></div>'; }
 function dlg() {
-  const wd = worksDlg() || termsDlg() || shotsDlg(); if (wd) return wd;
+  const wd = worksDlg() || termsDlg() || shotsDlg() || loginsDlg(); if (wd) return wd;
   if (st.dlg === 'cred') {
     const f = st.form, sites = st.mine;
     return sheet('クレジットを追加',
@@ -722,7 +724,7 @@ function dlg() {
   if (st.dlg === 'menu') {
     const t = me(), a = st.acct || {};
     return '<div class="shade clear" data-a="shade"><div class="menu" role="menu"><div class="mh"><b>' + h(a.name || (t && t.name) || '') + '</b><span class="mu">' + h(a.email || (t && t.email) || '') + '</span></div>' +
-      (DESK ? '<a role="menuitem" href="#" data-a="portal">Yahibo Studio</a><a role="menuitem" href="#" data-a="portal">アカウント</a>'
+      (DESK ? '<a role="menuitem" href="#" data-a="portal">Yahibo Studio</a><a role="menuitem" href="#" data-a="portal">アカウント</a><a role="menuitem" href="#" data-a="lgDlg">素材サイトのログイン情報…</a>'
         : '<a role="menuitem" href="' + PORTAL + '">Yahibo Studio</a><a role="menuitem" href="' + PORTAL + '?acct=1">アカウント</a>') + '</div></div>';
   }
   return '';
@@ -775,7 +777,7 @@ function draw() {
   wfFill();
   if (v === 'fonts') fontsAfter();
   mountPrev();
-  shotsFill(); shotsStage();
+  shotsFill(); shotsStage(); loginsLeave();
 }
 
 
@@ -846,7 +848,7 @@ function webView(t) {
     '<form id="af" class="addr"><input data-in="addr" value="' + h(t.url) + '" placeholder="URL" aria-label="URL" spellcheck="false" autocomplete="off"></form>' +
     (canTerms ? btn('webTerms', t.id, st.saving === t.id ? '保存しています…' : '規約を保存', 'sm') : '') +
     (s && t.url && logged() && canEditScope(t.scope) ? btn('shPick', t.id, '画面を撮影…', 'sm') : '') +
-    ib('pane', null, 'pane', st.pane ? 'パネルを閉じる' : 'パネルを開く', st.pane ? 'on' : '') + '</div>';
+    fillBtn(t) + ib('pane', null, 'pane', st.pane ? 'パネルを閉じる' : 'パネルを開く', st.pane ? 'on' : '') + '</div>';
   return '<main class="web">' + bar + '<div class="wvw">' + (t.url ? '<div class="wv" id="wv"></div>' : startPage(t)) + (st.pane && t.url ? webPane(t, s) : '') + '</div></main>';
 }
 const CLOUD_NAMES = { onedrive: 'OneDrive', gdrive: 'Google ドライブ', icloud: 'iCloud Drive', dropbox: 'Dropbox' };
@@ -946,6 +948,7 @@ function webPane(t, s) {
       (s.credit ? '<div class="fld"><label>クレジットの書き方</label><div class="val">' + h(s.credit) + '</div></div>' : '') +
       (s.terms ? '<div class="fld"><label>利用規約</label><div class="row">' + btn('webGo', s.terms, '規約のページ', 'sm') + '</div></div>' : '') : '<div class="mu">' + h(hostOf(t.url)) + '</div>') +
     '<div class="fld"><label>ダウンロード</label>' + (L.length ? '<ul class="cps dls">' + L.map((r) => dlRow(r, true)).join('') + '</ul>' : '<div class="mu">なし</div>') + '</div>' +
+    loginPane(t) +
     '<div class="fld"><label>保存の場所</label><div class="val mu">' + h(st.conf.dir) + '</div></div>' +
     '<div class="fld"><label>ほかの保存先にも保存</label>' + destList(true) + '</div>' +
     '</div></aside>';
@@ -1194,6 +1197,7 @@ const ACT = {
   termsGo: (v) => { const i = v.indexOf('|'), sc = v.slice(0, i); st.view = sc === 'me' ? 'mine' : sc; st.msel = ''; ACT.sel(v.slice(i + 1)); },
   ...TERMS_ACT,
   ...SHOTS_ACT,
+  ...LOGINS_ACT,
   full: () => { st.full = !st.full; draw(); },
   engine: (v) => { ls('ymb.engine', v); draw(); const q = document.querySelector('[data-in="ntq"],[data-in="wq"]'); if (q) q.focus(); },
   sel: (v) => {
@@ -1294,6 +1298,7 @@ document.addEventListener('change', (e) => {
   if (worksChange(k, el)) return;
   if (termsChange(k, el)) return;
   if (shotsChange(k, el)) return;
+  if (loginsChange(k, el)) return;
   if (k === 'credSite') { const s = st.mine.find((y) => y.id === el.value); st.form.site = el.value; if (s) { st.form.name = s.name; if (s.credit) st.form.credit = s.credit; } draw(); return; }
   const x = mats().find((m) => m.key === st.msel);
   if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }
@@ -1457,7 +1462,7 @@ window.addEventListener('focus', () => { if (isPj(st.view) && !projDlgOpen()) pr
   deskStart();
   await cloudCfg(API);
   draw();
-  try { await Promise.all([loadMine(), loadProjects(), loadAcct(), loadLatest('me'), loadDls(), loadConf(), loadLib()]); } catch (e) { st.err = e.message; }
+  try { await Promise.all([loadMine(), loadProjects(), loadAcct(), loadLatest('me'), loadDls(), loadConf(), loadLib(), loginsLoad()]); } catch (e) { st.err = e.message; }
   projLoad(false);
   await loadLibs();
   if (!DESK) ['od', 'gd'].forEach((pv) => { if (cloudOn(pv) && cloudUser(pv)) loadCloud(pv); });

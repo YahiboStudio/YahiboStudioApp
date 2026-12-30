@@ -40,6 +40,7 @@ mod gdapi;
 mod history;
 mod mbshot;
 mod media;
+mod mblogin;
 mod mediabrowser;
 mod menu;
 mod midi;
@@ -231,6 +232,12 @@ pub fn run() {
             mediabrowser::mb_tab_capture,
             mediabrowser::mb_tab_scroll,
             mediabrowser::mb_tab_png,
+            mblogin::mb_login_pick,
+            mblogin::mb_login_import,
+            mblogin::mb_login_done,
+            mblogin::mb_logins,
+            mblogin::mb_login_del,
+            mblogin::mb_tab_login,
             mediabrowser::mb_downloads,
             mediabrowser::mb_download_forget,
             mediabrowser::mb_open_path,

@@ -47,6 +47,8 @@ fs4 = "0.13"
 # 文字起こし（whisper.cpp）。macOS は Metal（GPU）を使う。Windows・Linux の GPU（Vulkan）は別のプログラム（matsuko-whisper）
 matsuko-whisper = { path = "../../../crates/matsuko-whisper" }
 midir = "0.10"
+# 素材サイトのログイン情報を、OS のパスワードの保管場所に置く（mblogin.rs）
+keyring = { version = "3.6", default-features = false, features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 matsuko-whisper = { path = "../../../crates/matsuko-whisper", features = ["metal"] }

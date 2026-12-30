@@ -390,3 +390,7 @@ td.ckc,th.ckc{width:30px;padding-right:0}
 #shc{display:block;max-width:100%;margin:0 auto}#shc.tool{cursor:crosshair;touch-action:none}.shf{display:grid;gap:6px;justify-items:start}
 .shlv{display:flex;align-items:center;justify-content:center}.shlv video{max-width:100%;max-height:100%}#shcp{display:block;max-width:100%;margin:0 auto;cursor:crosshair;touch-action:none}
 .shpk{display:grid;gap:6px}.shpk .btn{justify-content:center}.shpk p{margin:0 0 8px}
+/* 素材サイトのログイン情報 */
+.lgw{display:grid;gap:10px}.lgw p{margin:0}.lgl{list-style:none;margin:0;padding:0;max-height:min(44vh,360px);overflow:auto;border:1px solid var(--bd)}
+.lgl li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-bottom:1px solid var(--bd)}.lgl li:last-child{border:0}
+.lgl li>span,.lgl .ck>span{display:grid;min-width:0;overflow-wrap:anywhere}.lgl .ck{flex:1}.lgh summary{cursor:pointer}.lgh ul{margin:8px 0;padding-left:20px;display:grid;gap:4px}
