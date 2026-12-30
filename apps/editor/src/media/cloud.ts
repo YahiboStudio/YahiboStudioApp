@@ -557,6 +557,12 @@ export async function projMediaPut(pv, name, blob, onp) {
   const j = await gPut(pv, { name, parents: [d] }, blob, null, onp);
   return { id: j && j.id };
 }
+/** 規約の写しの画像・PDF を置く（「.」で始まるので、素材の一覧には出ない）。ファイルの ID を返す */
+export async function termsPut(pv, name, blob) {
+  if (pv === 'od') return (await odPut('.規約/' + name, blob, null)).id;
+  const go = async () => (await gPut(pv, { name, parents: [await gSub(pv, '.規約', true)] }, blob, '', null)).id;
+  try { return await go(); } catch (e) { if (!isTm(pv) || e.status !== 404 || !G[pv]) throw e; delete G[pv]; return go(); }
+}
 /** デスクトップ版の送り先：OneDrive は Graph の場所、Google ドライブはフォルダーの ID */
 export async function projMediaWhere(pv, name) {
   if (pv === 'od') return '/me/drive/root:/' + [MEDIA_DIR, PROJ_DIR, name].map(encodeURIComponent).join('/') + ':';

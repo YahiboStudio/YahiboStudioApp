@@ -25,6 +25,7 @@ import { typed } from '../core/mime';
 import { PROJ_ACT, isPj, projChange, projClose, projDlg, projDlgOpen, projEnter, projHasSel, projInit, projInput, projLoad, projNav, projPanel, projPrev, projUsing, projView } from './projects';
 import { FONT_ACT, fontsAfter, fontsChange, fontsCount, fontsDlg, fontsInit, fontsInput, fontsView } from './fonts';
 import { TERMS_ACT, canShare, pickAndSave, shareCopy, termsChange, termsDlg, termsInit } from './terms';
+import { SHOTS_ACT, addShots, shareShots, shotPages, shotsChange, shotsDlg, shotsFill, shotsInit, shotsSec, shotsStage } from './shots';
 import { pickText } from '../core/termsSel';
 import { WORKS_ACT, worksChange, worksDlg, worksInit } from './works';
 import { gaSet, handCode, handKey, unseal } from '../core/gauth';
@@ -157,13 +158,13 @@ async function loadText(sc, site, id) {
   if (st.texts[id]) return st.texts[id];
   const j = await api('media/terms/' + encodeURIComponent(id) + '?scope=' + encodeURIComponent(sc) + '&site=' + encodeURIComponent(site));
   if (!j.copy) throw new Error('規約の写しがありません');
-  st.texts[id] = { text: j.copy.text, sel: j.copy.sel || null, url: j.copy.url || '', at: j.copy.at || 0 };
+  st.texts[id] = { text: j.copy.text, sel: j.copy.sel || null, url: j.copy.url || '', at: j.copy.at || 0, shots: j.copy.shots || [] };
   return st.texts[id];
 }
 /** サイトを選んだときに、規約が変わっていないかを確かめる（1 日に 1 回まで。保存はしない） */
 async function checkTerms(sc, s) {
   const last = (st.latest[sc] || {})[s.id];
-  if (!logged() || !s.terms || !last) return;
+  if (!logged() || !s.terms || !last || last.id[0] === 'm') return; // 手動の写し（m…）は、ページの文と比べられない
   const k = tkey(sc, s.id), chk = loadJson('ymb.chk');
   if (Date.now() - (chk[k] || 0) < 86400000) return;
   chk[k] = Date.now(); ls('ymb.chk', JSON.stringify(chk));
@@ -457,8 +458,10 @@ function homeView() {
 /** Scenario Writer の企画書に書けるプロジェクトがあるか */
 function canWork() { return logged() && workPjs().length > 0; }
 function workPjs() { return (st.allPj || []).filter((p) => (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
-worksInit({ st, DESK, SITE, API, api, me, h, btn, sheet, toast, call, pjs: workPjs, mat: (k) => mats().find((m) => m.key === k), copy: loadText, siteOf: (sc, id) => siteIn(sc || 'me', id), canEditScope, shareCopy, loadTm: (id) => Promise.all([st.team[id] ? 0 : loadTeam(id), loadLatest(id)]), draw: () => draw(), close: () => ACT.close(), kind: catOf, day: fmtDay });
-termsInit({ st, api, me, h, btn, sheet, toast, day: fmtDay, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadTeam, loadCopies, loadLatest });
+worksInit({ st, DESK, SITE, API, api, me, h, btn, sheet, toast, call, pjs: workPjs, mat: (k) => mats().find((m) => m.key === k), copy: loadText, siteOf: (sc, id) => siteIn(sc || 'me', id), canEditScope, shareCopy, shotPages, loadTm: (id) => Promise.all([st.team[id] ? 0 : loadTeam(id), loadLatest(id)]), draw: () => draw(), close: () => ACT.close(), kind: catOf, day: fmtDay });
+termsInit({ st, api, me, h, btn, sheet, toast, day: fmtDay, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadTeam, loadCopies, loadLatest, shareShots });
+shotsInit({ st, DESK, api, call, h, btn, sheet, toast, day: fmtDay, at: fmtAt, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadCopies, oldShot: (id) => (DESK ? shotOf(id) : ''), dropShot: (id) => setShot(id, ''), readShot,
+  done: async (sc, site, j, id) => { await termsDone(sc, site, j, ''); if (!(j.saved && j.changed && j.last)) openCompare(sc, site, '', id); } });
 function termsView() {
   /* 自分のサイトと、チームのサイト。チームの写しは、メンバー全員が見られる */
   const L = [{ id: 'me', name: '自分' }].concat(st.projects).flatMap((p) => (p.id === 'me' ? st.mine : st.team[p.id] || []).filter((x) => x.terms).map((x) => ({ sc: p.id, own: p.id === 'me' ? '自分だけ' : p.name || '無題のチーム', x })));
@@ -606,10 +609,10 @@ function termsBox(s, ed) {
   let body = '';
   if (!L) body = '<div class="mu">読み込んでいます…</div>';
   else if (!L.length) body = '<div class="mu">なし</div>';
-  else body = '<ul class="cps">' + L.map((c, i) => '<li><span class="grow"><b>' + fmtAt(c.at) + '</b><span class="mu">' + c.len.toLocaleString() + ' 文字' + (c.sel ? '・抜粋' : '') + (i === L.length - 1 ? '・最初の写し' : '') + (c.byName ? '・' + h(c.byName) : '') + '</span></span>' +
+  else body = '<ul class="cps">' + L.map((c, i) => '<li><span class="grow"><b>' + fmtAt(c.at) + '</b><span class="mu">' + c.len.toLocaleString() + ' 文字' + (c.id[0] === 'm' ? '・手動' : '') + (c.sel ? '・抜粋' : '') + (c.shots ? '・画像 ' + c.shots : '') + (i === L.length - 1 ? '・最初の写し' : '') + (c.byName ? '・' + h(c.byName) : '') + '</span></span>' +
     btn('cmp', c.id, i < L.length - 1 ? '比べる' : '見る', 'sm') + '</li>').join('') + '</ul>';
   return '<div class="fld"><label>規約の写し</label>' + (chg ? '<div class="warnbox">規約が変わりました</div>' : st.chgm[k] ? '<div class="mu">選択していない部分が変わりました</div>' : '') +
-    (ed ? '<div class="row">' + btn('termsSave', s.id, st.saving === s.id ? '保存しています…' : '規約を保存…', chg ? 'pri' : '') + (sc === 'me' && L && L.length && canShare() ? btn('tsShare', s.id + '|' + L[0].id, 'チームに共有…') : '') + '</div>' : '') + body + '</div>';
+    (ed ? '<div class="row">' + btn('termsSave', s.id, st.saving === s.id ? '保存しています…' : '規約を保存…', chg ? 'pri' : '') + (sc === 'me' && L && L.length && canShare() ? btn('tsShare', s.id + '|' + L[0].id, 'チームに共有…') : '') + btn('tMan', sc + '|' + s.id, '手動で追加…') + '</div>' : '') + body + '</div>';
 }
 function compareView(t) {
   const s = siteIn(t.scope, t.site), L = st.copies[tkey(t.scope, t.site)] || [];
@@ -632,7 +635,7 @@ function compareView(t) {
     ? '<tr class="fold"><td colspan="2">同じ ' + r.fold + ' 行</td></tr>'
     : '<tr class="o-' + r.op + '">' + (t.a ? cell(r.left, r.op === 'd' || r.op === 'c' ? 'l del' : 'l') : '') + cell(r.right, r.op === 'a' || r.op === 'c' ? 'r add' : 'r') + '</tr>').join('') + '</tbody></table>';
   const uni = '<div class="uni">' + (st.fold && t.a ? foldUni(d) : d).map((x) => 'fold' in x ? '<div class="fold">同じ ' + x.fold + ' 行</div>' : '<div class="u-' + x.op + '">' + (x.op === 'd' ? '−' : x.op === 'a' ? '＋' : '') + h(x.text) + '</div>').join('') + '</div>';
-  return '<main class="main cmpw' + (t.a ? '' : ' one') + '">' + head + sum + side + uni + '</main>';
+  return '<main class="main cmpw' + (t.a ? '' : ' one') + '">' + head + sum + shotsSec(t.scope, t.site, t.b) + side + uni + '</main>';
 }
 function foldUni(d) {
   const keep = d.map(() => false), out = [];
@@ -646,7 +649,7 @@ function foldUni(d) {
 /* ---------- ダイアログ ---------- */
 function sheet(title, body, foot) { return '<div class="shade" data-a="shade"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">' + title + '</h2>' + body + '<div class="ft">' + foot + '</div></div></div>'; }
 function dlg() {
-  const wd = worksDlg() || termsDlg(); if (wd) return wd;
+  const wd = worksDlg() || termsDlg() || shotsDlg(); if (wd) return wd;
   if (st.dlg === 'cred') {
     const f = st.form, sites = st.mine;
     return sheet('クレジットを追加',
@@ -772,6 +775,7 @@ function draw() {
   wfFill();
   if (v === 'fonts') fontsAfter();
   mountPrev();
+  shotsFill(); shotsStage();
 }
 
 
@@ -804,7 +808,9 @@ let seq = 0;
 const newId = () => 'w' + Date.now().toString(36) + (seq++).toString(36);
 function shots() { return loadJson('ymb.shots'); }
 function shotOf(id) { return shots()[id] || ''; }
-function setShot(id, path) { const o = shots(); o[id] = path; ls('ymb.shots', JSON.stringify(o)); }
+/** 端末に保存したスクリーンショットを読む */
+async function readShot(path) { const r = await fetch(await srcOf(path)); if (!r.ok) throw new Error('読み込めませんでした'); return new File([await r.blob()], path.split(/[\\/]/).pop(), { type: 'image/png' }); }
+function setShot(id, path) { const o = shots(); if (path) o[id] = path; else delete o[id]; ls('ymb.shots', JSON.stringify(o)); }
 function canEditScope(sc) { if (sc === 'me') return true; const p = st.projects.find((x) => x.id === sc); return !!(p && (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
 function ctxOf(t) { const s = t.site ? siteIn(t.scope, t.site) : null; if (!s) return null; const l = (st.latest[t.scope] || {})[s.id]; return { site: s.id, scope: t.scope, name: s.name, credit: s.credit || '', url: s.url, tid: l ? l.id : '', tat: l ? l.at : 0 }; }
 function sameUrl(a, b) { try { const x = new URL(a), y = new URL(b); x.hash = ''; y.hash = ''; return x.href.replace(/\/$/, '') === y.href.replace(/\/$/, ''); } catch (e) { return a === b; } }
@@ -977,7 +983,8 @@ async function capture(t) {
     const c = await call('mb_tab_capture', { id: t.id });
     await pickAndSave(t.scope, s, { scope: t.scope, site: s.id, url: c.url, html: c.html }, 'save', c.picked || '', async (j) => {
       const cid = j.copy ? j.copy.id : j.last ? j.last.id : '';
-      if (c.shot && cid && (j.saved || !shotOf(cid))) setShot(cid, c.shot);
+      /* 新しい写しなら、撮った画面を画像に足す（チームの写しは、メンバーにも見える）。足せないときは、この端末の記録に残す */
+      if (c.shot && cid && j.saved) { try { if (!(await addShots(t.scope, s.id, cid, [await readShot(c.shot)]))) throw 0; } catch (e) { setShot(cid, c.shot); } }
       await termsDone(t.scope, s.id, j, c.shot ? '' : '（スクリーンショットを取得できませんでした）');
     });
   } catch (e) { toast(e && e.message || String(e)); }
@@ -1185,6 +1192,7 @@ const ACT = {
   },
   termsGo: (v) => { const i = v.indexOf('|'), sc = v.slice(0, i); st.view = sc === 'me' ? 'mine' : sc; st.msel = ''; ACT.sel(v.slice(i + 1)); },
   ...TERMS_ACT,
+  ...SHOTS_ACT,
   full: () => { st.full = !st.full; draw(); },
   engine: (v) => { ls('ymb.engine', v); draw(); const q = document.querySelector('[data-in="ntq"],[data-in="wq"]'); if (q) q.focus(); },
   sel: (v) => {
@@ -1265,6 +1273,7 @@ document.addEventListener('click', (e) => {
   if (fn) { if (el.tagName === 'BUTTON') e.preventDefault(); fn(el.dataset.v, e); }
 });
 document.addEventListener('input', (e) => {
+  if (e.target.dataset && e.target.dataset.ch && shotsChange(e.target.dataset.ch, e.target)) return;
   const el = e.target, k = el.dataset && el.dataset.in;
   if (k && fontsInput(k, el)) return;
   if (k && projInput(k, el)) return;
@@ -1283,6 +1292,7 @@ document.addEventListener('change', (e) => {
   if (projChange(k, el)) return;
   if (worksChange(k, el)) return;
   if (termsChange(k, el)) return;
+  if (shotsChange(k, el)) return;
   if (k === 'credSite') { const s = st.mine.find((y) => y.id === el.value); st.form.site = el.value; if (s) { st.form.name = s.name; if (s.credit) st.form.credit = s.credit; } draw(); return; }
   const x = mats().find((m) => m.key === st.msel);
   if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }

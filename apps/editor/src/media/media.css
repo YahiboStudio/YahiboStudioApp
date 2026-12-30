@@ -380,3 +380,11 @@ td.ckc,th.ckc{width:30px;padding-right:0}
 .tpkr.tpkh{border-top:1px solid var(--dv);margin-top:4px;padding-top:8px}.tpkr.tpkh>span{font-weight:600}
 .tpkr:hover{background:var(--bg1)}.tpkl.only .tpkr:not(.on){display:none}
 @media (pointer:coarse){.tpkr{padding:9px 6px}}
+/* 規約の写しの画像 */
+.shs{margin:0 0 18px}.shs .sh{margin-bottom:8px}.shg{display:flex;flex-wrap:wrap;gap:12px}
+.sht{width:132px;display:grid;gap:4px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sht img,.shp{display:flex;align-items:center;justify-content:center;width:132px;height:96px;object-fit:cover;object-position:top;background:var(--bg1);border:1px solid var(--bd);color:var(--mu)}
+.sht .mu{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+.shw{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--mu)}
+.shvw{display:grid;gap:8px}.shvw p{margin:0}.shst{height:min(58vh,620px);overflow:auto;background:var(--bg1);border:1px solid var(--bd)}
+#shc{display:block;max-width:100%;margin:0 auto}#shc.tool{cursor:crosshair;touch-action:none}.shf{display:grid;gap:6px;justify-items:start}

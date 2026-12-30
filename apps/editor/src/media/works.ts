@@ -6,6 +6,7 @@
 import { imgPdf } from '../core/imgPdf';
 import { editOnce, readSnap } from '../core/swRoom';
 import { findWork, newWork, workKey, workNos } from '../core/works';
+import { slices } from '../core/shotEdit';
 import { pickText } from '../core/termsSel';
 import { pjLabel } from '../team/panel';
 
@@ -127,6 +128,12 @@ async function filePages(no, f) {
   let b; try { b = await createImageBitmap(f); } catch (e) { throw new Error('「' + f.name + '」を開けませんでした'); }
   const p = page(no); fit(p, b, b.width, b.height); b.close(); return [await jpg(p.c)];
 }
+/** 縦に長いスクリーンショットは、読める大きさのままページに分ける */
+async function longPages(no, c) {
+  const o = [];
+  for (const [y, n] of slices(c.width, c.height, W - 120, H - 180)) { const p = page(no), s = Math.min((W - 120) / c.width, (H - 180) / n); p.g.drawImage(c, 0, y, c.width, n, (W - c.width * s) / 2, 120, c.width * s, n * s); o.push(await jpg(p.c)); }
+  c.width = 0; return o;
+}
 async function make(f) {
   const out = [];
   if (f.idx) out.push(...await textPages('', [['添付書類の一覧', 40, 1], [f.title, 28], [' ', 20]].concat(f.L.flatMap((w) => [[w.no + '　' + (w.x.n || '名称未記入'), 26, 1], ...([w.x.c, w.x.p, w.x.s].some(Boolean) ? [['　　' + [w.x.c, w.x.p, w.x.s].filter(Boolean).join('　'), 22]] : []), ['　　許諾：' + ST[+w.x.st || 0].replace(/（.*/, '') + '　書類：' + ([w.tc && w.on ? '規約の写し' : ''].concat(w.files.map((q) => q.name)).filter(Boolean).join('、') || 'なし'), 22], [' ', 12]]))));
@@ -137,6 +144,7 @@ async function make(f) {
       const s = X.siteOf(w.tc.sc, w.tc.site), t = pickText(c.text, c.sel), u = c.url || (s && s.terms) || '';
       out.push(...await textPages(w.no, [['利用規約の写し' + (c.sel ? '（抜粋）' : '') + (s ? '　' + s.name : ''), 32, 1], [(u ? u + '　' : '') + '保存した日　' + X.day(w.tc.at), 20], ...(c.sel ? [['全文は、上の URL のページから保存したものです。必要な部分だけを載せています。', 20]] : []), ['対象　' + (w.x.n || ''), 20], [' ', 16]].concat(t.replace(/\n{3,}/g, '\n\n').split('\n').map((l) => [l || ' ', 22]))));
     }
+    if (w.tc && w.on) for (const q of await X.shotPages(w.tc.sc || 'me', w.tc.site, w.tc.id)) out.push(...(q instanceof File ? await filePages(w.no, q) : await longPages(w.no, q)));
     for (const q of w.files) out.push(...await filePages(w.no, q));
   }
   return imgPdf(out, (f.title || '番組') + ' 添付書類');
