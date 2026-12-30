@@ -6,6 +6,7 @@
 import { imgPdf } from '../core/imgPdf';
 import { editOnce, readSnap } from '../core/swRoom';
 import { findWork, newWork, workKey, workNos } from '../core/works';
+import { pickText } from '../core/termsSel';
 import { pjLabel } from '../team/panel';
 
 let X = null; // web.ts から渡される道具
@@ -21,6 +22,8 @@ const opt = (v, t, cur) => '<option value="' + X.h(v) + '"' + (String(cur) === S
 const pjSel = (cur) => '<label class="fld"><span>プロジェクト</span><select data-ch="wkPj">' + X.pjs().map((p) => opt(p.id, pjLabel(p) || '無題のプロジェクト', cur)).join('') + '</select></label>';
 const fld = (k, l, ph) => '<label class="fld"><span>' + l + '</span><input data-ch="wk_' + k + '" value="' + X.h(F[k] || '') + '" maxlength="300"' + (ph ? ' placeholder="' + ph + '"' : '') + '></label>';
 
+/** 自分だけの写しを共有できるチーム（書き込むプロジェクトのチーム） */
+function shTo() { const p = F && F.tc && (F.tc.sc || 'me') === 'me' && X.pjs().find((x) => x.id === F.pj), t = p && (p.team || p.id); return t && X.canEditScope(t) ? t : ''; }
 export function worksDlg() {
   const st = X && X.st; if (!st || !F) return '';
   if (st.dlg === 'wkAdd') {
@@ -28,7 +31,7 @@ export function worksDlg() {
       '<label class="fld"><span>種類</span><select data-ch="wk_g">' + opt('ア', '音楽・効果音', F.g) + opt('イ', '写真・図・映像', F.g) + '</select></label>' + fld('n', F.g === 'ア' ? '曲名' : '名称') +
       (F.g === 'ア' ? fld('c', '作詞・作曲者名') + fld('p', '歌手・演奏家名') : fld('p', '著作者名')) + fld('s', '配付元（サイト名と URL）') +
       '<label class="fld"><span>許諾</span><select data-ch="wk_st">' + ST.map((t, i) => opt(i, t, F.st)).join('') + '</select></label>' +
-      '<p class="mu">' + (F.tc ? '規約の写し（' + X.h(X.day(F.tc.at)) + '）も記録します' : '規約の写しはありません') + '</p>' + (st.err ? '<p class="er">' + X.h(st.err) + '</p>' : '') + '</div>',
+      '<p class="mu">' + (F.tc ? '規約の写し（' + X.h(X.day(F.tc.at)) + '）も記録します' : '規約の写しはありません') + '</p>' + (shTo() ? '<label class="ck"><input type="checkbox" data-ch="wkSh"' + (F.sh ? ' checked' : '') + '> 規約の写しをチームに共有する</label>' : '') + (st.err ? '<p class="er">' + X.h(st.err) + '</p>' : '') + '</div>',
       X.btn('close', null, 'キャンセル') + '<button class="btn pri" data-a="wkAddOk"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '追加しています…' : '追加') + '</button>');
   }
   if (st.dlg === 'wkDocs') {
@@ -44,8 +47,9 @@ export function worksDlg() {
   return '';
 }
 export function worksChange(k, el) {
-  if (k === 'wkPj') { F.pj = el.value; keepPj(F.pj); X.st.err = ''; if (X.st.dlg === 'wkDocs') docs(); return true; }
+  if (k === 'wkPj') { F.pj = el.value; keepPj(F.pj); X.st.err = ''; if (X.st.dlg === 'wkDocs') docs(); else X.draw(); return true; }
   if (k === 'wkTc') { F.L[+el.value].on = el.checked; X.draw(); return true; }
+  if (k === 'wkSh') { F.sh = el.checked; return true; }
   if (k === 'wkIdx') { F.idx = el.checked; return true; }
   if (k.startsWith('wk_')) { F[k.slice(3)] = el.value; if (k === 'wk_g') X.draw(); return true; }
   return false;
@@ -53,7 +57,8 @@ export function worksChange(k, el) {
 async function docs() {
   const f = F; f.L = null; X.draw();
   try {
-    const s = await readSnap(net(), f.pj); if (F !== f || s.id !== f.pj) return;
+    const tp = X.pjs().find((x) => x.id === f.pj), tm = tp && (tp.team || tp.id);
+    const s = (await Promise.all([readSnap(net(), f.pj), X.loadTm(tm).catch(() => { })]))[0]; if (F !== f || s.id !== f.pj) return;
     f.title = s.plan.title || '';
     f.L = workNos(s.plan, s.rows).map(([k, no]) => { const x = s.plan[k], tc = x.g === 'ウ' ? null : x.tc && x.tc.id ? x.tc : bySite(x.s); return { no, x, tc, on: !!tc && +x.st !== 3, files: [] }; });
     X.draw();
@@ -62,8 +67,12 @@ async function docs() {
 /** 出典に書いたサイトの、いちばん新しい写し */
 function bySite(s) {
   const t = String(s || '').toLowerCase(), host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
-  const y = t && X.st.mine.find((q) => (q.name && t.includes(q.name.toLowerCase())) || (host(q.url) && t.includes(host(q.url)))), l = y && (X.st.latest.me || {})[y.id];
-  return l ? { sc: 'me', site: y.id, id: l.id, at: l.at } : null;
+  const p = X.pjs().find((x) => x.id === F.pj), tm = p && (p.team || p.id);
+  for (const [sc, L] of [[tm, X.st.team[tm] || []], ['me', X.st.mine]]) {
+    const y = t && L.find((q) => (q.name && t.includes(q.name.toLowerCase())) || (host(q.url) && t.includes(host(q.url)))), l = y && (X.st.latest[sc] || {})[y.id];
+    if (l) return { sc, site: y.id, id: l.id, at: l.at };
+  }
+  return null;
 }
 
 /* ---------- PDF ---------- */
@@ -123,10 +132,10 @@ async function make(f) {
   if (f.idx) out.push(...await textPages('', [['添付書類の一覧', 40, 1], [f.title, 28], [' ', 20]].concat(f.L.flatMap((w) => [[w.no + '　' + (w.x.n || '名称未記入'), 26, 1], ...([w.x.c, w.x.p, w.x.s].some(Boolean) ? [['　　' + [w.x.c, w.x.p, w.x.s].filter(Boolean).join('　'), 22]] : []), ['　　許諾：' + ST[+w.x.st || 0].replace(/（.*/, '') + '　書類：' + ([w.tc && w.on ? '規約の写し' : ''].concat(w.files.map((q) => q.name)).filter(Boolean).join('、') || 'なし'), 22], [' ', 12]]))));
   for (const w of f.L) {
     if (w.tc && w.on) {
-      let t = ''; try { t = await X.text(w.tc.sc || 'me', w.tc.site, w.tc.id); } catch (e) { /* 下で知らせる */ }
-      if (!t) throw new Error(w.no + ' の規約の写しを読み込めませんでした。保存したメンバーが作成するか、チェックを解除してください');
-      const s = X.siteOf(w.tc.site);
-      out.push(...await textPages(w.no, [['利用規約の写し' + (s ? '　' + s.name : ''), 32, 1], [(s && s.terms ? s.terms + '　' : '') + '保存した日　' + X.day(w.tc.at), 20], ['対象　' + (w.x.n || ''), 20], [' ', 16]].concat(t.replace(/\n{3,}/g, '\n\n').split('\n').map((l) => [l || ' ', 22]))));
+      let c = null; try { c = await X.copy(w.tc.sc || 'me', w.tc.site, w.tc.id); } catch (e) { /* 下で知らせる */ }
+      if (!c) throw new Error(w.no + ' の規約の写しを読み込めませんでした。保存したメンバーが作成するか、チェックを解除してください');
+      const s = X.siteOf(w.tc.sc, w.tc.site), t = pickText(c.text, c.sel), u = c.url || (s && s.terms) || '';
+      out.push(...await textPages(w.no, [['利用規約の写し' + (c.sel ? '（抜粋）' : '') + (s ? '　' + s.name : ''), 32, 1], [(u ? u + '　' : '') + '保存した日　' + X.day(w.tc.at), 20], ...(c.sel ? [['全文は、上の URL のページから保存したものです。必要な部分だけを載せています。', 20]] : []), ['対象　' + (w.x.n || ''), 20], [' ', 16]].concat(t.replace(/\n{3,}/g, '\n\n').split('\n').map((l) => [l || ' ', 22]))));
     }
     for (const q of w.files) out.push(...await filePages(w.no, q));
   }
@@ -142,7 +151,7 @@ export const WORKS_ACT = {
   wkAdd: (v) => {
     const x = X.mat(v); if (!x) return; const c = x.ctx || {}, s = x.site, k = X.kind(x), l = c.site ? (X.st.latest.me || {})[c.site] : null;
     F = { pj: lastPj(), g: k === 'music' || k === 'se' ? 'ア' : 'イ', n: x.name.replace(/\.[^.]+$/, ''), c: '', p: '', s: [c.name || (s && s.name) || '', x.page].filter(Boolean).join(' '), st: 0, cr: c.credit || (s && s.credit) || '', page: x.page,
-      tc: c.tid ? { sc: c.scope || 'me', site: c.site, id: c.tid, at: c.tat || 0 } : l ? { sc: 'me', site: c.site, id: l.id, at: l.at } : null };
+      sh: true, tc: c.tid ? { sc: c.scope || 'me', site: c.site, id: c.tid, at: c.tat || 0 } : l ? { sc: 'me', site: c.site, id: l.id, at: l.at } : null };
     open('wkAdd'); X.draw();
   },
   wkAddOk: async () => {
@@ -150,7 +159,8 @@ export const WORKS_ACT = {
     st.busy = true; st.err = ''; X.draw(); keepPj(f.pj);
     try {
       const sn = await readSnap(net(), f.pj); let had = false;
-      const chk = (p) => findWork(p, f.n, f.page);
+      const chk = (p) => findWork(p, f.n, f.page), to = f.sh && shTo();
+      if (to && !chk(sn.plan)) { try { const j = await X.shareCopy(to, f.tc.site, f.tc.id); f.tc = { sc: j.sc, site: j.site, id: j.id, at: j.at }; } catch (e) { throw new Error('規約の写しを共有できませんでした：' + ((e && e.message) || e)); } }
       if (chk(sn.plan)) had = true;
       else await editOnce(net(), sn, ['plan'], (d) => { const p = d.read('plan'); if (chk(p)) { had = true; return; } const w = newWork(p, { g: f.g, n: f.n.trim(), c: f.g === 'ア' ? f.c : '', p: f.p, s: f.s, st: +f.st || 0 }); if (f.cr) w.cr = f.cr; if (f.tc) w.tc = f.tc; d.set('plan', '', workKey(), w); });
       if (F !== f) return; X.close(); F = null; X.toast(had ? 'すでに登録されています' : '使用した著作物に追加しました');

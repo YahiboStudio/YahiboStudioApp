@@ -24,6 +24,8 @@ import { playerCtlHtml, bindPlayerCtl } from '../ui/playerCtl';
 import { typed } from '../core/mime';
 import { PROJ_ACT, isPj, projChange, projClose, projDlg, projDlgOpen, projEnter, projHasSel, projInit, projInput, projLoad, projNav, projPanel, projPrev, projUsing, projView } from './projects';
 import { FONT_ACT, fontsAfter, fontsChange, fontsCount, fontsDlg, fontsInit, fontsInput, fontsView } from './fonts';
+import { TERMS_ACT, canShare, pickAndSave, shareCopy, termsChange, termsDlg, termsInit } from './terms';
+import { pickText } from '../core/termsSel';
 import { WORKS_ACT, worksChange, worksDlg, worksInit } from './works';
 import { gaSet, handCode, handKey, unseal } from '../core/gauth';
 import { listen } from '@tauri-apps/api/event';
@@ -65,7 +67,9 @@ const st = {
   // 規約の写し（MB2）
   latest: {}, // 持ち主（me・プロジェクトの ID）→ サイトの ID → { at, n, id, hash }
   copies: {}, // 持ち主|サイト → 写しの一覧（新しい順）
-  texts: {}, // 写しの ID → 文
+  texts: {}, // 写しの ID → { text, sel, url, at }
+  chgm: {}, // 持ち主|サイト → 選んでいない部分だけが変わったとき true
+  full: false, // 写しの全文を表示する
   chg: {}, // 持ち主|サイト → 新しい規約の hash（規約が変わったとき）
   tab: 'home',
   tabsList: [], // 比べるタブ：{ id, scope, site, a, b }
@@ -150,9 +154,10 @@ async function loadCopies(sc, site) {
   st.copies[tkey(sc, site)] = j.copies || [];
 }
 async function loadText(sc, site, id) {
-  if (st.texts[id] != null) return st.texts[id];
+  if (st.texts[id]) return st.texts[id];
   const j = await api('media/terms/' + encodeURIComponent(id) + '?scope=' + encodeURIComponent(sc) + '&site=' + encodeURIComponent(site));
-  st.texts[id] = j.copy ? j.copy.text : '';
+  if (!j.copy) throw new Error('規約の写しがありません');
+  st.texts[id] = { text: j.copy.text, sel: j.copy.sel || null, url: j.copy.url || '', at: j.copy.at || 0 };
   return st.texts[id];
 }
 /** サイトを選んだときに、規約が変わっていないかを確かめる（1 日に 1 回まで。保存はしない） */
@@ -164,7 +169,8 @@ async function checkTerms(sc, s) {
   chk[k] = Date.now(); ls('ymb.chk', JSON.stringify(chk));
   try {
     const j = await api('media/terms/fetch', { scope: sc, site: s.id, url: s.terms, save: false });
-    if (j.changed) st.chg[k] = j.hash; else delete st.chg[k];
+    if (j.changed && !j.minor) st.chg[k] = j.hash; else delete st.chg[k];
+    st.chgm[k] = !!(j.changed && j.minor);
     saveChg(); draw();
   } catch (e) { /* 確かめられないときは何も出さない */ }
 }
@@ -451,11 +457,13 @@ function homeView() {
 /** Scenario Writer の企画書に書けるプロジェクトがあるか */
 function canWork() { return logged() && workPjs().length > 0; }
 function workPjs() { return (st.allPj || []).filter((p) => (p.roles || []).some((r) => EDIT_ROLES.includes(r))); }
-worksInit({ st, DESK, SITE, API, api, me, h, btn, sheet, toast, call, pjs: workPjs, mat: (k) => mats().find((m) => m.key === k), text: loadText, siteOf: (id) => st.mine.find((s) => s.id === id), draw: () => draw(), close: () => ACT.close(), kind: catOf, day: fmtDay });
+worksInit({ st, DESK, SITE, API, api, me, h, btn, sheet, toast, call, pjs: workPjs, mat: (k) => mats().find((m) => m.key === k), copy: loadText, siteOf: (sc, id) => siteIn(sc || 'me', id), canEditScope, shareCopy, loadTm: (id) => Promise.all([st.team[id] ? 0 : loadTeam(id), loadLatest(id)]), draw: () => draw(), close: () => ACT.close(), kind: catOf, day: fmtDay });
+termsInit({ st, api, me, h, btn, sheet, toast, day: fmtDay, draw: () => draw(), close: () => ACT.close(), copy: loadText, forget: (id) => { delete st.texts[id]; }, siteIn, canEditScope, loadTeam, loadCopies, loadLatest });
 function termsView() {
-  const L = st.mine.filter((x) => x.terms);
-  return '<main class="main"><div class="hd"><h1>規約の写し</h1><span class="grow"></span>' + (canWork() ? btn('wkDocs', null, svg('down') + '<span>添付書類をまとめる…</span>') : '') + '</div>' + (L.length ? '<table class="tbl"><thead><tr><th class="c-nm">素材サイト</th><th class="c-t">最後の写し</th><th class="c-op"></th></tr></thead><tbody>' +
-    L.map((x) => '<tr data-a="termsGo" data-v="' + h(x.id) + '"><td class="c-nm">' + fv(x) + '<span class="nmw"><b>' + h(x.name) + '</b><span class="mu">' + h(hostOf(x.terms)) + '</span></span></td><td class="c-t">' + termsCellOf('me', x) + '</td><td class="c-op">' + btn('termsGo', x.id, '開く', 'sm') + '</td></tr>').join('') + '</tbody></table>' : '<div class="empty">規約のページを登録したサイトはありません</div>') + '</main>';
+  /* 自分のサイトと、チームのサイト。チームの写しは、メンバー全員が見られる */
+  const L = [{ id: 'me', name: '自分' }].concat(st.projects).flatMap((p) => (p.id === 'me' ? st.mine : st.team[p.id] || []).filter((x) => x.terms).map((x) => ({ sc: p.id, own: p.id === 'me' ? '自分だけ' : p.name || '無題のチーム', x })));
+  return '<main class="main"><div class="hd"><h1>規約の写し</h1><span class="grow"></span>' + (canWork() ? btn('wkDocs', null, svg('down') + '<span>添付書類をまとめる…</span>') : '') + '</div>' + (L.length ? '<table class="tbl"><thead><tr><th class="c-nm">素材サイト</th><th class="c-by">共有</th><th class="c-t">最後の写し</th><th class="c-op"></th></tr></thead><tbody>' +
+    L.map(({ sc, own, x }) => '<tr data-a="termsGo" data-v="' + h(sc + '|' + x.id) + '"><td class="c-nm">' + fv(x) + '<span class="nmw"><b>' + h(x.name) + '</b><span class="mu">' + h(hostOf(x.terms)) + '</span></span></td><td class="c-by">' + h(own) + '</td><td class="c-t">' + termsCellOf(sc, x) + '</td><td class="c-op">' + btn('termsGo', sc + '|' + x.id, '開く', 'sm') + '</td></tr>').join('') + '</tbody></table>' : '<div class="empty">規約のページを登録したサイトはありません</div>') + '</main>';
 }
 function kvRow(k, v) { return '<div class="kvg"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
 function termsCellOf(sc, s) { const l = (st.latest[sc] || {})[s.id]; if (st.chg[tkey(sc, s.id)]) return '<span class="tag warn">規約が変わりました</span>'; return l ? '<span class="mu">' + fmtDay(l.at) + '</span>' : '<span class="mu">なし</span>'; }
@@ -489,7 +497,7 @@ function matPanel() {
     allowRows +
     (x.cloud ? (DESK ? '<button class="btn pri wide" data-a="tmSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' : '') + '<div class="row">' + btn('cDl', x.key, svg('down') + 'ダウンロード', DESK ? '' : 'pri') + (s && s.terms ? openLink(s.terms, '規約のページ', '', s.id) : '') + (ed && tmCanDel(x.cloud.pv, x.cloud) ? (tmX(x) && x.kind === '音声' ? btn('tmKd', x.key, catOf(x) === 'se' ? '音楽に変更' : '効果音に変更') : '') + btn('cDel', x.key, '削除', 'dng') : '') + '</div>'
       : '<button class="btn pri wide" data-a="matSend" data-v="' + h(x.key) + '">' + svg('send') + 'Matsuko Editor に送る</button>' +
-      '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', s.id, '規約を見る') : '') + '</div>') + toT + (canWork() ? btn('wkAdd', x.key, '使用した著作物に追加…', 'wide') : '') +
+      '<div class="row">' + btn('matOpen', x.key, '開く') + btn('matShow', x.key, 'フォルダーで表示') + (s && s.terms ? btn('termsGo', 'me|' + s.id, '規約を見る') : '') + '</div>') + toT + (canWork() ? btn('wkAdd', x.key, '使用した著作物に追加…', 'wide') : '') +
     '</div></aside>';
 }
 /* Matsuko Editor で書き出したときの、使ったプロジェクトの記録（localStorage の ymb.used。素材の場所ごと。デスクトップ版） */
@@ -598,22 +606,26 @@ function termsBox(s, ed) {
   let body = '';
   if (!L) body = '<div class="mu">読み込んでいます…</div>';
   else if (!L.length) body = '<div class="mu">なし</div>';
-  else body = '<ul class="cps">' + L.map((c, i) => '<li><span class="grow"><b>' + fmtAt(c.at) + '</b><span class="mu">' + c.len.toLocaleString() + ' 文字' + (i === L.length - 1 ? '・最初の写し' : '') + '</span></span>' +
+  else body = '<ul class="cps">' + L.map((c, i) => '<li><span class="grow"><b>' + fmtAt(c.at) + '</b><span class="mu">' + c.len.toLocaleString() + ' 文字' + (c.sel ? '・抜粋' : '') + (i === L.length - 1 ? '・最初の写し' : '') + (c.byName ? '・' + h(c.byName) : '') + '</span></span>' +
     btn('cmp', c.id, i < L.length - 1 ? '比べる' : '見る', 'sm') + '</li>').join('') + '</ul>';
-  return '<div class="fld"><label>規約の写し</label>' + (chg ? '<div class="warnbox">規約が変わりました</div>' : '') +
-    (ed ? '<div class="row">' + btn('termsSave', s.id, st.saving === s.id ? '保存しています…' : '規約を保存', chg ? 'pri' : '') + '</div>' : '') + body + '</div>';
+  return '<div class="fld"><label>規約の写し</label>' + (chg ? '<div class="warnbox">規約が変わりました</div>' : st.chgm[k] ? '<div class="mu">選択していない部分が変わりました</div>' : '') +
+    (ed ? '<div class="row">' + btn('termsSave', s.id, st.saving === s.id ? '保存しています…' : '規約を保存…', chg ? 'pri' : '') + (sc === 'me' && L && L.length && canShare() ? btn('tsShare', s.id + '|' + L[0].id, 'チームに共有…') : '') + '</div>' : '') + body + '</div>';
 }
 function compareView(t) {
   const s = siteIn(t.scope, t.site), L = st.copies[tkey(t.scope, t.site)] || [];
   const ca = L.find((c) => c.id === t.a), cb = L.find((c) => c.id === t.b);
-  const ta = t.a ? st.texts[t.a] : '', tbx = st.texts[t.b];
+  /* 選んだ部分だけを見せる。「全文を表示」で切り替える */
+  const xa = t.a ? st.texts[t.a] : null, xb = st.texts[t.b], cut = !!((xa && xa.sel) || (xb && xb.sel));
+  const show = (x) => (x ? (st.full ? x.text : pickText(x.text, x.sel)) : null), ta = t.a ? show(xa) : '', tbx = show(xb), id3 = t.scope + '|' + t.site + '|' + t.b;
   const head = '<div class="hd"><h1>' + h(s ? s.name : '') + (t.a ? '：規約の比較' : '：規約の写し') + '</h1><span class="grow"></span>' +
     (DESK && t.a && shotOf(t.a) ? btn('shot', t.a, '以前のスクリーンショット') : '') + (DESK && shotOf(t.b) ? btn('shot', t.b, 'スクリーンショット') : '') +
+    (t.scope === 'me' && canShare() ? btn('tsShare', t.site + '|' + t.b, 'チームに共有…') : '') + (canEditScope(t.scope) ? btn('tsEdit', id3, '必要な部分を選択…') : '') +
     (cb ? openLink(cb.url, '規約のページ', '', t.site) : '') + '</div>';
   if (tbx == null || (t.a && ta == null)) return '<main class="main cmpw">' + head + '<div class="empty">読み込んでいます…</div></main>';
   const d = diffLines(splitLines(ta || ''), splitLines(tbx)), n = diffCount(d);
   const rows = sideBySide(d), F = st.fold && t.a ? foldSame(rows) : rows;
-  const sum = '<div class="flt"><span class="mu">' + (ca ? '前：' + fmtAt(ca.at) + '　' : '') + '今回：' + (cb ? fmtAt(cb.at) : '') + '</span><span class="grow"></span>' +
+  const sum = '<div class="flt"><span class="mu">' + (ca ? '前：' + fmtAt(ca.at) + '　' : '') + '今回：' + (cb ? fmtAt(cb.at) : '') + (cb && cb.byName ? '　保存：' + h(cb.byName) : '') + (cb && cb.sel ? '　抜粋' + (cb.selName ? '（選択：' + h(cb.selName) + '）' : '') : '') + '</span><span class="grow"></span>' +
+    (cut ? '<label class="ck"><input type="checkbox" data-in="full"' + (st.full ? ' checked' : '') + '>全文を表示</label>' : '') +
     (t.a ? '<span class="dn">−' + n.del + '</span><span class="ad">＋' + n.add + '</span><label class="ck"><input type="checkbox" data-in="fold"' + (st.fold ? ' checked' : '') + '>違いのあるところだけ</label>' : '') + '</div>';
   const cell = (x, cls) => '<td class="' + cls + '">' + (x == null ? '' : h(x)) + '</td>';
   const side = '<table class="dif"><colgroup><col><col></colgroup>' + (t.a ? '<thead><tr><th>前の写し</th><th>今回の写し</th></tr></thead>' : '') + '<tbody>' + F.map((r) => 'fold' in r
@@ -634,7 +646,7 @@ function foldUni(d) {
 /* ---------- ダイアログ ---------- */
 function sheet(title, body, foot) { return '<div class="shade" data-a="shade"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">' + title + '</h2>' + body + '<div class="ft">' + foot + '</div></div></div>'; }
 function dlg() {
-  const wd = worksDlg(); if (wd) return wd;
+  const wd = worksDlg() || termsDlg(); if (wd) return wd;
   if (st.dlg === 'cred') {
     const f = st.form, sites = st.mine;
     return sheet('クレジットを追加',
@@ -948,21 +960,26 @@ function dlView() {
   const ds = '<div class="dsec"><h2>ほかの保存先にも保存</h2>' + destList(false) + '</div>';
   return '<main class="main"><div class="hd"><h1>ダウンロード</h1></div>' + dir + ds + body + '</main>';
 }
+/** 写しを保存したあと：一覧を読み直して知らせる */
+async function termsDone(sc, site, j, sh) {
+  delete st.chg[tkey(sc, site)]; delete st.chgm[tkey(sc, site)]; saveChg();
+  await Promise.all([loadCopies(sc, site), loadLatest(sc)]);
+  if (!j.saved) toast('前の写しと同じです' + sh);
+  else if (j.changed && j.last) { toast('規約が変わっていました' + sh); openCompare(sc, site, j.last.id, j.copy.id); }
+  else toast('規約の写しを保存しました' + sh);
+  draw();
+}
 async function capture(t) {
   const s = siteIn(t.scope, t.site);
   if (!s || st.saving) return;
   st.saving = t.id; draw();
   try {
     const c = await call('mb_tab_capture', { id: t.id });
-    const j = await api('media/terms/save', { scope: t.scope, site: s.id, url: c.url, html: c.html });
-    const cid = j.copy ? j.copy.id : j.last ? j.last.id : '';
-    if (c.shot && cid && (j.saved || !shotOf(cid))) setShot(cid, c.shot);
-    delete st.chg[tkey(t.scope, s.id)]; saveChg();
-    await Promise.all([loadCopies(t.scope, s.id), loadLatest(t.scope)]);
-    const sh = c.shot ? '' : '（スクリーンショットを取得できませんでした）';
-    if (!j.saved) toast('前の写しと同じです' + sh);
-    else if (j.changed && j.last) { toast('規約が変わっていました' + sh); openCompare(t.scope, s.id, j.last.id, j.copy.id); }
-    else toast('規約の写しを保存しました' + sh);
+    await pickAndSave(t.scope, s, { scope: t.scope, site: s.id, url: c.url, html: c.html }, 'save', c.picked || '', async (j) => {
+      const cid = j.copy ? j.copy.id : j.last ? j.last.id : '';
+      if (c.shot && cid && (j.saved || !shotOf(cid))) setShot(cid, c.shot);
+      await termsDone(t.scope, s.id, j, c.shot ? '' : '（スクリーンショットを取得できませんでした）');
+    });
   } catch (e) { toast(e && e.message || String(e)); }
   st.saving = ''; draw();
 }
@@ -1096,7 +1113,8 @@ const ACT = {
       else ['od', 'gd'].forEach((pv) => { if (!st.cloud[pv] && cloudUser(pv) && !st.cbusy[pv]) loadCloud(pv); });
       draw(); return;
     }
-    if (v === 'terms' || v === 'mine') { draw(); return; }
+    if (v === 'terms') { draw(); if (logged()) Promise.all(st.projects.map((p) => Promise.all([st.team[p.id] ? 0 : loadTeam(p.id), loadLatest(p.id)]).catch(() => { }))).then(draw); return; }
+    if (v === 'mine') { draw(); return; }
     if (isPj(v)) { projEnter(); draw(); return; }
     if (!st.team[v] || !st.latest[v]) { st.loading = true; draw(); try { await Promise.all([loadTeam(v), loadLatest(v)]); } catch (e) { st.err = e.message; st.team[v] = st.team[v] || []; } st.loading = false; }
     draw();
@@ -1165,7 +1183,9 @@ const ACT = {
     try { await api('p/' + encodeURIComponent(pid) + '/write', { op: 'delete', path: 'media/allow/' + v }); st.allow[pid] = (st.allow[pid] || []).filter((a) => a.id !== v); toast('チームの許可を解除しました'); } catch (e) { toast(e.message || String(e)); }
     draw();
   },
-  termsGo: (v) => { st.view = 'mine'; st.msel = ''; ACT.sel(v); },
+  termsGo: (v) => { const i = v.indexOf('|'), sc = v.slice(0, i); st.view = sc === 'me' ? 'mine' : sc; st.msel = ''; ACT.sel(v.slice(i + 1)); },
+  ...TERMS_ACT,
+  full: () => { st.full = !st.full; draw(); },
   engine: (v) => { ls('ymb.engine', v); draw(); const q = document.querySelector('[data-in="ntq"],[data-in="wq"]'); if (q) q.focus(); },
   sel: (v) => {
     st.sel = v || ''; draw();
@@ -1193,12 +1213,7 @@ const ACT = {
     if (DESK) { openWeb(s.terms, sc, s.id, true); return; }
     st.saving = v; draw();
     try {
-      const j = await api('media/terms/fetch', { scope: sc, site: v, url: s.terms, save: true });
-      delete st.chg[tkey(sc, v)]; saveChg();
-      await Promise.all([loadCopies(sc, v), loadLatest(sc)]);
-      if (!j.saved) toast('前の写しと同じです');
-      else if (j.changed && j.last) { toast('規約が変わっていました'); openCompare(sc, v, j.last.id, j.copy.id); }
-      else toast('規約の写しを保存しました');
+      await pickAndSave(sc, s, { scope: sc, site: v, url: s.terms }, 'fetch', '', (j) => termsDone(sc, v, j, ''));
     } catch (e) { toast(e.message); }
     st.saving = ''; draw();
   },
@@ -1257,6 +1272,7 @@ document.addEventListener('input', (e) => {
   else if (k === 'f') st.form[el.name] = el.value;
   else if (k === 'fk') { const L = st.form.kinds.filter((x) => x !== el.value); if (el.checked) L.push(el.value); st.form.kinds = L; }
   else if (k === 'rec') { st.rec[el.value] = el.checked; draw(); }
+  else if (k === 'full') { st.full = el.checked; draw(); }
   else if (k === 'fold') { st.fold = el.checked; draw(); }
   else if (k === 'apiDest') { const pv = el.value; if (el.checked && (!cloudUser(pv) || cloudExpired(pv))) { el.checked = false; ACT.apiLogin(pv); return; } st.api[pv] = el.checked; apiSave(); draw(); }
   else if (k === 'dest') destToggle(el.value, el.checked);
@@ -1266,6 +1282,7 @@ document.addEventListener('change', (e) => {
   if (fontsChange(k, el)) return;
   if (projChange(k, el)) return;
   if (worksChange(k, el)) return;
+  if (termsChange(k, el)) return;
   if (k === 'credSite') { const s = st.mine.find((y) => y.id === el.value); st.form.site = el.value; if (s) { st.form.name = s.name; if (s.credit) st.form.credit = s.credit; } draw(); return; }
   const x = mats().find((m) => m.key === st.msel);
   if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }

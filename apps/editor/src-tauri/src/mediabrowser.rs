@@ -781,6 +781,8 @@ pub fn mb_tab_ctx(id: String, ctx: Value) {
 pub struct Capture {
     pub url: String,
     pub html: String,
+    /// ページで選んでいる文字（保存する部分の、はじめの選び方に使う）
+    pub picked: String,
     /// 画面の画像を置いた場所（取れなかったら空）
     pub shot: String,
     /// 画面の画像を取れなかったわけ
@@ -796,7 +798,7 @@ pub async fn mb_tab_capture(app: AppHandle, id: String) -> Result<Capture, Strin
     let (tx, rx) = tokio::sync::oneshot::channel::<String>();
     let tx = Mutex::new(Some(tx));
     v.eval_with_callback(
-        "(function(){try{return document.documentElement.outerHTML.slice(0,2000000)}catch(e){return ''}})()",
+        "(function(){try{return [document.documentElement.outerHTML.slice(0,2000000),String(getSelection()||'').slice(0,200000)]}catch(e){return ['','']}})()",
         move |s| {
             if let Some(t) = tx.lock().unwrap().take() {
                 let _ = t.send(s);
@@ -808,7 +810,7 @@ pub async fn mb_tab_capture(app: AppHandle, id: String) -> Result<Capture, Strin
         .await
         .map_err(|_| "ページの応答がありませんでした")?
         .map_err(|_| "ページのテキストを取得できませんでした")?;
-    let html: String = serde_json::from_str(&raw).unwrap_or_default();
+    let (html, picked): (String, String) = serde_json::from_str(&raw).unwrap_or_default();
     if html.is_empty() {
         return Err("ページのテキストを取得できませんでした".into());
     }
@@ -833,6 +835,7 @@ pub async fn mb_tab_capture(app: AppHandle, id: String) -> Result<Capture, Strin
     Ok(Capture {
         url,
         html,
+        picked,
         shot,
         shot_err,
     })

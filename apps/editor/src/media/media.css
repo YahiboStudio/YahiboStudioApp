@@ -371,3 +371,12 @@ td.ckc,th.ckc{width:30px;padding-right:0}
 .wkds{max-height:44vh;overflow:auto;border-top:1px solid var(--bd)}
 .wkd{display:flex;gap:12px;align-items:flex-start;padding:10px 2px;border-bottom:1px solid var(--bd)}
 .wkd .grow{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.wkno{width:22px;flex:none;color:var(--er,#d00000)}.wkf{display:flex;gap:8px}.wkf span{min-width:0}
+/* 規約の必要な部分を選ぶ画面 */
+.sheet.wide{width:860px}
+.tpkw{display:grid;gap:8px;min-height:0}.tpkbar{align-items:center}
+.tpkl{height:min(56vh,560px);overflow:auto;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);user-select:none;-webkit-user-select:none}
+.tpkr{display:flex;gap:10px;align-items:flex-start;padding:4px 6px;color:var(--mu);cursor:pointer;line-height:1.55}
+.tpkr.on{color:inherit}.tpkr>span{flex:1;min-width:0;overflow-wrap:anywhere}.tpkr input{pointer-events:none;margin:4px 0 0;flex:none}
+.tpkr.tpkh{border-top:1px solid var(--dv);margin-top:4px;padding-top:8px}.tpkr.tpkh>span{font-weight:600}
+.tpkr:hover{background:var(--bg1)}.tpkl.only .tpkr:not(.on){display:none}
+@media (pointer:coarse){.tpkr{padding:9px 6px}}
