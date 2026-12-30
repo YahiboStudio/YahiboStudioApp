@@ -26,6 +26,7 @@ import { cardImg, dropImg, needImgs, putImg } from './swImg';
 import { sync as syncSel } from './spectrum';
 import { goalFrom } from './goal';
 import { openBoard } from './boardTl';
+import { openTelop } from './telopTl';
 
 var TABS = [['link', 'クリップとの紐づけ'], ['plan', 'プロジェクト'], ['scenes', '構成'], ['cast', 'キャスト'], ['cards', '絵コンテ'], ['rows', '台本']];
 var NAME = { plan: '企画書', scenes: '構成・進捗', cards: '絵コンテ', rows: '台本', memos: 'メモ', cast: 'キャスト' }; /* 変更履歴の書き方（Scenario Writer と同じ） */
@@ -215,7 +216,7 @@ var V = {
   rows: function (d) {
     var all = d.read('rows'), L = live(all), sc = sceneOpts(d.read('scenes')), del = all.filter(function (r) { return r.deleted; });
     var td = function (l, x, c) { return '<td data-l="' + l + '"' + (c ? ' class="' + c + '"' : '') + '>' + x + '</td>'; };
-    return head2('台本（4列）', '行には、固有の ID が付いています（行番号にカーソルを置くと表示）。並べ替えや削除をしても、ID は変わりません。', 'rows') +
+    return head2('台本（4列）', '行には、固有の ID が付いています（行番号にカーソルを置くと表示）。並べ替えや削除をしても、ID は変わりません。', 'rows') + (L.some(function (r) { return r.ty === 'テロップ'; }) ? '<div class="swhb"><span class="mu">テロップ ' + L.filter(function (r) { return r.ty === 'テロップ'; }).length + ' 行</span>' + btn('タイムラインに並べる…', 'swTelop', '', 'pri') + '</div>' : '') +
       '<div class="sww"><table class="swt swts"><colgroup><col style="width:58px"><col style="width:124px"><col style="width:70px"><col style="width:124px"><col style="width:144px"><col><col style="width:140px"><col style="width:118px"></colgroup><thead><tr><th>行</th><th>シーン</th><th>時間</th><th>図画・音楽</th><th>映像</th><th>内容</th><th>種別</th><th>操作</th></tr></thead><tbody>' +
       L.map(function (x, i) {
         return '<tr data-swid="' + h(x.id) + '"><td class="swno1" title="' + h(x.id) + '">' + no3(i) + '</td>' + td('シーン', sel('rows', x, 'sceneId', 'シーン', sc)) + td('時間', inp('rows', x, 'tm', '時間')) + td('図画・音楽', inp('rows', x, 'mu', '図画・音楽')) + td('映像', inp('rows', x, 'vi', '映像')) +
@@ -441,7 +442,7 @@ export function init() {
   var pk = function (e) { var t = e.target.closest && e.target.closest('#swBody [data-swpk]'); if (t) pick(t.dataset.swpk); };
   document.addEventListener('click', pk); document.addEventListener('focusin', pk);
   document.addEventListener('keydown', function (e) { if (e.target && e.target.id === 'swMi' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); memo(); } });
-  ACT.swImg = img; ACT.swBoard = function () { if (W && W.d) openBoard(W.id, W.d.read('cards'), sceneOpts(W.d.read('scenes'))); };
+  ACT.swImg = img; ACT.swTelop = function () { if (W && W.d) openTelop(W.id, live(W.d.read('rows')).map(function (r) { return { id: r.id, sceneId: r.sceneId, time: r.tm, video: r.vi, body: r.bd, type: r.ty }; }), sceneOpts(W.d.read('scenes'))); }; ACT.swBoard = function () { if (W && W.d) openBoard(W.id, W.d.read('cards'), sceneOpts(W.d.read('scenes'))); };
   ACT.swRe = function () { shut(); draw(); };
   ACT.swAdd = add; ACT.swDel = del; ACT.swDelGo = delGo; ACT.swMemo = memo;
   ACT.swUp = function (v) { mv(v, -1); }; ACT.swDown = function (v) { mv(v, 1); };

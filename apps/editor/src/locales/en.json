@@ -3482,5 +3482,13 @@
   "再生ヘッドの位置": "Playhead",
   "カメラワークをキーフレームにする": "Turn camera moves into keyframes",
   "並べる": "Place",
-  "絵を更新": "Update pictures"
+  "絵を更新": "Update pictures",
+  "テロップをタイムラインに並べる": "Place titles on timeline",
+  "テロップを並べる…": "Place titles\u2026",
+  "並べるテロップ": "Titles to place",
+  "すべてのシーン": "All scenes",
+  "並べるテロップはありません": "No titles to place",
+  "{0} 件のテロップを並べました": "Placed {0} titles",
+  "テロップ {0} 行": "{0} title rows",
+  "種別が「テロップ」の行がありません": "No rows have the Title type"
 }
