@@ -34,9 +34,9 @@ export const toSize = (v) => Math.max(1, Math.round(Math.pow(v / 100, 2) * 149 +
 export function lineSync(D) {
   const s = D.set, t = s.tool, el = D.el, q = (x) => el.querySelector(x), c = s[t], gap = t === 'fill';
   const rs = q('[data-ydr=s]'), ro = q('[data-ydr=o]'); rs.disabled = !c; ro.disabled = !c || c.o === undefined; rs.previousElementSibling.textContent = gap ? 'すき間' : t === 'text' ? '大きさ' : '太さ'; rs.parentNode.title = gap ? '線がとぎれていても、この幅までのすき間はふさがっているものとして塗ります' : ''; if (c) { rs.value = gap ? c.s * 5 : fromSize(c.s); rs.nextElementSibling.textContent = c.s + ' px'; if (c.o !== undefined) { ro.value = c.o * 100; ro.nextElementSibling.textContent = Math.round(c.o * 100) + '%'; } }
-  const col = c && c.c, own = col && !COL.includes(col);
-  if (el.dataset.col !== String(col) + s.cc) { el.dataset.col = String(col) + s.cc; q('.ydc').innerHTML = COL.map((x, i) => `<button type="button" data-ydc="${x}" style="background:${x}" aria-label="${['黒', 'グレー', '薄いグレー', '赤', '青'][i]}" aria-pressed="${x === col}"${col ? '' : ' disabled'}></button>`).join('') + `<label style="background:${s.cc}"${own ? ' class="on"' : ''} title="カスタムカラー"><input type="color" value="${s.cc}" aria-label="カスタムカラー"${col ? '' : ' disabled'}></label>`; }
-  const pb = q('[data-yd=line]'); pb.disabled = !c; pb.firstChild.style.background = col || 'transparent'; pb.lastChild.textContent = c ? c.s + ' px' : ''; if (!c) lineUi(D, false);
+  const V = D.vis || ((x) => x), dk = !!D.vis, col = c && c.c, own = col && !COL.includes(col);
+  if (el.dataset.col !== String(col) + s.cc + dk) { el.dataset.col = String(col) + s.cc + dk; q('.ydc').innerHTML = COL.map((x, i) => `<button type="button" data-ydc="${x}" style="background:${V(x)}" aria-label="${(dk ? ['白', 'グレー', '濃いグレー', '赤', '青'] : ['黒', 'グレー', '薄いグレー', '赤', '青'])[i]}" aria-pressed="${x === col}"${col ? '' : ' disabled'}></button>`).join('') + `<label style="background:${V(s.cc)}"${own ? ' class="on"' : ''} title="カスタムカラー"><input type="color" value="${s.cc}" aria-label="カスタムカラー"${col ? '' : ' disabled'}></label>`; }
+  const pb = q('[data-yd=line]'); pb.disabled = !c; pb.firstChild.style.background = col ? V(col) : 'transparent'; pb.lastChild.textContent = c ? c.s + ' px' : ''; if (!c) lineUi(D, false);
 }
 
 /** 色・太さ・濃さのパネル。D.side は、同じ場所に出るほかのパネルを閉じる関数 */
@@ -118,7 +118,7 @@ export function helpUi(D, on, KEYS) {
 export function lineInput(D, t) {
   const s = D.set, el = D.el;
     if (t.dataset.ydr === 's') { s[s.tool].s = s.tool === 'fill' ? Math.round(+t.value / 5) : toSize(+t.value); t.nextElementSibling.textContent = el.querySelector('.ydpb span').textContent = s[s.tool].s + ' px'; } else if (t.dataset.ydr === 'o') { s[s.tool].o = +t.value / 100; t.nextElementSibling.textContent = t.value + '%'; }
-    else if (t.type === 'color') { s.cc = s[s.tool].c = t.value; t.parentNode.style.background = el.querySelector('.ydpb i').style.background = t.value; t.parentNode.classList.add('on'); el.querySelectorAll('[data-ydc]').forEach((b) => b.setAttribute('aria-pressed', 'false')); el.dataset.col = t.value + t.value; }
+    else if (t.type === 'color') { s.cc = s[s.tool].c = t.value; t.parentNode.style.background = el.querySelector('.ydpb i').style.background = D.vis ? D.vis(t.value) : t.value; t.parentNode.classList.add('on'); el.querySelectorAll('[data-ydc]').forEach((b) => b.setAttribute('aria-pressed', 'false')); el.dataset.col = t.value + t.value + !!D.vis; }
     else if (t.dataset.ydk === 'k') { s.k = 6 - +t.value; t.nextElementSibling.textContent = ['かたい', '少しかたい', '標準', '少しやわらかい', 'やわらかい'][5 - s.k]; } else if (t.dataset.ydk === 'finger') { s.fg = t.checked ? 'on' : 'off'; ask(D, false); } else if (t.dataset.ydk) s[t.dataset.ydk] = t.checked;
 }
 

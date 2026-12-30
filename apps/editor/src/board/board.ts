@@ -32,10 +32,10 @@ const noteL = (i) => { let v = lay.get(i); if (!v) lay.set(i, v = wrap(i.t, i.w 
 const noteH = (t, w) => wrap(t, w - PAD * 2, nw).length * NL + PAD * 2;
 const textBox = (t, s) => { meas.font = `${s}px ${FONT}`; const L = t.split('\n'); return [Math.ceil(Math.max(s * 0.5, ...L.map((x) => meas.measureText(x).width))), Math.ceil(L.length * s * 1.35)]; };
 /** 鉛筆の線は描くのに時間がかかるので、絵にして取っておく（全部で 2,400 万 px まで） */
-function pencilPic(i) {
+function pencilPic(i, col) {
   let v = pics.get(i.p); if (v) { pics.delete(i.p); pics.set(i.p, v); return v; }
-  const r = Math.min(2, Math.sqrt(5e6 / (i.w0 * i.h0))), c = mk(i.w0 * r, i.h0 * r), g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); paint(g, { t: 'pencil', p: i.p, c: i.c, s: i.s, o: 1, g: i.g }, i.w0, i.h0);
-  v = { c, k: i.c }; pics.set(i.p, v); picN += c.width * c.height; for (const [k, o] of pics) { if (picN < 24e6 || o === v) break; pics.delete(k); picN -= o.c.width * o.c.height; } return v;
+  const r = Math.min(2, Math.sqrt(5e6 / (i.w0 * i.h0))), c = mk(i.w0 * r, i.h0 * r), g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); paint(g, { t: 'pencil', p: i.p, c: col, s: i.s, o: 1, g: i.g }, i.w0, i.h0);
+  v = { c, k: col }; pics.set(i.p, v); picN += c.width * c.height; for (const [k, o] of pics) { if (picN < 24e6 || o === v) break; pics.delete(k); picN -= o.c.width * o.c.height; } return v;
 }
 /** 画像は、最初に描くときに読み込む。読み込めたら、使っている所を描き直す */
 const IM = new Map();
@@ -43,24 +43,42 @@ function photo(f) {
   let v = IM.get(f); if (v) return v; v = { im: null, bad: false }; IM.set(f, v);
   const T = D && D.co && D.h.team, id = D && D.id; v.job = store.image(f).then((b) => b || (T ? co.fetchImage(T, id, f) : null)).then(async (b) => { if (!b) throw new Error('NONE'); v.u = URL.createObjectURL(b); const im = new Image(); im.src = v.u; await im.decode(); v.im = im; }).catch(() => { v.bad = true; }).then(() => { if (D && D.items) damage(Object.values(D.items).filter((i) => i.f === f).map(area)); }); return v;
 }
-function draw(g, i) {
-  g.save(); g.translate(i.x, i.y);
-  if (i.k === 'img') { const v = photo(i.f); if (v.im) { g.imageSmoothingQuality = 'high'; g.drawImage(v.im, 0, 0, i.w, i.h); } else { g.fillStyle = '#ececec'; g.fillRect(0, 0, i.w, i.h); if (v.bad) { g.fillStyle = '#6e6e6e'; g.font = `14px ${FONT}`; g.textBaseline = 'middle'; g.fillText('この端末に画像がありません', 10, i.h / 2); } } g.restore(); return; }
-  if (i.k === 'frame') { g.strokeStyle = '#9a9a9a'; g.lineWidth = 1.5; g.strokeRect(0, 0, i.w, i.h); g.fillStyle = '#555'; g.font = `600 14px ${FONT}`; g.textBaseline = 'middle'; g.fillText(i.t, 0, -LAB / 2); g.restore(); return; }
+/* ダークモード：画面だけ、用紙を黒系にする。保存する色は変えない。書き出し・小さな絵・変換は、いつも白い用紙（LT） */
+let LT = 0;
+const light = (f) => { LT++; try { return f(); } finally { LT--; } }, dark = () => !!D && D.dk && !LT, BG = () => (dark() ? '#141414' : '#fff'), FG = () => (dark() ? '#ebebeb' : INK), LINE = () => (dark() ? '#a8a8a8' : '#6e6e6e'), LW = 4;
+const VIS = new Map();
+/** 黒い用紙で見える色：黒・白・グレーは明るさを反対にし、暗い色は明るくする */
+function vis(c) {
+  let v = VIS.get(c); if (v) return v; const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c); if (!m) return c; const a = m.slice(1).map((x) => parseInt(x, 16) / 255), hi = Math.max(...a), lo = Math.min(...a), l = (hi + lo) / 2; let o;
+  if (hi - lo < 0.12) o = a.map((x) => 0.98 - 0.8 * x); else if (l < 0.55) { const t = (0.55 - l) / (1 - l); o = a.map((x) => x + (1 - x) * t); } else o = a;
+  v = '#' + o.map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0')).join(''); if (VIS.size > 500) VIS.clear(); VIS.set(c, v); return v;
+}
+/** 付箋・画像の上（真ん中が乗っている）にあるものは、元の色のまま描く */
+function over(x, y, z) { const O = order(); if (D.cdo !== O) { D.cdo = O; D.cds = O.map((e) => e[1]).filter((i) => i.k === 'note' || i.k === 'img'); D.ovm = new Map(); } return D.cds.some((c) => c.z < z && x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h); }
+function onCard(i) { order(); if (D.cdo !== D.ord) over(0, 0, -1); let v = D.ovm.get(i); if (v === undefined) D.ovm.set(i, v = over(i.x + i.w / 2, i.y + i.h / 2, i.z)); return v; }
+const tone = (i, src = i) => (dark() && !onCard(src) ? vis(i.c) : i.c);
+/** 配色が変わったら描き直す */
+function shade() { if (!D || D.wait || !D.el) return; const m = (getComputedStyle(D.el).color.match(/[\d.]+/g) || []).map(Number), v = m[0] * 0.3 + m[1] * 0.6 + m[2] * 0.1 > 128; if (D.dk === v) return; D.dk = v; D.vis = v ? vis : null; D.base = null; D.tc = null; D.sig = ''; D.el.classList.toggle('yddk', v); if (D.items) { ui(); dirty(); } }
+let WT = false;
+function watch() { if (WT) return; WT = true; new MutationObserver(shade).observe(document.documentElement, { attributes: true }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', shade); }
+function draw(g, i, src) {
+  g.save(); g.translate(i.x, i.y); const col = /^(text|shape|ink)$/.test(i.k) ? tone(i, src) : '';
+  if (i.k === 'img') { const v = photo(i.f); if (v.im) { if (dark()) { g.fillStyle = '#fff'; g.fillRect(0, 0, i.w, i.h); } g.imageSmoothingQuality = 'high'; g.drawImage(v.im, 0, 0, i.w, i.h); } else { g.fillStyle = '#ececec'; g.fillRect(0, 0, i.w, i.h); if (v.bad) { g.fillStyle = '#6e6e6e'; g.font = `14px ${FONT}`; g.textBaseline = 'middle'; g.fillText('この端末に画像がありません', 10, i.h / 2); } } g.restore(); return; }
+  if (i.k === 'frame') { g.strokeStyle = '#9a9a9a'; g.lineWidth = 1.5; g.strokeRect(0, 0, i.w, i.h); g.fillStyle = dark() ? '#b5b5b5' : '#555'; g.font = `600 14px ${FONT}`; g.textBaseline = 'middle'; g.fillText(i.t, 0, -LAB / 2); g.restore(); return; }
   if (i.k === 'note') {
     g.fillStyle = (NOTE[i.c] || NOTE.y)[1]; g.fillRect(0, 0, i.w, i.h); if (i.c === 'w') { g.strokeStyle = '#b3b3b3'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, i.w - 1, i.h - 1); }
     g.fillStyle = INK; g.textBaseline = 'middle'; noteL(i).forEach((l, n) => { g.font = `${l.b ? 600 : 400} ${FS}px ${FONT}`; g.fillText(l.t, PAD, PAD + NL * (n + 0.5)); });
-  } else if (i.k === 'text') { g.globalAlpha = i.o; g.fillStyle = i.c; g.font = `${i.s}px ${FONT}`; g.textBaseline = 'middle'; i.t.split('\n').forEach((t, n) => g.fillText(t, 0, i.s * 1.35 * (n + 0.5))); }
-  else if (i.k === 'shape') paint(g, { t: i.t, p: shapeP(i), c: i.c, s: i.s, o: i.o }, Infinity, Infinity);
+  } else if (i.k === 'text') { g.globalAlpha = i.o; g.fillStyle = col; g.font = `${i.s}px ${FONT}`; g.textBaseline = 'middle'; i.t.split('\n').forEach((t, n) => g.fillText(t, 0, i.s * 1.35 * (n + 0.5))); }
+  else if (i.k === 'shape') paint(g, { t: i.t, p: shapeP(i), c: col, s: i.s, o: i.o }, Infinity, Infinity);
   else if (i.k === 'ink') {
     g.scale(i.w / i.w0, i.h / i.h0); g.globalAlpha = i.o;
-    if (i.t === 'pen') { let p = lay.get(i.p); if (!p) { p = new Path2D(); trail(p, smooth(i.p, 1.5, 10), (z) => penWidth(i.s, z[2])); lay.set(i.p, p); } g.fillStyle = i.c; g.fill(p); }
-    else { let v = pencilPic(i); if (v.k !== i.c) { pics.delete(i.p); picN -= v.c.width * v.c.height; v = pencilPic(i); } g.imageSmoothingQuality = 'high'; g.drawImage(v.c, 0, 0, i.w0, i.h0); }
+    if (i.t === 'pen') { let p = lay.get(i.p); if (!p) { p = new Path2D(); trail(p, smooth(i.p, 1.5, 10), (z) => penWidth(i.s, z[2])); lay.set(i.p, p); } g.fillStyle = col; g.fill(p); }
+    else { let v = pencilPic(i, col); if (v.k !== col) { pics.delete(i.p); picN -= v.c.width * v.c.height; v = pencilPic(i, col); } g.imageSmoothingQuality = 'high'; g.drawImage(v.c, 0, 0, i.w0, i.h0); }
   }
   g.restore();
 }
 const links = () => (order(), D.lks), pathOf = (l) => { const a = now(l.a), b = now(l.b); return a && b ? curveOf(a, b) : null; };
-function drawLink(g, c, col, w) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; const r = Math.atan2(c[7] - c[5], c[6] - c[4]) || 0, l = 11; g.beginPath(); g.moveTo(c[0], c[1]); g.bezierCurveTo(c[2], c[3], c[4], c[5], c[6], c[7]); for (const d of [2.6, -2.6]) { g.moveTo(c[6], c[7]); g.lineTo(c[6] + Math.cos(r + d) * l, c[7] + Math.sin(r + d) * l); } g.stroke(); }
+function drawLink(g, c, col, w) { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; const r = Math.atan2(c[7] - c[5], c[6] - c[4]) || 0, l = 9 + w * 2; g.beginPath(); g.moveTo(c[0], c[1]); g.bezierCurveTo(c[2], c[3], c[4], c[5], c[6], c[7]); for (const d of [2.6, -2.6]) { g.moveTo(c[6], c[7]); g.lineTo(c[6] + Math.cos(r + d) * l, c[7] + Math.sin(r + d) * l); } g.stroke(); }
 /** つなぐ線を除いた、描く順の並び。つなぐ線は両端と一緒に動くので、base には入れずに毎回描く */
 const order = () => D.ord || (D.lks = Object.entries(D.items).filter((e) => e[1].k === 'link'), D.ord = Object.entries(D.items).filter((e) => e[1].k !== 'link').sort((a, b) => a[1].z - b[1].z || (a[0] < b[0] ? -1 : 1)));
 const world = (B, a, b, c, d) => [(a - B.x) / B.s, (b - B.y) / B.s, (c - B.x) / B.s, (d - B.y) / B.s];
@@ -79,34 +97,34 @@ function rebase() {
   const c = B ? B.cv : mk(w, h); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } D.base = { cv: c, g: c.getContext('2d'), s: v.s, x, y }; redo(D.base, 0, 0, w, h);
 }
 /** 変わった範囲だけ、描き直す */
-function damage(L) { const B = D.base, k = D.k; if (B && L.length) for (const a of L.length > 6 ? [join(L)] : L) redo(B, (a[0] * B.s + B.x) * k - 2, (a[1] * B.s + B.y) * k - 2, (a[2] * B.s + B.x) * k + 2, (a[3] * B.s + B.y) * k + 2); dirty(); }
+function damage(L) { const B = D.base, k = D.k; if (D.dk && B && L.length && L.length <= 200) L = L.concat(order().filter(([, i]) => /^(text|shape|ink)$/.test(i.k) && L.some((a) => meet(area(i), a))).map((e) => area(e[1]))); if (B && L.length) for (const a of L.length > 6 ? [join(L)] : L) redo(B, (a[0] * B.s + B.x) * k - 2, (a[1] * B.s + B.y) * k - 2, (a[2] * B.s + B.x) * k + 2, (a[3] * B.s + B.y) * k + 2); dirty(); }
 function hideSet(ids) { const n = new Set(ids), L = []; for (const id of new Set([...D.hide, ...n])) if (D.hide.has(id) !== n.has(id) && D.items[id]) L.push(area(D.items[id])); D.hide = n; damage(L); }
 function dirty() { if (!D) return; if (D.ta) fitText(); if (!D.raf) D.raf = requestAnimationFrame(frame); }
 function frame() {
   D.raf = 0; const g = D.g, k = D.k, v = D.v; if (!D.items) return; let B = D.base;
   const out = () => { const x = v.x - B.x, y = v.y - B.y; return x > 0 || y > 0 || x + B.cv.width / k < D.bw || y + B.cv.height / k < D.bh; };
   if (!B || (B.s === v.s && out())) { rebase(); B = D.base; } else if (B.s !== v.s && !D.rt) D.rt = setTimeout(() => { if (!D) return; D.rt = 0; if (D.zt && performance.now() - D.zt < 80) { dirty(); return; } rebase(); dirty(); }, 90);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, D.cv.width, D.cv.height);
-  if (!D.show) { let q = 28; while (q * v.s < 18) q *= 2; while (q * v.s > 60) q /= 2; const d = q * v.s; g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = '#dcdcdc'; for (let y = ((v.y % d) + d) % d; y < D.bh; y += d) for (let x = ((v.x % d) + d) % d; x < D.bw; x += d) g.fillRect(x - 0.75, y - 0.75, 1.5, 1.5); }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = BG(); g.fillRect(0, 0, D.cv.width, D.cv.height);
+  if (!D.show) { let q = 28; while (q * v.s < 18) q *= 2; while (q * v.s > 60) q /= 2; const d = q * v.s; g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = D.dk ? '#3c3c3c' : '#dcdcdc'; for (let y = ((v.y % d) + d) % d; y < D.bh; y += d) for (let x = ((v.x % d) + d) % d; x < D.bw; x += d) g.fillRect(x - 0.75, y - 0.75, 1.5, 1.5); }
   const z = v.s / B.s; g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingQuality = 'high'; const X = (v.x - B.x * z) * k, Y = (v.y - B.y * z) * k; if (z === 1) g.drawImage(B.cv, Math.round(X), Math.round(Y)); else g.drawImage(B.cv, X, Y, B.cv.width * z, B.cv.height * z);
   g.setTransform(k * v.s, 0, 0, k * v.s, k * v.x, k * v.y);
-  const o = D.op, L = D.live, mv = o && o.now; if (mv) for (const [id, i] of order()) if (mv[id]) draw(g, mv[id]);
+  const o = D.op, L = D.live, mv = o && o.now; if (mv) for (const [id, i] of order()) if (mv[id]) draw(g, mv[id], i);
   if (D.show) return;
-  const V = world(v, 0, 0, D.bw, D.bh), one = theLink(); for (const [id, l] of links()) { const c = pathOf(l); if (c && meet([Math.min(c[0], c[6]) - 12, Math.min(c[1], c[7]) - 12, Math.max(c[0], c[6]) + 12, Math.max(c[1], c[7]) + 12], V)) drawLink(g, c, id === one ? INK : '#6e6e6e', id === one ? 3.5 : 2); }
-  if (o && o.t === 'link' && o.a) { const a = D.items[o.a]; drawLink(g, curveOf(a, o.b ? D.items[o.b] : { x: o.x1, y: o.y1, w: 0, h: 0 }), INK, 2); }
-  if (L && L.k.t !== 'era' && L.k.p.length) paint(g, { ...L.k, p: L.more ? L.k.p.concat(L.more) : L.k.p }, Infinity, Infinity);
+  const V = world(v, 0, 0, D.bw, D.bh), one = theLink(); for (const [id, l] of links()) { const c = pathOf(l); if (c && meet([Math.min(c[0], c[6]) - 20, Math.min(c[1], c[7]) - 20, Math.max(c[0], c[6]) + 20, Math.max(c[1], c[7]) + 20], V)) drawLink(g, c, id === one ? FG() : LINE(), id === one ? LW + 2 : LW); }
+  if (o && o.t === 'link' && o.a) { const a = D.items[o.a]; drawLink(g, curveOf(a, o.b ? D.items[o.b] : { x: o.x1, y: o.y1, w: 0, h: 0 }), FG(), LW); }
+  if (L && L.k.t !== 'era' && L.k.p.length) { const p = L.more ? L.k.p.concat(L.more) : L.k.p; let c = L.k.c; if (D.dk) { let a = 1 / 0, b = 1 / 0, x = -1 / 0, y = -1 / 0; for (const q of XY(p)) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); x = Math.max(x, q[0]); y = Math.max(y, q[1]); } if (!over((a + x) / 2, (b + y) / 2, 1 / 0)) c = vis(c); } paint(g, { ...L.k, c, p }, Infinity, Infinity); }
   g.setTransform(k, 0, 0, k, 0, 0); const scr = (a) => [a[0] * v.s + v.x, a[1] * v.s + v.y];
-  if (!D.fw.hidden) seqOf(D.items).forEach((id, n) => { const i = now(id), p = scr([i.x + i.w, i.y]); g.font = `12px ${FONT}`; const w = Math.max(20, g.measureText(n + 1).width + 10); g.fillStyle = INK; g.fillRect(p[0] - w, p[1], w, 20); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(n + 1, p[0] - w / 2, p[1] + 10.5); g.textAlign = 'left'; });
+  if (!D.fw.hidden) seqOf(D.items).forEach((id, n) => { const i = now(id), p = scr([i.x + i.w, i.y]); g.font = `12px ${FONT}`; const w = Math.max(20, g.measureText(n + 1).width + 10); g.fillStyle = FG(); g.fillRect(p[0] - w, p[1], w, 20); g.fillStyle = BG(); g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(n + 1, p[0] - w / 2, p[1] + 10.5); g.textAlign = 'left'; });
   for (const id in D.to) { const i = D.items[id] && now(id); if (!i || i.w * v.s < 70 || !meet(area(i), V)) continue; const t = ['s', 'r', 'c'].filter((k) => made(id, k)).map((k) => KIND[k][1]).join('・'); if (!t) continue; const p = scr([i.x + i.w, i.y + i.h]); g.font = `11px ${FONT}`; const w = g.measureText(t).width + 10; if (w > i.w * v.s) continue; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(p[0] - w, p[1] - 18, w, 18); g.fillStyle = '#4a4a4a'; g.textBaseline = 'middle'; g.fillText(t, p[0] - w + 5, p[1] - 8.5); }
   for (const id of o && o.t === 'link' ? [o.a, o.b] : [D.lk]) { const i = id && D.items[id]; if (i) box(g, scr([i.x, i.y]), scr([i.x + i.w, i.y + i.h])); }
-  if (o && (o.t === 'mar' || o.t === 'frame')) box(g, scr([Math.min(o.x, o.x1), Math.min(o.y, o.y1)]), scr([Math.max(o.x, o.x1), Math.max(o.y, o.y1)]), true); if (o && o.t === 'las') { const P = o.P.map(scr); for (const [c, w] of [['#fff', 3], [INK, 1.2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); } }
-  if (D.sel.size && !D.ta) { const S = picked(); if (S.length) { const b = boxOf(S), l = S.length === 1 && isLine(S[0]); if (!l) { if (S.length > 1 && S.length < 200) for (const i of S) box(g, scr([i.x, i.y]), scr([i.x + i.w, i.y + i.h])); box(g, scr([b[0], b[1]]), scr([b[2], b[3]])); } for (const p of knobs(S).map(scr)) { g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 1.5; g.beginPath(); g.rect(p[0] - 5, p[1] - 5, 10, 10); g.fill(); g.stroke(); } } }
+  if (o && (o.t === 'mar' || o.t === 'frame')) box(g, scr([Math.min(o.x, o.x1), Math.min(o.y, o.y1)]), scr([Math.max(o.x, o.x1), Math.max(o.y, o.y1)]), true); if (o && o.t === 'las') { const P = o.P.map(scr); for (const [c, w] of [[BG(), 3], [FG(), 1.2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); } }
+  if (D.sel.size && !D.ta) { const S = picked(); if (S.length) { const b = boxOf(S), l = S.length === 1 && isLine(S[0]); if (!l) { if (S.length > 1 && S.length < 200) for (const i of S) box(g, scr([i.x, i.y]), scr([i.x + i.w, i.y + i.h])); box(g, scr([b[0], b[1]]), scr([b[2], b[3]])); } for (const p of knobs(S).map(scr)) { g.fillStyle = BG(); g.strokeStyle = FG(); g.lineWidth = 1.5; g.beginPath(); g.rect(p[0] - 5, p[1] - 5, 10, 10); g.fill(); g.stroke(); } } }
   if (!o) drawGrips(g, scr);
-  if (D.hov && !D.pan && /^(pen|pencil|era)$/.test(D.eraHov ? 'era' : tool())) { const r = Math.max(1.5, D.set[D.eraHov ? 'era' : tool()].s / 2 * v.s); for (const [c, w] of [['#fff', 2.5], [INK, 1]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(D.hov[0], D.hov[1], r, 0, 6.2832); g.stroke(); } }
+  if (D.hov && !D.pan && /^(pen|pencil|era)$/.test(D.eraHov ? 'era' : tool())) { const r = Math.max(1.5, D.set[D.eraHov ? 'era' : tool()].s / 2 * v.s); for (const [c, w] of [[BG(), 2.5], [FG(), 1]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(D.hov[0], D.hov[1], r, 0, 6.2832); g.stroke(); } }
   if (D.co && D.co.peers.size) { mates(g, scr); aware(); }
   D.el.querySelector('.ydz span').textContent = Math.round(v.s * 100) + '%';
 }
-function box(g, a, b, f) { const x = a[0], y = a[1], w = b[0] - x, h = b[1] - y; if (f) { g.fillStyle = 'rgba(38,40,43,.06)'; g.fillRect(x, y, w, h); } for (const [c, l] of [['#fff', 3], [INK, 1.2]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(x, y, w, h); } }
+function box(g, a, b, f) { const x = a[0], y = a[1], w = b[0] - x, h = b[1] - y; if (f) { g.fillStyle = D.dk ? 'rgba(255,255,255,.08)' : 'rgba(38,40,43,.06)'; g.fillRect(x, y, w, h); } for (const [c, l] of [[BG(), 3], [FG(), 1.2]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(x, y, w, h); } }
 /** つなぐための矢印：選択の道具のとき、カードの右端の真ん中に出す。ほかのカードに隠れているものと、小さく表示しているものは、選んでいるときだけ */
 function grips() {
   if (D.ta || D.show || tool() !== 'ptr') return []; const O = order(), v = D.v; if (D.gpo !== O) { D.gpo = O; D.gps = new Map(); }
@@ -115,7 +133,7 @@ function grips() {
 }
 function gripAt(ev) { const [x, y] = pt(ev), m = (ev.pointerType === 'mouse' ? 13 : 20) / D.v.s; let b = null, d = m; for (const [id, a, c] of grips()) { const r = Math.hypot(a - x, c - y); if (r <= d) { d = r; b = id; } } return b; }
 function drawGrips(g, scr) {
-  for (const [id, x, y] of grips()) { const p = scr([x, y]), on = D.lk === id || D.gh === id; g.beginPath(); g.arc(p[0], p[1], 11, 0, 6.2832); g.fillStyle = on ? INK : '#fff'; g.fill(); g.strokeStyle = on ? INK : '#6e6e6e'; g.lineWidth = 1.2; g.stroke(); g.strokeStyle = on ? '#fff' : INK; g.lineWidth = 1.6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(p[0] - 5, p[1]); g.lineTo(p[0] + 5, p[1]); g.moveTo(p[0] + 1, p[1] - 4); g.lineTo(p[0] + 5, p[1]); g.lineTo(p[0] + 1, p[1] + 4); g.stroke(); }
+  for (const [id, x, y] of grips()) { const p = scr([x, y]), on = D.lk === id || D.gh === id; g.beginPath(); g.arc(p[0], p[1], 11, 0, 6.2832); g.fillStyle = on ? FG() : BG(); g.fill(); g.strokeStyle = on ? FG() : LINE(); g.lineWidth = 1.2; g.stroke(); g.strokeStyle = on ? BG() : FG(); g.lineWidth = 1.6; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(p[0] - 5, p[1]); g.lineTo(p[0] + 5, p[1]); g.moveTo(p[0] + 1, p[1] - 4); g.lineTo(p[0] + 5, p[1]); g.lineTo(p[0] + 1, p[1] + 4); g.stroke(); }
 }
 /** ほかのメンバーのカーソル・選んでいるもの */
 function mates(g, scr) {
@@ -128,9 +146,10 @@ function mates(g, scr) {
 /** 自分のカーソルと、選んでいるものを知らせる */
 const aware = () => { if (!D.co || !D.co.peers.size) return; const h = D.hov, w = h && [(h[0] - D.v.x) / D.v.s, (h[1] - D.v.y) / D.v.s]; D.co.aware({ ...(w ? { x: Math.round(w[0]), y: Math.round(w[1]) } : {}), sel: [...D.sel].slice(0, 12) }); };
 /** 一覧に出す小さな絵 */
-function thumb() {
+const thumb = () => light(thumb0), shot = (...a) => light(() => shot0(...a));
+function thumb0() {
   const L = order().map((x) => x[1]); if (!L.length) return ''; const c = mk(480, 270), g = c.getContext('2d'), B = join(L.map(area)), s = Math.min(1, 456 / (B[2] - B[0]), 246 / (B[3] - B[1])); g.fillStyle = '#fff'; g.fillRect(0, 0, 480, 270);
-  g.setTransform(s, 0, 0, s, 240 - (B[0] + B[2]) / 2 * s, 135 - (B[1] + B[3]) / 2 * s); L.forEach((i) => draw(g, i)); for (const [, l] of links()) { const p = pathOf(l); if (p) drawLink(g, p, '#6e6e6e', 2); } return c.toDataURL('image/jpeg', 0.82);
+  g.setTransform(s, 0, 0, s, 240 - (B[0] + B[2]) / 2 * s, 135 - (B[1] + B[3]) / 2 * s); L.forEach((i) => draw(g, i)); for (const [, l] of links()) { const p = pathOf(l); if (p) drawLink(g, p, LINE(), LW); } return c.toDataURL('image/jpeg', 0.82);
 }
 
 /* ---------- 開く・保存・元に戻す ---------- */
@@ -177,7 +196,7 @@ export async function open(h, id, srv) {
 <div class="ydw2" hidden><div class="ydk">${btn('play', 'play', '1 枚ずつ表示（Shift+Enter）')}${btn('chain', 'chain', 'つながりの順に並べる')}${btn('sout', 'seqx', '選んだカードを順番から削除')}${btn('mvl', 'left', '前へ移動')}${btn('mvr', 'right', '後へ移動')}${btn('cvq', 'conv', '順番のカードをまとめて変換')}<span></span></div><div class="ydsq" role="group" aria-label="カードの順番"></div></div><input type="file" class="ydfi" accept="image/*,.pdf,application/pdf" multiple hidden>`;
   document.body.appendChild(el); document.activeElement?.blur?.();
   D.cv = el.querySelector('canvas'); D.g = D.cv.getContext('2d'); D.box = el.querySelector('.ydm'); D.st = el.querySelector('.ydst'); D.pp = el.querySelector('.ydp'); D.kh = el.querySelector('.ydkh'); D.pn = el.querySelector('.ydpn'); D.nm = el.querySelector('.ydbn'); D.fw = el.querySelector('.ydw2'); D.sq = el.querySelector('.ydsq'); D.pl = el.querySelector('.ydpl'); D.cvp = el.querySelector('.ydcv'); D.exp = el.querySelector('.ydex'); D.fi = el.querySelector('.ydfi');
-  D.items = { ...doc.items }; D.to = { ...doc.to }; D.name = D.nm.value = meta.name; if (!/^(note|text|shape|pen|pencil|ptr|link|frame)$/.test(D.set.tool)) D.set.tool = 'pen'; D.wait = false;
+  D.items = { ...doc.items }; D.to = { ...doc.to }; D.name = D.nm.value = meta.name; if (!/^(note|text|shape|pen|pencil|ptr|link|frame)$/.test(D.set.tool)) D.set.tool = 'pen'; D.wait = false; watch(); shade();
   if (D.co) { who(D); if (D.net) say(D, D.net, true); }
   bind(); D.ro = new ResizeObserver(size); D.ro.observe(D.box); size(); if (D.view) mode(D); fit(); ui(); if (D.co) save(); el.focus({ preventScroll: true });
 }
@@ -257,7 +276,7 @@ async function photos(files, at, seq) {
 export const add0 = (files) => (D ? photos(files, [0, 0], true) : Promise.resolve(false));
 /* ---------- 書き出し ---------- */
 /** 絵にする。iOS の上限（約 1,600 万 px）と、長い辺 8,192 px に収める */
-function shot(L, b, max) { const w = b[2] - b[0], h = b[3] - b[1], s = Math.min(max, 8192 / Math.max(w, h), Math.sqrt(16e6 / (w * h))), c = mk(w * s, h * s), g = c.getContext('2d'), S = new Set(L); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.setTransform(s, 0, 0, s, -b[0] * s, -b[1] * s); for (const [id, i] of order()) if (S.has(id)) draw(g, i); for (const [, l] of links()) if (S.has(l.a) && S.has(l.b)) { const p = pathOf(l); if (p) drawLink(g, p, '#6e6e6e', 2); } return c; }
+function shot0(L, b, max) { const w = b[2] - b[0], h = b[3] - b[1], s = Math.min(max, 8192 / Math.max(w, h), Math.sqrt(16e6 / (w * h))), c = mk(w * s, h * s), g = c.getContext('2d'), S = new Set(L); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.setTransform(s, 0, 0, s, -b[0] * s, -b[1] * s); for (const [id, i] of order()) if (S.has(id)) draw(g, i); for (const [, l] of links()) if (S.has(l.a) && S.has(l.b)) { const p = pathOf(l); if (p) drawLink(g, p, LINE(), LW); } return c; }
 const blobOf = (c, t, q) => new Promise((ok, ng) => c.toBlob((b) => { c.width = c.height = 0; if (b) ok(b); else ng(new Error('IMG')); }, t, q));
 function exOpen() { const p = D.exp, on = p.hidden; cvShut(); p.hidden = !on; D.el.querySelector('[data-yd=out]').setAttribute('aria-expanded', on); if (!on) return; const n = seqOf(D.items).length, e = !order().length, s = !ids().length, b = (l, t, no) => `<button type="button" data-yd="ex" data-l="${l}"${no ? ' disabled title="' + no + '"' : ''}>${t}</button>`, q = n ? '' : 'カードの順番に、カードが入っていません', z = e ? 'ボードに何もありません' : ''; p.innerHTML = b('png', 'PNG（全体）', z) + (D.view ? '' : b('pngs', 'PNG（選んだもの）', s ? '書き出すものを選んでください' : '')) + b('zip', 'PNG（カードを 1 枚ずつ・ZIP）', q) + '<i></i>' + b('pdf', 'PDF（全体を 1 ページ）', z) + b('pdfq', 'PDF（カードを 1 枚ずつ）', q); p.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
 const exShut = () => { if (!D.exp.hidden) exOpen(); };
@@ -282,7 +301,7 @@ const nudge = (x, y) => change(Object.fromEntries(deep(ids()).map((id) => [id, {
 function edit(id, fresh) { const i = D.items[id] || fresh; if (!i || D.view || !/^(note|text|frame)$/.test(i.k)) return; endText(); const t = D.ta = document.createElement('textarea'); t.className = 'ydtx' + (i.k === 'note' ? ' ydnt' : ''); t.setAttribute('aria-label', { note: '付箋の文', text: '文字', frame: '枠の名前' }[i.k]); if (i.k === 'frame') t.rows = 1; t.value = i.t; D.tk = { id, i, fresh: !!fresh }; D.box.insertBefore(t, D.box.children[1]); t.addEventListener('input', () => { fitText(); }); if (!fresh) hideSet([id]); fitText(); ui(); dirty(); t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); }
 function fitText() {
   const t = D.ta, { i } = D.tk, v = D.v, n = i.k === 'note', fr = i.k === 'frame', s = n ? FS : fr ? 14 : i.s, b = n ? [i.w, Math.max(i.h, noteH(t.value, i.w))] : textBox(t.value, s);
-  Object.assign(t.style, { left: i.x * v.s + v.x + 'px', top: (i.y - (fr ? LAB / 2 + 9.5 : 0)) * v.s + v.y + 'px', width: b[0] + (n ? 0 : s) + 'px', height: b[1] + 'px', transform: `scale(${v.s})`, font: `${s}px/${n ? NL + 'px' : 1.35} ${FONT}`, color: n || fr ? INK : i.c, background: n ? (NOTE[i.c] || NOTE.y)[1] : 'none' });
+  Object.assign(t.style, { left: i.x * v.s + v.x + 'px', top: (i.y - (fr ? LAB / 2 + 9.5 : 0)) * v.s + v.y + 'px', width: b[0] + (n ? 0 : s) + 'px', height: b[1] + 'px', transform: `scale(${v.s})`, font: `${s}px/${n ? NL + 'px' : 1.35} ${FONT}`, color: n ? INK : fr ? FG() : tone(i, D.items[D.tk.id] || { ...i, z: 1 / 0 }), background: n ? (NOTE[i.c] || NOTE.y)[1] : 'none' });
 }
 /** 書き終える。no：変えずにやめる */
 function endText(no) {
@@ -305,7 +324,7 @@ function ui() {
   const s = D.set, t = s.tool, q = (x) => D.el.querySelector(x); D.el.dataset.tool = tool(); TOOLS.forEach((k) => q(`[data-yd=${k}]`).setAttribute('aria-pressed', t === k)); lineSync(D);
   q('[data-yd=undo]').disabled = !D.ta && D.hi <= 0; q('[data-yd=redo]').disabled = !!D.ta || D.hi >= D.H.length;
   const S = D.ta ? [] : ids().map((id) => D.items[id]), lk = theLink(), pen = S.every((i) => /^(text|ink|shape)$/.test(i.k)), inq = S.length > 0 && S.every((i) => i.q !== undefined), n = S.filter((i) => i.k === 'note').length, sw = (a, c, x, on) => `<button type="button" class="ydcs" data-yd="${a}" data-l="${c}" style="background:${x[1]}" title="${x[0]}" aria-label="色：${x[0]}" aria-pressed="${on}"></button>`, all = (c) => S.every((i) => i.c === c), b = q('.ydb');
-  const html = S.length ? (n === S.length ? Object.entries(NOTE).map(([k, x]) => sw('nc', k, x, all(k))).join('') + '<i class="yds"></i>' : pen ? COL.map((c, k) => sw('ic', c, [['黒', 'グレー', '薄いグレー', '赤', '青'][k], c], all(c))).join('') + '<i class="yds"></i>' : '') + (S.length === 1 && /note|text|frame/.test(S[0].k) ? btn('edit', 'pen', S[0].k === 'frame' ? '名前を変更（Enter）' : '文を編集（Enter）') : '') + (S.some(canLink) ? btn(inq ? 'sout' : 'sin', inq ? 'seqx' : 'seq', inq ? '順番から削除' : '順番に追加') : '') + btn('cv', 'conv', '変換（M）') + btn('copy', 'copy', 'コピー（Ctrl+C）') + btn('dup', 'dup', '複製（Ctrl+D）') + btn('front', 'front', '最前面へ（]）') + btn('rear', 'rear', '最背面へ（[）') + btn('del', 'clr', '削除（Delete）')
+  const html = S.length ? (n === S.length ? Object.entries(NOTE).map(([k, x]) => sw('nc', k, x, all(k))).join('') + '<i class="yds"></i>' : pen ? COL.map((c, k) => sw('ic', c, [(D.dk ? ['白', 'グレー', '濃いグレー', '赤', '青'] : ['黒', 'グレー', '薄いグレー', '赤', '青'])[k], D.dk ? vis(c) : c], all(c))).join('') + '<i class="yds"></i>' : '') + (S.length === 1 && /note|text|frame/.test(S[0].k) ? btn('edit', 'pen', S[0].k === 'frame' ? '名前を変更（Enter）' : '文を編集（Enter）') : '') + (S.some(canLink) ? btn(inq ? 'sout' : 'sin', inq ? 'seqx' : 'seq', inq ? '順番から削除' : '順番に追加') : '') + btn('cv', 'conv', '変換（M）') + btn('copy', 'copy', 'コピー（Ctrl+C）') + btn('dup', 'dup', '複製（Ctrl+D）') + btn('front', 'front', '最前面へ（]）') + btn('rear', 'rear', '最背面へ（[）') + btn('del', 'clr', '削除（Delete）')
     : lk ? btn('turn', 'turn', '向きを反対にする') + btn('del', 'clr', '線を削除（Delete）') : t === 'ptr' && D.pasteBar ? '<button type="button" class="b" data-yd="paste">貼り付け</button>'
     : t === 'link' ? `<span>${D.lk ? 'つなぐ先のカードを選びます' : 'カードからカードへドラッグします'}</span>` : t === 'shape' ? [['line', '直線'], ['arrow', '矢印'], ['rect', '四角'], ['oval', '円']].map(([k, x]) => btn('k-' + k, k, x, ` aria-pressed="${s.shape.k === k}"`)).join('') : t === 'note' ? Object.entries(NOTE).map(([k, x]) => sw('nc', k, x, s.nc === k)).join('') : '';
   if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; } b.hidden = !html; if (D.cvs && D.cvs !== cvKey()) cvShut(); strip();
@@ -338,7 +357,8 @@ async function convert(k, over) {
 /* ---------- カードの順番・1 枚ずつ表示 ---------- */
 const setSeq = (L) => { const ch = {}; for (const id of seqOf(D.items)) if (!L.includes(id)) { const { q, ...i } = D.items[id]; ch[id] = i; } L.forEach((id, n) => { if (D.items[id].q !== n + 1) ch[id] = { ...D.items[id], q: n + 1 }; }); change(ch); };
 /** カードと、その上にあるものの絵 */
-function small(L, w, h, max = 1.2, pad = 4) { const c = mk(w, h), g = c.getContext('2d'), I = L.map((k) => D.items[k]).sort((a, b) => a.z - b.z), b = max > 2 && !canLink(D.items[L[0]]) ? join(I.map(area)) : area(D.items[L[0]]), s = Math.min(max, (w - pad * 2) / (b[2] - b[0]), (h - pad * 2) / (b[3] - b[1])); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.setTransform(s, 0, 0, s, w / 2 - (b[0] + b[2]) / 2 * s, h / 2 - (b[1] + b[3]) / 2 * s); I.forEach((i) => draw(g, i)); return c.toDataURL('image/jpeg', max > 2 ? 0.86 : 0.8); }
+const small = (L, w, h, max = 1.2, pad = 4) => (max > 2 ? light(() => small0(L, w, h, max, pad)) : small0(L, w, h, max, pad));
+function small0(L, w, h, max, pad) { const c = mk(w, h), g = c.getContext('2d'), I = L.map((k) => D.items[k]).sort((a, b) => a.z - b.z), b = max > 2 && !canLink(D.items[L[0]]) ? join(I.map(area)) : area(D.items[L[0]]), s = Math.min(max, (w - pad * 2) / (b[2] - b[0]), (h - pad * 2) / (b[3] - b[1])); g.fillStyle = BG(); g.fillRect(0, 0, w, h); g.setTransform(s, 0, 0, s, w / 2 - (b[0] + b[2]) / 2 * s, h / 2 - (b[1] + b[3]) / 2 * s); I.forEach((i) => draw(g, i)); return c.toDataURL('image/jpeg', max > 2 ? 0.86 : 0.8); }
 function strip() {
   D.el.querySelector('[data-yd=flow]').setAttribute('aria-expanded', !D.fw.hidden); if (D.fw.hidden) return; const L = seqOf(D.items), G = L.map((id) => group(D.items, id)), key = G.flatMap((g) => g.map((k) => D.items[k])), sel = ids(), sig = L.join() + '|' + sel.join() + [...IM.values()].filter((v) => v.im).length, q = (k) => D.fw.querySelector(`[data-yd=${k}]`), n = sel.length === 1 ? L.indexOf(sel[0]) : -1;
   q('play').disabled = !L.length; q('cvq').disabled = !L.length || D.view; q('chain').disabled = !links().length || D.view; q('sout').disabled = !sel.some((k) => L.includes(k)); q('mvl').disabled = n <= 0; q('mvr').disabled = n < 0 || n >= L.length - 1; D.fw.querySelector('.ydk span').textContent = L.length + ' 枚';
@@ -359,7 +379,7 @@ const KEYS = [['指のジェスチャー', [['2 本指でタップ', '元に戻�
 
 /* ---------- 入力 ---------- */
 function pickColor([x, y]) {
-  const c = D.set[D.set.tool]; if (!c || !c.c) return; const g = mk(1, 1).getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); g.translate(-x, -y); for (const [, i] of order()) if (meet(area(i), [x, y, x + 1, y + 1])) draw(g, i);
+  const c = D.set[D.set.tool]; if (!c || !c.c) return; const g = mk(1, 1).getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1, 1); g.translate(-x, -y); for (const [, i] of order()) if (meet(area(i), [x, y, x + 1, y + 1])) light(() => draw(g, i));
   const v = '#' + [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join(''); c.c = v; if (!COL.includes(v)) D.set.cc = v; keep(); ui(); note(D, '色を取得しました');
 }
 function begin(ev, t) { const c = D.set[t], [x, y] = pt(ev), L = D.live = { pid: ev.pointerId, touch: ev.pointerType === 'touch', x, y, rx: x, ry: y, at: ev.timeStamp, pr: 0.5, pp: 0.5, k: { t, c: c.c, o: c.o, s: c.s, p: [] } }; if (t === 'shape') { L.k.t = c.k; return; } meter(D, ev, add(D, ev, [ev], L)); dirty(); }
@@ -374,7 +394,7 @@ function grab(ev) {
   if (S.length) { const K = knobs(S.map((id) => D.items[id])).map((z) => Math.hypot(z[0] - x, z[1] - y)), i = K.indexOf(Math.min(...K)); if (K[i] < r && !ev.shiftKey) { D.op = { ...base, t: 'size', i, ids: S, box: boxOf(S.map((id) => D.items[id])) }; return; } }
   const id = at(x, y, tol(ev)), b = S.length > 0 && boxOf(S.map((k) => D.items[k])), inb = b && !(S.length === 1 && isLine(D.items[S[0]])) && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
   if (ev.shiftKey) { if (id) { const n = new Set(D.sel); if (n.has(id)) n.delete(id); else n.add(id); pickSel(n); return; } } else if (id && D.sel.has(id) || (inb && !id)) { D.op = { ...base, t: 'move', ids: S, hit: id }; return; } else if (id) { pickSel([id]); D.op = { ...base, t: 'move', ids: [id], hit: id }; return; }
-  if (!id && !ev.shiftKey) { const l = links().find(([, l]) => { const c = pathOf(l); return c && hitCurve(c, x, y, tol(ev) + 2 / D.v.s); }); if (l) { pickSel([l[0]]); return; } }
+  if (!id && !ev.shiftKey) { const l = links().find(([, l]) => { const c = pathOf(l); return c && hitCurve(c, x, y, tol(ev) + 3 / D.v.s); }); if (l) { pickSel([l[0]]); return; } }
   if (ev.pointerType === 'touch') { D.op = { ...base, t: 'tap', none: true }; D.pan = 'touch'; D.pin = null; return; } D.op = { ...base, t: 'mar', x1: x, y1: y, was: ev.shiftKey ? [...D.sel] : [] }; if (!ev.shiftKey) pickSel([]);
 }
 /** 押した所の、つなげるもの。枠は、中のカードより後に見る */
