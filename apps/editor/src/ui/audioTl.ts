@@ -9,7 +9,7 @@ import { goalEdge, goalEdgeSync, goalFlag, goalSec } from './goal';
 import { PHONE, touchUi } from './phone';
 import { M, P, T, cEnd, cLen, fades, gainFrac, progDur, trackTint } from './project';
 import { S } from './state';
-import { A, btn, filmStyle, h, ibtn, ic, playBtn, waveCols, chCols, revCols } from './util';
+import { TRI, A, btn, filmStyle, h, ibtn, ic, playBtn, waveCols, chCols, revCols } from './util';
 import { E, audible } from './engine';
 import { RC, armTrack } from './recorder';
 import { keyOf } from './keys';
@@ -124,11 +124,11 @@ function mixerPart() {
   var sum = aTracks().map(function (t) { return h(t.id) + ' ' + dbText(stripVal(t, 'vol', S.t.edit)); }).join('　') + '　マスター ' + dbText(stripVal(P.master || {}, 'vol', S.t.edit));
   /* MIDI を使っているときは、ミキサーとピアノロールを切り替える */
   if (hasMidi() && !PHONE || S.roll && !PHONE) {
-    var low = S.audLow === 'roll' ? 'roll' : 'mx', tb = function (k, l) { var on = open && low === k; return '<button class="atl-mxt' + (on ? ' on' : '') + '"' + A('prLow', k) + ' aria-expanded="' + on + '">' + ic(on ? 'chevD' : 'chevR', 14) + '<b>' + l + '</b></button>'; };
+    var low = S.audLow === 'roll' ? 'roll' : 'mx', tb = function (k, l) { var on = open && low === k; return '<button class="atl-mxt' + (on ? ' on' : '') + '"' + A('prLow', k) + ' aria-expanded="' + on + '">' + (on ? TRI.d : TRI.r) + '<b>' + l + '</b></button>'; };
     return '<div class="atl-mxb">' + tb('mx', 'ミキサー') + tb('roll', 'ピアノロール') + (open ? '' : '<span class="mu atl-mxsum">' + sum + '</span>') + '</div>' +
       (open ? '<div class="atl-mx" data-atlmx style="height:' + H + 'px"><div class="atl-mxrs" data-atlmxrs role="separator" aria-orientation="horizontal" aria-label="パネルの高さ" title="ドラッグで高さを変える"></div>' + (low === 'roll' ? rollPart(H) : '<div class="mxwrap">' + strips() + '</div>') + '</div>' : '');
   }
-  return '<div class="atl-mxb"><button class="atl-mxt"' + A('atlMix') + ' aria-expanded="' + open + '">' + ic(open ? 'chevD' : 'chevR', 14) + '<b>ミキサー</b></button>' + (open ? '' : '<span class="mu atl-mxsum">' + sum + '</span>') + '</div>' +
+  return '<div class="atl-mxb"><button class="atl-mxt"' + A('atlMix') + ' aria-expanded="' + open + '">' + (open ? TRI.d : TRI.r) + '<b>ミキサー</b></button>' + (open ? '' : '<span class="mu atl-mxsum">' + sum + '</span>') + '</div>' +
     (open ? '<div class="atl-mx" data-atlmx style="height:' + H + 'px"><div class="atl-mxrs" data-atlmxrs role="separator" aria-orientation="horizontal" aria-label="ミキサーの高さ" title="ドラッグで高さを変える"></div><div class="mxwrap">' + strips() + '</div></div>' : '');
 }
 /* バスの行：音量・パンのオートメーションを出しているときだけ、トラックの下に出す（線だけ。クリップは置かない） */

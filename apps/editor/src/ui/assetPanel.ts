@@ -11,7 +11,7 @@ import { coText } from './collab';
 import { S } from './state';
 import { M, P, isUsed, uid } from './project';
 import { D } from './data';
-import { A, h, ic, mmss, waveOf } from './util';
+import { TRI, A, h, ic, mmss, waveOf } from './util';
 import { HOST } from './desktop';
 import { libPanel, LIB } from './library';
 import { bins, binById, inBin } from './bins';
@@ -81,7 +81,7 @@ function rdot(m) { var r = D.rights[m.r] || ['—', '']; return '<span class="ap
 function seqGroup(av, cols) {
   var L = (S.ebin || 'all') === 'all' && (S.eflt || 'all') === 'all' ? nestList().filter(query) : []; if (!L.length) return '';
   var c = !!(S.agClosed || {}).seq, f = av === 'list' ? row : function (m) { return card(m, cols); };
-  return '<button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', 'seq') + '>' + ic(c ? 'chevR' : 'chevD', 12) + '<span>シーケンス</span><span class="mu">' + L.length + '</span></button>' +
+  return '<button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', 'seq') + '>' + (c ? TRI.r : TRI.d) + '<span>シーケンス</span><span class="mu">' + L.length + '</span></button>' +
     (c ? '' : '<div class="' + (av === 'list' ? 'aplst"' : 'apgrid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))"') + '>' + L.map(f).join('') + '</div>');
 }
 function dur(m) { return m.k === '画像' ? '' : mmss(m.d); }
@@ -133,7 +133,7 @@ function projBody() {
   var tms = cur.indexOf('b:') === 0 || cur === 'テイク' || fon ? '' : TM.map(function (t) {
     var T = t.items.filter(function (x) { return (cur === 'all' || x.kind === cur) && (!tq || (x.name + ' ' + (x.src || '')).toLowerCase().indexOf(tq) >= 0); }), g = 'tm:' + t.pv, c = !!(S.agClosed || {})[g]; tn += T.length;
     if (!T.length && (tq || cur !== 'all')) return '';
-    return '<div' + (cloudWrite(t.pv) ? ' data-dz="cloud:' + h(t.pv) + '"' : '') + '><div class="apgt"><button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', g) + '>' + ic(c ? 'chevR' : 'chevD', 12) + '<span>チームの素材</span><span class="apgn" data-noi18n>' + h(t.name) + '</span><span class="mu">' + T.length + '</span></button>' +
+    return '<div' + (cloudWrite(t.pv) ? ' data-dz="cloud:' + h(t.pv) + '"' : '') + '><div class="apgt"><button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', g) + '>' + (c ? TRI.r : TRI.d) + '<span>チームの素材</span><span class="apgn" data-noi18n>' + h(t.name) + '</span><span class="mu">' + T.length + '</span></button>' +
       '<button class="b s ico" aria-label="チームの素材を読み込み直す" title="読み込み直す"' + A('libReload') + '>' + ic('reload', 13) + '</button>' +
       (cloudWrite(t.pv) ? '<button class="b s ico" aria-label="チームの素材に追加…" title="チームの素材に追加…"' + A('tmUp', t.pv) + '>' + ic('plus', 13) + '</button>' : '') + '</div>' +
       (c || !T.length ? '' : av === 'list' ? '<div class="aplst">' + T.slice(0, 200).map(function (x) { return tCard(x, av); }).join('') + '</div>' : '<div class="apgrid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + T.slice(0, 200).map(function (x) { return tCard(x, av, cols); }).join('') + '</div>') + '</div>';
@@ -150,7 +150,7 @@ function projBody() {
     var closed = S.agClosed || {};
     body = groups.map(function (g) {
       var c = !!closed[g[0]];
-      return '<button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', g[0]) + '>' + ic(c ? 'chevR' : 'chevD', 12) + '<span>' + h(kindName(g[0])) + '</span><span class="mu">' + g[1].length + '</span></button>' +
+      return '<button class="apgh" aria-expanded="' + !c + '"' + A('apGrp', g[0]) + '>' + (c ? TRI.r : TRI.d) + '<span>' + h(kindName(g[0])) + '</span><span class="mu">' + g[1].length + '</span></button>' +
         (c ? '' : av === 'list' ? '<div class="aplst">' + g[1].map(row).join('') + '</div>' : '<div class="apgrid" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + g[1].map(function (m) { return card(m, cols); }).join('') + '</div>');
     }).join('');
   }

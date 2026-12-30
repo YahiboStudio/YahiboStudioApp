@@ -1,6 +1,7 @@
 /* Scenario Writer のテーマ。色は Matsuko Editor と同じ（skinVars.css）で、Scenario Writer の名前に合わせる */
 :root[data-theme]{--bg:var(--bg0);--p:var(--bg1);--bar:var(--bg2);--fld:var(--bg0);--th:var(--bg3);--chipt:var(--tx2);--sel:color-mix(in srgb,var(--ac) 22%,var(--bg0));--lb:var(--act,var(--ac))}
 :root[data-skin="default"][data-accent="blue"],:root[data-skin="hc"]{--act:var(--tx)}
+:root[data-skin="default"][data-theme="dark"]{--sel:color-mix(in srgb,var(--ac) 60%,var(--bg0))}
 :root[data-skin="default"] :not(.av):not(.dot),:root[data-skin="win95"] :not(.av):not(.dot),:root[data-skin="hc"] :not(.av):not(.dot){border-radius:0!important}
 :root[data-skin="win95"] body{font-family:"Pixelated MS Sans Serif","MS UI Gothic","Noto Sans JP",sans-serif}
 :root[data-skin="win95"] .b{background:#c0c0c0;color:#000;border:0!important;box-shadow:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf}
