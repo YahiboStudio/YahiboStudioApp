@@ -3,6 +3,7 @@
 // - 保存の前に、残す行を選ぶ。全文はサーバーに今までどおり残し、行の範囲（sel）だけを別に記録する
 // - 自分だけの写しを、チームの写しとして写す（元は残す）
 import { hasSite, siteData } from '../core/mediaSites';
+import { splitKey, pageKey } from '../core/termsNote';
 import { carry, fromPicked, guess, isHead, pickText, sectionEnd, toFlags, toLines, toSel } from '../core/termsSel';
 
 let X = null; // web.ts から渡される道具
@@ -17,7 +18,7 @@ const count = () => T.on.filter(Boolean).length;
 const sumText = () => count() + ' / ' + T.L.length + ' 行';
 function row(l, i) {
   const hd = T.hd[i];
-  return '<div class="tpkr' + (T.on[i] ? ' on' : '') + (hd ? ' tpkh' : '') + '" data-ti="' + i + '"><input type="checkbox" data-tc="' + i + '" aria-label="' + X.h(l.slice(0, 60)) + '"' + (T.on[i] ? ' checked' : '') + '><span>' + X.h(l) + '</span>' +
+  return '<div class="tpkr' + (T.on[i] ? ' on' : '') + (hd ? ' tpkh' : '') + '" data-ti="' + i + '"><input type="checkbox" data-tc="' + i + '" aria-label="' + X.h(l.slice(0, 60)) + '"' + (T.on[i] ? ' checked' : '') + '><span>' + X.hl(l) + '</span>' +
     (hd ? '<button class="lnkb" data-a="tsSec" data-v="' + i + '" title="次の見出しまでをまとめて切り替える">まとめて</button>' : '') + '</div>';
 }
 export function termsDlg() {
@@ -88,7 +89,7 @@ const teams = () => X.st.projects.filter((p) => X.canEditScope(p.id));
 export const canShare = () => teams().length > 0;
 /** 自分の写しをチームへ写す。チームにサイトがなければ登録する */
 export async function shareCopy(to, siteId, id) {
-  const s = X.st.mine.find((x) => x.id === siteId); if (!s) throw new Error('素材サイトが見つかりません');
+  const kk = splitKey(siteId), s = X.st.mine.find((x) => x.id === kk.site), pg = kk.pid ? X.siteIn('me', siteId) : null; if (!s) throw new Error('素材サイトが見つかりません');
   if (!X.st.team[to]) await X.loadTeam(to);
   const L = X.st.team[to] || [];
   let t = L.find((x) => x.id === s.id) || (hasSite(L, s.url) ? L.find((x) => hasSite([x], s.url)) : null);
@@ -97,9 +98,12 @@ export async function shareCopy(to, siteId, id) {
     await X.api('p/' + E(to) + '/write', { op: 'set', path: 'media/sites/' + t.id, data: siteData(t) });
     X.st.team[to] = L.concat([t]);
   }
-  const j = await X.api('media/terms/share', { site: siteId, id, to, tosite: t.id });
-  delete X.st.copies[to + '|' + t.id]; await X.loadLatest(to).catch(() => { });
-  const r = { sc: to, site: t.id, id: j.id, at: j.at, had: j.had }, g = await X.shareShots(siteId, id, r).catch(() => ({ bad: 1 }));
+  /* 追加のページの写しは、チームのサイトにも同じページを登録して写す */
+  const ts = kk.pid ? pageKey(t.id, kk.pid) : t.id;
+  const j = await X.api('media/terms/share', { site: siteId, id, to, tosite: ts });
+  if (pg) await X.addPage(to, t.id, pg.label, pg.terms, pg.mat);
+  delete X.st.copies[to + '|' + ts]; await X.loadLatest(to).catch(() => { });
+  const r = { sc: to, site: ts, id: j.id, at: j.at, had: j.had }, g = await X.shareShots(siteId, id, r).catch(() => ({ bad: 1 }));
   r.bad = g.bad || 0; return r;
 }
 
@@ -125,7 +129,7 @@ export const TERMS_ACT = {
         done: async () => { X.forget(id); await Promise.all([X.loadCopies(sc, site), X.copy(sc, site, id)]); X.toast('必要な部分を変更しました'); X.draw(); } });
     } catch (e) { X.toast(e.message || String(e)); }
   },
-  tsShare: (v) => { const [site, id] = v.split('|'), s = X.st.mine.find((x) => x.id === site), c = (X.st.copies['me|' + site] || []).find((x) => x.id === id), P0 = teams(); if (!s || !P0.length) return; R = { site, id, name: s.name, at: c ? c.at : 0, to: P0[0].id }; X.st.err = ''; X.st.busy = false; X.st.dlg = 'tshare'; X.draw(); },
+  tsShare: (v) => { const [site, id] = v.split('|'), s = X.siteIn('me', site), c = (X.st.copies['me|' + site] || []).find((x) => x.id === id), P0 = teams(); if (!s || !P0.length) return; R = { site, id, name: s.name, at: c ? c.at : 0, to: P0[0].id }; X.st.err = ''; X.st.busy = false; X.st.dlg = 'tshare'; X.draw(); },
   tsShareOk: async () => {
     const r = R, st = X.st; if (!r || st.busy) return; st.busy = true; st.err = ''; X.draw();
     try { const j = await shareCopy(r.to, r.site, r.id); if (R !== r) return; R = null; st.busy = false; X.close(); X.toast(j.bad ? '規約の文を共有しました。画像は共有できませんでした（チームの保存場所を確認してください）' : j.had ? '同じ写しがすでに共有されています' : 'チームに共有しました'); } catch (e) { if (R !== r) return; st.busy = false; st.err = String((e && e.message) || e); X.draw(); }

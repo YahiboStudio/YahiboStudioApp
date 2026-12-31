@@ -8,6 +8,7 @@ import { editOnce, readSnap } from '../core/swRoom';
 import { findWork, newWork, workKey, workNos } from '../core/works';
 import { slices } from '../core/shotEdit';
 import { pickText } from '../core/termsSel';
+import { splitKey } from '../core/termsNote';
 import { pjLabel } from '../team/panel';
 
 let X = null; // web.ts から渡される道具
@@ -38,7 +39,7 @@ export function worksDlg() {
   if (st.dlg === 'wkDocs') {
     const L = F.L;
     const rows = !L ? '<p class="mu">' + (st.err ? '' : '読み込んでいます…') + '</p>' : !L.length ? '<p class="mu">使用した著作物は、まだ登録されていません</p>' : '<div class="wkds">' + L.map((w, i) => '<div class="wkd"><b class="wkno">' + w.no + '</b><div class="grow"><b>' + X.h(w.x.n || '名称未記入') + '</b><span class="mu">' + X.h(ST[+w.x.st || 0].replace(/（.*/, '')) + '</span>' +
-      (w.tc ? '<label class="ck"><input type="checkbox" data-ch="wkTc" value="' + i + '"' + (w.on ? ' checked' : '') + '> 規約の写し（' + X.h(X.day(w.tc.at)) + '）</label>' : '') +
+      (w.tc ? '<label class="ck"><input type="checkbox" data-ch="wkTc" value="' + i + '"' + (w.on ? ' checked' : '') + '> 規約の写し（' + X.h(X.day(w.tc.at)) + '）' + (w.ex.length ? '・ほかのページ ' + w.ex.length + ' 件' : '') + '</label>' : '') +
       w.files.map((f, j) => '<span class="wkf"><span>' + X.h(f.name) + '</span><button class="lnkb" data-a="wkFdel" data-v="' + i + ':' + j + '">削除</button></span>').join('') +
       (!w.tc && !w.files.length && +w.x.st !== 3 ? '<span class="t-wn">書類がありません</span>' : '') + '</div>' + X.btn('wkFile', i, 'ファイルを追加…', 'sm') + '</div>').join('') + '</div>';
     const n = (L || []).reduce((a, w) => a + (w.tc && w.on ? 1 : 0) + w.files.length, 0);
@@ -61,9 +62,14 @@ async function docs() {
     const tp = X.pjs().find((x) => x.id === f.pj), tm = tp && (tp.team || tp.id);
     const s = (await Promise.all([readSnap(net(), f.pj), X.loadTm(tm).catch(() => { })]))[0]; if (F !== f || s.id !== f.pj) return;
     f.title = s.plan.title || '';
-    f.L = workNos(s.plan, s.rows).map(([k, no]) => { const x = s.plan[k], tc = x.g === 'ウ' ? null : x.tc && x.tc.id ? x.tc : bySite(x.s); return { no, x, tc, on: !!tc && +x.st !== 3, files: [] }; });
+    f.L = workNos(s.plan, s.rows).map(([k, no]) => { const x = s.plan[k], tc = x.g === 'ウ' ? null : x.tc && x.tc.id ? x.tc : bySite(x.s); return { no, x, tc, on: !!tc && +x.st !== 3, ex: more(tc, x), files: [] }; });
     X.draw();
   } catch (e) { if (F === f) err(e); }
+}
+/** 同じサイトの、ほかのページの写し。素材の配布ページは、出典に書いた URL と同じものだけ */
+function more(tc, x) {
+  if (!tc || splitKey(tc.site).pid) return []; const sc = tc.sc || 'me';
+  return X.pagesOf(sc, tc.site).filter((p) => !p.m || String(x.s || '').includes(p.url)).map((p) => { const l = (X.st.latest[sc] || {})[p.key]; return l ? { sc, site: p.key, id: l.id, at: l.at } : null; }).filter(Boolean);
 }
 /** 出典に書いたサイトの、いちばん新しい写し */
 function bySite(s) {
@@ -134,17 +140,25 @@ async function longPages(no, c) {
   for (const [y, n] of slices(c.width, c.height, W - 120, H - 180)) { const p = page(no), s = Math.min((W - 120) / c.width, (H - 180) / n); p.g.drawImage(c, 0, y, c.width, n, (W - c.width * s) / 2, 120, c.width * s, n * s); o.push(await jpg(p.c)); }
   c.width = 0; return o;
 }
+/** 写し 1 件のページ（文と画像） */
+async function copyPages(no, tc, sub) {
+  const sc = tc.sc || 'me'; let c = null; try { c = await X.copy(sc, tc.site, tc.id); } catch (e) { /* 下で知らせる */ }
+  if (!c) throw new Error((no ? no + ' の' : '') + '規約の写しを読み込めませんでした。保存したメンバーが作成するか、チェックを解除してください');
+  const s = X.siteOf(sc, tc.site), t = pickText(c.text, c.sel), u = c.url || (s && s.terms) || '';
+  const out = await textPages(no, [['利用規約の写し' + (c.sel ? '（抜粋）' : '') + (s ? '　' + s.name : ''), 32, 1], [(u ? u + '　' : '') + '保存した日　' + X.day(tc.at || c.at), 20], ...(c.sel ? [['全文は、上の URL のページから保存したものです。必要な部分だけを載せています。', 20]] : []), ...(sub ? [[sub, 20]] : []), [' ', 16]].concat(t.replace(/\n{3,}/g, '\n\n').split('\n').map((l) => [l || ' ', 22])));
+  for (const q of await X.shotPages(sc, tc.site, tc.id)) out.push(...(q instanceof File ? await filePages(no, q) : await longPages(no, q)));
+  return out;
+}
+/** 写し 1 件を PDF で保存する */
+export async function copyPdf(sc, site, id) {
+  const s = X.siteOf(sc, site), n = (s ? s.name : '規約') + ' 規約の写し';
+  return save(n.replace(/[\\/:*?"<>|]/g, '_') + '.pdf', await imgPdf(await copyPages('', { sc, site, id }, ''), n));
+}
 async function make(f) {
   const out = [];
   if (f.idx) out.push(...await textPages('', [['添付書類の一覧', 40, 1], [f.title, 28], [' ', 20]].concat(f.L.flatMap((w) => [[w.no + '　' + (w.x.n || '名称未記入'), 26, 1], ...([w.x.c, w.x.p, w.x.s].some(Boolean) ? [['　　' + [w.x.c, w.x.p, w.x.s].filter(Boolean).join('　'), 22]] : []), ['　　許諾：' + ST[+w.x.st || 0].replace(/（.*/, '') + '　書類：' + ([w.tc && w.on ? '規約の写し' : ''].concat(w.files.map((q) => q.name)).filter(Boolean).join('、') || 'なし'), 22], [' ', 12]]))));
   for (const w of f.L) {
-    if (w.tc && w.on) {
-      let c = null; try { c = await X.copy(w.tc.sc || 'me', w.tc.site, w.tc.id); } catch (e) { /* 下で知らせる */ }
-      if (!c) throw new Error(w.no + ' の規約の写しを読み込めませんでした。保存したメンバーが作成するか、チェックを解除してください');
-      const s = X.siteOf(w.tc.sc, w.tc.site), t = pickText(c.text, c.sel), u = c.url || (s && s.terms) || '';
-      out.push(...await textPages(w.no, [['利用規約の写し' + (c.sel ? '（抜粋）' : '') + (s ? '　' + s.name : ''), 32, 1], [(u ? u + '　' : '') + '保存した日　' + X.day(w.tc.at), 20], ...(c.sel ? [['全文は、上の URL のページから保存したものです。必要な部分だけを載せています。', 20]] : []), ['対象　' + (w.x.n || ''), 20], [' ', 16]].concat(t.replace(/\n{3,}/g, '\n\n').split('\n').map((l) => [l || ' ', 22]))));
-    }
-    if (w.tc && w.on) for (const q of await X.shotPages(w.tc.sc || 'me', w.tc.site, w.tc.id)) out.push(...(q instanceof File ? await filePages(w.no, q) : await longPages(w.no, q)));
+    if (w.tc && w.on) for (const tc of [w.tc].concat(w.ex)) out.push(...await copyPages(w.no, tc, '対象　' + (w.x.n || '')));
     for (const q of w.files) out.push(...await filePages(w.no, q));
   }
   return imgPdf(out, (f.title || '番組') + ' 添付書類');
