@@ -2089,3 +2089,11 @@ html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
 .wkr{display:grid;grid-template-columns:minmax(0,1fr) 210px 74px;gap:12px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--dv)}
 .wkr .chip{text-align:center}.wkn{display:grid;min-width:0}.wkn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.wkr{grid-template-columns:minmax(0,1fr) 74px}.wkr select{grid-column:1/-1;grid-row:2;min-height:40px}}
+/* 台本を見ながらの録音（narrate.ts） */
+.nar-t{font-size:30px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;padding:18px 0;min-height:150px;max-height:42vh;overflow:auto}
+.nar-b{height:6px;background:var(--dv)}.nar-b i{display:block;height:100%;width:0;background:var(--ac)}.nar-b i.ov{background:var(--er)}
+.nar-c{font-size:16px;font-variant-numeric:tabular-nums}.nar-c.on{color:var(--er)}
+.nar-s{min-height:24px;margin-bottom:12px}
+.nar-k .b{min-width:52px;min-height:44px;justify-content:center}.nar-k .nar-r{min-width:130px}
+.nar-n{display:flex;margin-top:14px;padding-top:12px;border-top:1px solid var(--dv)}.nar-n span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nar-n span:first-child{flex:none}
+@media (max-width:760px){.nar-t{font-size:23px;min-height:120px;max-height:36vh}.nar .kbh{display:none}}

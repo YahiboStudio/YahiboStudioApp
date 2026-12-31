@@ -157,23 +157,25 @@ function punchSel() {
   return { a: s.a, b: s.b, tr: tr };
 }
 export function recToggle() { if (RC.on || RC.count) return recStop(); recStart(); }
-export function recStart(retake) {
+/** nar：台本を見ながら録るとき（narrate.ts）。{ row, at, old, len, done(できたか) } */
+export function recStart(retake, nar) {
   if (RC.on || RC.count) return;
+  RC.nar = nar || null;
   /* 新規テイクを録音：そのクリップと同じトラック・同じ位置から録り、止めたらクリップを置き換える */
   var rc = retake && C(retake);
   RC.retake = rc ? rc.id : null;
   RC.tr = rc ? rc.tr : null;
   if (rc) { RC.row = (M(rc.m) && M(rc.m).take && M(rc.m).take.row) || null; S.t.edit = rc.start; }
-  RC.place = S.page === 'audio';
+  RC.place = S.page === 'audio' && !nar;
   if (E.playing) progStop();
   playTake(null);
   /* MIDI トラックなら、マイクではなく MIDI キーボードを録る */
-  var at0 = !rc && T(armTrack()), mt = at0 && at0.inst ? at0.id : null;
+  var at0 = !rc && !nar && T(armTrack()), mt = at0 && at0.inst ? at0.id : null;
   if (mt && at0.lock) return toast('ロックされたトラックは編集できません');
   var ready = mt ? Promise.resolve() : HOST ? ensureProject() : Promise.resolve();
   var count = S.countin ? 3 : 0;
-  if (!rc) RC.row = S.recRow || null;
-  RC.punch = rc ? null : punchSel();
+  if (!rc) RC.row = nar ? nar.row : S.recRow || null;
+  RC.punch = rc || nar ? null : punchSel();
   if (mt && RC.punch && RC.punch.tr !== mt) RC.punch = null;
   if (RC.punch) setProg(RC.punch.a);
   if (!mt) viewRec(); draw();
@@ -195,23 +197,23 @@ export function recStart(retake) {
     if (HOST) setRecGain(REC_PREF.gain);
     var p = HOST ? HOST.rec.start(RC.dev || null, nm.name) : webStart(RC.dev);
     p.then(function () {
-      RC.on = true; RC.t = 0; RC.wave = []; RC.at = RC.punch ? RC.punch.a : RC.place || S.rmode === 'sync' ? S.t.edit : null;
+      RC.on = true; RC.t = 0; RC.wave = []; RC.at = RC.nar ? null : RC.punch ? RC.punch.a : RC.place || S.rmode === 'sync' ? S.t.edit : null;
       /* 動画に合わせて録音・パンチイン録音：再生ヘッドの位置から再生する（パンチインは範囲の終わりで止まる：audioTlOps.ts） */
       if (RC.at != null && P.clips.length) progPlay();
       draw();
-    }).catch(function (e) { viewBack(); toast('録音を始められませんでした：' + (e && e.message || e)); draw(); });
+    }).catch(function (e) { viewBack(); toast('録音を始められませんでした：' + (e && e.message || e)); draw(); var x = RC.nar; RC.nar = null; if (x) x.done(false); });
   }
 }
 export function recStop() {
-  if (RC.count) { RC.cancel = true; RC.punch = null; RC.retake = null; RC.tr = null; return; }
+  if (RC.count) { RC.cancel = true; RC.nar = null; RC.punch = null; RC.retake = null; RC.tr = null; return; }
   if (!RC.on) return;
   if (RC.midi) return miRecStop();
   RC.on = false; if (E.playing) progStop();
   viewBack(); draw();
-  var nm = RC.name, at = RC.at, row = RC.row, pu = RC.punch, rt = RC.retake, place = RC.place, ptr = RC.tr || armTrack(); RC.punch = null; RC.retake = null; RC.tr = null;
+  var nm = RC.name, at = RC.at, row = RC.row, pu = RC.punch, rt = RC.retake, place = RC.place, nar = RC.nar, ptr = RC.tr || armTrack(); RC.nar = null; RC.punch = null; RC.retake = null; RC.tr = null;
   var p = HOST ? HOST.rec.stop() : webStop();
   p.then(function (r) {
-    if (r.seconds < 0.2) { toast('短すぎるため保存しませんでした'); if (HOST) { /* ファイルは残る（録音フォルダー） */ } draw(); return; }
+    if (r.seconds < 0.2) { toast('短すぎるため保存しませんでした'); if (HOST) { /* ファイルは残る（録音フォルダー） */ } draw(); if (nar) nar.done(false); return; }
     var m = { id: uid('m'), n: nm.name, k: 'テイク', d: r.seconds, c: 'NA-' + String(nm.no).padStart(2, '0'), r: 'own', sr: row ? (nums()[row] || '—') : '—', res: '録音', px: -1, ho: '自分たち', src: '録音', pm: '—', ex: '—', line: '—', rate: '—', file: 1,
       col: ['#5a4a8a', '#3a2e5e'], added: new Date().toTimeString().slice(0, 5), take: { row: row, at: at, no: nm.no } };
     if (HOST) { m.path = r.path; m.f = r.path.split(/[\\/]/).pop(); m.pl = 1; m.np = 0; m.url = mediaUrl(m); }
@@ -229,6 +231,7 @@ export function recStop() {
       carve({ p: P, id: uid }, pu.tr, pu.a, pu.a + len);
       P.clips.push(c); S.sel = [c.id];
     }
+    else if (nar) narPlace(m, r.seconds, nar);
     /* オーディオページの録音：録り始めた位置にそのまま置く（新規テイクなら、元のクリップを置き換える） */
     else if (place && at != null) {
       var tr = T(oc ? oc.tr : ptr);
@@ -247,9 +250,23 @@ export function recStop() {
     }
     changed();
     if (HOST) queueJobs(m);
+    if (nar) return nar.done(true);
     if (m.placed) { var ptxt = m.placed; delete m.placed; return toast('「' + m.n + '」を ' + ptxt + ' に録音しました（' + r.seconds.toFixed(1) + ' 秒）'); }
     toast(pu ? '「' + m.n + '」を ' + pu.tr + ' の ' + tc(pu.a) + ' に録音しました（パンチイン）' : '「' + m.n + '」を録音しました（' + r.seconds.toFixed(1) + ' 秒）');
-  }).catch(function (e) { toast(String(e && e.message || e)); draw(); });
+  }).catch(function (e) { toast(String(e && e.message || e)); draw(); if (nar) nar.done(false); });
+}
+/** 台本を見ながら録ったもの：「ナレーション」のトラックの決まった位置に置く。録り直しなら前のクリップを置き換える */
+function narPlace(m, sec, nar) {
+  var old = nar.old && C(nar.old), o = Math.max(0, Math.min(REC_PREF.ofs, sec * 0.5)), len = sec - o, keep = old && T(old.tr) && !T(old.tr).lock;
+  if (keep) P.clips = P.clips.filter(function (x) { return x !== old; });
+  var fits = function (t) { return !t.lock && !t.inst && !busy(P, t.id, nar.at, nar.at + len); }, L = P.tracks.filter(function (t) { return t.kind === 'a' && /^(NA|ナレーション)/.test(t.name || ''); });
+  /* 前後の行の声を消さないよう、重なるときは別のトラックに置く */
+  var tr = keep && fits(T(old.tr)) ? T(old.tr) : L.filter(fits)[0];
+  if (!tr) { tr = addTrack('a'); tr.name = 'ナレーション' + (L.length ? ' ' + (L.length + 1) : ''); }
+  var c = keep ? Object.assign({}, old, { tr: tr.id, m: m.id, in: o, out: sec }) : { id: uid('c'), tr: tr.id, type: 'media', m: m.id, start: nar.at, in: o, out: sec, link: null };
+  delete c.sil; delete c.rev; delete c.env;
+  P.clips.push(c); S.sel = [c.id]; if (!keep) linkRow(c, nar.row);
+  rowTakes(nar.row).forEach(function (x) { delete x.adopt; }); m.adopt = 1;
 }
 /** 録音を始める前の位置へ（動画に合わせて録音：選んだ台本行の映像のクリップの頭、なければ 0） */
 export function recTop() {

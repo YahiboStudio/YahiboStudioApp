@@ -62,7 +62,7 @@ function leftPanel() {
   return '<div class="pn l" style="width:' + leftWidth() + 'px;display:flex;flex-direction:column">' + splitter('editL', 'l') +
     '<div class="row" style="align-items:stretch;border-bottom:1px solid var(--dv)">' + tabs + '<button class="pcol" style="margin:0 6px;align-self:center"' + A('audLc', '1') + ' aria-label="' + nm + 'をたたむ" title="' + nm + 'をたたむ">' + ic('chevL', 16) + '</button></div>' + mini +
     '<div class="scroll" style="flex:1">' + (lt === 'au' ? audioList() : scriptList()) + '</div>' +
-    (lt === 'sc' && P.script ? '<div style="padding:10px 12px;border-top:1px solid var(--dv)">' + btn('行を選ばずに録音', 'recRow', '', 's' + (S.recRow ? '' : ' on')) + '</div>' : '') + '</div>';
+    (lt === 'sc' && P.script ? '<div style="padding:10px 12px;border-top:1px solid var(--dv)">' + btn('ナレーションを録音…', 'narOpen', '', 's') + ' ' + btn('行を選ばずに録音', 'recRow', '', 's' + (S.recRow ? '' : ' on')) + '</div>' : '') + '</div>';
 }
 
 /* ---------------- 真ん中 ---------------- */

@@ -3530,5 +3530,15 @@
   "イン点からアウト点まで": "In point to out point",
   "書き出せるテロップがありません": "There are no titles to export",
   "この範囲にはテロップがありません": "There are no titles in this range",
-  "字幕ファイル（.srt・.vtt）を選んでください": "Choose a subtitle file (.srt or .vtt)"
+  "字幕ファイル（.srt・.vtt）を選んでください": "Choose a subtitle file (.srt or .vtt)",
+  "ナレーションを録音…": "Record narration\u2026",
+  "ナレーションを録音": "Record narration",
+  "まだ録音していません": "Not recorded yet",
+  "録り直す": "Record again",
+  "録音後に次の行へ進む": "Go to the next line after recording",
+  "ナレーション以外の行も表示": "Show lines other than narration",
+  "Space：録音・停止": "Space: record / stop",
+  "時間は未入力": "No time set",
+  "前の行": "Previous line",
+  "次の行": "Next line"
 }
