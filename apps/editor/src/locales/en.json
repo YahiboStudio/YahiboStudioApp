@@ -3517,5 +3517,18 @@
  "テストパターン": "Test pattern",
  "黒い画面": "Black screen",
  "許諾済み": "Permitted",
- "新規": "New"
+ "新規": "New",
+  "字幕ファイルを読み込む…": "Import subtitles…",
+  "字幕ファイルを書き出す…": "Export subtitles…",
+  "字幕ファイルを読み込む": "Import subtitles",
+  "字幕ファイルを書き出す": "Export subtitles",
+  "ドロップした位置": "Drop position",
+  "時間のずれを調整（秒）": "Time offset (seconds)",
+  "テロップの文字と時間を書き出します。色や位置は含まれません。": "Exports title text and timing. Colors and positions are not included.",
+  "SRT（YouTube・多くの編集ソフト）": "SRT (YouTube and most editors)",
+  "WebVTT（Web ページの動画）": "WebVTT (video on web pages)",
+  "イン点からアウト点まで": "In point to out point",
+  "書き出せるテロップがありません": "There are no titles to export",
+  "この範囲にはテロップがありません": "There are no titles in this range",
+  "字幕ファイル（.srt・.vtt）を選んでください": "Choose a subtitle file (.srt or .vtt)"
 }

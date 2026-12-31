@@ -9,6 +9,7 @@
    - 版の確認は、ファイルの version（保存のたびに増える）で行う
    - 鍵はこのブラウザ（localStorage の matsuko.gd）にだけ置く。サーバー（D1）には何も置かない
    ================================================================ */
+import { sendParts } from '../core/upSend';
 import { toast } from './menus';
 import { GA, gaClear, gaExpire, gaInit, gaLoad, gaLogin, gaReady, gaToken, gaUser } from '../core/gauth';
 
@@ -129,23 +130,8 @@ function send(f, d, name, blob, onp) {
       return g(url, { method: f ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(meta) }).then(function (r) {
         if (!r.ok) return jsonOrThrow(r);
         var loc = env.loc(r); if (!loc) throw new Error('アップロードを始められませんでした');
-        var off = 0, total = blob.size, size = PART, bad = 0;
-        function next() {
-          var end = Math.min(off + size, total);
-          if (onp) onp(off, total);
-          var hd = { 'Content-Range': total ? 'bytes ' + off + '-' + (end - 1) + '/' + total : 'bytes */0' };
-          return env.put(loc, { method: 'PUT', headers: hd, body: blob.slice(off, end) }).catch(function (e) {
-            /* 通信が途切れた：どこまで届いたかを聞いて、小さく分けて続ける */
-            if (!(e instanceof TypeError) || ++bad > 4) throw e;
-            size = Math.max(CHUNK, Math.floor(size / 2 / 262144) * 262144);
-            return new Promise(function (ok) { setTimeout(ok, 1000 * bad); }).then(function () { return env.put(loc, { method: 'PUT', headers: { 'Content-Range': 'bytes */' + total } }); }).then(function (r3) { if (r3.status === 308 && !r3.headers.get('range')) { off = 0; return null; } return r3; });
-          }).then(function (r2) {
-            if (!r2) return next();
-            if (r2.status === 308) { var rg = r2.headers.get('range'); off = rg ? +rg.split('-')[1] + 1 : end; return next(); }
-            return jsonOrThrow(r2);
-          });
-        }
-        return next();
+        if (!blob.size) return env.put(loc, { method: 'PUT', headers: { 'Content-Range': 'bytes */0' }, body: blob }).then(jsonOrThrow);
+        return sendParts({ kind: 'gd', blob: blob, chunk: PART, min: CHUNK, put: function (o) { return env.put(loc, o); }, onp: onp }).then(jsonOrThrow);
       });
 }
 function download(id, onp) {

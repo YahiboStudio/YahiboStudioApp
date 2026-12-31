@@ -10,6 +10,7 @@
    - ログインの鍵はこのブラウザ（localStorage の matsuko.od）にだけ置く。「ログインの解除」で消す
    - Google ドライブも同じ画面で使う（docs/account-plan.md の段階 5-1。中身は gdrive.ts）。PV が今使うクラウド
    ================================================================ */
+import { sendParts } from '../core/upSend';
 import { fullFile, lightAfter, lightPrefs } from './cloudLight';
 import { lightOf } from '../core/cloudLight';
 import { shareNote } from './glb';
@@ -305,17 +306,10 @@ function odUploadTo(base, blob, eTag, force, onp) {
     return g(base + '/content?@microsoft.graph.conflictBehavior=' + cb, { method: 'PUT', headers: Object.assign({ 'content-type': 'application/octet-stream' }, hd), body: blob }).then(jsonOrThrow).catch(fail);
   }
   return g(base + '/createUploadSession', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, hd), body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': cb } }) }).then(jsonOrThrow).catch(fail).then(function (s) {
-    var url = s.uploadUrl, off = 0, total = blob.size;
-    function next() {
-      var end = Math.min(off + CHUNK, total);
-      if (onp) onp(off, total);
-      return fetch(url, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + off + '-' + (end - 1) + '/' + total }, body: blob.slice(off, end) }).then(function (r) {
-        if (r.status === 202) { off = end; return next(); }
-        return jsonOrThrow(r);
-      });
-    }
-    return next();
-  });
+    var url = s.uploadUrl, t0 = Date.now();
+    return sendParts({ kind: 'od', blob: blob, chunk: CHUNK, put: function (o) { return fetch(url, o); }, onp: onp,
+      done: function () { return g(base.replace(/:$/, '')).then(function (r) { return r.ok ? r.json() : null; }).then(function (x) { return x && x.size === blob.size && Date.parse(x.lastModifiedDateTime) > t0 - 600000 ? x : null; }); } });
+  }).then(jsonOrThrow).catch(fail);
 }
 export function odDownload(id, onp, drive) {
   return g((drive ? '/drives/' + encodeURIComponent(drive) : '/me/drive') + '/items/' + encodeURIComponent(id) + '/content').then(function (r) {

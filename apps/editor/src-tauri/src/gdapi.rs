@@ -258,6 +258,7 @@ pub async fn gd_upload(
     };
     let mut f = std::fs::File::open(&p).map_err(|e| e.to_string())?;
     let mut off = 0u64;
+    let mut bad = 0u32;
     loop {
         progress(&app, off, total);
         let end = (off + if team.is_some() { TM_CHUNK } else { CHUNK }).min(total);
@@ -269,20 +270,46 @@ pub async fn gd_upload(
         } else {
             format!("bytes {off}-{}/{total}", end - 1)
         };
-        let mut q = c.put(&loc).header("Content-Range", range);
-        if let Some((_, pid)) = &team {
-            q = q
-                .header("x-pid", pid)
-                .header("x-tok", &at)
-                .header("content-type", "application/octet-stream");
+        let head = |range: String| {
+            let q = c.put(&loc).header("Content-Range", range);
+            match &team {
+                Some((_, pid)) => q
+                    .header("x-pid", pid)
+                    .header("x-tok", &at)
+                    .header("content-type", "application/octet-stream"),
+                None => q,
+            }
+        };
+        let mut r = head(range).body(buf).send().await;
+        // 途切れたら、どこまで届いたかを聞いて続きから（ui 側の core/upSend.ts と同じ）
+        let mut asked = false;
+        while cut(&r) {
+            bad += 1;
+            if bad > TRIES || total == 0 {
+                break;
+            }
+            pause(bad).await;
+            asked = true;
+            r = head(format!("bytes */{total}"))
+                .header("Content-Length", "0")
+                .send()
+                .await;
         }
-        let r = q
-            .body(buf)
-            .send()
-            .await
-            .map_err(|e| format!("送信が中断されました：{e}"))?;
+        let r = r.map_err(|e| format!("送信が中断されました：{e}"))?;
         let st = r.status().as_u16();
+        if st == 308 && asked {
+            off = r
+                .headers()
+                .get("range")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.rsplit('-').next())
+                .and_then(|n| n.parse::<u64>().ok())
+                .map(|n| n + 1)
+                .unwrap_or(0);
+            continue;
+        }
         if st == 308 {
+            bad = 0;
             off = r
                 .headers()
                 .get("range")
@@ -310,6 +337,36 @@ pub async fn gd_download(
     name: String,
 ) -> Result<String, String> {
     cloud_download(app, "gd".into(), at, id, None, name, None).await
+}
+
+/// 続けて失敗してよい回数（1 回でも進めば数え直す）
+const TRIES: u32 = 6;
+/// 通信が途切れたか、相手が一時的に受け取れないか
+fn cut(r: &Result<reqwest::Response, reqwest::Error>) -> bool {
+    match r {
+        Ok(x) => matches!(x.status().as_u16(), 408 | 429 | 500..=599),
+        Err(_) => true,
+    }
+}
+/// 待つ秒数：1・2・4…（長くて 30 秒）
+fn wait_s(bad: u32) -> u64 {
+    (1u64 << (bad.max(1) - 1).min(5)).min(30)
+}
+async fn pause(bad: u32) {
+    let s = wait_s(bad);
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        std::thread::sleep(std::time::Duration::from_secs(s))
+    })
+    .await;
+}
+/// OneDrive の返事から、次に送る位置
+fn od_next(j: &Value) -> Option<u64> {
+    j["nextExpectedRanges"][0]
+        .as_str()?
+        .split('-')
+        .next()?
+        .parse()
+        .ok()
 }
 
 const GOOGLE: &str = "https://www.googleapis.com";
@@ -848,6 +905,7 @@ pub async fn od_upload(app: AppHandle, url: String, path: String) -> Result<Valu
     let c = client()?;
     let mut f = std::fs::File::open(&p).map_err(|e| e.to_string())?;
     let mut off = 0u64;
+    let mut bad = 0u32;
     loop {
         progress(&app, off, total);
         let end = (off + OD_CHUNK).min(total);
@@ -857,10 +915,36 @@ pub async fn od_upload(app: AppHandle, url: String, path: String) -> Result<Valu
             .header("Content-Range", format!("bytes {off}-{}/{total}", end - 1))
             .body(buf)
             .send()
-            .await
-            .map_err(|e| format!("送信が中断されました：{e}"))?;
+            .await;
+        if cut(&r) || matches!(&r, Ok(x) if x.status().as_u16() == 416) {
+            // 途切れたら、どこまで届いたかを聞いて続きから
+            loop {
+                bad += 1;
+                if bad > TRIES {
+                    return match r {
+                        Ok(x) => Err(fail(x).await),
+                        Err(e) => Err(format!("送信が中断されました：{e}")),
+                    };
+                }
+                pause(bad).await;
+                let q = c.get(url.as_str()).send().await;
+                if cut(&q) {
+                    continue;
+                }
+                let q = q.map_err(|e| e.to_string())?;
+                if !q.status().is_success() {
+                    return Err(fail(q).await);
+                }
+                let j = q.json::<Value>().await.map_err(|e| e.to_string())?;
+                off = od_next(&j).filter(|n| *n < total).unwrap_or(off);
+                break;
+            }
+            continue;
+        }
+        let r = r.map_err(|e| format!("送信が中断されました：{e}"))?;
         let st = r.status().as_u16();
         if st == 202 {
+            bad = 0;
             off = end;
             continue;
         }
@@ -875,6 +959,20 @@ pub async fn od_upload(app: AppHandle, url: String, path: String) -> Result<Valu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resume_offsets() {
+        assert_eq!(
+            od_next(&serde_json::json!({"nextExpectedRanges":["327680-"]})),
+            Some(327680)
+        );
+        assert_eq!(
+            od_next(&serde_json::json!({"nextExpectedRanges":["5-9","20-"]})),
+            Some(5)
+        );
+        assert_eq!(od_next(&serde_json::json!({})), None);
+        assert_eq!([1, 2, 6, 40].map(wait_s), [1, 2, 30, 30]);
+    }
 
     #[test]
     fn team_mirror_and_relay() {

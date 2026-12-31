@@ -7,6 +7,7 @@
 //   メンバーは Google にログインしない。チームのフォルダー（appProperties の yteam）の中の「Yahibo Media」。
 //   中継の回数を増やさないよう、ダウンロード元は横のファイルではなく、ファイルの説明（description）に書く
 // - 整理の記録（スター・タグなど）は「Yahibo Media/.yahibo-library.json」（core/cloudLib.ts）
+import { fileKey, sendKept } from '../core/upSend';
 import { kindOfName } from '../core/library';
 import { LIB_FILE, MEDIA_DIR, mergeLib, parseLib } from '../core/cloudLib';
 
@@ -170,17 +171,9 @@ async function odBlob(id) { const r = await req('od', GRAPH + '/me/drive/items/'
 async function odText(rel) { const r = await req('od', odPath(rel) + ':/content'); if (r.status === 404) return ''; if (!r.ok) await okJson(r); return r.text(); }
 async function odPut(rel, blob, onp) {
   if (blob.size <= 4 * 1024 * 1024) { const r = await req('od', odPath(rel) + ':/content?@microsoft.graph.conflictBehavior=rename', { method: 'PUT', body: blob }); return okJson(r); }
-  const s = await okJson(await req('od', odPath(rel) + ':/createUploadSession', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename' } }) }));
-  const C = 320 * 1024 * 16;
-  let j = null;
-  for (let o = 0; o < blob.size; o += C) {
-    const e = Math.min(blob.size, o + C);
-    const r = await fetch(s.uploadUrl, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + o + '-' + (e - 1) + '/' + blob.size }, body: blob.slice(o, e) });
-    if (!r.ok && r.status !== 202) await okJson(r);
-    j = r.status === 202 ? null : await r.json();
-    if (onp) onp(e, blob.size);
-  }
-  return j;
+  const make = async () => (await okJson(await req('od', odPath(rel) + ':/createUploadSession', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename' } }) }))).uploadUrl, t0 = Date.now();
+  return okJson(await sendKept(fileKey('od:' + rel, blob), make, (u) => ({ kind: 'od', blob, chunk: 320 * 1024 * 16, put: (o) => fetch(u, o), onp,
+    done: async () => { const r = await req('od', odPath(rel)); if (!r.ok) return null; const x = await r.json(); return x.size === blob.size && Date.parse(x.lastModifiedDateTime) > t0 - 600000 ? x : null; } })));
 }
 async function odSetText(rel, text) { await okJson(await req('od', odPath(rel) + ':/content', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: text })); }
 async function odDel(id) { const r = await req('od', GRAPH + '/me/drive/items/' + encodeURIComponent(id), { method: 'DELETE' }); if (!r.ok && r.status !== 404) await okJson(r); }
@@ -313,31 +306,15 @@ async function gPut(pv, meta, blob, id, onp) {
     return j1;
   }
   const url = id ? GUP + '/files/' + encodeURIComponent(id) + '?uploadType=resumable&fields=id,name' : GUP + '/files?uploadType=resumable&fields=id,name';
-  const r0 = await req(pv, url, { method: id ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(id ? {} : meta) });
-  if (!r0.ok) await okJson(r0);
-  const loc = r0.headers.get(isTm(pv) ? 'x-gdr-location' : 'location');
-  if (!loc) throw new Error('アップロードを始められませんでした');
-  const put = (o) => (isTm(pv) ? tmReq(pv, loc, o) : fetch(loc, o));
-  if (!blob.size) return okJson(await put({ method: 'PUT', body: blob }));
+  const make = async () => {
+    const r0 = await req(pv, url, { method: id ? 'PATCH' : 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }, body: JSON.stringify(id ? {} : meta) });
+    if (!r0.ok) await okJson(r0);
+    const loc = r0.headers.get(isTm(pv) ? 'x-gdr-location' : 'location'); if (!loc) throw new Error('アップロードを始められませんでした'); return loc;
+  }, put = (loc) => (o) => (isTm(pv) ? tmReq(pv, loc, o) : fetch(loc, o));
+  if (!blob.size) return okJson(await put(await make())({ method: 'PUT', body: blob }));
   const C = 256 * 1024 * (isTm(pv) ? 80 : 20);
-  /* 通信が途切れたら、どこまで届いたかを聞いて、小さく分けて続ける（はじめから送り直さない） */
-  let size = C, bad = 0, o = 0;
-  const upto = (r) => { const m = /-(\d+)$/.exec(r.headers.get('range') || ''); return m ? +m[1] + 1 : -1; };
-  for (;;) {
-    const e = Math.min(blob.size, o + size);
-    let r;
-    try { r = await put({ method: 'PUT', headers: { 'Content-Range': 'bytes ' + o + '-' + (e - 1) + '/' + blob.size }, body: blob.slice(o, e) }); } catch (er) {
-      if (!(er instanceof TypeError) || ++bad > 4) throw er;
-      size = Math.max(256 * 1024 * 20, Math.floor(size / 2 / 262144) * 262144);
-      await new Promise((ok) => { setTimeout(ok, 1000 * bad); });
-      try { r = await put({ method: 'PUT', headers: { 'Content-Range': 'bytes */' + blob.size } }); } catch (e2) { if (!(e2 instanceof TypeError)) throw e2; continue; }
-      if (r.status === 308) { o = Math.max(0, upto(r)); continue; }
-    }
-    if (r.status === 308) { const n = upto(r); o = n > 0 ? n : e; if (onp) onp(o, blob.size); continue; }
-    const j = await okJson(r);
-    if (onp) onp(blob.size, blob.size);
-    return j;
-  }
+  /* 途切れたら続きから。同じファイルをもう一度送るときも、前の受付が残っていれば続きから（core/upSend.ts） */
+  return okJson(await sendKept(fileKey([pv, id || '', (meta && meta.parents) || ''].join(':'), blob), make, (loc) => ({ kind: 'gd', blob, chunk: C, min: 256 * 1024 * 20, put: put(loc), onp })));
 }
 async function gTrash(pv, id) { const r = await req(pv, GAPI + '/files/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); if (!r.ok && r.status !== 404) await okJson(r); }
 async function gLibFile(pv) { const root = await gRoot(pv, false); if (!root) return null; const L = await gFind(pv, 'name=' + q(LIB_FILE) + ' and ' + q(root) + ' in parents'); return L[0] || null; }

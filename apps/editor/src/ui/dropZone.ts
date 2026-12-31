@@ -14,6 +14,7 @@ import { P, T, cEnd, v1End } from './project';
 import { HOST, importPaths } from './desktop';
 import { importFiles } from './importWeb';
 import { midiAt } from './midi';
+import { subAt } from './subsUi';
 import { HIST, changed, mark } from './store';
 import { draw, go } from './render';
 import { toast } from './menus';
@@ -93,7 +94,7 @@ export function overOff() { var o = document.getElementById('drop'), g = documen
 
 /* 読み込みが終わるのを待って、順に並べて置く（元に戻すは 1 回） */
 function placer(z, ins) {
-  if (z.t != null) midiAt(z.t);
+  if (z.t != null) { midiAt(z.t); subAt(z.t); }
   var p = P, t = z.t;
   return function (L) {
     L = (L || []).filter(Boolean);
