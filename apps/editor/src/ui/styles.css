@@ -2097,3 +2097,7 @@ html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
 .nar-k .b{min-width:52px;min-height:44px;justify-content:center}.nar-k .nar-r{min-width:130px}
 .nar-n{display:flex;margin-top:14px;padding-top:12px;border-top:1px solid var(--dv)}.nar-n span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nar-n span:first-child{flex:none}
 @media (max-width:760px){.nar-t{font-size:23px;min-height:120px;max-height:36vh}.nar .kbh{display:none}}
+/* 取材の記録から並べる（roughTl.ts） */
+.rgt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:12px;align-items:center;padding:10px 2px 6px}.rgt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rgp+.rgt{border-top:1px solid var(--dv)}
+.rgp{display:grid;grid-template-columns:18px 92px minmax(0,1fr);gap:10px;align-items:start;padding:6px 2px;min-height:30px}.rgp>span:last-child{overflow-wrap:anywhere}
+@media(max-width:640px){.rgt{grid-template-columns:minmax(0,1fr);gap:4px}}

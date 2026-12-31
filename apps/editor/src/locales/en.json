@@ -3540,5 +3540,12 @@
   "Space：録音・停止": "Space: record / stop",
   "時間は未入力": "No time set",
   "前の行": "Previous line",
-  "次の行": "Next line"
+  "次の行": "Next line",
+  "取材の記録から並べる": "Place from interview log",
+  "前後の余白（秒）": "Padding (seconds)",
+  "話している人の名前をテロップにする": "Add speaker names as titles",
+  "新しいシーケンス": "New sequence",
+  "今のシーケンスの最後": "End of current sequence",
+  "素材を選択": "Choose media",
+  "配置する場所": "Place in"
 }
