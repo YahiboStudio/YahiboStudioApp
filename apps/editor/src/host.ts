@@ -198,6 +198,8 @@ export interface Host {
   script: {
     pick(): Promise<string | null>;
     read(path: string): Promise<string>;
+    /** この PC の Scenario Writer から渡されたファイルの場所 */
+    handed(id: string): Promise<string>;
     watch(path: string | null): Promise<void>;
     onChanged(fn: (path: string) => void): Promise<UnlistenFn>;
   };
@@ -492,6 +494,7 @@ const host: Host = {
   script: {
     pick: () => invoke('script_pick'),
     read: (path) => invoke('script_read', { path }),
+    handed: (id) => invoke('app_script_path', { id }),
     watch: (path) => invoke('script_watch', { path }),
     onChanged: (fn) => listen<{ path: string }>('script-changed', (e) => fn(e.payload.path)),
   },

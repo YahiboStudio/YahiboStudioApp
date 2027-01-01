@@ -247,7 +247,7 @@ pub fn acct_set(app: AppHandle, v: Option<String>) -> Result<(), String> {
 fn init_script() -> String {
     let tb = include_str!("../../src/titlebar.js");
     format!(
-        "if(location.origin==='{SITE_ORIGIN}'){{window.__yswApp='desktop';\n{tb}\n\
+        "if(location.origin==='{SITE_ORIGIN}'){{window.__yswApp='desktop';window.__yswEditor=1;\n{tb}\n\
 document.addEventListener('DOMContentLoaded',function(){{var h=document.querySelector('header');if(!h)return;\
 var b=document.createElement('button');b.type='button';b.id='ysw-local';b.title='この PC のプロジェクト';b.setAttribute('aria-label','この PC のプロジェクト');\
 b.style.cssText='background:none;border:0;color:inherit;cursor:pointer;padding:0 6px;display:flex;align-items:center;opacity:.8';\
@@ -283,8 +283,78 @@ fn hook(app: &AppHandle, u: &Url) {
                 }
             }
         }
+        // 出力ページの「Matsuko Editor で映像作成」：チームのプロジェクトの id と名前だけを受け取る
+        "editor" => {
+            let get = |k: &str| {
+                u.query_pairs()
+                    .find(|(n, _)| n == k)
+                    .map(|(_, v)| v.to_string())
+                    .unwrap_or_default()
+            };
+            let (a, id, name) = (app.clone(), get("id"), get("name"));
+            if id_ok(&id) {
+                std::thread::spawn(move || {
+                    if let Err(e) = crate::apps::open_script(&a, format!("sw:{id}"), name) {
+                        log::error!("Matsuko Editor を開けませんでした：{e}");
+                    }
+                });
+            }
+        }
         _ => {}
     }
+}
+
+/// プロジェクトの id として使ってよいか（ファイルの名前にも使うので、英数字と - _ だけ）
+fn id_ok(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 80
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// この PC のプロジェクトを Matsuko Editor に渡すファイル（プロジェクトごとに 1 つ。もう一度渡すと置き換わり、紐づけた映像の側で変更に気づける）
+fn handoff(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
+    if !id_ok(id) {
+        return Err("プロジェクトの番号が正しくありません".into());
+    }
+    let d = app.path().data_dir().map_err(|e| e.to_string())?;
+    Ok(d.join("Yahibo Studio")
+        .join("scripts")
+        .join(format!("{id}.json")))
+}
+
+/// この PC の Scenario Writer から：今の内容を渡して、Matsuko Editor の新規プロジェクトの画面を開く
+#[tauri::command]
+pub fn app_script_editor(
+    app: AppHandle,
+    id: String,
+    name: String,
+    json: String,
+) -> Result<(), String> {
+    let p = handoff(&app, &id)?;
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    let t = p.with_extension("tmp");
+    std::fs::write(&t, json)
+        .and_then(|_| std::fs::rename(&t, &p))
+        .map_err(|e| format!("台本を渡せませんでした：{e}"))?;
+    crate::apps::open_script(&app, format!("swf:{id}"), name)
+}
+
+/// Matsuko Editor から：渡されたファイルの場所（読んでよいファイルに加える）
+#[tauri::command]
+pub fn app_script_path(app: AppHandle, id: String) -> Result<String, String> {
+    let p = handoff(&app, &id)?;
+    if !p.is_file() {
+        return Err("台本が見つかりません".into());
+    }
+    crate::state::state(&app)
+        .allowed
+        .lock()
+        .unwrap()
+        .insert(p.clone());
+    Ok(p.to_string_lossy().into_owned())
 }
 
 /// 移動してよいか。サイト・この PC の画面はよい。サイトの Portal はデスクトップ版の Portal を開く。ほかはブラウザーで開く
@@ -411,6 +481,14 @@ mod tests {
         assert_eq!((got.name.as_str(), got.json.as_str()), ("台本", "{}"));
         assert!(sw_take_file().unwrap().is_none());
         std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn ids() {
+        assert!(id_ok("prj_01ABC-x"));
+        for s in ["", "../a", "a/b", "a.b", "あ"] {
+            assert!(!id_ok(s), "{s}");
+        }
     }
 
     #[test]

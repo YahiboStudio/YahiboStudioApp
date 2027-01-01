@@ -56,9 +56,10 @@ var PRESETS = {
 var NP = null;
 
 /** 新規プロジェクトの画面を開く。cat：最初に出すタブ（起動したときは 'recent'：最近使ったプロジェクト） */
-export function openNewProject(cat) {
+export function openNewProject(cat, src) {
   var p = PRESETS.video[0];
   NP = { cat: cat || 'video', preset: p.id, name: '', named: false, w: p.w, h: p.h, fps: p.fps, src: null, list: null, th: {}, anim: true, it: {}, dest: HOST ? 'pc' : 'web' };
+  if (src) { NP.src = src; nameFrom(src.team ? src.team.name : src.file.name); }
   if (NP.cat === 'recent' && !recents().length && openPlaces().length < 2) NP.cat = 'video';
   render();
   loadThumbs();
@@ -70,8 +71,17 @@ export function openNewProject(cat) {
 /* チームのプロジェクトの一覧を読む（ログインしているとき） */
 function loadTeam() {
   if (!teamOk() || NP.list !== null) return;
-  teamList().then(function (L) { if (!NP) return; NP.list = L; render(); }, function (e) { if (!NP) return; NP.list = e.message || String(e); render(); });
+  teamList().then(function (L) { if (!NP) return; NP.list = L; pickTeam(); render(); }, function (e) { if (!NP) return; NP.list = e.message || String(e); render(); });
 }
+/* Scenario Writer から開いたとき：一覧が届いたら、その中の同じものを選んだことにする（選択の欄に出すため）。一覧になければ、そのまま使う */
+function pickTeam() { var t = NP.src && NP.src.team; if (!t) return; var x = NP.list.filter(function (p) { return p.id === t.id; })[0]; if (x) { NP.src = { team: x }; if (!NP.named) NP.name = x.name || NP.name; } else NP.list = [t].concat(NP.list); }
+/** Scenario Writer の「Matsuko Editor で映像作成」から：台本を選んだ状態で、新規プロジェクトの画面を開く */
+export function newFromTeam(id, name) {
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(id || '')) return openNewProject('video');
+  if (!teamOk()) { openNewProject('video'); return toast('台本を読み込むには、Yahibo Studio にログインしてください'); }
+  openNewProject('video', { team: { id: id, name: String(name || '').slice(0, 80) } });
+}
+export function newFromFile(path, name) { openNewProject('video', { file: { path: path, name: name || '台本' } }); }
 /* 最近使ったプロジェクト：デスクトップ版は最近開いたもの、ブラウザ版はこのブラウザに保存したもの（新しい順） */
 function recents() {
   var dm = HOST ? deskMap() : null;
@@ -137,7 +147,7 @@ function loadThumbs() {
   var keys = recents().map(function (r) { return r.k; }); if (!keys.length) return;
   HOST.sys.thumbGet(keys).then(function (m) { if (!NP || !m) return; NP.th = m; if (NP.cat === 'recent') render(); }).catch(function () { });
 }
-function stem(n) { return String(n || '').replace(/\.[^.]+$/, ''); }
+function stem(n) { return String(n || '').replace(/\.(swdx|link\.json|json|zip)$/i, ''); }
 function nameFrom(n) { if (!NP.named && n) NP.name = stem(n); }
 function card(act, v, on, pic, title, sub, desc) {
   return '<button class="npc' + (on ? ' on' : '') + '"' + A(act, v) + ' aria-pressed="' + on + '"><span class="npp">' + SV(PIC[pic], 56) + '</span><b>' + h(title) + '</b><span class="npz">' + h(sub) + '</span>' + (desc ? '<span class="mu">' + h(desc) + '</span>' : '') + '</button>';

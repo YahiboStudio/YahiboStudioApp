@@ -273,6 +273,8 @@ pub fn run() {
             apps::app_open_scenario,
             swsite::acct_get,
             swsite::sw_take_file,
+            swsite::app_script_editor,
+            swsite::app_script_path,
             swsite::acct_set,
             gdapi::gd_path,
             gdapi::export_cloud_path,

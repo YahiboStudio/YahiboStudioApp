@@ -619,6 +619,11 @@ pub fn app_open_gd(app: AppHandle, id: String, name: String) -> Result<(), Strin
     open(&app, Kind::Editor)
 }
 
+/// Scenario Writer から：台本を選んだ状態で、Matsuko Editor の新規プロジェクトの画面を開く（id は「sw:」か「swf:」で始まる）
+pub fn open_script(app: &AppHandle, id: String, name: String) -> Result<(), String> {
+    app_open_gd(app.clone(), id, name)
+}
+
 /// Matsuko Editor の画面から：開くように頼まれた Google ドライブのプロジェクト（[ID, 名前]）
 #[tauri::command]
 pub fn app_take_gd() -> Option<(String, String)> {

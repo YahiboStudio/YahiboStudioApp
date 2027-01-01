@@ -17,7 +17,7 @@ import { changed } from './store';
 import { draw } from './render';
 import { webBoot } from './webProjects';
 import { cloudRelink } from './onedrive';
-import { openNewProject } from './newProject';
+import { newFromTeam, openNewProject } from './newProject';
 import { toast } from './menus';
 import { startShigoro } from './shigoroLink';
 import { XF } from './transfers';
@@ -32,5 +32,8 @@ if(HOST){refreshRecent();
   /* .matsuko をダブルクリックして起動したときは、それを開く。そうでなければ前回のプロジェクト */
   openPending().then(function(done){if(done)return;return HOST.project.openLast().then(function(o){if(o){loadOpened(o);cloudRelink();}return refreshRecent().then(function(){openNewProject('recent');});});}).catch(function(e){toast('前回のプロジェクトを開けませんでした：'+e);});
   startShigoro();HOST.project.onOpenPackage(function(){openPending();});watchPackageProgress();watchClose();}
-else{var _q=location.search;Promise.resolve(webBoot()).then(function(){startShigoro();if(!_q)openNewProject('recent');});}
+else{var _q=location.search;Promise.resolve(webBoot()).then(function(){startShigoro();var _sc=new URLSearchParams(_q).get('script');
+  /* Scenario Writer の「Matsuko Editor で映像作成」から */
+  if(_sc!==null){var _u=new URL(location.href),_sn=_u.searchParams.get('name')||'';['script','name'].forEach(function(k){_u.searchParams.delete(k);});history.replaceState(null,'',_u.pathname+_u.search+_u.hash);newFromTeam(_sc,_sn);}
+  else if(!_q)openNewProject('recent');});}
 }
