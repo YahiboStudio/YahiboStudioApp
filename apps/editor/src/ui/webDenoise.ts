@@ -106,3 +106,30 @@ export function dnNode(ctx) {
     kill: function () { try { n.disconnect(); } catch (e) {} n.port.postMessage({ kill: true }); }
   };
 }
+
+/* ---- 再生せずに計算するとき（ネストしたシーケンスの音。nest.ts の mixWeb） ---- */
+var RAW = null;
+/** 計算用のノイズ除去を作る関数を返す。作ったものは run(L, R, n, 割合) で、その場で書き換える（再生のときと同じく 10ms 遅れる）。終わったら kill() */
+export function dnOffline() {
+  RAW = RAW || fetch(wasmUrl).then(function (r) { if (!r.ok) throw new Error('ノイズ除去を読み込めませんでした'); return r.arrayBuffer(); }).then(function (b) { return WebAssembly.compile(b); });
+  RAW.catch(function () { RAW = null; });
+  return RAW.then(function (mod) { return function () { return offline(mod); }; });
+}
+function offline(mod) {
+  var F = 480, N = F * 8, mem = null, inst = new WebAssembly.Instance(mod, { a: {
+    a: function (req) { req >>>= 0; var cur = mem.buffer.byteLength; if (req <= cur) return 1; try { mem.grow(Math.ceil((req - cur) / 65536)); return 1; } catch (e) { return 0; } },
+    b: function (d, s, n) { new Uint8Array(mem.buffer).copyWithin(d, s, s + n); }
+  } }), x = inst.exports; mem = x.c; x.d();
+  var st = [x.f(0), x.f(0)], p = x.g(F * 4), inb = [new Float32Array(F), new Float32Array(F)], out = [new Float32Array(N), new Float32Array(N)], k = 0, r = 0, w = F;
+  var frame = function (m) {
+    for (var c = 0; c < 2; c++) {
+      var h = new Float32Array(mem.buffer, p, F), s = inb[c], d = out[c], i; for (i = 0; i < F; i++) h[i] = s[i] * 32768;
+      x.j(st[c], p, p); h = new Float32Array(mem.buffer, p, F); for (i = 0; i < F; i++) d[(w + i) % N] = h[i] / 32768 * m + s[i] * (1 - m);
+    }
+    w = (w + F) % N;
+  };
+  return {
+    run: function (L, R, n, m) { for (var i = 0; i < n; i++) { inb[0][k] = L[i]; inb[1][k] = R[i]; if (++k === F) { frame(m); k = 0; } L[i] = out[0][r]; R[i] = out[1][r]; r = (r + 1) % N; } },
+    kill: function () { try { st.forEach(x.h); x.i(p); } catch (e) { /* 使い終わったもの */ } }
+  };
+}

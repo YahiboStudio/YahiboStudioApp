@@ -155,3 +155,35 @@ export function wrapClips(p: Project, ids: string[], id: string, name: string, m
   p.clips.push(...made);
   return made;
 }
+
+/* 展開するときに引き継げる項目（位置・大きさ・回転・不透明度）と、見た目に関わらない項目 */
+const POSE = ['x', 'y', 'scale', 'rot', 'op'], PLAIN = new Set(['id', 'tr', 'type', 'm', 'start', 'in', 'out', 'link', 'col', 'name', 'vol', 'sa', 'spd', 'coBy', 'clt', ...POSE]);
+const stays = (c: Clip, k: string): boolean => !((c as unknown as { kf?: Record<string, unknown[]> }).kf?.[k] || []).length;
+const nv = (c: Clip, k: string): number => { const v = (c as unknown as Obj)[k]; return v == null ? (k === 'scale' || k === 'op' ? 100 : 0) : +(v as number) || 0; };
+/** 配置したクリップ c の位置・大きさ・回転・不透明度を、中の映像クリップ o に足す（展開するとき）。asp は画面の横÷縦。引き継げなければ false（o は変えない） */
+export function takePose(o: Clip, c: Clip, asp: number): boolean {
+  if (!POSE.every((k) => stays(c, k))) return false;
+  const [x, y, sc, r, op] = POSE.map((k) => nv(c, k)), k = sc / 100;
+  if (!x && !y && sc === 100 && !r && op === 100) return true;
+  const q = o as unknown as Obj, kf = q.kf as Record<string, { v: number; o?: number; i?: number }[]> | undefined;
+  /* 調整レイヤー・トランジション・3D の奥行きは、平面の移動では同じ見た目にならない */
+  if ((o.type !== 'media' && o.type !== 'title') || q.d3 || q.md) return !(x || y || r || sc !== 100) && op === 100;
+  if (r && !(stays(o, 'x') && stays(o, 'y'))) return false;
+  const put = (key: string, f: (v: number) => number, d: (v: number) => number) => {
+    const v = Math.round(f(nv(o, key)) * 1e4) / 1e4; q[key] = v;
+    if (kf?.[key]) kf[key] = kf[key].map((z) => ({ ...z, v: f(z.v), ...(z.o != null && { o: d(z.o) }), ...(z.i != null && { i: d(z.i) }) }));
+  };
+  const a = (r * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a), x0 = nv(o, 'x'), y0 = nv(o, 'y');
+  put('x', (v) => x + k * (r ? v * co - (y0 / asp) * si : v), (v) => v * k);
+  put('y', (v) => y + k * (r ? v * co + x0 * asp * si : v), (v) => v * k);
+  if (sc !== 100) put('scale', (v) => v * k, (v) => v * k);
+  if (r) put('rot', (v) => v + r, (v) => v);
+  if (op !== 100) put('op', (v) => (v * op) / 100, (v) => (v * op) / 100);
+  return true;
+}
+/** 配置したクリップ c に、展開すると引き継げないもの（エフェクト・色・マスクなど）が付いているか */
+export const hasExtra = (c: Clip): boolean => Object.entries(c).some(([k, v]) => {
+  if (PLAIN.has(k) || v == null || v === 0 || v === '' || v === false) return false;
+  if (k === 'kf') return Object.keys(v as object).some((z) => !POSE.includes(z) && ((v as Record<string, unknown[]>)[z] || []).length);
+  return Array.isArray(v) ? v.length > 0 : typeof v === 'object' ? Object.keys(v as object).length > 0 : true;
+});

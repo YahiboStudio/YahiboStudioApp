@@ -30,7 +30,8 @@ import { CoRoom, MINE } from '../core/coRoom';
 import { cmDrop, cmGot, cmLoad } from './comments';
 import { MAIN, eachSeq, openSeq, seqId } from '../core/seqs';
 import { goSeq, seqMoved } from './seqs';
-import { lockBase, lockGuard } from './seqLock';
+import { lockBase, lockGuard, lockOf } from './seqLock';
+import { overlapMap, partClips } from '../core/timeline';
 
 var COLORS = ['#e5484d', '#3e9b4f', '#0090ff', '#f76b15', '#8e4ec6', '#12a594', '#d6409f', '#ad7f58'];
 var TICK = 500, HELD = 8000, LOCKT = 55000;
@@ -110,6 +111,19 @@ function keepMine() {
   });
   return true;
 }
+/* ほぼ同時に、同じトラックの同じ場所へクリップを置いたとき：どちらも残して、片方を空いているトラックへ移す。
+   全員が直すとぶつかるので、いちばん先に入った人の画面だけが、少し待ってから（動かしている途中かもしれないので）直して送る。
+   もとから重なっていたものは変えない */
+var CLASH = new Map(), clashAt = 0;
+function clash(n) {
+  var a = overlapMap(P), b = overlapMap(n);
+  b.pairs.forEach(function (k) { if (a.pairs.has(k)) return; var q = k.split('|'); CLASH.set(k, a.at.get(q[0]) !== b.at.get(q[0]) && a.at.get(q[1]) === b.at.get(q[1]) ? q[0] : q[1]); clashAt = Date.now(); });
+}
+function part() {
+  if (!CLASH.size || Date.now() - clashAt < 1500) return; if (!coLead() || !canSend()) { if (Date.now() - clashAt > 15000) CLASH.clear(); return; } if (hold()) return;
+  var n = 0; coPut(function () { n = partClips(P, CLASH, function (id) { return !!lockOf(id); }); }); CLASH.clear();
+  if (n) { saveP(); draw(); sync(S.t.edit, !!E.playing); toast('ほかのメンバーと同じ場所に配置されたクリップを、空いているトラックに移動しました'); }
+}
 function apply(first, own, n1) {
   if (!K || !K.room.doc || K.c.p !== P) return;
   if (first && keepMine()) return;
@@ -117,7 +131,7 @@ function apply(first, own, n1) {
   try {
     stash();
     var n = readProject(K.room.doc, null), now = {}, was = seqId(P);
-    openSeq(n, was);
+    openSeq(n, was); if (!first && !own) clash(n);
     P.media.forEach(function (m) { now[m.id] = m; });
     /* 素材は、読み込みの途中の処理が同じものを指しているので、入れ物を変えずに中身だけを合わせる */
     n.media = (n.media || []).map(function (m) {
@@ -342,7 +356,7 @@ function tick() {
   if (!K && key && !BAD[key]) start(w, key);
   if (!K) return;
   K.c = S.od;
-  K.room.drain(); watchSaved(); tell();
+  K.room.drain(); watchSaved(); tell(); part();
   if (!coLive()) return;
   if (people().some(function (p) { return p.s && p.s.pl; })) marks();
   K.media.want(P.media.filter(lacks).map(function (m) { return m.id; }));

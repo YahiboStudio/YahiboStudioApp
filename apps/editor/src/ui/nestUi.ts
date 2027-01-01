@@ -11,9 +11,10 @@ import { selClips } from './editOps';
 import { goSeq, seqBusy } from './seqs';
 import { lockHere, lockName, lockOf } from './seqLock';
 import { newName, eachSeq, seqId } from '../core/seqs';
-import { instance, isNest, nestError, seqMedias, seqOf, wrapClips } from '../core/nest';
+import { hasExtra, instance, isNest, nestError, seqMedias, seqOf, takePose, wrapClips } from '../core/nest';
 import { addTrack } from '../core/timeline';
 import { isAux } from '../core/scene3';
+import { seqWH } from './projectSettings';
 
 /** 素材 m（シーケンスのもの）を、開いているシーケンスに置けるか。置けなければ理由を出して false */
 export function nestOk(m) {
@@ -48,14 +49,14 @@ function wrap() {
     setP(P); S.sel = made.map(function (c) { return c.id; }); changed(); toast('「' + n + '」にまとめました。ダブルクリックで開けます');
   });
 }
-/* 展開：中のクリップを、すぐ上の新しいトラックに出す（使っている範囲だけ）。クリップに付けた位置・大きさ・エフェクトなどは引き継がない */
+/* 展開：中のクリップを、すぐ上の新しいトラックに出す（使っている範囲だけ）。位置・大きさ・回転・不透明度・音量は引き継ぐ。エフェクトなどは引き継がない */
 function unwrap(id) {
   var c0 = C(id); if (!c0 || !isNest(c0) || stop()) return;
   if (c0.rev || c0.spd && c0.spd !== 100 || c0.sa || c0.kf && c0.kf.spd) return toast('再生速度を変更したシーケンスは展開できません。再生速度を 100% に戻してください');
   var G = P.clips.filter(function (c) { return c === c0 || c0.link && c.link === c0.link && c.m === c0.m; });
   if (G.some(function (c) { return (T(c.tr) || {}).lock; })) return toast('ロックされているトラックのクリップは展開できません');
   var sub = instance(P, c0); if (!sub) return toast('シーケンスが見つかりません');
-  mark(); var kinds = {}, map = {}, made = [], re = {}, L = [];
+  mark(); var wh = seqWH(), lost = G.some(hasExtra), kinds = {}, map = {}, made = [], re = {}, L = [];
   G.forEach(function (c) { kinds[(T(c.tr) || {}).kind] = c; });
   /* 映像だけ・音声だけを展開するときは、その種類のトラックだけを出す */
   sub.tracks.forEach(function (t) {
@@ -76,12 +77,15 @@ function unwrap(id) {
       var o = JSON.parse(JSON.stringify(x)), a = Math.max(0, c.in - x.start), b = Math.max(0, cEnd(x) - c.out);
       o.id = re[x.id]; o.tr = map[x.tr]; o.link = x.link ? re[x.link] : null; o.start = c.start + Math.max(0, x.start - c.in); o.in += a; o.out -= b; if (a) { delete o.fin; delete o.xin; } if (b) delete o.fout;
       ['par', 'parb', 'mat', 'key'].forEach(function (k) { if (typeof o[k] === 'string' && re[o[k]]) o[k] = re[o[k]]; });
-      if (o.out - o.in > 1e-6) made.push(o);
+      if (o.out - o.in <= 1e-6) return;
+      if (q[0].kind === 'v') { if (!takePose(o, c, wh[0] / wh[1])) lost = true; }
+      else if (+c.vol) { o.vol = Math.round(((+o.vol || 0) + +c.vol) * 100) / 100; if (o.kf && o.kf.vol) o.kf.vol = o.kf.vol.map(function (z) { return Object.assign({}, z, { v: z.v + +c.vol }); }); }
+      made.push(o);
     });
   });
   if (!made.length) { HIST.pop(); return toast('展開するクリップがありません'); }
   P.clips = P.clips.filter(function (c) { return G.indexOf(c) < 0; }).concat(made); S.sel = made.map(function (c) { return c.id; }); changed();
-  toast('「' + M(c0.m).n + '」のクリップを展開しました。シーケンスの位置・大きさ・エフェクトは引き継がれません');
+  toast('「' + M(c0.m).n + '」のクリップを展開しました' + (lost ? '。引き継げない設定（エフェクト・キーフレームなど）があるため、見た目や音が変わることがあります。Ctrl+Z で元に戻せます' : ''));
 }
 /** クリップの右クリックのメニューに足す項目 */
 export function nestCx(c) {

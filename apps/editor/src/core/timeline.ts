@@ -4,6 +4,7 @@ import type { Clip, IdMaker, Media, Project, Track, TrackKind } from './model';
 import { hasColor, type ColorParams } from './color';
 import { clipAt, type SpdClip } from './speed';
 import { deepClips, seqMedia, seqOf } from './nest';
+import { eachSeq } from './seqs';
 
 /** 時刻を比べるときの誤差 */
 export const EPS = 1e-6;
@@ -355,4 +356,28 @@ export function overlaps(p: Project): [Clip, Clip][] {
     for (let i = 1; i < L.length; i++) if (cEnd(L[i - 1]) > L[i].start + 1e-4) out.push([L[i - 1], L[i]]);
   }
   return out;
+}
+const atOf = (c: Clip): string => [c.tr, c.start, c.in, c.out].join();
+/** すべてのシーケンスの、重なっているクリップの組（'前の id|後ろの id'）と、クリップの場所 */
+export function overlapMap(p: Project): { pairs: Set<string>; at: Map<string, string> } {
+  const pairs = new Set<string>(), at = new Map<string, string>();
+  for (const s of eachSeq(p)) { overlaps(s as unknown as Project).forEach(([a, b]) => pairs.add(a.id + '|' + b.id)); s.clips.forEach((c) => at.set(c.id, atOf(c))); }
+  return { pairs, at };
+}
+/** 同時編集で、2 人が同じ場所に置いたクリップを、どちらも残して空いているトラックに移す。
+ *  pairs は「a|b」と、移すほうの id。skip のシーケンスは変えない。移した数を返す */
+export function partClips(p: Project, pairs: Map<string, string>, skip: (seq: string) => boolean): number {
+  let n = 0;
+  for (const s of eachSeq(p)) {
+    if (skip(s.id)) continue;
+    const open = s.clips === p.clips, q = (open ? p : { tracks: [...s.tracks], clips: s.clips.map((c) => ({ ...c })) }) as unknown as Project, n0 = n;
+    for (const [a, b] of overlaps(q)) {
+      const id = pairs.get(a.id + '|' + b.id), c = id === a.id ? a : id ? b : null, t = c && trackOf(q, c.tr);
+      if (!c || !t || t.lock) continue;
+      const L = tracksOf(q, t.kind), i = L.indexOf(t), from = t.kind === 'v' ? L.slice(0, i).reverse() : L.slice(i + 1);
+      c.tr = (from.find((x) => !x.lock && !x.hide && !x.mute && !busy(q, x.id, c.start, cEnd(c))) || addTrack(q, t.kind)).id; delete c.xa; n++;
+    }
+    if (!open && n > n0 && p.seqs) p.seqs = p.seqs.map((x) => (x.id === s.id ? { ...x, tracks: q.tracks, clips: q.clips } : x));
+  }
+  return n;
 }

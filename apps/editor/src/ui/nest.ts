@@ -18,12 +18,13 @@ import { transView } from '../core/transObj';
 import { clipGain } from '../core/clipAudio';
 import { hasSpeed, mediaAt } from '../core/speed';
 import { dbGain, stripGains, stripVal } from '../core/mix';
-import { fxSpecs } from '../core/fx';
+import { denoiseOf, fxSpecs } from '../core/fx';
 import { fxFactory } from '../core/fxdsp';
 import { WaveformBuilder } from '../core/waveform';
 import { instance, isNest, nestOrder, seqMedia, seqOf, subOf } from '../core/nest';
 import { seqList } from '../core/seqs';
 import { draw } from './render';
+import { dnOffline } from './webDenoise';
 
 var ON = [];
 /** 中のシーケンス sub を P にして fn を動かす（fn は同期だけ）。輪になっているときは動かさない */
@@ -154,7 +155,7 @@ function mixHost(p0, id, sub) {
   });
 }
 
-/* ---- ブラウザ版：つなぎ方は webMix.ts と同じ。AudioWorklet を使わずに計算する（ノイズ除去だけは掛からない） ---- */
+/* ---- ブラウザ版：つなぎ方は webMix.ts と同じ。AudioWorklet を使わずに計算する ---- */
 function sources(L) {
   var out = {};
   return L.reduce(function (pr, c) {
@@ -175,6 +176,7 @@ async function mixWeb(sub, ok) {
   var len = 0, L = withSub(sub, function () { len = P.clips.reduce(function (a, c) { return Math.max(a, cEnd(c)); }, 0); return P.clips.filter(function (c) { var t = T(c.tr); return c.type === 'media' && t && t.kind === 'a' && audible(t); }); }) || [];
   if (!L.length || !(len > 0)) return null; if (len > 3600) throw new Error('60 分を超えるシーケンスは、音声を作成できません');
   var SRC = await sources(L); if (!ok()) return null;
+  var DN = sub.tracks.some(function (t) { return t.kind === 'a' && denoiseOf(t.fx); }) ? await dnOffline().catch(function (e) { console.warn('dn', e); return null; }) : null; if (!ok()) return null;
   var sr = E.ctx ? E.ctx.sampleRate : 48000, N = Math.ceil(len * sr), OL = new Float32Array(N), OR = new Float32Array(N), B = 1024, F = fxFactory(sr);
   var g = withSub(sub, function () {
     var tr = P.tracks.filter(function (t) { return t.kind === 'a'; }), I = tr.map(function (t) { return t.id; }), one = function (x, self) { var sp = fxSpecs(x.fx, I, self), c = null; if (sp.length) { c = new F.Chain(); c.update(sp); } return { x: x, c: c, L: new Float32Array(B), R: new Float32Array(B), g: null }; };
@@ -182,7 +184,7 @@ async function mixWeb(sub, ok) {
     /* ダッキングのきっかけのトラックを、先に計算する */
     var key = function (t) { var f = (t.x.fx || []).filter(function (f) { return f.k === 'duck' && !f.off && f.key; })[0]; return f && f.key; }, done = [], todo = o.tr.slice();
     while (todo.length) { var n = todo.findIndex(function (t) { var k = key(t); return !k || !todo.some(function (y) { return y !== t && y.x.id === k; }); }); done.push(todo.splice(n < 0 ? 0 : n, 1)[0]); }
-    o.tr = done; o.tr.forEach(function (t) { t.key = key(t); });
+    o.tr = done; o.tr.forEach(function (t) { t.key = key(t); t.nr = (denoiseOf(t.x.fx) || 0) / 100; if (DN && t.nr && L.some(function (c) { return c.tr === t.x.id; })) t.dn = DN(); });
     o.cl = L.map(function (c) {
       var q = { c: c, tr: c.tr, a: c.start, b: cEnd(c), ao: audioOf(c) };
       if (c.nt) { q.b = c.start + Math.max(cLen(c), clipNotes(c).end); return q; }
@@ -200,7 +202,7 @@ async function mixWeb(sub, ok) {
     var t0 = f / sr, t1 = (f + B) / sr; g.tr.concat(g.bus, g.ms).forEach(function (s) { s.L.fill(0); s.R.fill(0); });
     g.cl.forEach(function (q) { if (q.b > t0 && q.a < t1) clipAdd(q, byT[q.tr], f, B, sr); });
     g.tr.forEach(function (s) {
-      var k = s.key && byT[s.key]; if (s.c) s.c.run(s.L, s.R, B, k ? k.L : null, k ? k.R : null);
+      var k = s.key && byT[s.key]; if (s.dn) s.dn.run(s.L, s.R, B, s.nr); if (s.c) s.c.run(s.L, s.R, B, k ? k.L : null, k ? k.R : null);
       strip(s, function (t) { return stripGains(s.x, t); }, t0, t1);
       add(s.x.out && byB[s.x.out] || g.ms, s, 1); (s.x.sends || []).forEach(function (x) { if (byB[x.b]) add(byB[x.b], s, dbGain(x.v)); });
     });
@@ -208,12 +210,14 @@ async function mixWeb(sub, ok) {
     strip(g.ms, function (t) { var v = dbGain(stripVal(g.ms.x, 'vol', t)); return [v, v]; }, t0, t1); if (g.ms.c) g.ms.c.run(g.ms.L, g.ms.R, B, null, null);
     var n = Math.min(B, N - f); OL.set(g.ms.L.subarray(0, n), f); OR.set(g.ms.R.subarray(0, n), f);
   };
+  var quit = function () { g.tr.forEach(function (t) { if (t.dn) t.dn.kill(); }); };
   /* 画面を止めないように、少しずつ計算する（再生中は、さらに短く） */
   for (var f = 0; f < N;) {
     var w0 = performance.now(), lim = E.playing ? 5 : 14;
     withSub(sub, function () { while (f < N && performance.now() - w0 < lim) { block(f); f += B; } });
-    await new Promise(function (r) { setTimeout(r, 0); }); if (!ok()) return null;
+    await new Promise(function (r) { setTimeout(r, 0); }); if (!ok()) { quit(); return null; }
   }
+  quit();
   var ab = new AudioBuffer({ length: N, numberOfChannels: 2, sampleRate: sr }); ab.copyToChannel(OL, 0); ab.copyToChannel(OR, 1);
   return { ab: ab, wf: build(OL, OR, sr) };
 }
