@@ -90,7 +90,7 @@ const sjis = (b: Uint8Array): string => { const e = b.indexOf(0); return new Tex
 /* 名前の書き方の違いをそろえる（足IK・足ＩＫ、１・1） */
 export const mmdName = (n: string): string => n.normalize('NFKC').replace(/(足|つま先)IK$/, '$1ＩＫ');
 export function parseVmd(buf: ArrayBuffer): Motion {
-  const v = new DataView(buf), u = new Uint8Array(buf), old = sjis(u.subarray(0, 30)) === 'Vocaloid Motion Data file'; if (!/^Vocaloid Motion Data/.test(sjis(u.subarray(0, 30)))) throw new Error('VMD の形が正しくありません');
+  const v = new DataView(buf), u = new Uint8Array(buf), old = sjis(u.subarray(0, 30)) === 'Vocaloid Motion Data file'; if (!/^Vocaloid Motion Data/.test(sjis(u.subarray(0, 30)))) throw new Error('VMD の形式が正しくありません');
   let p = old ? 40 : 50; const f = (o: number) => v.getFloat32(o, true), n32 = (size: number) => { if (p + 4 > buf.byteLength) return 0; const n = v.getUint32(p, true); p += 4; if (p + n * size > buf.byteLength) throw new Error('VMD のデータが途中で切れています'); return n; };
   type K = { t: number; q: Q; p: V; b: Uint8Array }; const B: Record<string, K[]> = {}, E: Record<string, { t: number; v: number }[]> = {}; let last = 0, nb = 0;
   for (let n = n32(111); n > 0; n--, p += 111) {
@@ -131,7 +131,7 @@ export function parseVmd(buf: ArrayBuffer): Motion {
 
 /* ================= VPD（ポーズ） ================= */
 export function parseVpd(buf: ArrayBuffer): Motion {
-  let s = new TextDecoder('shift_jis').decode(buf); if (!/^\s*Vocaloid Pose Data/.test(s)) throw new Error('VPD の形が正しくありません'); s = s.replace(/\/\/[^\n]*/g, '');
+  let s = new TextDecoder('shift_jis').decode(buf); if (!/^\s*Vocaloid Pose Data/.test(s)) throw new Error('VPD の形式が正しくありません'); s = s.replace(/\/\/[^\n]*/g, '');
   const B: Record<string, { q: Q; p: V }> = {}, w: Record<string, number> = {}, num = (x: string) => x.split(',').map(Number); let m: RegExpExecArray | null;
   const rb = /Bone\d+\s*\{\s*([^\r\n]+)\s+([^;]+);\s*([^;]+);/g, rm = /Morph\d+\s*\{\s*([^\r\n]+)\s+([^;]+);/g;
   while ((m = rb.exec(s))) { const p = num(m[2]), q = num(m[3]); if (p.length === 3 && q.length === 4 && [...p, ...q].every(Number.isFinite) && Math.hypot(...q) > 1e-6) B[mmdName(m[1].trim())] = { p: [p[0], p[1], -p[2]], q: qn([-q[0], -q[1], q[2], q[3]]) }; }
@@ -173,7 +173,7 @@ function skel(N: Node[], role: Record<string, number>, tpose: boolean): (t: numb
 
 /* ---------- VRMA（glTF） ---------- */
 export function parseVrma(buf: ArrayBuffer): Motion {
-  const v = new DataView(buf); if (buf.byteLength < 20 || v.getUint32(0, true) !== 0x46546c67) throw new Error('VRMA の形が正しくありません');
+  const v = new DataView(buf); if (buf.byteLength < 20 || v.getUint32(0, true) !== 0x46546c67) throw new Error('VRMA の形式が正しくありません');
   const n = v.getUint32(12, true), js = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, n))), bin = 20 + n + 8, x = (js.extensions || {}).VRMC_vrm_animation; if (!x) throw new Error('VRM 用のモーションが入っていません');
   const acc = (i: number): Float32Array => { const a = js.accessors[i], w = ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 } as any)[a.type], o = new Float32Array(a.count * w), b = js.bufferViews[a.bufferView], sz = ({ 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5126: 4 } as any)[a.componentType], st = b.byteStride || sz * w, at = bin + (b.byteOffset || 0) + (a.byteOffset || 0);
     for (let r = 0; r < a.count; r++) for (let c = 0; c < w; c++) { const q = at + r * st + c * sz; o[r * w + c] = a.componentType === 5126 ? v.getFloat32(q, true) : a.componentType === 5122 ? Math.max(-1, v.getInt16(q, true) / 32767) : a.componentType === 5123 ? v.getUint16(q, true) / 65535 : a.componentType === 5120 ? Math.max(-1, v.getInt8(q) / 127) : v.getUint8(q) / 255; } return o; };
@@ -207,13 +207,13 @@ export function rolesByName(names: string[]): Record<string, number> {
   return o;
 }
 export function parseBvh(text: string): Motion {
-  const w = text.split(/\s+/).filter(Boolean); let i = 0; const next = () => w[i++], num = () => { const x = Number(next()); if (!Number.isFinite(x)) throw new Error('BVH の形が正しくありません'); return x; }; if (next() !== 'HIERARCHY') throw new Error('BVH の形が正しくありません');
+  const w = text.split(/\s+/).filter(Boolean); let i = 0; const next = () => w[i++], num = () => { const x = Number(next()); if (!Number.isFinite(x)) throw new Error('BVH の形式が正しくありません'); return x; }; if (next() !== 'HIERARCHY') throw new Error('BVH の形式が正しくありません');
   const N: (Node & { ch: string[]; at: number; n: string })[] = []; let cn = 0; const st: number[] = [];
   for (; i < w.length && w[i] !== 'MOTION';) { const k = next();
     if (k === 'ROOT' || k === 'JOINT') { let n = next(); while (w[i] !== '{' && i < w.length) n += ' ' + next(); N.push({ n, par: st.length ? st[st.length - 1] : -1, q: I, p: [0, 0, 0], ch: [], at: 0 }); next(); st.push(N.length - 1); }
     else if (k === 'End') { next(); next(); st.push(-2); } else if (k === '}') st.pop();
     else if (k === 'OFFSET') { const v: V = [num(), num(), num()], s = st[st.length - 1]; if (s >= 0) N[s].p = v; }
-    else if (k === 'CHANNELS') { const c = num(), s = N[st[st.length - 1]]; if (!s) throw new Error('BVH の形が正しくありません'); s.at = cn; for (let j = 0; j < c; j++) s.ch.push(next().toLowerCase()); cn += c; } }
+    else if (k === 'CHANNELS') { const c = num(), s = N[st[st.length - 1]]; if (!s) throw new Error('BVH の形式が正しくありません'); s.at = cn; for (let j = 0; j < c; j++) s.ch.push(next().toLowerCase()); cn += c; } }
   if (next() !== 'MOTION' || !/^Frames:?$/i.test(next() || '')) throw new Error('BVH のモーションが見つかりません'); if (w[i] === ':') i++; const F = num(); while (i < w.length && !/^Time:?$/i.test(w[i])) i++; i++; const dt = num(), D = new Float32Array(F * cn); if (w.length - i < D.length || !(dt > 0) || !F) throw new Error('BVH のデータが途中で切れています'); for (let j = 0; j < D.length; j++) D[j] = num();
   const AX: Record<string, V> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, d = (F - 1) * dt;
   N.forEach((n) => {

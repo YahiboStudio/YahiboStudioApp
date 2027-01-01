@@ -132,7 +132,7 @@ export const TERMS_ACT = {
   tsShare: (v) => { const [site, id] = v.split('|'), s = X.siteIn('me', site), c = (X.st.copies['me|' + site] || []).find((x) => x.id === id), P0 = teams(); if (!s || !P0.length) return; R = { site, id, name: s.name, at: c ? c.at : 0, to: P0[0].id }; X.st.err = ''; X.st.busy = false; X.st.dlg = 'tshare'; X.draw(); },
   tsShareOk: async () => {
     const r = R, st = X.st; if (!r || st.busy) return; st.busy = true; st.err = ''; X.draw();
-    try { const j = await shareCopy(r.to, r.site, r.id); if (R !== r) return; R = null; st.busy = false; X.close(); X.toast(j.bad ? '規約の文を共有しました。画像は共有できませんでした（チームの保存場所を確認してください）' : j.had ? '同じ写しがすでに共有されています' : 'チームに共有しました'); } catch (e) { if (R !== r) return; st.busy = false; st.err = String((e && e.message) || e); X.draw(); }
+    try { const j = await shareCopy(r.to, r.site, r.id); if (R !== r) return; R = null; st.busy = false; X.close(); X.toast(j.bad ? '規約のテキストを共有しました。画像は共有できませんでした（チームの保存場所を確認してください）' : j.had ? '同じ写しがすでに共有されています' : 'チームに共有しました'); } catch (e) { if (R !== r) return; st.busy = false; st.err = String((e && e.message) || e); X.draw(); }
   },
 };
 export { pickText };

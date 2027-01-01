@@ -58,7 +58,7 @@ pub fn thumb_put(app: AppHandle, keys: Vec<String>, data: String) -> Result<(), 
             ks.push(path_key("pkg", &f));
         }
     }
-    let d = dir(&app).ok_or("保存の場所がありません")?;
+    let d = dir(&app).ok_or("保存先がありません")?;
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
     for k in ks {
         std::fs::write(file_of(&d, &k), &data).map_err(|e| e.to_string())?;

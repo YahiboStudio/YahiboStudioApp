@@ -185,7 +185,7 @@ fn acct_read(app: &AppHandle) -> Option<serde_json::Value> {
 }
 
 fn acct_write(app: &AppHandle, v: Option<&serde_json::Value>) -> Result<(), String> {
-    let p = acct_path(app).ok_or("保存の場所がありません")?;
+    let p = acct_path(app).ok_or("保存先がありません")?;
     match v {
         Some(v) => {
             if let Some(d) = p.parent() {
@@ -338,7 +338,7 @@ pub fn app_script_editor(
     let t = p.with_extension("tmp");
     std::fs::write(&t, json)
         .and_then(|_| std::fs::rename(&t, &p))
-        .map_err(|e| format!("台本を渡せませんでした：{e}"))?;
+        .map_err(|e| format!("台本を送信できませんでした：{e}"))?;
     crate::apps::open_script(&app, format!("swf:{id}"), name)
 }
 

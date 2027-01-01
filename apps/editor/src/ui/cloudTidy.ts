@@ -50,7 +50,7 @@ function show() {
     }).join('') + '</div>';
   }).join('');
   dlg(T, n ? '<p>保存したプロジェクトの素材のうち、' + R.n + ' 件のプロジェクトのどれでも使っていないものです。</p>' + '<label class="row" style="gap:8px;margin:4px 0"><input type="checkbox" data-tidyall> すべて選択</label>' + body +
-    '<p class="mu">ほかの PC やブラウザだけに保存したプロジェクトと、「Matsuko Editor」フォルダーの外に移した OneDrive のプロジェクトは調べていません。変更履歴から前の版に戻すと、ごみ箱に移した素材は表示されません。</p>' : '<p>使っていない素材はありません。</p>', foot(n > 0), 560);
+    '<p class="mu">ほかの PC やブラウザだけに保存したプロジェクトと、「Matsuko Editor」フォルダーの外に移した OneDrive のプロジェクトは調べていません。変更履歴から以前のバージョンに戻すと、ごみ箱に移した素材は表示されません。</p>' : '<p>使っていない素材はありません。</p>', foot(n > 0), 560);
 }
 function open() {
   var pvs = ['od', 'gd'].filter(clOk), id = ++ID; if (!pvs.length) return toast('クラウドに接続してから調べてください');

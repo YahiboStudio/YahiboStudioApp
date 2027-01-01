@@ -51,7 +51,7 @@ export function rigFrom(at, r) {
 function tie(v) { v.humanoid.update(); v.scene.updateMatrixWorld(true); if (v.nodeConstraintManager) v.nodeConstraintManager.update(); }
 /** 読み込んだあとの用意。大きさを測る前に呼ぶ。返す値は m.glb.vrm */
 export function prepVrm(L, gltf, hum) {
-  var v = gltf.userData.vrm; if (!v) throw new Error('VRM の情報を読めませんでした');
+  var v = gltf.userData.vrm; if (!v) throw new Error('VRM の情報を読み込めませんでした');
   L.VRMUtils.rotateVRM0(v); L.VRMUtils.removeUnnecessaryVertices(v.scene); L.VRMUtils.combineSkeletons(v.scene);
   if (v.lookAt) v.lookAt.autoUpdate = false; gltf.rig = rigVrm(L, v); if (v.humanoid) { gltf.rig.H = Math.max(1e-3, gltf.rig.j.hips ? gltf.rig.j.hips.off[1] : 1); } gltf.rig.ix = Object.assign({}, hum); if (v.humanoid && v.springBoneManager) { v.humanoid.resetNormalizedPose(); tie(v); addExtras(L, gltf.rig, Array.from(v.springBoneManager.joints), BONES.map(function (b) { return [v.humanoid.getRawBoneNode(b[0]), b[0]]; }).filter(function (x) { return x[0]; }), function (b) { return b.name; }); gltf.cols = prepCols(L, v.scene, v.springBoneManager.colliders.map(function (o, i) { return [i, o]; })); } stand(v, gltf.rig, {}); v.scene.updateMatrixWorld(true);
   var ex = v.expressionManager, sb = v.springBoneManager;

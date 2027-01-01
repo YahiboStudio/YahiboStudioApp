@@ -42,7 +42,7 @@ var PIC = {
 var CATS = [['recent', 'プロジェクト'], ['video', '動画'], ['sns', 'SNS・スマホ'], ['script', '台本から']];
 var PRESETS = {
   video: [
-    { id: 'fhd', pic: 'tv', n: 'フル HD', w: 1920, h: 1080, fps: '29.97', d: 'YouTube・テレビなど、ふつうの動画' },
+    { id: 'fhd', pic: 'tv', n: 'フル HD', w: 1920, h: 1080, fps: '29.97', d: 'YouTube・テレビなど、通常の動画' },
     { id: '4k', pic: 'k4', n: '4K', w: 3840, h: 2160, fps: '29.97', d: 'きれいに残したい動画（重い）' },
     { id: 'hd', pic: 'hd', n: 'HD', w: 1280, h: 720, fps: '29.97', d: '軽く作りたい動画' },
   ],

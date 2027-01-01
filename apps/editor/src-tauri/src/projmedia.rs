@@ -225,7 +225,7 @@ pub async fn pm_write(
     if !project.get("media").is_some_and(Value::is_array)
         || !project.get("clips").is_some_and(Value::is_array)
     {
-        return Err("プロジェクトの形が正しくありません".into());
+        return Err("プロジェクトの形式が正しくありません".into());
     }
     write_project(&d, &project)
 }

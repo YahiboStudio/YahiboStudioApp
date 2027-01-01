@@ -526,7 +526,7 @@ function update(): string {
   else if (u.state === 'checking') t = '確認中…';
   else if (u.state === 'none') { t = '最新バージョンです'; btn = '<button class="b" data-a="check">もう一度確認</button>'; }
   else if (u.state === 'error') { t = '確認できませんでした'; ds = h(u.err); btn = '<button class="b" data-a="check">もう一度確認</button>'; }
-  else if (u.state === 'found' && u.found) { t = 'Alpha ' + h(u.found.version) + ' があります'; ds = '3 つのアプリがまとめて新しくなります'; btn = '<button class="b pri" data-a="install">すべて更新</button>'; }
+  else if (u.state === 'found' && u.found) { t = 'Alpha ' + h(u.found.version) + ' があります'; ds = '3 つのアプリがまとめて更新されます'; btn = '<button class="b pri" data-a="install">すべて更新</button>'; }
   else if (u.state === 'installing') {
     const p = Math.round(u.p * 100);
     t = '更新しています… ' + p + '%';

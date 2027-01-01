@@ -16,7 +16,7 @@ pub fn on_web(app: &AppHandle, w: Web) {
         return;
     }
     log::info!(
-        "ドロップされた画像：中身 {} 件・アドレス {} 件",
+        "ドロップされた画像：データ {} 件・URL {} 件",
         w.files.len(),
         w.urls.len()
     );
@@ -190,7 +190,7 @@ async fn fetch(u: &str) -> Result<Vec<u8>, String> {
     while let Some(b) = r
         .chunk()
         .await
-        .map_err(|_| "画像の取得が途中で止まりました")?
+        .map_err(|_| "画像の取得が中断されました")?
     {
         out.extend_from_slice(&b);
         if out.len() > MAX {

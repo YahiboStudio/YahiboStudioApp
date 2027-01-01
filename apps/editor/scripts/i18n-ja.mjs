@@ -100,9 +100,10 @@ function js(s, vis) {
 // ビルドで入れた部分（「drawJs」などの印で囲んだところ）は触らない。元のファイルを直して、ビルドし直す
 const GEN = /\/\*(\w+(?:Css|Js))\*\/[\s\S]*?\/\*\/\1\*\//g;
 function noGen(s, fn) { const keep = []; return fn(s.replace(GEN, (m) => `/*gen${keep.push(m) - 1}gen*/`)).replace(/\/\*gen(\d+)gen\*\//g, (_, i) => keep[i]); }
+/* .join("…") は、保存するフォルダー・ファイルの名前なので触らない（変えると、前に保存したものが見つからなくなる） */
 /* Rust：コメントは飛ばし、"…" の文字列だけ（'a' の文字やライフタイムは文字列として扱わない） */
 function rs(s, vis) {
-  return s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|r#*"[\s\S]*?"#*|'(?:[^'\\\n]|\\.)'|"((?:[^"\\]|\\[\s\S])*)"/g, (m, b) => {
+  return s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|r#*"[\s\S]*?"#*|\.join\("[^"]*"\)|'(?:[^'\\\n]|\\.)'|"((?:[^"\\]|\\[\s\S])*)"/g, (m, b) => {
     if (b == null) return m;
     // 画面に入れる JavaScript を書いた文字列は、その中の '…' だけを項目にする
     if (/function|\{\{|;\\?\n/.test(b)) return '"' + b.replace(/'([^'\\\n]*)'/g, (mm, v) => "'" + part(v, "'", vis) + "'") + '"';

@@ -22,7 +22,7 @@ var WHITE = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAAAAAAALAAAAAABA
 export function unpack(e) {
   if (e.enc) return Promise.reject(new Error('パスワード付きの ZIP です。展開してから、フォルダーごと読み込んでください'));
   if (e.method === 0) return Promise.resolve(e.data); if (e.method === 8) return inflateRaw(e.data);
-  return Promise.reject(new Error('この圧縮の形式の ZIP には対応していません。展開してから、フォルダーごと読み込んでください'));
+  return Promise.reject(new Error('この圧縮形式の ZIP には対応していません。展開してから、フォルダーごと読み込んでください'));
 }
 /** ZIP の中の PMX・PMD の名前 */
 export function mmdIn(buf) { return zipFiles(new Uint8Array(buf)).map(function (x) { return x.p; }).filter(isMmdFile); }
@@ -30,7 +30,7 @@ export function mmdIn(buf) { return zipFiles(new Uint8Array(buf)).map(function (
 /* PMX・PMD の中身だけを読む */
 function read(L, bytes, man) {
   var u = URL.createObjectURL(new Blob([bytes])), ld = new L.MMDLoader(man), build = ld.assembleMMD; ld.assembleMMD = function (p) { return { p: p, build: function () { return build.call(ld, p, 'mmd:/'); } }; };
-  return ld.loadAsync(u).then(function (r) { URL.revokeObjectURL(u); return r; }, function (e) { URL.revokeObjectURL(u); throw new Error('PMX・PMD の中身を読めませんでした' + (e && e.message ? '：' + e.message : '')); });
+  return ld.loadAsync(u).then(function (r) { URL.revokeObjectURL(u); return r; }, function (e) { URL.revokeObjectURL(u); throw new Error('PMX・PMD の内容を読み込めませんでした' + (e && e.message ? '：' + e.message : '')); });
 }
 /** モデルが使う画像の名前（1 つだけ選んだ PMX を、画像といっしょにまとめるとき） */
 export function mmdRefs(L, bytes) { return read(L, bytes, new L.LoadingManager()).then(function (r) { return r.p.textures.slice(); }); }

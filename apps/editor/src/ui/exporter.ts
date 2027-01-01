@@ -243,13 +243,13 @@ export function deskEvent(e){var j=S.queue.filter(function(q){return q.id===e.id
   if(e.state==='done'){j.st='done';j.p=100;j.at=hm();j.size=d.size;j.out=d.out;j.url=HOST.media.url(d.out);j.secs=d.elapsed;j.iso=!!set0(j).dvd;
     if(j.burn){recordUse();if(X&&X.j===j)X=null;burnGo(j);return;}
     toast('「'+j.n+'」の書き出しが終わりました（'+mmss(d.elapsed)+'）');recordUse();
-    if(j.crTxt&&!j.cloud){var tp=String(d.out).replace(/\.[^.\\/]+$/,'')+'_クレジット.txt';HOST.export.write(tp,new Blob([j.crTxt],{type:'text/plain'})).catch(function(er){toast('クレジットの文を保存できませんでした：'+er);});}
+    if(j.crTxt&&!j.cloud){var tp=String(d.out).replace(/\.[^.\\/]+$/,'')+'_クレジット.txt';HOST.export.write(tp,new Blob([j.crTxt],{type:'text/plain'})).catch(function(er){toast('クレジットのテキストを保存できませんでした：'+er);});}
     if(j.cloud){var c=j.cloud;toast('「'+c.where+'」に送っています…');cloudBack(c.pv).deskUpload(c.name,d.out,null,c.force).then(function(){toast('「'+c.where+'」に「'+c.name+'」を保存しました');}).catch(cloudErr);}}
   else{j.st='err';j.msg=d.message||'失敗しました';}
   if(X&&X.j===j)X=null;draw();xNext();}
 export var DL;
 function stemOf(n){return String(n).replace(/\.[a-z0-9]+$/i,'');}
-function cloudErr(e){var m=e&&e.message||String(e);toast(isLoginErr(e)?'ログインの期限が切れました。もう一度ログインしてから保存してください':m==='EXISTS'?'同じ名前のファイルがあります':'クラウドに保存できませんでした：'+m);}
+function cloudErr(e){var m=e&&e.message||String(e);toast(isLoginErr(e)?'ログインの有効期限が切れました。もう一度ログインしてから保存してください':m==='EXISTS'?'同じ名前のファイルがあります':'クラウドに保存できませんでした：'+m);}
 /* ブラウザのダウンロードに保存する */
 function dlSave(n,blob){
   if(DL){DL.save({filename:n,data:blob}).then(function(r){if(r&&r.status==='saved')toast('保存しました');}).catch(function(e){var c=e&&e.code;if(c==='declined')return;toast(c==='rejected_extension'?'この形式は保存できません':c==='rate_limited'?'しばらく待ってから再度実行してください':'このページでは保存できませんでした');});return;}

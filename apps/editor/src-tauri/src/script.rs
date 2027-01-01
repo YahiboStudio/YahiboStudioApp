@@ -121,7 +121,7 @@ pub fn swdx_json(b: &[u8]) -> Result<String, String> {
                             .map_err(|_| BAD.to_string())?;
                         Ok(Some(out))
                     }
-                    _ => Err("この圧縮の形式には対応していません".into()),
+                    _ => Err("この圧縮形式には対応していません".into()),
                 };
             }
             q += 46 + nl + el + cl;

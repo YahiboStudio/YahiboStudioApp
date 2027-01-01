@@ -11,7 +11,7 @@ function parts() {
   if (window.__MDEC) return Promise.resolve(window.__MDEC); if (WAIT) return WAIT;
   var run = function (set) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.onload = ok; s.onerror = no; set(s); document.head.appendChild(s); if (!s.src) ok(); }); }, url = new URL('decoders.js', location.href).href;
   WAIT = (HOST ? run(function (s) { SRC = s.src = url; }) : fetch(url).then(function (r) { if (!r.ok || /text\/html/i.test(r.headers.get('content-type') || '')) throw 0; return r.text(); }).then(function (t) { SRC = URL.createObjectURL(new Blob([t], { type: 'text/javascript' })); return run(function (s) { s.textContent = t; }); }))
-    .then(function () { if (!window.__MDEC) throw 0; return window.__MDEC; }).catch(function () { WAIT = null; throw new Error('圧縮されたモデルを開くための部品を読み込めませんでした。ネットワークの接続を確認してください'); });
+    .then(function () { if (!window.__MDEC) throw 0; return window.__MDEC; }).catch(function () { WAIT = null; throw new Error('圧縮されたモデルを開くためのコンポーネントを読み込めませんでした。ネットワーク接続を確認してください'); });
   return WAIT;
 }
 /** GLTFLoader に、展開する役を付ける。js：glTF の JSON */
@@ -28,7 +28,7 @@ var TYPE = { Float32Array: [Float32Array, 'DT_FLOAT32'], Int8Array: [Int8Array, 
 function geom(L, m, a, ids, types) {
   var d = new m.Decoder(), g = null;
   try {
-    var tri = d.GetEncodedGeometryType(a) === m.TRIANGULAR_MESH; g = tri ? new m.Mesh() : new m.PointCloud(); var st = tri ? d.DecodeArrayToMesh(a, a.byteLength, g) : d.DecodeArrayToPointCloud(a, a.byteLength, g); if (!st.ok() || !g.ptr) throw new Error('Draco の形を展開できませんでした');
+    var tri = d.GetEncodedGeometryType(a) === m.TRIANGULAR_MESH; g = tri ? new m.Mesh() : new m.PointCloud(); var st = tri ? d.DecodeArrayToMesh(a, a.byteLength, g) : d.DecodeArrayToPointCloud(a, a.byteLength, g); if (!st.ok() || !g.ptr) throw new Error('Draco の形状を展開できませんでした');
     var o = new L.BufferGeometry(), n = g.num_points();
     Object.keys(ids).forEach(function (k) { var at = d.GetAttributeByUniqueId(g, ids[k]), T = TYPE[types[k]] || TYPE.Float32Array, w = at.num_components(), sz = n * w * T[0].BYTES_PER_ELEMENT, p = m._malloc(sz); d.GetAttributeDataArrayForAllPoints(g, at, m[T[1]], sz, p); o.setAttribute(k, new L.BufferAttribute(new T[0](m.HEAPF32.buffer, p, n * w).slice(), w)); m._free(p); });
     if (tri) { var c = g.num_faces() * 3, q = m._malloc(c * 4); d.GetTrianglesUInt32Array(g, c * 4, q); o.setIndex(new L.BufferAttribute(new Uint32Array(m.HEAPF32.buffer, q, c).slice(), 1)); m._free(q); }

@@ -31,7 +31,7 @@ export function worksDlg() {
   if (st.dlg === 'wkAdd') {
     return X.sheet('使用した著作物に追加', '<div class="form">' + pjSel(F.pj) +
       '<label class="fld"><span>種類</span><select data-ch="wk_g">' + opt('ア', '音楽・効果音', F.g) + opt('イ', '写真・図・映像', F.g) + '</select></label>' + fld('n', F.g === 'ア' ? '曲名' : '名称') +
-      (F.g === 'ア' ? fld('c', '作詞・作曲者名') + fld('p', '歌手・演奏家名') : fld('p', '著作者名')) + fld('s', '配付元（サイト名と URL）') +
+      (F.g === 'ア' ? fld('c', '作詞・作曲者名') + fld('p', '歌手・演奏家名') : fld('p', '著作者名')) + fld('s', '配布元（サイト名と URL）') +
       '<label class="fld"><span>許諾</span><select data-ch="wk_st">' + ST.map((t, i) => opt(i, t, F.st)).join('') + '</select></label>' +
       '<p class="mu">' + (F.tc ? '規約の写し（' + X.h(X.day(F.tc.at)) + '）も記録します' : '規約の写しはありません') + '</p>' + (shTo() ? '<label class="ck"><input type="checkbox" data-ch="wkSh"' + (F.sh ? ' checked' : '') + '> 規約の写しをチームに共有する</label>' : '') + (st.err ? '<p class="er">' + X.h(st.err) + '</p>' : '') + '</div>',
       X.btn('close', null, 'キャンセル') + '<button class="btn pri" data-a="wkAddOk"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '追加しています…' : '追加') + '</button>');

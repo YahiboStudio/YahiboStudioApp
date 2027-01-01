@@ -138,7 +138,7 @@ export function shotsDlg() {
       (V.L.length > 1 ? '<button class="btn" data-a="shGo" data-v="-1"' + (V.i ? '' : ' disabled') + '>前</button><span class="mu">' + (V.i + 1) + ' / ' + V.L.length + '</span><button class="btn" data-a="shGo" data-v="1"' + (V.i < V.L.length - 1 ? '' : ' disabled') + '>次</button>' : '') + '<span class="grow"></span>' + (ed && !pdf ? X.btn('close', null, 'キャンセル') + '<button class="btn pri" data-a="shSave"' + (st.busy ? ' disabled' : '') + '>完了</button>' : X.btn('close', null, '閉じる'))).replace('class="sheet"', 'class="sheet wide"');
   }
   if (st.dlg === 'tman' && M) {
-    return X.sheet('規約を手動で追加', '<div class="form"><label class="fld"><span>規約のページの URL</span><input data-ch="tmUrl" value="' + X.h(M.url) + '" maxlength="2000" placeholder="https://"></label><label class="fld"><span>規約の文（任意）</span><textarea data-ch="tmText" rows="9" placeholder="ページからコピーした文を貼り付けてください">' + X.h(M.text) + '</textarea></label>' +
+    return X.sheet('規約を手動で追加', '<div class="form"><label class="fld"><span>規約のページの URL</span><input data-ch="tmUrl" value="' + X.h(M.url) + '" maxlength="2000" placeholder="https://"></label><label class="fld"><span>規約のテキスト（任意）</span><textarea data-ch="tmText" rows="9" placeholder="ページからコピーしたテキストを貼り付けてください">' + X.h(M.text) + '</textarea></label>' +
       '<div class="fld"><span>画像・PDF（任意）</span><div class="shf">' + M.files.map((f, i) => '<span class="wkf"><span>' + X.h(f.name || '画像') + '</span><button class="lnkb" data-a="tmDel" data-v="' + i + '">削除</button></span>').join('') + X.btn('tmFile', null, 'ファイルを追加…', 'sm') + '</div></div>' + err() + '</div>',
       X.btn('close', null, 'キャンセル') + '<button class="btn pri" data-a="tmOk"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '保存しています…' : '保存') + '</button>');
   }
@@ -213,7 +213,7 @@ document.addEventListener('pointermove', (e) => { if (CD && C && document.getEle
 document.addEventListener('pointerup', (e) => { if (!CD) return; const a = CD; CD = null; if (!C || !document.getElementById('shcp')) return; const b = toBox(a, cat(e)); if (b) C.box = b; X.draw(); });
 document.addEventListener('pointercancel', () => { CD = null; capStage(); });
 const two = (n) => String(n).padStart(2, '0');
-function shotName(i) { const d = new Date(); return '規約の画面 ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + (i ? ' (' + i + ')' : ''); }
+function shotName(i) { const d = new Date(); return '利用規約の画面 ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + two(d.getMinutes()) + two(d.getSeconds()) + (i ? ' (' + i + ')' : ''); }
 /** PNG にする。大きいときは JPEG */
 async function toFile(c, i) {
   const b = await new Promise((ok) => c.toBlob(ok, 'image/png')); if (!b) throw new Error('画像を作成できませんでした');
@@ -317,7 +317,7 @@ export const SHOTS_ACT = {
   tmFile: () => files((L) => { if (M) { M.files.push(...L); X.draw(); } }),
   tmDel: (v) => { M.files.splice(+v, 1); X.draw(); },
   tmOk: () => busy(async () => {
-    const m = M, t = m.text.trim(); if (!t && !m.files.length) throw new Error('規約の文か、画像・PDF を追加してください'); X.draw();
+    const m = M, t = m.text.trim(); if (!t && !m.files.length) throw new Error('規約のテキストか、画像・PDF を追加してください'); X.draw();
     const j = await X.api('media/terms/text', { scope: m.sc, site: m.site, url: m.url.trim(), plain: t || '画像だけの写し（' + X.at(Date.now()) + '）' }), id = j.copy ? j.copy.id : j.last.id;
     M = null; X.close(); if (m.files.length) await addShots(m.sc, m.site, id, m.files); await X.done(m.sc, m.site, j, id);
   }),

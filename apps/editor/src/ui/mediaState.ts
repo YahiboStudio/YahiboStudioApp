@@ -158,7 +158,7 @@ export function creditRoll() {
   c = P.clips.filter(function (x) { return x.id === S.sel[0]; })[0];
   if (!c) return;
   c.label = txt; c.out = c.in + d; c.roll = 1; changed();
-  toast('エンドロールをタイムラインの最後に追加しました。文はインスペクタで変更できます');
+  toast('エンドロールをタイムラインの最後に追加しました。テキストはインスペクタで変更できます');
 }
 export function init() {
   Object.assign(ACT, {

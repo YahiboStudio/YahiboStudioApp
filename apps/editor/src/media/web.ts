@@ -993,7 +993,7 @@ function webPane(t, s) {
       (s.terms ? '<div class="fld"><label>利用規約</label><div class="row">' + btn('webGo', s.terms, '規約のページ', 'sm') + '</div></div>' : '') : '<div class="mu">' + h(hostOf(t.url)) + '</div>') +
     '<div class="fld"><label>ダウンロード</label>' + (L.length ? '<ul class="cps dls">' + L.map((r) => dlRow(r, true)).join('') + '</ul>' : '<div class="mu">なし</div>') + '</div>' +
     loginPane(t) +
-    '<div class="fld"><label>保存の場所</label><div class="val mu">' + h(st.conf.dir) + '</div></div>' +
+    '<div class="fld"><label>保存場所</label><div class="val mu">' + h(st.conf.dir) + '</div></div>' +
     '<div class="fld"><label>ほかの保存先にも保存</label>' + destList(true) + '</div>' +
     '</div></aside>';
 }
@@ -1007,7 +1007,7 @@ function dirList() {
   return '<ul class="cps dests">' + O.map((o) => '<li><label class="dck"><input type="radio" name="dirSel" data-ch="dirSel" value="' + h(o.v) + '"' + (same(o.path, cur) ? ' checked' : '') + '><span class="dnm"><b>' + h(o.name) + '</b><span class="mu">' + h(o.path) + '</span></span></label>' + (o.cloud ? '<span class="tag">同期</span>' : '') + '</li>').join('') + '</ul>';
 }
 function dlView() {
-  const dir = '<div class="dsec"><h2>保存の場所</h2>' + dirList() + '<div class="row">' + btn('dirOpen', null, 'フォルダーを開く', 'sm') + btn('dirPick', null, 'ほかのフォルダーを選ぶ…', 'sm') + '</div></div>' +
+  const dir = '<div class="dsec"><h2>保存場所</h2>' + dirList() + '<div class="row">' + btn('dirOpen', null, 'フォルダーを開く', 'sm') + btn('dirPick', null, 'ほかのフォルダーを選ぶ…', 'sm') + '</div></div>' +
     '<div class="flt"><label class="ck"><input type="checkbox" data-ch="rename"' + (st.conf.rename ? ' checked' : '') + '> 名前をそろえる（サイト名_素材名_日付）</label></div>';
   const body = st.dls.length ? '<table class="tbl"><thead><tr><th class="c-nm">ファイル</th><th class="c-by">素材サイト</th><th class="c-by">日時</th><th class="c-t"></th><th class="c-cp">ほかの保存先</th><th class="c-op"></th></tr></thead><tbody>' + st.dls.map((r) => dlRow(r, false)).join('') + '</tbody></table>'
     : '<div class="empty">ダウンロードはありません</div>';
@@ -1059,7 +1059,7 @@ function DESK_ACT() {
     dlForget: async (v) => { await call('mb_download_forget', { id: v }); await loadDls(); draw(); },
     shot: (v) => { const p = shotOf(v); if (p) call('mb_open_path', { path: p, reveal: false }).catch((e) => toast(String(e))); },
     dirOpen: () => call('mb_open_path', { path: st.conf.dir, reveal: false }).catch((e) => toast(String(e))),
-    dirPick: async () => { const p = await call('sys_pick_folder', { title: 'ダウンロードの保存の場所' }); if (!p) return; try { st.conf = await call('mb_set_dir', { dir: p }); toast('保存の場所を変えました'); } catch (e) { toast(String(e)); } draw(); },
+    dirPick: async () => { const p = await call('sys_pick_folder', { title: 'ダウンロードの保存先' }); if (!p) return; try { st.conf = await call('mb_set_dir', { dir: p }); toast('保存場所を変更しました'); } catch (e) { toast(String(e)); } draw(); },
     dirReset: async () => { st.conf = await call('mb_set_dir', { dir: '' }); draw(); },
     destAdd: async () => {
       const p = await call('sys_pick_folder', { title: 'ほかの保存先' }); if (!p) return;
@@ -1388,7 +1388,7 @@ document.addEventListener('change', (e) => {
   if (k === 'tsetSite') { tsetPick(el.value); st.err = ''; draw(); return; }
   if (k === 'credSite') { const s = st.mine.find((y) => y.id === el.value); st.form.site = el.value; if (s) { st.form.name = s.name; if (s.credit) st.form.credit = s.credit; } draw(); return; }
   const x = mats().find((m) => m.key === st.msel);
-  if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存の場所を変えました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }
+  if (k === 'dirSel') { call('mb_set_dir', { dir: el.value }).then((c) => { st.conf = c; toast('保存場所を変更しました'); draw(); }, (er) => { toast(String(er)); draw(); }); return; }
   if (k === 'ttPv') { st.tt.pv = el.value; return; }
   if (k === 'upPv') { st.up.pv = el.value; return; }
   if (k === 'upSite') { st.up.site = el.value; return; }

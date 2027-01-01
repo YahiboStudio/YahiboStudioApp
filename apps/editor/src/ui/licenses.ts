@@ -21,7 +21,7 @@ export var LICENSES = [
   ['FFmpeg', 'LGPL 2.1 以降', ['ffmpeg-COPYING.LGPLv2.1.txt']],
   ['whisper.cpp', 'MIT', ['whisper.cpp-LICENSE.txt']],
   ['ONNX Runtime', 'MIT', ['onnxruntime-LICENSE.txt']],
-  ['OpenCV（ViTTrack・PP-HumanSeg・トラッキングの計算）', 'Apache License 2.0', ['opencv-COPYRIGHT.txt', 'LICENSE']],
+  ['OpenCV（ViTTrack・PP-HumanSeg・トラッキング処理）', 'Apache License 2.0', ['opencv-COPYRIGHT.txt', 'LICENSE']],
   ['YuNet', 'MIT', ['yunet-LICENSE.txt']],
   ['DeepFilterNet', 'MIT / Apache License 2.0', ['deepfilternet-LICENSE-MIT.txt']],
   ['YOLOX', 'Apache License 2.0', ['LICENSE']],

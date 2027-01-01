@@ -58,7 +58,7 @@ pub async fn co_media_part(app: AppHandle, request: Request<'_>) -> Result<Strin
     let num = |k: &str| {
         head(k)
             .parse::<u64>()
-            .map_err(|_| "形が違います".to_string())
+            .map_err(|_| "形式が正しくありません".to_string())
     };
     let name = crate::gdapi::media_name(&head("x-id"), &pct_decode(&head("x-name")));
     let got = co_write(
@@ -95,7 +95,7 @@ fn co_write(
         .map_err(err)?;
     // 前の続きでなければ書かない（抜けたまま完成にしないため）
     if f.metadata().map_err(err)?.len() != at || at + bytes.len() as u64 > size {
-        return Err("素材の続きが合いません".into());
+        return Err("素材の整合性が合いません".into());
     }
     std::io::Seek::seek(&mut f, std::io::SeekFrom::End(0)).map_err(err)?;
     f.write_all(bytes).map_err(err)?;

@@ -142,7 +142,7 @@ mod tests {
         for i in 0..3 {
             put(&d, "to-x", &json!({ "i": i })).unwrap();
         }
-        fs::write(d.join("to-x/0.json"), "こわれたもの").unwrap();
+        fs::write(d.join("to-x/0.json"), "破損した項目").unwrap();
         assert_eq!(
             take(&d, "to-x"),
             vec![json!({"i":0}), json!({"i":1}), json!({"i":2})]

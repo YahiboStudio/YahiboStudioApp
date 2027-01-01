@@ -418,7 +418,7 @@ pub(crate) fn on_download(app: &AppHandle, tab: &str, page: String, ev: Download
                 let _ = app.emit_to(
                     WIN,
                     "mb-dl",
-                    json!({ "error": "保存の場所を作れませんでした" }),
+                    json!({ "error": "保存先を作成できませんでした" }),
                 );
                 return false;
             }
@@ -869,7 +869,7 @@ pub async fn mb_tab_scroll(
         "begin" => 0,
         "move" => 1,
         "end" => 2,
-        _ => return Err("形が違います".into()),
+        _ => return Err("形式が正しくありません".into()),
     };
     let y = if y.is_finite() { y.max(0.0) } else { 0.0 };
     let url = v.url().map(|u| u.to_string()).unwrap_or_default();
@@ -1304,7 +1304,7 @@ pub async fn mb_library(app: AppHandle) -> Value {
     {
         scan.push(Dest {
             id: "save".into(),
-            name: "保存の場所".into(),
+            name: "保存場所".into(),
             path: dir.to_string_lossy().to_string(),
             kind: "folder".into(),
             pid: String::new(),

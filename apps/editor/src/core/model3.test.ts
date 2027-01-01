@@ -5,7 +5,7 @@ import { is3d } from './scene3';
 const g = { x: 1, y: 2, z: 0.5, tri: 12, an: [{ n: '歩く', d: 2 }] };
 const m = (o = {}) => ({ id: 'a', type: 'media', md: 'glb', start: 10, in: 0, out: 5, ...o }) as any;
 const p = (o = {}) => ({ id: 'b', type: 'title', st: 'shape', md: 'box', start: 0, in: 0, out: 4, ...o }) as any;
-describe('3D の物', () => {
+describe('3D オブジェクト', () => {
   it('md が付いたクリップは、いつも 3D として扱う', () => {
     expect(is3d(m())).toBe(true); expect(is3d(p({ d3: 0 }))).toBe(true); expect(isModel({ type: 'adj', md: 'box' })).toBe(false); expect(is3d({ type: 'title' })).toBe(false);
   });

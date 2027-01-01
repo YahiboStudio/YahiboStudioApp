@@ -83,7 +83,7 @@ function worker() {
   if (W) return W;
   var w = new Worker(URL.createObjectURL(new Blob([WSRC], { type: 'text/javascript' })), { type: 'module' }), wait = {}, n = 0;
   w.onmessage = function (e) { var d = e.data, p = wait[d.n]; if (!p) return; delete wait[d.n]; if (d.err) p[1](new Error(d.err)); else p[0](d); };
-  w.onerror = function (e) { Object.keys(wait).forEach(function (k) { wait[k][1](new Error(e.message || '計算を始められませんでした')); }); wait = {}; };
+  w.onerror = function (e) { Object.keys(wait).forEach(function (k) { wait[k][1](new Error(e.message || '処理を開始できませんでした')); }); wait = {}; };
   W = { w: w, models: {}, call: function (msg, tr) { return new Promise(function (res, rej) { msg.n = ++n; wait[msg.n] = [res, rej]; w.postMessage(msg, tr || []); }); } };
   return W;
 }

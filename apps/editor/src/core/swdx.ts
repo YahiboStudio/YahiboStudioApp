@@ -152,7 +152,7 @@ export async function unzipSwdx(b: Uint8Array, inflate: (d: Uint8Array) => Promi
     if (!e) return null;
     if (e.method === 0) return e.data;
     if (e.method === 8) return inflate(e.data);
-    throw new Error('この圧縮の形式には対応していません');
+    throw new Error('この圧縮形式には対応していません');
   };
   const dec = new TextDecoder();
   const m = await get('mimetype');

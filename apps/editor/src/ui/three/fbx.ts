@@ -12,7 +12,7 @@ var NONE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 export function isFbx(n) { return /\.fbx$/i.test(n || ''); }
 /** ZIP の中の FBX */
 export function fbxIn(buf) { return zipFiles(new Uint8Array(buf)).map(function (x) { return x.p; }).filter(isFbx); }
-function quiet(f) { var w = console.warn; console.warn = function () {}; try { return f(); } catch (e) { var s = String(e && e.message || e); throw new Error(/version/i.test(s) ? '古い形式の FBX です。FBX 7.4 以降で書き出してください' : 'FBX の中身を読めませんでした' + (s ? '：' + s : '')); } finally { console.warn = w; } }
+function quiet(f) { var w = console.warn; console.warn = function () {}; try { return f(); } catch (e) { var s = String(e && e.message || e); throw new Error(/version/i.test(s) ? '古い形式の FBX です。FBX 7.4 以降で書き出してください' : 'FBX の内容を読み込めませんでした' + (s ? '：' + s : '')); } finally { console.warn = w; } }
 
 /** pick：ZIP の中の FBX の名前（ZIP でないときは空） */
 export function parseFbx(L, buf, pick) {
