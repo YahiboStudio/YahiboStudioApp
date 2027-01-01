@@ -108,6 +108,8 @@ export function tmConnect(pj) {
     return j.store;
   });
 }
+/** 送ったファイルの種類を決める（動画として再生できるように） */
+export function tmMime(pj, id, mime) { return relay('/files/' + encodeURIComponent(id) + '?fields=id', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mimeType: mime }) }, false, pj).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); }); }
 /** ほかの画面で保存先を変えたとき：覚えているフォルダーを忘れる */
 export function tmForget(pj) { core(pj).reset(); delete HDIR[pj]; }
 /** 管理者：つなぐのをやめる（Google ドライブのファイルは消さない） */

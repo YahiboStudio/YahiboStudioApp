@@ -54,8 +54,11 @@ export function cmGot(c) {
   if (isNew) toast((c.name || 'メンバー') + 'さんが' + (toMe(c) ? 'あなた宛てに' : '') + (c.root ? '返信しました' : 'コメントしました'));
   drawWhenIdle();
 }
+/** いま開いているファイルの、コメントの場所（{ pj, prov, fid }） */
+export function cmWhere() { return CM && CM.w; }
 function refresh() {
-  if (!CM || coLinked() || Date.now() - CM.at < 60000) return;
+  /* 部屋につながっていても、確認用のページで書かれたコメントは届かないので、5 分に 1 回までは読み直す */
+  if (!CM || Date.now() - CM.at < (coLinked() ? 300000 : 60000)) return;
   var k = CM; k.at = Date.now();
   teamApi('p/' + encodeURIComponent(k.w.pj) + '/edcm?prov=' + k.w.prov + '&fid=' + encodeURIComponent(k.w.fid)).then(function (j) { if (CM === k) cmLoad(k.key, k.w, j); }).catch(function () { });
 }

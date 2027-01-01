@@ -3572,5 +3572,11 @@
   "複数のプリセットを、一度にキューに追加します": "Add several presets to the queue at once",
   "プリセットを選択してください": "Select a preset",
   "試し書き出しは、もう始まっています": "A test export is already in progress",
-  "プリセットごとの形式": "Format of each preset"
+  "プリセットごとの形式": "Format of each preset",
+  "確認用リンク": "Review link",
+  "送っています…": "Uploading\u2026",
+  "リンクをコピーしました": "Link copied",
+  "チームに共有したプロジェクトで使えます": "Available for projects shared with a team",
+  "メンバー以外は、リンクを開いても見られません。": "Only team members can open this link.",
+  "チームのメンバーが、ブラウザで動画を見て、時刻付きのコメントを書けます。コメントは、このプロジェクトのタイムラインにも表示されます。": "Team members can watch the video in a browser and leave timed comments. Comments also appear on this project's timeline."
 }
