@@ -1,23 +1,24 @@
-# 名前とロゴの扱い
+# 名称とロゴの取り扱い
 
-ソースコードは [Apache License 2.0](LICENSE) で、自由に使い、変え、配ることができます。ただし、次の名前とロゴは、このライセンスの対象ではありません（Apache License 2.0 の第 6 条）。
+ソースコードは [Apache License 2.0](LICENSE) に基づき、自由に使用、改変、再配布できます。ただし、以下の名称とロゴは同ライセンスの対象外です（Apache License 2.0 第 6 条）。
 
-- Yahibo Studio（サービスの名前と、入口のアプリの名前。前の名前は Yahibo Studio Portal）
+- Yahibo Studio（サービス名およびポータルアプリ名。旧称：Yahibo Studio Portal）
 - Matsuko Editor
 - Scenario Writer（Yahibo Studio の Scenario Writer）
 - Yahibo Media Browser
-- 上のアプリのアイコンと、Yahibo Studio のロゴ
+- Shigoro
+- 上記アプリのアイコンおよび Yahibo Studio のロゴ
 
-## してよいこと
+## 許可されること
 
-- このソフトについて書く・紹介する・教えるときに、名前を使うこと
-- 手元でビルドして、自分で使うこと
-- 変えたものを配るときに「Matsuko Editor をもとにしている」と書くこと
+- 本ソフトウェアについて記述・紹介・教育する目的で名称を使用すること
+- 手元でビルドして私的に使用すること
+- 改変物を配布する際に「Matsuko Editor をベースにしている」と事実として記載すること
 
-## 断ること
+## 禁止事項
 
-- 変えたもの・ビルドし直したものを、上の名前やロゴのまま配ること。別の名前とアイコンにしてください
-- アプリのストア（Microsoft Store・Flathub・Snap Store など）に、上の名前やロゴを使って出すこと
-- Yahibo Studio が作った・認めたと思われる形で、名前やロゴを使うこと
+- 改変物や再ビルドしたものを、上記の名称やロゴのまま配布すること（別の名称とアイコンに変更してください）
+- アプリストア（Microsoft Store・Flathub・Snap Store など）に、上記の名称やロゴを使用して公開すること
+- Yahibo Studio が公式に作成または公認したと誤認される形で名称やロゴを使用すること
 
-わからないときは、[Issues](https://github.com/YahiboStudio/YahiboStudioApp/issues) で聞いてください。
+判断に迷う場合は、[Issues](https://github.com/YahiboStudio/YahiboStudioApp/issues) でお問い合わせください。
