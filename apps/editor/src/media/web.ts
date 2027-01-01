@@ -18,7 +18,7 @@ import { KINDS, RECOMMENDED, cleanSite, filterSites, hasSite, hostOf, kindLabel,
 import { diffCount, diffLines, foldSame, sideBySide, splitLines } from '../core/mediaTerms';
 import { kindOfName, dayLabel, dupKey, findDups, sameAs, expState, termsOld, parseTags } from '../core/library';
 import { parseLib, mergeLib, setLibMeta, hasMeta, relOf, folderName } from '../core/cloudLib';
-import { odSet, CL, TEAM, isTm, tmPvs, cloudName, matName, cloudWrite, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot, KDS, kdOf, tmCanDel, tmPlayUrl, tmSetKd } from './cloud';
+import { odSet, CL, TEAM, isTm, tmPvs, cloudName, matName, cloudWrite, cloudCfg, cloudOn, cloudUser, cloudExpired, cloudLogin, cloudLogout, cloudList, cloudBlob, cloudLibSave, cloudUpload, cloudDelete, gdPick, gdUseRoot, KDS, kdOf, tmCanDel, cloudPlayUrl, tmSetKd } from './cloud';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { playerCtlHtml, bindPlayerCtl } from '../ui/playerCtl';
 import { typed } from '../core/mime';
@@ -538,10 +538,10 @@ function cloudPrev(x) {
 }
 /** クラウドの素材を選んだら、プレビュー用に読み込む（60 MB まで） */
 async function cloudPreview(x) {
-  /* チームの動画・音声は、全部を受け取らずに再生する */
-  if (x && tmX(x) && st.cprev[x.key] == null && /^(映像|音声)$/.test(x.kind)) {
+  /* 動画・音声は、全部を受け取らずに再生する */
+  if (x && x.cloud && st.cprev[x.key] == null && /^(映像|音声)$/.test(x.kind)) {
     st.cprev[x.key] = '';
-    try { st.cprev[x.key] = await tmPlayUrl(x.cloud.pv, x.cloud.id); } catch (e) { delete st.cprev[x.key]; toast('再生できませんでした：' + (e.message || e)); }
+    try { st.cprev[x.key] = await cloudPlayUrl(x.cloud.pv, { id: x.cloud.id, name: x.name, size: x.size }); } catch (e) { delete st.cprev[x.key]; const m = cloudErr(e, x.cloud.pv); if (m !== 'cancel') toast('再生できませんでした：' + m); }
     draw(); return;
   }
   if (!x || !x.cloud || st.cprev[x.key] != null || (x.size || 0) > 60 * 1048576 || !/^(画像|映像|音声)$/.test(x.kind)) return;

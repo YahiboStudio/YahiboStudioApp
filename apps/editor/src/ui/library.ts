@@ -137,7 +137,7 @@ export function libPanel(ic) {
       var inP = hv[x.path], tags = (inP ? '<span class="chip c-mu">読み込み済み</span>' : now - (x.at || 0) < 86400000 ? '<span class="chip c-in">新しい</span>' : '') + (x.cred ? '' : '<span class="chip c-wn">ダウンロード元なし</span>');
       return '<div class="lbr" data-lib="' + h(x.key) + '" title="' + h(x.path || x.name) + '">' + (x.thumb ? '<span class="lbi lbim"><img src="' + h(x.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '<span class="lbi k-' + (KI[x.kind] || 'file') + '">' + ic(KI[x.kind] || 'file', 16) + '</span>') + '' +
         '<span class="lbn"><b>' + h(x.name) + '</b><span class="mu">' + (x.tm ? tmLine(x) : h([x.src, x.where].filter(Boolean).join('・'))) + (VW.sort === 'big' && x.size ? '・' + sizeText(x.size) : '') + '</span><span class="lbt">' + tags + '</span></span>' +
-        (x.tm && (x.kind === '映像' || x.kind === '音声') ? '<button class="b s ico" aria-label="「' + h(x.name) + '」を再生" title="再生" data-a="tmPlay" data-v="' + h(x.key) + '">' + ic('play', 12) + '</button>' : '') +
+        ((x.tm || x.play) && (x.kind === '映像' || x.kind === '音声') ? '<button class="b s ico" aria-label="「' + h(x.name) + '」を再生" title="再生" data-a="tmPlay" data-v="' + h(x.key) + '">' + ic('play', 12) + '</button>' : '') +
         (inP ? '' : '<button class="b s ico" aria-label="「' + h(x.name) + '」をメディアに読み込む" title="メディアに読み込む" data-a="libAdd" data-v="' + h(x.key) + '">' + ic('plus', 14) + '</button>') + '</div>';
     }).join('');
   }).join('') : '<div class="lbe mu">' + ((LIB.busy && !LIB.at) || (tab !== 'dl' && libAutoBusy()) ? '読み込んでいます…' : (q || kd || cur ? '該当する素材はありません' : tab === 'dl' ? 'ダウンロードした素材はありません' : tab === 'cloud' ? 'クラウドの素材はありません' : 'チームの素材はありません')) + '</div>';

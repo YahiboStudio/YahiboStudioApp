@@ -9,6 +9,7 @@
 // - 整理の記録（スター・タグなど）は「Yahibo Media/.yahibo-library.json」（core/cloudLib.ts）
 import { fileKey, sendKept } from '../core/upSend';
 import { kindOfName } from '../core/library';
+import { typed } from '../core/mime';
 import { LIB_FILE, MEDIA_DIR, mergeLib, parseLib } from '../core/cloudLib';
 
 const OD_AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
@@ -264,6 +265,37 @@ export async function tmPlayUrl(pv, id) {
   const t = TEAM.who(); if (!t) throw new Error('Yahibo Studio にログインしてください');
   const j = await okJson(await fetch(TEAM.api + 'p/' + encodeURIComponent(pv.slice(3)) + '/tplay', { method: 'POST', headers: { 'content-type': 'application/json', 'x-pid': t.pid, 'x-tok': t.tok }, body: JSON.stringify({ id }) }));
   return TEAM.api + j.u.replace(/^\/api\//, '');
+}
+/* Google ドライブの再生の中継（YahiboStudio の public/play-sw.js）。最初に再生するときだけ入れる。使えなければ false */
+let PSW = null;
+function playSw() {
+  if (PSW) return PSW;
+  const p = typeof location !== 'undefined' ? location.pathname.match(/^\/(editor|media)(\/|$)/) : null, sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
+  if (!p || !sw || !/^https?:$/.test(location.protocol)) return Promise.resolve(false);
+  const wait = (f) => new Promise((ok) => { const t = setTimeout(() => ok(false), 6000); f((v) => { clearTimeout(t); ok(v); }); });
+  PSW = wait(async (ok) => {
+    try {
+      sw.addEventListener('message', (e) => { if (e.data && e.data.playToken && e.ports[0]) token('gd').then((at) => e.ports[0].postMessage({ at }), () => e.ports[0].postMessage({ at: '' })); });
+      if (!sw.controller) sw.addEventListener('controllerchange', () => ok(true), { once: true });
+      await sw.register('/play-sw.js', { scope: '/' + p[1] + '/' });
+      if (sw.controller) ok(true);
+    } catch (e) { ok(false); }
+  }).then((v) => { if (!v) PSW = null; return v; });
+  return PSW;
+}
+const PLAY_MAX = 60 * 1048576;
+/** 全部を受け取らずに再生する URL。x：{ id, name, size }。中継が使えない所では、60 MB までなら受け取って blob の URL にする */
+export async function cloudPlayUrl(pv, x, onp) {
+  if (isTm(pv)) return tmPlayUrl(pv, x.id);
+  if (pv === 'od') {
+    const m = await okJson(await req('od', GRAPH + '/me/drive/items/' + encodeURIComponent(x.id))), u = m['@microsoft.graph.downloadUrl'];
+    if (u) return u;
+  } else {
+    await token(pv);
+    if (await playSw()) return '/play/gd/' + encodeURIComponent(x.id) + '?s=' + (+x.size || 0) + '&t=' + encodeURIComponent(typed(new Blob([]), x.name || '').type || '');
+  }
+  if ((+x.size || 0) > PLAY_MAX) throw new Error('このブラウザでは、60 MB を超えるファイルは読み込んでから再生してください');
+  return URL.createObjectURL(typed(await cloudBlob(pv, x.id, onp), x.name || ''));
 }
 async function gList(pv, lib) {
   const files = [], root = await gRoot(pv, false), seen = {};

@@ -37,7 +37,7 @@ import { draw } from './render';
 import { dirOf, kindOfName } from '../core/library';
 import { credFromDownload } from '../core/credits';
 import { curKd, fresh } from './teamMedia';
-import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmFolder, tmSame, tmUse, cloudQuota, token as mcToken } from '../media/cloud';
+import { CL, cloudName, cloudWrite, isTm, tmPvs, kdOf, cloudBlob, cloudPlayUrl, cloudList as mcList, cloudUpload as mcUpload, projMediaList, projMediaPut, projMediaWhere, tmFolder, tmSame, tmUse, cloudQuota, token as mcToken } from '../media/cloud';
 import { sizeText } from '../core/library';
 import { IDB, flushWeb, syncUnsaved } from './store';
 import { coJoining, coKept, coLack, coLead, coLive, coSaved, coTeam } from './collab';
@@ -1206,6 +1206,11 @@ function metaCred(m) { return m && typeof m === 'object' ? credFromDownload({ ur
 function webItem(pv, x, meta, where) {
   var c = metaCred(meta), dl = isTm(pv) ? function (id, onp) { return cloudBlob(pv, id, onp); } : pv === 'gd' ? GD.download : odDownload;
   return { key: pv + ':' + x.id, name: x.name, path: '', at: (meta && meta.at) || x.mt || 0, size: x.size || 0, src: c ? c.name : '', where: where, cred: c, kind: kindOfName(x.name), thumb: x.thumb || '',
+    /* 読み込まずに再生する（チームの素材は teamMedia.ts）。デスクトップ版の Google ドライブは、PC に置いてから再生する（読み込むときに使い回す） */
+    play: isTm(pv) ? null : function () {
+      if (HOST && pv === 'gd') return xfNote(x.name, 'down', where, +x.size || 0, function () { return mcToken('gd').then(function (at) { return window.__TAURI_INTERNALS__.invoke('cloud_media_get', { pv: pv, at: at, pid: null, id: x.id, drive: null, name: x.name }); }); }).then(function (path) { return HOST.media.url(path); });
+      return cloudPlayUrl(pv, x);
+    },
     web: function (each0, done) {
       /* チームの素材：元を覚えておく（保存のときに写しを作らない：cmPrep）。作り直して読み込んだもの（PSD など）は、大きさが違うので使わない */
       var each = function (m) { if (isTm(pv) && x.size && +m.size === +x.size) m.tmf = { pv: pv, id: x.id, size: +x.size }; if (each0) each0(m); };

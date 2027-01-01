@@ -87,8 +87,8 @@ export function libCx(key) {
   var x = libItem(key); if (!x) return null;
   var o = [['プロジェクトに読み込む', 'libAdd@' + key]];
   if (S.page === 'edit') o.unshift(['タイムラインに追加', 'tmAddTl@' + key]);
+  if ((x.tm || x.play) && (x.kind === '映像' || x.kind === '音声')) o.unshift(['再生', 'tmPlay@' + key], '-');
   if (!x.tm) return o;
-  if (x.kind === '映像' || x.kind === '音声') o.unshift(['再生', 'tmPlay@' + key], '-');
   if (tmCanDel(x.tm, x)) { if (x.kind === '音声') o.push('-', [x.kd === 's' ? '音楽に変更' : '効果音に変更', 'tmKd@' + key]); o.push('-', ['チームの素材から削除…', 'tmDel@' + key]); }
   return o;
 }
@@ -105,8 +105,8 @@ export function init() {
     },
     toTeamGo: function (v) { closeDlg(); var i = v.indexOf('|'); addTo(v.slice(0, i), v.slice(i + 1)); },
     tmPlay: function (key) {
-      var x = libItem(key); if (!x || !x.tm) return;
-      tmPlayUrl(x.tm, x.fid).then(function (u) { openPlayer({ id: key, n: x.name, k: x.kind, url: u }); }, function (e) { toast('再生できませんでした：' + err(e)); });
+      var x = libItem(key); if (!x || (!x.tm && !x.play)) return;
+      (x.tm ? tmPlayUrl(x.tm, x.fid) : x.play()).then(function (u) { openPlayer({ id: key, n: x.name, k: x.kind, url: u }); }, function (e) { toast('再生できませんでした：' + (err(e) === 'LOGIN' ? 'もう一度ログインしてください' : err(e))); });
     },
     tmKd: function (key) {
       var x = libItem(key); if (!x) return; var to = x.kd === 's' ? 'm' : 's';

@@ -3563,5 +3563,6 @@
   "完了した項目を消去": "Clear completed",
   "すべて再試行": "Retry all",
   "再試行": "Retry",
-  "一覧から削除": "Remove from list"
+  "一覧から削除": "Remove from list",
+  "このブラウザでは、60 MB を超えるファイルは読み込んでから再生してください": "In this browser, import files over 60 MB before playing them"
 }
