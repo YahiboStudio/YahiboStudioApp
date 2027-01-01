@@ -3556,5 +3556,12 @@
   "固定カメラ": "Locked camera",
   "動きをすべて止める": "Remove all camera movement",
   "解析していない部分があります": "Part of this clip has not been analyzed",
-  "手ぶれを補正しました": "Stabilized the clip"
+  "手ぶれを補正しました": "Stabilized the clip",
+  "転送の状況": "Transfers",
+  "転送の状況…": "Transfers\u2026",
+  "転送はありません": "No transfers",
+  "完了した項目を消去": "Clear completed",
+  "すべて再試行": "Retry all",
+  "再試行": "Retry",
+  "一覧から削除": "Remove from list"
 }

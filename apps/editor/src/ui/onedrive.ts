@@ -44,6 +44,7 @@ import { coJoining, coKept, coLack, coLead, coLive, coSaved, coTeam } from './co
 import { E } from './engine';
 import { DRAG } from './pointer';
 import { X } from './exporter';
+import { XF, xfNote } from './transfers';
 
 var AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
 var GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -1072,7 +1073,7 @@ function cmPrep(pv, onp) {
           /* チーム：小さい素材は、合わせて 3 MB までプロジェクトのファイルに入れる（1 つずつ送るより回数が少ない） */
           if (tm && x.size && x.size <= SLIM && slim + x.size <= 3 * 1048576) { slim += x.size; return; }
           progressSet(0, '素材を送っています ' + (i + 1) + '／' + L.length + '：' + (m.f || m.n || ''));
-          var up = HOST ? cmSend(pv, key, m.path) : (x.lt ? fullFile(m, x.lt) : Promise.resolve(x.b)).then(function (b) { return projMediaPut(pv, key, b, onp); });
+          var up = xfNote(m.f || m.n || '', 'up', isTm(pv) ? 'チームの保存先' : cloudName(pv), x.size, function (on2) { var both = function (d, t) { on2(d, t); if (onp) onp(d, t); }; return HOST ? cmSend(pv, key, m.path) : (x.lt ? fullFile(m, x.lt) : Promise.resolve(x.b)).then(function (b) { return projMediaPut(pv, key, b, both); }); });
           return up.then(function (j) { if (j && j.id) { out[m.id] = { pv: pv, id: j.id, n: key, size: x.size }; have[key] = { id: j.id, size: x.size }; } });
         });
       });
@@ -1203,20 +1204,21 @@ export function init(rerender) {
 var MEDIA_DIR = 'Yahibo Media';
 function metaCred(m) { return m && typeof m === 'object' ? credFromDownload({ url: m.url, page: m.page, at: m.at, ctx: m.site }) : null; }
 function webItem(pv, x, meta, where) {
-  var c = metaCred(meta), dl = isTm(pv) ? function (id) { return cloudBlob(pv, id); } : pv === 'gd' ? GD.download : odDownload;
+  var c = metaCred(meta), dl = isTm(pv) ? function (id, onp) { return cloudBlob(pv, id, onp); } : pv === 'gd' ? GD.download : odDownload;
   return { key: pv + ':' + x.id, name: x.name, path: '', at: (meta && meta.at) || x.mt || 0, size: x.size || 0, src: c ? c.name : '', where: where, cred: c, kind: kindOfName(x.name), thumb: x.thumb || '',
     web: function (each0, done) {
       /* チームの素材：元を覚えておく（保存のときに写しを作らない：cmPrep）。作り直して読み込んだもの（PSD など）は、大きさが違うので使わない */
       var each = function (m) { if (isTm(pv) && x.size && +m.size === +x.size) m.tmf = { pv: pv, id: x.id, size: +x.size }; if (each0) each0(m); };
-      toast('「' + x.name + '」を読み込んでいます');
+      /* 裏で受け取る。その間にほかのプロジェクトを開いたら、読み込まない */
+      var p0 = P, run = function (f) { XF.add({ n: x.name, dir: 'down', where: where, size: +x.size || 0, run: f, end: xfEnd(pv, '読み込めませんでした：') }); };
       if (HOST) {
         /* デスクトップ版：PC に置いて（前に置いたものは使い回す）、ファイルとして読み込む */
         var tw = isTm(pv) ? tmWho() : null;
-        (tw ? Promise.resolve(tw.tok) : pv === 'gd' ? mcToken('gd') : token()).then(function (at) { return window.__TAURI_INTERNALS__.invoke('cloud_media_get', { pv: pv, at: at, pid: tw ? tw.pid : null, id: x.id, drive: null, name: x.name }); })
-          .then(function (path) { importPaths([path], each, function (a) { if (done && a[0]) done(a[0]); }); }, function (e) { var m = String(e && e.message || e); if (m === 'LOGIN' || isLoginErr(e)) relogin(pv); else toast('読み込めませんでした：' + m); });
+        run(function () { return (tw ? Promise.resolve(tw.tok) : pv === 'gd' ? mcToken('gd') : token()).then(function (at) { return window.__TAURI_INTERNALS__.invoke('cloud_media_get', { pv: pv, at: at, pid: tw ? tw.pid : null, id: x.id, drive: null, name: x.name }); })
+          .then(function (path) { if (P !== p0) return; importPaths([path], each, function (a) { if (done && a[0]) done(a[0]); }); }); });
         return;
       }
-      dl(x.id).then(function (b) { importFiles([new File([b], x.name, { type: b.type || '' })], each, function (a) { if (done && a[0]) done(a[0]); }); }, function (e) { if (isLoginErr(e)) relogin(pv); else toast('読み込めませんでした：' + e.message); });
+      run(function (onp) { return dl(x.id, onp).then(function (b) { if (P !== p0) return; importFiles([new File([b], x.name, { type: b.type || '' })], each, function (a) { if (done && a[0]) done(a[0]); }); }); });
     } };
 }
 function pair(files, readMeta, pv, where) {
@@ -1289,18 +1291,26 @@ export function libUpPick(v) {
 /** デスクトップ版：PC のファイルを、画面のメモリーに読まずに Rust から送る */
 export function libUpPaths(pv, paths) {
   if (!clOk(pv)) { libConnect(pv); return; }
-  var L = paths.filter(function (p) { return !!kdOf(p); }), i = 0, ok = 0, dup = 0, nm = cloudName(pv);
+  var L = paths.filter(function (p) { return !!kdOf(p); }), ok = 0, dup = 0, nm = cloudName(pv);
   if (!L.length) { toast('動画・音声・画像のファイルを追加できます'); return; }
-  progressShow(nm + 'に追加しています');
-  var end = function () { progressHide(); if (ok || dup) toast(ok ? ok + '件を' + nm + 'に追加しました' : 'すでに「' + nm + '」にあります'); if (ok) libAuto(true); };
-  (function next() {
-    if (i >= L.length) { end(); return; }
-    var p = L[i++], n = p.split(/[\\/]/).pop();
-    progressSet(null, n + '（' + i + '/' + L.length + '）');
-    (pv === 'od' ? odDeskUpload('/me/drive/root:/' + ['Yahibo Media', 'Matsuko Editor', n].map(encodeURIComponent).join('/') + ':', p, null, false)
-      : tmFolder(pv, 'Matsuko Editor').then(function (d) { return mcToken('gd').then(function (at) { return window.__TAURI_INTERNALS__.invoke('gd_upload', { at: at, path: p, id: null, parent: d, name: n }); }); }))
-      .then(function () { ok++; next(); }, function (e) { var m = String(e && e.message || e); if (m === 'EXISTS') { dup++; next(); return; } progressHide(); if (m === 'LOGIN') relogin(pv, function () { libUpPaths(pv, L.slice(i - 1)); }); else toast('追加できませんでした：' + m); });
-  })();
+  var end = function () { if (ok || dup) toast(ok ? ok + '件を' + nm + 'に追加しました' : 'すでに「' + nm + '」にあります'); if (ok) libAuto(true); ok = dup = 0; };
+  xfBatch(L.map(function (p) {
+    var n = p.split(/[\\/]/).pop();
+    return { n: n, run: function (onp) {
+      return deskNum(onp, function () {
+        return pv === 'od' ? odDeskUpload('/me/drive/root:/' + ['Yahibo Media', 'Matsuko Editor', n].map(encodeURIComponent).join('/') + ':', p, null, false)
+          : tmFolder(pv, 'Matsuko Editor').then(function (d) { return mcToken('gd').then(function (at) { return window.__TAURI_INTERNALS__.invoke('gd_upload', { at: at, path: p, id: null, parent: d, name: n }); }); });
+      }).then(function () { ok++; }, function (e) { if (String(e && e.message || e) !== 'EXISTS') throw e; dup++; });
+    } };
+  }), pv, nm, end);
+}
+/** デスクトップ版の送信の進み具合（gd-progress）を、プロジェクトの保存中でなければ受け取る */
+export function deskNum(onp, f) { var mine = !GDP; if (mine) GDP = onp; var off = function () { if (mine && GDP === onp) GDP = null; }; return f().then(function (x) { off(); return x; }, function (e) { off(); throw e; }); }
+function xfEnd(pv, head) { return function (ok, e) { if (ok) return; var m = String(e && e.message || e); if (m === 'LOGIN' || isLoginErr(e)) { if (!progressOn()) relogin(pv === 'gd' ? 'gd' : isTm(pv) ? pv : 'od', function () { XF.retry(); }); } else toast(head + m + '（「転送の状況」から再試行できます）'); }; }
+/** 裏で続けて送る。全部が終わったら end（失敗したものは一覧に残る） */
+export function xfBatch(L, pv, where, end) {
+  var left = L.length, er = xfEnd(pv, '追加できませんでした：');
+  L.forEach(function (x) { var first = true; XF.add({ n: x.n, dir: 'up', where: where, size: x.size || 0, run: x.run, end: function (ok, e) { er(ok, e); if (first) { first = false; left--; } if (!left) end(); } }); });
 }
 export function libUpTo(pv) { var L = UPF; UPF = null; close(); if (L) libUp(pv, L); }
 /** 「クラウドに接続」：つなげるクラウドが 2 つなら選ぶ */
@@ -1312,16 +1322,12 @@ export function libConnPick() {
 export function libUp(pv, files, meta, each) {
   if (!isTm(pv) && !clOk(pv)) { libConnect(pv); return; }
   var go = function (L) {
-    var name = isTm(pv) ? 'チームの素材' : cloudName(pv), i = 0, ok = 0, all = L.length;
+    var name = isTm(pv) ? 'チームの素材' : cloudName(pv), ok = 0, all = L.length;
     if (isTm(pv)) { L = fresh(pv, L); if (!L.length) { toast('すでにチームの素材にあります'); return; } }
-    progressShow(name + 'に追加しています');
-    (function next() {
-      if (i >= L.length) { progressHide(); toast(ok + '件を' + name + 'に追加しました' + (all > L.length ? '（すでにある ' + (all - L.length) + ' 件を除く）' : '')); libAuto(true); return; }
-      var f = L[i++];
-      progressSet(0, f.name + '（' + i + '/' + L.length + '）');
-      mcUpload(pv, 'Matsuko Editor', f, isTm(pv) ? meta || null : { name: f.name, at: Date.now(), site: 'Matsuko Editor' }, function (d, t) { progressSet(t ? d / t : null); }, isTm(pv) ? curKd(pv) && kdOf(f.name, curKd(pv)) : '', each)
-        .then(function () { ok++; next(); }, function (e) { progressHide(); var m = String(e && e.message || e); if (m === 'LOGIN') relogin(pv, function () { libUp(pv, L.slice(i - 1), meta, each); }); else toast('追加できませんでした：' + m); });
-    })();
+    var kd0 = isTm(pv) ? curKd(pv) : '';
+    xfBatch(L.map(function (f) {
+      return { n: f.name, size: f.size, run: function (onp) { return mcUpload(pv, 'Matsuko Editor', f, isTm(pv) ? meta || null : { name: f.name, at: Date.now(), site: 'Matsuko Editor' }, onp, kd0 ? kdOf(f.name, kd0) : '', each).then(function () { ok++; }); } };
+    }), pv, name, function () { if (ok) { toast(ok + '件を' + name + 'に追加しました' + (all > L.length ? '（すでにある ' + (all - L.length) + ' 件を除く）' : '')); ok = 0; libAuto(true); } });
   };
   if (files) { go(files); return; }
   var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'video/*,audio/*,image/*';

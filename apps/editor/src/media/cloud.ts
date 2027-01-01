@@ -167,7 +167,13 @@ async function odList() {
   await walk('', 0);
   return files;
 }
-async function odBlob(id) { const r = await req('od', GRAPH + '/me/drive/items/' + encodeURIComponent(id) + '/content'); if (!r.ok) await okJson(r); return r.blob(); }
+/* 進み具合を知らせながら受け取る */
+async function blobOf(r, onp) {
+  if (!onp || !r.body) return r.blob();
+  const t = +r.headers.get('content-length') || 0, rd = r.body.getReader(), L = []; let n = 0;
+  for (;;) { const x = await rd.read(); if (x.done) return new Blob(L, { type: r.headers.get('content-type') || '' }); L.push(x.value); n += x.value.length; onp(n, t); }
+}
+async function odBlob(id, onp) { const r = await req('od', GRAPH + '/me/drive/items/' + encodeURIComponent(id) + '/content'); if (!r.ok) await okJson(r); return blobOf(r, onp); }
 async function odText(rel) { const r = await req('od', odPath(rel) + ':/content'); if (r.status === 404) return ''; if (!r.ok) await okJson(r); return r.text(); }
 async function odPut(rel, blob, onp) {
   if (blob.size <= 4 * 1024 * 1024) { const r = await req('od', odPath(rel) + ':/content?@microsoft.graph.conflictBehavior=rename', { method: 'PUT', body: blob }); return okJson(r); }
@@ -286,7 +292,7 @@ async function gList(pv, lib) {
   }));
   return files;
 }
-async function gBlob(pv, id) { const r = await req(pv, GAPI + '/files/' + encodeURIComponent(id) + '?alt=media'); if (!r.ok) await okJson(r); return r.blob(); }
+async function gBlob(pv, id, onp) { const r = await req(pv, GAPI + '/files/' + encodeURIComponent(id) + '?alt=media'); if (!r.ok) await okJson(r); return blobOf(r, onp); }
 async function gSub(pv, name, make) {
   const root = await gRoot(pv, make);
   if (!root) return null;
@@ -372,7 +378,7 @@ async function listOf(pv) {
   }));
   return { items: L, lib };
 }
-export function cloudBlob(pv, id) { return pv === 'od' ? odBlob(id) : gBlob(pv, id); }
+export function cloudBlob(pv, id, onp) { return pv === 'od' ? odBlob(id, onp) : gBlob(pv, id, onp); }
 export async function cloudLib(pv) {
   if (pv === 'od') return parseLib(await odText(LIB_FILE));
   const f = await gLibFile(pv);

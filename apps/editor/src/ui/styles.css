@@ -2101,3 +2101,6 @@ html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
 .rgt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:12px;align-items:center;padding:10px 2px 6px}.rgt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rgp+.rgt{border-top:1px solid var(--dv)}
 .rgp{display:grid;grid-template-columns:18px 92px minmax(0,1fr);gap:10px;align-items:start;padding:6px 2px;min-height:30px}.rgp>span:last-child{overflow-wrap:anywhere}
 @media(max-width:640px){.rgt{grid-template-columns:minmax(0,1fr);gap:4px}}
+/* 転送の状況（transfers.ts） */
+.xfb[hidden]{display:none}.xfb span{font-variant-numeric:tabular-nums}
+.xfr{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--dv)}.xfr>div{flex:1;min-width:0;display:grid;gap:3px}.xfr b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xfr .prog{margin-top:3px}

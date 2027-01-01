@@ -141,7 +141,7 @@ export function fileItems(){var o=[['新規プロジェクト…','new'],['開�
   o=o.concat(['-',['保存','save'],['名前を付けて保存…','saveAs']]);
   /* チームで共有：Yahibo Studio にログインしているとき（保存する場所は onedrive.ts が決める） */
   if(shareOk())o.push(['チームに共有…','teamShare']);
-  return o.concat(['-',['素材を読み込む…','imp'],['字幕ファイルを読み込む…','subIn'],['サンプルプロジェクトを開く…','sample'],'-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],['字幕ファイルを書き出す…','subOut'],['Shigoro に映像を送る','shgPic'],'-',['環境設定…','prefs']]);}
+  return o.concat(['-',['素材を読み込む…','imp'],['字幕ファイルを読み込む…','subIn'],['サンプルプロジェクトを開く…','sample'],'-',['書き出し…','go:export'],['現在のフレームを画像で書き出す…','frameOut'],['字幕ファイルを書き出す…','subOut'],['Shigoro に映像を送る','shgPic'],'-',['転送の状況…','xfOpen'],['環境設定…','prefs']]);}
 /* ほかのモジュールから置き換えるための関数 */
 export function setJOBS(v){JOBS=v;}
 

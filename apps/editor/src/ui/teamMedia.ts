@@ -15,9 +15,8 @@ import { btn, h } from './util';
 import { draw } from './render';
 import { HOST } from './desktop';
 import { LIB, libImport, libItem } from './library';
-import { libAuto, libUp } from './onedrive';
+import { deskNum, libAuto, libUp, xfBatch } from './onedrive';
 import { openPlayer } from './mediaPlayer';
-import { progressHide, progressShow } from './progressDlg';
 import { tmWho } from './teamDrive';
 import { cloudDelete, cloudWrite, isTm, matName, tmCanDel, tmFolder, tmMarkFile, tmPlayUrl, tmPvs, tmSetKd, kdOf } from '../media/cloud';
 
@@ -38,15 +37,14 @@ export function dropFiles(pv, files) {
 }
 /** デスクトップ版：PC のファイルを、画面のメモリーに読まずに送る */
 function sendPaths(pv, L) {
-  var t = tmWho(), i = 0, ok = 0; if (!t) return toast('Yahibo Studio にログインしてください');
-  progressShow('チームの素材に追加しています');
-  var done = function () { progressHide(); if (ok) { toast(ok + '件をチームの素材に追加しました'); libAuto(true); } };
-  return tmFolder(pv, 'Matsuko Editor').then(function next(dir) {
-    if (i >= L.length) return done();
-    var x = L[i++], kd = kdOf(x.name, curKd(pv) || (x.d > 0 && x.d < 20 ? 's' : ''));
-    return window.__TAURI_INTERNALS__.invoke('gd_upload', { at: t.tok, pid: t.pid, tm: pv.slice(3), path: x.path, id: null, parent: dir, name: x.name })
-      .then(function (j) { if (x.each) x.each(j.id); return tmMarkFile(pv, j.id, kd, x.meta); }).then(function () { ok++; return next(dir); });
-  }).catch(function (e) { done(); toast('追加できませんでした：' + err(e)); });
+  var t = tmWho(), ok = 0; if (!t) return toast('Yahibo Studio にログインしてください');
+  xfBatch(L.map(function (x) {
+    var kd = kdOf(x.name, curKd(pv) || (x.d > 0 && x.d < 20 ? 's' : ''));
+    return { n: x.name, size: x.size, run: function (onp) {
+      return tmFolder(pv, 'Matsuko Editor').then(function (dir) { return deskNum(onp, function () { return window.__TAURI_INTERNALS__.invoke('gd_upload', { at: t.tok, pid: t.pid, tm: pv.slice(3), path: x.path, id: null, parent: dir, name: x.name }); }); })
+        .then(function (j) { if (x.each) x.each(j.id); return tmMarkFile(pv, j.id, kd, x.meta); }).then(function () { ok++; });
+    } };
+  }), pv, 'チームの素材', function () { if (ok) { toast(ok + '件をチームの素材に追加しました'); ok = 0; libAuto(true); } });
 }
 export function dropPaths(pv, paths) {
   HOST.media.probe(paths).then(function (R) {
