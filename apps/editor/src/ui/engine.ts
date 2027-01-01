@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { stabSrc } from './stabUi';
 import { vertUnits } from '../core/vert';
 import { tachieFor } from './tachie';
 import { drawLookText, drawNews, newsOf, loadFont, titleFont } from './titleStyles';
@@ -281,6 +282,8 @@ export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(!GEOM.on&&E.noFx!=
     if(fb){E.idle.fb++;if(fb===E.thumbs[m.id])E.idle.thumb=(E.idle.thumb||0)+1;src=fb;w=fb.width||fb.naturalWidth;hh=fb.height||fb.naturalHeight;}}
   else if(w&&m.k==='映像'&&!m.seq&&!E.playing)keepFrame(c.id,src,w,hh);
   if(!E.playing&&m.k==='映像'&&m.url)E.idle.frames++;
+  /* 手ぶれ補正：エフェクトの前に絵を動かす（書き出しと同じ） */
+  if(w&&c.stab&&m.k==='映像'&&!m.seq&&E.noFx!==c.id){var sv=stabSrc(c,src,w,hh,W);if(sv!==src){src=sv;w=sv.width;hh=sv.height;}}
   /* リサイズ（横・縦の倍率）：拡大率と同じく、エフェクトのあと・回転の前に掛ける（書き出しと同じ） */
   var rsq=rsScale(c);if(rsq[0]!==1||rsq[1]!==1)cx.scale(rsq[0],rsq[1]);
   if(w){var s0=Math.min(W/w,H/hh),fw=w*s0,fh=hh*s0,dw=fw*sc,dh=fh*sc,off=E.noFx===c.id,cp=off?null:colorOf(c),fx=off?null:fxOf(c);

@@ -7,7 +7,8 @@
       ほかのクリップに追従させる（位置のキーフレームにする）か、モザイク・ぼかしで隠す（範囲のある調整レイヤーを作る）
    位置の計算は、追うクリップの位置・拡大率・回転・リサイズを考える（そのクリップを動かしていてもずれない）
    ================================================================ */
-import { clipAt, mediaAt, timeOfMedia } from '../core/speed';
+import { clipAt, mediaAt, mediaAtT, timeOfMedia } from '../core/speed';
+import { stabPt } from './stabUi';
 import { C, M, P, T, cEnd, uid } from './project';
 import { S } from './state';
 import { changed, mark } from './store';
@@ -45,12 +46,14 @@ function geo(c, t, W, H, min) {
   return { dw: d[0] * s0 * sc * rs[0], dh: d[1] * s0 * sc * rs[1], cx: W / 2 + valueAt(c, 'x', t) / 100 * W, cy: H / 2 + valueAt(c, 'y', t) / 100 * H, r: valueAt(c, 'rot', t) * Math.PI / 180 };
 }
 export function toCanvas(c, t, u, v, W, H) {
-  var g = geo(c, t, W, H, 0), x = (u - 0.5) * g.dw, y = (v - 0.5) * g.dh, ca = Math.cos(g.r), sa = Math.sin(g.r);
+  var g = geo(c, t, W, H, 0); if (c.stab) { var sq = srcDims(c), sv = stabPt(c, mediaAtT(c, t), u, v, sq[0] / sq[1]); u = sv[0]; v = sv[1]; }
+  var x = (u - 0.5) * g.dw, y = (v - 0.5) * g.dh, ca = Math.cos(g.r), sa = Math.sin(g.r);
   return [g.cx + x * ca - y * sa, g.cy + x * sa + y * ca, g.dw, g.dh];
 }
 export function fromCanvas(c, t, x, y, W, H) {
   var g = geo(c, t, W, H, 0.001), dx = x - g.cx, dy = y - g.cy, ca = Math.cos(g.r), sa = Math.sin(g.r);
-  return [(dx * ca + dy * sa) / Math.max(1e-6, g.dw) + 0.5, (-dx * sa + dy * ca) / Math.max(1e-6, g.dh) + 0.5];
+  var o = [(dx * ca + dy * sa) / Math.max(1e-6, g.dw) + 0.5, (-dx * sa + dy * ca) / Math.max(1e-6, g.dh) + 0.5], sq = c.stab && srcDims(c);
+  return sq ? stabPt(c, mediaAtT(c, t), o[0], o[1], sq[0] / sq[1], true) : o;
 }
 /** クリップ自身の回転（度） */
 function clipRot(c, t) { return valueAt(c, 'rot', t); }

@@ -108,6 +108,59 @@ pub struct Tune {
     pub no_fast: bool,
 }
 
+/// 手ぶれ補正：クリップの秒 t0 から dt ごとの [横, 縦（絵の幅に対する割合）, 回転（ラジアン）] と、全体の拡大率
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+pub struct Stab {
+    pub t0: f64,
+    pub dt: f64,
+    pub z: f64,
+    pub v: Vec<[f64; 3]>,
+}
+
+/// フレームの時刻 `t`（クリップの秒は t + off）から値を引く式。長いクリップでも速いように、二分探索の形にする
+fn stab_expr(s: &Stab, k: usize, off: f64) -> String {
+    fn tree(o: &mut String, s: &Stab, k: usize, off: f64, a: usize, b: usize) {
+        if b - a <= 1 {
+            let (v0, v1) = (s.v[a][k], s.v[b][k]);
+            let t = s.t0 + a as f64 * s.dt - off;
+            o.push_str(&format!("{v0:.6}+({:.6})*(t-({t:.5}))", (v1 - v0) / s.dt));
+            return;
+        }
+        let m = (a + b) / 2;
+        o.push_str(&format!("if(lt(t,{:.5}),", s.t0 + m as f64 * s.dt - off));
+        tree(o, s, k, off, a, m);
+        o.push(',');
+        tree(o, s, k, off, m, b);
+        o.push(')');
+    }
+    let n = s.v.len() - 1;
+    let (a, b) = (s.t0 - off, s.t0 + n as f64 * s.dt - off);
+    let mut o = format!("if(lte(t,{a:.5}),{:.6},if(gte(t,{b:.5}),{:.6},", s.v[0][k], s.v[n][k]);
+    tree(&mut o, s, k, off, 0, n);
+    o.push_str("))");
+    o
+}
+
+/// 手ぶれ補正の鎖（fps の前に置く。時刻は素材のフレームのもの）。
+/// 1px より細かく動かすため、大きくした絵で切り出してから戻す
+fn stab_chain(s: &Stab, off: f64, w: u32, h: u32) -> Option<String> {
+    if s.v.len() < 2 || s.dt <= 0.0 || !s.dt.is_finite() {
+        return None;
+    }
+    let z = s.z.clamp(1.0, 2.0);
+    let ss = if w.max(h) > 2000 { 1.5 } else { 2.0 };
+    let (bw, bh) = (
+        (w as f64 * ss * z / 2.0).round() as u32 * 2,
+        (h as f64 * ss * z / 2.0).round() as u32 * 2,
+    );
+    Some(format!(
+        "scale=w={bw}:h={bh}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv444p|yuva444p|yuv444p10le|yuva444p10le|gbrp|rgba,rotate=a='{}':ow=iw:oh=ih,crop=w='trunc(iw/{z:.6}/2)*2':h='trunc(ih/{z:.6}/2)*2':x='(iw-ow)/2-iw/{z:.6}*({})':y='(ih-oh)/2-iw/{z:.6}*({})',scale=w={w}:h={h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=area",
+        stab_expr(s, 2, off),
+        stab_expr(s, 0, off),
+        stab_expr(s, 1, off),
+    ))
+}
+
 #[derive(Debug, Clone)]
 pub struct Settings {
     pub width: u32,
@@ -128,6 +181,8 @@ pub struct Settings {
     pub luts: HashMap<String, String>,
     /// スタイル（M6）：クリップの id → 画面が作った重ねる絵・見える範囲（白が見える）の PNG。100% の大きさ（多少違っても合わせる）
     pub decos: HashMap<String, Deco>,
+    /// 手ぶれ補正：クリップの id → フレームごとの動かし方（計算は画面の core/stab.ts）
+    pub stabs: HashMap<String, Stab>,
     /// トラックマット：クリップの id → 切り抜く方法（a：1 つ上のトラックの不透明度、l：明るさ。後ろに i が付けば反転）
     pub mattes: HashMap<String, String>,
     /// 人物のマスク（段階 3）を置いたフォルダー（プロジェクトの cache/mask）。クリップの sg.f はこの中の名前
@@ -1636,7 +1691,14 @@ fn clip_input(
         ));
     }
     let (fx, dn) = units_chain(p, c, st, n, len, src - c.src_in, args);
-    let head = format!("[{n}:v]{},fps={}", setpts(c.rate()), fps.arg());
+    let steady = st
+        .stabs
+        .get(&c.id)
+        .filter(|_| has_file(m) && m.k == "映像")
+        .and_then(|s| stab_chain(s, src + pre, w, h))
+        .map(|f| format!(",{f}"))
+        .unwrap_or_default();
+    let head = format!("[{n}:v]{}{steady},fps={}", setpts(c.rate()), fps.arg());
     // キーフレームがあるとき：画面いっぱいの透明な画像に、フレームごとの位置・大きさ・回転・不透明度で置いたものを返す
     if c.animated() {
         let base = format!(
@@ -3121,6 +3183,7 @@ mod tests {
             audio_rate: 48_000,
             luts: HashMap::new(),
             decos: HashMap::new(),
+            stabs: HashMap::new(),
             mattes: HashMap::new(),
             mask_dir: Default::default(),
             audio_pcm: None,

@@ -3547,5 +3547,14 @@
   "新しいシーケンス": "New sequence",
   "今のシーケンスの最後": "End of current sequence",
   "素材を選択": "Choose media",
-  "配置する場所": "Place in"
+  "配置する場所": "Place in",
+  "手ぶれ補正": "Stabilization",
+  "解析しています": "Analyzing\u2026",
+  "解析する": "Analyze",
+  "解析し直す": "Analyze again",
+  "拡大の上限": "Max zoom",
+  "固定カメラ": "Locked camera",
+  "動きをすべて止める": "Remove all camera movement",
+  "解析していない部分があります": "Part of this clip has not been analyzed",
+  "手ぶれを補正しました": "Stabilized the clip"
 }

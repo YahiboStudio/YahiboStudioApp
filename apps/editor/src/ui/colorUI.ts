@@ -16,6 +16,7 @@ import { canFx } from './pages/fx';
 import { FXN_BY, fxnAdd, fxnOn } from './fxNew';
 import { MULTI, addInstance, moveLast, unitOn } from './deco';
 import { S } from './state';
+import { analyse } from './stabUi';
 import { FAN, fanReset, multiTitles } from './fanout';
 
 /** 前の版の調整レイヤー（値がない）は、変える前に前と同じ値を入れておく（1 つ変えたら、ほかが 0 にならないように） */
@@ -76,6 +77,7 @@ export function fxApply(c, id) {
     if (tm === 'det' && !detModels().length) return toast('YOLOX が未インストールです');
     mark(); c.trM = tm; S.trMethod = tm; S.open.track = 1; changed(); return;
   }
+  if (id === 'stab') { if (!c.stab) { c.sbOn = 1; analyse(c); } else { S.open.stab = 1; changed(); } return; }
   if (id === 'mb') { mark(); if (!(+c.mb > 0)) { c.mb = 180; moveLast(c, 'mblur'); } S.open.mblur = 1; changed(); return; }
   var unit = id.indexOf('cc:') === 0 ? 'color' : id === 'sel' ? 'sel' : id === 'blur' ? 'fxblur' : id === 'mosaic' ? 'fxmosaic' : id === 'vig' || id === 'rblur' || id === 'lblur' || id === 'rsz' || id === 'flip' || id === 'loop' || id === 'chroma' || id === 'glow' || id === 'flash' || id === 'dclip' || id === 'sharp' || id === 'ripple' || id === 'rgbs' || id === 'mono' || id === 'icomp' || id === 'seg' || id === 'face' || id === 'fade' ? id : { 'st:borderSq': 'stBorder', 'st:shadow': 'stShadow', 'st:border': 'stBorder', 'st:crop': 'stCrop', 'st:mask': 'stMask', 'st:maskRect': 'stMask', 'st:maskEllipse': 'stMask', 'st:grad': 'stGrad', 'st:bevel': 'stBevel' }[id];
   var nw = FXN_BY[id]; if (nw) unit = id;

@@ -269,6 +269,7 @@ fn settings(from: f64, to: f64) -> Settings {
         audio_rate: 48_000,
         luts: Default::default(),
         decos: Default::default(),
+        stabs: Default::default(),
         mattes: Default::default(),
         mask_dir: Default::default(),
         audio_pcm: None,
@@ -730,6 +731,7 @@ fn eight_minutes_faster_than_realtime() {
         audio_rate: 48_000,
         luts: Default::default(),
         decos: Default::default(),
+        stabs: Default::default(),
         mattes: Default::default(),
         mask_dir: Default::default(),
         audio_pcm: None,
@@ -4254,5 +4256,110 @@ fn nest_alpha() {
             "{enc} 中身が終わったら何も出ない：{mid:?}"
         );
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 手ぶれ補正：動かす向き・拡大・フレームごとの値
+#[test]
+fn stabilised_clip_moves_the_picture() {
+    use matsuko_core::export::Stab;
+    let Some(ffmpeg) = tool("ffmpeg") else { return };
+    let dir = std::env::temp_dir().join(format!("matsuko-export-{}-stab", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let work = dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    // 黒い画面の真ん中から右へ 64px のところに、白い四角（中心は 384, 180）
+    let src = dir.join("src.mp4");
+    let ok = Command::new(&ffmpeg)
+        .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
+        .arg("color=c=black:s=640x360:r=30:d=2,drawbox=x=374:y=170:w=20:h=20:c=white:t=fill")
+        .args(["-pix_fmt", "yuv420p"])
+        .arg(&src)
+        .status()
+        .unwrap();
+    assert!(ok.success());
+    let project = Project {
+        v: 2,
+        media: vec![Media {
+            id: "m".into(),
+            n: "m".into(),
+            k: "映像".into(),
+            file: 1,
+            path: Some(src.to_string_lossy().into_owned()),
+            ..Default::default()
+        }],
+        tracks: vec![Track {
+            id: "V1".into(),
+            kind: TrackKind::Video,
+            h: 40.0,
+            ..Default::default()
+        }],
+        clips: vec![Clip {
+            id: "c".into(),
+            tr: "V1".into(),
+            kind: ClipType::Media,
+            m: Some("m".into()),
+            start: 0.0,
+            src_in: 0.0,
+            src_out: 2.0,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let mut st = settings(0.0, 2.0);
+    // 1 秒まで：右へ 10%（64px）・1.25 倍。1 秒から：90 度右回り
+    let v = (0..=60)
+        .map(|i| {
+            if i < 30 {
+                [0.1, 0.0, 0.0]
+            } else {
+                [0.0, 0.0, std::f64::consts::FRAC_PI_2]
+            }
+        })
+        .collect();
+    st.stabs.insert(
+        "c".into(),
+        Stab {
+            t0: 0.0,
+            dt: 1.0 / 30.0,
+            z: 1.25,
+            v,
+        },
+    );
+    let out = dir.join("out.mp4");
+    let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
+    export(
+        &ffmpeg,
+        &project,
+        &[],
+        &st,
+        &work,
+        &out,
+        &encs,
+        &AtomicBool::new(false),
+        |_| {},
+    )
+    .unwrap();
+    // 明るい画素の重心
+    let centre = |t: &str| -> (f64, f64) {
+        let o = Command::new(&ffmpeg)
+            .args(["-v", "error", "-ss", t, "-i"])
+            .arg(&out)
+            .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"])
+            .output()
+            .unwrap()
+            .stdout;
+        let (mut x, mut y, mut n) = (0.0, 0.0, 0.0);
+        for (i, v) in o.iter().enumerate().filter(|(_, v)| **v > 128) {
+            let _ = v;
+            x += (i % 640) as f64 + 0.5;
+            y += (i / 640) as f64 + 0.5;
+            n += 1.0;
+        }
+        (x / n, y / n)
+    };
+    let (a, b) = (centre("0.5"), centre("1.5"));
+    assert!((a.0 - 464.0).abs() < 1.5 && (a.1 - 180.0).abs() < 1.5, "{a:?}");
+    assert!((b.0 - 320.0).abs() < 1.5 && (b.1 - 260.0).abs() < 1.5, "{b:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }

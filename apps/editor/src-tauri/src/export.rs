@@ -164,6 +164,9 @@ pub struct ExportReq {
     luts: Vec<LutReq>,
     #[serde(default)]
     decos: Vec<DecoReq>,
+    /// 手ぶれ補正（クリップの id → フレームごとの動かし方）
+    #[serde(default)]
+    stabs: std::collections::HashMap<String, matsuko_core::export::Stab>,
     /// くり返して重ねる連番の画像（パーティクル。decos の seqs が番号で指す）
     #[serde(default)]
     seqs: Vec<Vec<String>>,
@@ -391,6 +394,7 @@ pub fn prepare(app: &AppHandle, req: &ExportReq) -> Result<Prepared, String> {
         audio_rate: req.audio_rate.unwrap_or(48_000),
         luts,
         decos,
+        stabs: req.stabs.clone(),
         mattes: req.mattes.clone(),
         mask_dir: state(app)
             .current()

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { stabReq } from './stabUi';
 import { fullAll, fullUsed, hasLight, videosReady } from './cloudLight';
 import { jobTune } from './exportPresets';
 import { deskPrep } from './tachie';
@@ -191,12 +192,12 @@ export function splitSpeedClips(clips,fps){var out=[];
 export function deskReq(j,run){run=run||now0;return run(function(){return deskReq0(j,run);});}
 function now0(f){return f();}
 function deskReq0(j,run){var set=j.set,wh=set.res.split('×'),W=+wh[0]||1920,H=+wh[1]||1080,to=set.to!=null?set.to:progDur();
-  var proj=forDisk();delete proj.seqs;delete proj.seq;var BK=set.audio?P.clips:bakeMotion(P.clips,fpsNum(set.fps),W/H),SP=splitSpeedClips(BK,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL));
+  var proj=forDisk();delete proj.seqs;delete proj.seq;var BK=set.audio?P.clips:bakeMotion(P.clips,fpsNum(set.fps),W/H),SP=splitSpeedClips(BK,set.fps),CL=set.audio?SP:splitFxClips(SP,set.fps);proj.clips=JSON.parse(JSON.stringify(CL,function(k,v){return k==='stab'?undefined:v;}));
   var req={id:j.id,out:j.out,project:proj,titles:[],width:W,height:H,fps:String(set.fps),from:set.from||0,to:to,audioOnly:!!set.audio,videoBitrate:Math.round(set.v||8e6),audioBitrate:Math.round(set.a||192e3),audioRate:set.tune&&set.tune.rateHz||ps().ar,tune:set.tune||null,lufs:set.lufs!=null?set.lufs:null,dvd:set.dvd||null,codec:set.dvd||set.audio?null:set.mime};
   /* テロップのフォントを読み込んでから画像にする（読み込む前だと、ほかのフォントで描かれてしまう） */
   /* 色補正の LUT（プレビューと同じもの。読み込んだ LUT は読み終えてから） */
   var inRange=CL.filter(function(c){return cEnd(c)>(set.from||0)&&c.start<to;});
-  return Promise.all(P.clips.filter(function(c){return c.type==='title';}).map(function(c){return loadFont(c.font,c.weight);}).concat([set.audio?null:cubesReady(inRange)])).then(function(){return run(function(){req.titles=set.audio?[]:titleImages(set.from||0,to,W,H,set.fps,BK);req.mattes=set.audio?{}:matteReq();req.luts=set.audio?[]:exportLuts(inRange);
+  return Promise.all(P.clips.filter(function(c){return c.type==='title';}).map(function(c){return loadFont(c.font,c.weight);}).concat([set.audio?null:cubesReady(inRange)])).then(function(){return run(function(){req.titles=set.audio?[]:titleImages(set.from||0,to,W,H,set.fps,BK);req.mattes=set.audio?{}:matteReq();req.stabs=set.audio?{}:stabReq(inRange);req.luts=set.audio?[]:exportLuts(inRange);
     /* スタイルの重ねる絵・見える範囲（書き出しの画面に合わせた 100% の大きさ。プレビューと同じ描き方） */
     var SQ=[];req.decos=set.audio?[]:inRange.filter(function(c){return c.type==='media'&&(needsOrder(c)||mediaAlpha(c)&&activeOrder(c,!!colorOf(c)).length>0);}).map(function(c){var d=srcDims(c),s0=Math.min(W/d[0],H/d[1]),o=decoImages(c,d[0]*s0,d[1]*s0,H/1080,!!colorOf(c));addNewFx(o,c,d[0]*s0,d[1]*s0,H/1080,fpsNum(set.fps),SQ);o.clip=c.id;return o;});req.seqs=SQ.map(function(q){return q.frames;});return req;});});}
 export function deskStart(j){j.st='run';j.p=0;j.t0=Date.now();X={j:j,run:true,desk:true,prep:true};draw();var nst=nestOrder(P).length>0,p0=P,ex=X;

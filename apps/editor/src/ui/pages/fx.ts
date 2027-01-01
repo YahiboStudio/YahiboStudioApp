@@ -48,6 +48,7 @@ import { TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { HOST } from '../desktop';
 import { TRK, TR_FX, detModel, detModels, STAMP_PARTS, isVideoClip, trShape } from '../tracking';
 import { selList } from '../selEdit';
+import { canStab, stabForm, stabShown } from '../stabUi';
 import { SEL_DETAIL, selTrackInfo, selTrackable, selTracking } from '../selTrack';
 import { wheelPx, wheelZoom } from '../wheel';
 import { FACE, FACE_MODES, SEG, SEG_MODES, aiSrcOk, faceReady, segReady } from '../segment';
@@ -94,7 +95,7 @@ function fxLib0() {
   return [
     ['色補正', COLOR_PRESETS.map(function (p) { return ['cc:' + p.id, p.name, { warm: 'linear-gradient(135deg,#f6c27a,#e07b39)', cool: 'linear-gradient(135deg,#9fd3f5,#3b7bd1)', vivid: 'linear-gradient(135deg,#ff5f6d,#ffc371)', soft: 'linear-gradient(135deg,#c9bfb2,#8e8a84)', bright: 'linear-gradient(135deg,#fff3c4,#f5c542)', night: 'linear-gradient(135deg,#3a4a7a,#141a33)', mono: 'linear-gradient(135deg,#eee,#333)' }[p.id]]; })],
     ['ブラー', [['rblur', '放射ブラー', 'repeating-conic-gradient(#9ab 0 6deg,#cde 6deg 12deg)'], ['lblur', 'レンズブラー', 'radial-gradient(circle at 30% 40%,#fff8 0 12%,transparent 13%),radial-gradient(circle at 65% 60%,#fff6 0 16%,transparent 17%),#7a8a9a'], ['mb', 'モーションブラー', 'linear-gradient(90deg,transparent,var(--ac) 45%,var(--ac) 55%,transparent),var(--bg4)']]],
-    ['変形', [['rsz', 'リサイズ', 'linear-gradient(#8ab,#8ab) center/80% 45% no-repeat,#2a3a4a'], ['flip', '左右反転', 'linear-gradient(90deg,#8ab 0 50%,#456 50%)'], ['ripple', '波紋', 'repeating-radial-gradient(circle,#8ab 0 3px,#345 3px 7px)'], ['loop', '画像ループ', 'repeating-linear-gradient(90deg,#8ab 0 30%,#456 30% 50%) 0 0/50% 50%']]],
+    ['変形', [['stab', '手ぶれ補正', 'linear-gradient(135deg,#8ab,#345)'], ['rsz', 'リサイズ', 'linear-gradient(#8ab,#8ab) center/80% 45% no-repeat,#2a3a4a'], ['flip', '左右反転', 'linear-gradient(90deg,#8ab 0 50%,#456 50%)'], ['ripple', '波紋', 'repeating-radial-gradient(circle,#8ab 0 3px,#345 3px 7px)'], ['loop', '画像ループ', 'repeating-linear-gradient(90deg,#8ab 0 30%,#456 30% 50%) 0 0/50% 50%']]],
     ['光', [['glow', '発光', 'radial-gradient(circle,#fff 0,#9cf 30%,#234 70%)'], ['flash', '閃光', 'radial-gradient(circle,#fff 0 40%,#ddd 70%,#888)']]],
     ['色・質感', [['mono', '単色化', 'linear-gradient(90deg,#3a2a1a,#d8b48a)'], ['rgbs', '色ずれ', 'linear-gradient(90deg,#f44 0 30%,#ddd 30% 70%,#48f 70%)'], ['sharp', 'シャープ', 'repeating-linear-gradient(90deg,#222 0 3px,#ddd 3px 6px)']]],
     ['合成', [['chroma', 'クロマキー', 'linear-gradient(90deg,#3c4 0 50%,#456 50%)'], ['icomp', '画像・動画合成', 'linear-gradient(135deg,#f6c27a 0 50%,#3b7bd1 50%)'], ['seg', '人物の切り抜き', 'radial-gradient(ellipse 22% 38% at 50% 62%,#f0d9c4 0 96%,transparent 100%),radial-gradient(circle at 50% 26%,#f0d9c4 0 13%,transparent 14%),linear-gradient(135deg,#6b8aa8,#2a3a4a)'], ['fade', 'フェード', 'linear-gradient(90deg,#000,#8ab 50%,#000)']]],
@@ -126,6 +127,7 @@ function clipName(c) { if (!c) return ''; var mt = multiTitles(); if (mt && mt.i
 /** 付けられるエフェクトか：色補正・ぼかしなどは映像・画像と調整レイヤー、動きは映像・画像・テロップ（クレジット以外） */
 export function canFx(c, id) {
   if (id.indexOf('d3:') === 0) return true; /* カメラ・ヌル・ライト：クリップに付けるのではなく、タイムラインに足す */
+  if (id === 'stab') return canStab(c);
   if (!c || c.type === 'trans' || isAux(c)) return false;
   /* 3D の物：動きと、フェードだけ（絵に掛けるエフェクトは効かない） */
   if (c.md) return id.indexOf('mo:') === 0 || id === 'mb' || id === 'fade' || ['zrp', 'zec', 'zwg', 'zau'].indexOf(id) >= 0;
@@ -529,6 +531,7 @@ function controls(c) {
   /* 複数を選んでいるとき（テロップ以外）は、インスペクタと同じまとめだけ */
   if (S.sel.length > 1 && !multiTitles() && !(S.sel.length === 2 && C(S.sel[0]) && C(S.sel[0]).link && C(S.sel[0]).link === (C(S.sel[1]) || {}).link)) return insTop + insEnd + insClr;
   out += insTop;
+  if (stabShown(c)) out += fsec('stab', '手ぶれ補正', null, stabForm(c, numRow), 1).replace('</button>', '</button><button class="ib fxx" aria-label="手ぶれ補正を削除" title="削除"' + A('stabOff', c.id) + '>' + ic('close', 12) + '</button>');
   /* トラッキング：左の一覧から付けたもの（trM）か、追跡の結果があるときだけ。× で外す（結果も消す） */
   if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを削除" title="削除"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
   if (c.type === 'adj' && !isAux(c)) out += fsec('mask', '範囲', null, maskForm(c), 1);

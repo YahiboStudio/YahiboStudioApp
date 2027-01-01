@@ -65,6 +65,7 @@ var I = {
   icomp: '<rect x="3" y="3" width="13" height="11" rx="2"/>' + f('M10 10h9a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z'),
   seg: '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="2.5 2.2"/>' + f('M12 6.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6.5 21a5.5 5.5 0 0 1 11 0z'),
   fade: F + bars(true),
+  stab: '<rect x="6.5" y="6.5" width="11" height="11"/><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
   'tr:std': '<circle cx="12" cy="12" r="6"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>' + f('M12 10.8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z'),
   'tr:vit': brk + f('M12 6.5l1.4 4.1 4.1 1.4-4.1 1.4-1.4 4.1-1.4-4.1-4.1-1.4 4.1-1.4z'),
   'tr:det': brk + '<rect x="8" y="8" width="8" height="8" rx="1"/>' + f('M8 6h5v2H8z'),

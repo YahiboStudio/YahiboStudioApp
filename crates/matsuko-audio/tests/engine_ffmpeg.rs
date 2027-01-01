@@ -136,6 +136,7 @@ fn decodes_mixes_and_encodes() {
         audio_rate: 44_100,
         luts: Default::default(),
         decos: Default::default(),
+        stabs: Default::default(),
         mask_dir: Default::default(),
         audio_pcm: Some(raw.clone()),
         tune: Default::default(),
