@@ -3588,5 +3588,15 @@
   "素材サイトで探す": "Search media sites",
   "配置しました": "Placed",
   "素材が必要な行は、すべて配置済みです": "Every row that needs media is placed",
-  "素材の説明が書かれた行がありません": "No rows describe media"
+  "素材の説明が書かれた行がありません": "No rows describe media",
+  "本編を再生": "Play",
+  "前へ": "Previous",
+  "次へ": "Next",
+  "DVD のメニュー": "DVD menu",
+  "題名": "Title",
+  "本編の 1 コマ": "Frame from the video",
+  "時刻（秒）": "Time (s)",
+  "灰色の部分には、書き出した映像の 1 コマが入ります。": "Grey areas will show frames from the exported video.",
+  "付ける": "Add",
+  "編集…": "Edit\u2026"
 }

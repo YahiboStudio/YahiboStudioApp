@@ -2108,3 +2108,5 @@ html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
 /* 転送の状況（transfers.ts） */
 .xfb[hidden]{display:none}.xfb span{font-variant-numeric:tabular-nums}
 .xfr{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--dv)}.xfr>div{flex:1;min-width:0;display:grid;gap:3px}.xfr b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xfr .prog{margin-top:3px}
+/* DVD のメニュー */
+.dmf{display:flex;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px}.dmf label{display:flex;flex-direction:column;gap:5px}.dmf label:first-child{flex:1 1 220px}.dmf label[hidden]{display:none}#dmA{width:110px}.dmpv{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.dmpv canvas{height:210px;width:auto;flex:none}

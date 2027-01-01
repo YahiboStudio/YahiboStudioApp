@@ -2,11 +2,13 @@
 //!
 //! 流れ：[`vob::scan`] で映像のかたまり（VOBU）を調べる → [`ifo`] で再生の情報（IFO）を作る →
 //! [`write_iso`] で、案内の情報（NAV パック）を埋めながら ISO に書く。
-//! 作るのは、メニューなし・1 タイトル・AC-3 の音声 1 本の形だけ。映像は NTSC か PAL。
+//! 作るのは、1 タイトル・AC-3 の音声 1 本の形だけ。映像は NTSC か PAL。
+//! メニュー（[`menu`]）を付けると、入れたときと終わったときにメニューを表示する。
 //! 16:9 は、横長の絵を 720 画素の幅に縮めて入れ、再生するときに広げる形（アナモルフィック）で入れる。
 
 pub mod ifo;
 pub mod iso;
+pub mod menu;
 pub mod vob;
 
 use std::fs::File;
@@ -123,13 +125,16 @@ pub struct Disc {
     pub chapters: Vec<f64>,
     /// 作った日時（1970 年からの秒）
     pub time: u64,
+    /// メニューのページ（空ならメニューなし）
+    pub menu: Vec<menu::Page>,
 }
 
-/// `vob` から ISO を作る。戻り値は ISO のセクター数
+/// `vob` から ISO を作る。`build` は、調べた本編の情報からメニューを作る。戻り値は ISO のセクター数
 pub fn write_iso(
     vob: &Path,
     out: &Path,
     disc: &Disc,
+    build: impl FnOnce(&vob::Map) -> Result<Option<menu::Menu>, String>,
     cancel: &AtomicBool,
     mut progress: impl FnMut(f64),
 ) -> Result<u64, String> {
@@ -138,8 +143,9 @@ pub fn write_iso(
     let map = vob::scan(&mut src, disc.standard, &disc.chapters, cancel, |p| {
         progress(p * 0.4)
     })?;
-    let title = ifo::title_set(&map, disc.wide);
-    let vmg = ifo::manager(&title, map.cells.len() as u16);
+    let front = build(&map)?;
+    let title = ifo::title_set(&map, disc.wide, front.as_ref());
+    let vmg = ifo::manager(&title, map.cells.len() as u16, front.is_some());
     let title_len = (title.len() / SECTOR) as u64;
 
     let mut files = vec![
@@ -147,6 +153,12 @@ pub fn write_iso(
         iso::Entry::new("VIDEO_TS.BUP", (vmg.len() / SECTOR) as u64),
         iso::Entry::new("VTS_01_0.IFO", title_len),
     ];
+    if let Some(m) = &front {
+        files.push(iso::Entry::new(
+            "VTS_01_0.VOB",
+            (m.vob.len() / SECTOR) as u64,
+        ));
+    }
     let mut left = map.sectors;
     let mut n = 1;
     while left > 0 {
@@ -168,6 +180,9 @@ pub fn write_iso(
     w.write_all(&img.head).map_err(err)?;
     for b in [&vmg, &vmg, &title] {
         w.write_all(b).map_err(err)?;
+    }
+    if let Some(m) = &front {
+        w.write_all(&m.vob).map_err(err)?;
     }
     src.seek(SeekFrom::Start(0)).map_err(err)?;
     let mut buf = vec![0u8; SECTOR];
@@ -227,7 +242,8 @@ pub fn make(
         })?;
         let size = std::fs::metadata(&vob).map_err(|e| e.to_string())?.len();
         // IFO と、ISO の入れものの分（多めに 4 MB）
-        if size / SECTOR as u64 + 2048 <= CAPACITY {
+        let extra = 2048 + disc.menu.len() as u64 * 128;
+        if size / SECTOR as u64 + extra <= CAPACITY {
             break;
         }
         if last {
@@ -235,7 +251,23 @@ pub fn make(
         }
         rate = rate * 85 / 100;
     }
-    write_iso(&vob, out, disc, cancel, |p| progress(0.7 + 0.3 * p))?;
+    let build = |map: &vob::Map| {
+        if disc.menu.is_empty() {
+            return Ok(None);
+        }
+        menu::make(
+            ffmpeg,
+            video,
+            work,
+            &disc.menu,
+            disc.standard,
+            disc.wide,
+            &|t| map.chapter(t),
+            cancel,
+        )
+        .map(Some)
+    };
+    write_iso(&vob, out, disc, build, cancel, |p| progress(0.7 + 0.3 * p))?;
     let _ = std::fs::remove_file(&vob);
     Ok(())
 }

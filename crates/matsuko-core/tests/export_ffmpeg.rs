@@ -502,18 +502,24 @@ fn exports_with_tune() {
 /// DVD の ISO：入れものと IFO の決まった場所の値、VOB の NAV パックの続き具合を確かめる
 #[test]
 fn makes_a_dvd_image() {
-    dvd_image(Standard::Ntsc, "30000/1001", 3003);
+    dvd_image(Standard::Ntsc, "30000/1001", 3003, false);
 }
 #[test]
 fn makes_a_pal_dvd_image() {
-    dvd_image(Standard::Pal, "25", 3600);
+    dvd_image(Standard::Pal, "25", 3600, false);
+}
+/// メニューのある DVD。MATSUKO_DVD_OUT に場所を書くと、ISO を残す（DVD プレーヤーでの確認用）
+#[test]
+fn makes_a_dvd_image_with_menu() {
+    dvd_image(Standard::Ntsc, "30000/1001", 3004, true);
 }
 
-fn dvd_image(standard: Standard, rate: &str, frame: usize) {
+fn dvd_image(standard: Standard, rate: &str, tag: usize, menu: bool) {
+    let frame = tag - menu as usize;
     let Some(ffmpeg) = tool("ffmpeg") else {
         return;
     };
-    let dir = std::env::temp_dir().join(format!("matsuko-dvd-{frame}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("matsuko-dvd-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (mp4, pcm, iso) = (dir.join("in.mp4"), dir.join("a.f32"), dir.join("o.iso"));
     let src = format!("testsrc2=s=1280x720:r={rate}:d=12");
@@ -546,7 +552,39 @@ fn dvd_image(standard: Standard, rate: &str, frame: usize) {
             pcm.to_str().unwrap(),
         ],
     );
+    use matsuko_core::dvd::menu::{Button, Go, Page, Rect};
+    let png = dir.join("m.png");
+    if menu {
+        let s = "color=red@0.0:s=720x480,format=rgba,drawbox=40:40:200:60:white:fill";
+        let a = ["-f", "lavfi", "-i", s, "-frames:v", "1"];
+        ff(&ffmpeg, &[&a[..], &[png.to_str().unwrap()]].concat());
+    }
+    let r = |x, y| Rect {
+        x,
+        y,
+        w: 160,
+        h: 60,
+    };
+    let b = |x, y, go| Button { rect: r(x, y), go };
+    let pages = vec![
+        Page {
+            png: png.clone(),
+            pics: vec![(0.0, r(60, 200)), (5.0, r(300, 200))],
+            buttons: vec![
+                b(60, 100, Go::Play(0.0)),
+                b(60, 200, Go::Play(0.0)),
+                b(300, 200, Go::Play(5.0)),
+                b(300, 380, Go::Page(1)),
+            ],
+        },
+        Page {
+            png,
+            pics: vec![],
+            buttons: vec![b(60, 380, Go::Page(0))],
+        },
+    ];
     let disc = matsuko_core::dvd::Disc {
+        menu: if menu { pages } else { vec![] },
         label: "朝の街".into(),
         standard,
         wide: true,
@@ -610,6 +648,22 @@ fn dvd_image(standard: Standard, rate: &str, frame: usize) {
         } else {
             assert_eq!(vob + start + n(nav, 0x40f) + 1, bup);
         }
+    }
+    if menu {
+        // メニューの映像は IFO のすぐ後ろ。1 ページ目の NAV パックに、ボタンの数と命令が入っている
+        let front = vts + n(ifo, 0xc0);
+        assert_eq!(front, vts + (n(ifo, 0x1c) + 1));
+        assert!(front < vob);
+        let nav = at(front);
+        assert_eq!((n(nav, 14), nav[0x2d + 0x60 + 17]), (0x1bb, 4));
+        let cmd = 0x2d + 0x60 + 46 + 2 * 18 + 10;
+        assert_eq!(nav[cmd..cmd + 8], [0x30, 5, 0, 2, 0, 1, 0, 0]);
+        assert_eq!(n(at(vts + n(ifo, 0xd0)), 12), 16);
+        if let Some(to) = std::env::var_os("MATSUKO_DVD_OUT") {
+            std::fs::copy(&iso, to).unwrap();
+        }
+    } else {
+        assert_eq!(n(ifo, 0xc0), 0);
     }
     // 映像：枠いっぱいに縮めて入れ、16:9 と書いてある
     if let Some(ffprobe) = tool("ffprobe") {

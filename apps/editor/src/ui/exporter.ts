@@ -64,7 +64,7 @@ export function dropModern(gone){VM=VM.filter(function(f){return !((f[1]==='hevc
 export function xTile(){var f=S.x&&xFmt();return f?f[3]:'';}
 /** タイルを選ぶ。映像と音声が変わるときは、合うプリセットの設定に替える */
 export function pickTile(id){var au=supported(AM).some(function(f){return f[3]===id;}),f=supported(au?AM:VM).filter(function(f){return f[3]===id;})[0];if(!f)return;
-  if(!!S.x.audio!==au){D.presets.some(function(p,i){if(!!p.audio===au){S.preset=i;return true;}});var o=S.x;S.x=presetX(S.preset);S.x.range=o.range;S.x.lufs=o.lufs;S.x.tune=o.tune;S.x.crTxt=o.crTxt;if(o.fileAuto===false){S.x.fileAuto=false;S.x.file=o.file;}}
+  if(!!S.x.audio!==au){D.presets.some(function(p,i){if(!!p.audio===au){S.preset=i;return true;}});var o=S.x;S.x=presetX(S.preset);S.x.range=o.range;S.x.lufs=o.lufs;S.x.dmenu=o.dmenu;S.x.tune=o.tune;S.x.crTxt=o.crTxt;if(o.fileAuto===false){S.x.fileAuto=false;S.x.file=o.file;}}
   S.x.fmt=f[0];draw();}
 /** 今のタイルの中で、コーデックを替える */
 export function pickCodec(n){var t=xTile(),f=supported(S.x.audio?AM:VM).filter(function(f){return f[3]===t&&codecName(f[0])===n;})[0];if(f){S.x.fmt=f[0];draw();}}

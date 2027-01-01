@@ -259,6 +259,16 @@ impl Map {
             _ => i,
         })
     }
+    /// 時刻（秒）に一番近いチャプターの番号（1 から）
+    pub fn chapter(&self, t: f64) -> u8 {
+        let f = (t.max(0.0) * 90_000.0 / self.standard.frame() as f64).round() as u64;
+        let v = self.near(f).unwrap_or(self.vobus.len() - 1);
+        self.cells
+            .iter()
+            .position(|c| (c.a..=c.b).contains(&v))
+            .unwrap_or(0) as u8
+            + 1
+    }
     fn ptm(&self, f: u64) -> u32 {
         (self.pts0 + f * self.standard.frame()) as u32
     }

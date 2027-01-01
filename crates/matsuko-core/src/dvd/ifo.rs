@@ -1,5 +1,6 @@
 //! 再生の情報（IFO）を作る。VIDEO_TS.IFO（ディスク全体）と VTS_01_0.IFO（タイトル）。
 
+use super::menu::Menu;
 use super::vob::Map;
 use super::{p16, p32, Standard, SECTOR};
 
@@ -62,8 +63,58 @@ fn pgc(map: Option<&Map>, pre: Option<[u8; 8]>, post: Option<[u8; 8]>) -> Vec<u8
     b
 }
 
+/// 位置の表（セルの一覧）と、VOBU の位置の表
+fn menu_maps(b: &mut Vec<u8>, menu: &Menu) -> (u32, u32) {
+    let n = menu.pages.len();
+    let mut t = vec![0u8; 8];
+    p16(&mut t, 0, n as u16);
+    p32(&mut t, 4, (8 + n * 12 - 1) as u32);
+    for (k, (a, z)) in menu.pages.iter().enumerate() {
+        t.extend([0, k as u8 + 1, 1, 0]);
+        t.extend(a.to_be_bytes());
+        t.extend(z.to_be_bytes());
+    }
+    let cells = table(b, &t);
+    let mut t = vec![0u8; 4];
+    p32(&mut t, 0, (4 + n * 4 - 1) as u32);
+    for (a, _) in &menu.pages {
+        t.extend(a.to_be_bytes());
+    }
+    (cells, table(b, &t))
+}
+
+/// メニューのページ 1 つの再生の順番。絵を出したまま、ボタンを待つ
+fn menu_pgc(page: usize, (a, z): (u32, u32), standard: Standard, wide: bool) -> Vec<u8> {
+    let mut b = vec![0u8; 0xec];
+    b[2] = 1;
+    b[3] = 1;
+    p32(&mut b, 4, standard.time(1));
+    // 選んだボタンの枠（字幕）：4:3・ワイド・上下に帯・左右を切る
+    p32(&mut b, 0x1c, if wide { 0x8000_0100 } else { 0x8000_0000 });
+    // 色：0 黒・1 白・2 灰色
+    for k in 0..16 {
+        let c = [0x0010_8080, 0x00eb_8080, 0x00a0_8080];
+        p32(&mut b, 0xa4 + k * 4, c[if k < 3 { k } else { 0 }]);
+    }
+    p16(&mut b, 0xe6, 0xec);
+    p16(&mut b, 0xe8, 0xee);
+    p16(&mut b, 0xea, 0xee + 24);
+    b.extend([1, 0]);
+    let mut e = [0u8; 24];
+    e[0] = 0x02;
+    // 止めたままにする
+    e[2] = 0xff;
+    p32(&mut e, 4, standard.time(1));
+    p32(&mut e, 8, a);
+    p32(&mut e, 16, a);
+    p32(&mut e, 20, z);
+    b.extend(e);
+    b.extend([0, page as u8 + 1, 0, 1]);
+    b
+}
+
 /// VTS_01_0.IFO
-pub fn title_set(m: &Map, wide: bool) -> Vec<u8> {
+pub fn title_set(m: &Map, wide: bool, menu: Option<&Menu>) -> Vec<u8> {
     let n = m.cells.len();
     let mut b = vec![0u8; SECTOR];
 
@@ -76,8 +127,12 @@ pub fn title_set(m: &Map, wide: bool) -> Vec<u8> {
     }
     let ptt = table(&mut b, &t);
 
-    // 終わったら止まる（Exit）
-    let g = pgc(Some(m), None, Some([0x30, 1, 0, 0, 0, 0, 0, 0]));
+    // 終わったら止まる（Exit）。メニューがあれば戻る（CallSS）
+    let end = match menu {
+        Some(_) => [0x30, 8, 0, 0, 1, 0x83, 0, 0],
+        None => [0x30, 1, 0, 0, 0, 0, 0, 0],
+    };
+    let g = pgc(Some(m), None, Some(end));
     let mut t = vec![0u8; 16];
     p16(&mut t, 0, 1);
     p32(&mut t, 4, (16 + g.len() - 1) as u32);
@@ -123,15 +178,46 @@ pub fn title_set(m: &Map, wide: bool) -> Vec<u8> {
         t.extend((v.start as u32).to_be_bytes());
     }
     let admap = table(&mut b, &t);
+
+    if let Some(menu) = menu {
+        // メニューのページの表（言語は日本語の 1 つ。1 ページ目が、リモコンの「メニュー」で開くもの）
+        let n = menu.pages.len();
+        let mut t = vec![0u8; 16];
+        p16(&mut t, 0, 1);
+        t[8..12].copy_from_slice(b"ja\0\x80");
+        p32(&mut t, 12, 16);
+        let (mut list, mut body) = (vec![0u8; 8 + n * 8], Vec::new());
+        for (k, p) in menu.pages.iter().enumerate() {
+            let at = list.len() + body.len();
+            list[8 + k * 8] = if k == 0 { 0x83 } else { 0 };
+            p32(&mut list, 12 + k * 8, at as u32);
+            body.extend(menu_pgc(k, *p, m.standard, wide));
+        }
+        p16(&mut list, 0, n as u16);
+        let len = list.len() + body.len();
+        p32(&mut list, 4, len as u32 - 1);
+        p32(&mut t, 4, (16 + len - 1) as u32);
+        t.extend(list);
+        t.extend(body);
+        let ut = table(&mut b, &t);
+        let (cells, map) = menu_maps(&mut b, menu);
+        p32(&mut b, 0xd0, ut);
+        p32(&mut b, 0xd8, cells);
+        p32(&mut b, 0xdc, map);
+    }
     seal(&mut b);
 
     let len = (b.len() / SECTOR) as u32;
     b[..12].copy_from_slice(b"DVDVIDEO-VTS");
-    p32(&mut b, 0x0c, len * 2 + m.sectors as u32 - 1);
+    let front = menu.map_or(0, |x| (x.vob.len() / SECTOR) as u32);
+    p32(&mut b, 0x0c, len * 2 + front + m.sectors as u32 - 1);
     p32(&mut b, 0x1c, len - 1);
     p16(&mut b, 0x20, 0x11);
     p32(&mut b, 0x80, 0x7ff);
-    p32(&mut b, 0xc4, len);
+    if menu.is_some() {
+        p32(&mut b, 0xc0, len);
+    }
+    p32(&mut b, 0xc4, len + front);
     p32(&mut b, 0xc8, ptt);
     p32(&mut b, 0xcc, pgci);
     p32(&mut b, 0xd4, tmap);
@@ -142,6 +228,11 @@ pub fn title_set(m: &Map, wide: bool) -> Vec<u8> {
     if m.standard == Standard::Pal {
         b[0x200] |= 0x10;
     }
+    if menu.is_some() {
+        // メニューの映像は本編と同じ形。音声はなし、字幕（ボタンの枠）は 1 本
+        b[0x100] = b[0x200];
+        p16(&mut b, 0x154, 1);
+    }
     // 音声：AC-3・48 kHz・2 チャンネルが 1 本
     p16(&mut b, 0x202, 1);
     p16(&mut b, 0x204, 0x00c1);
@@ -149,10 +240,15 @@ pub fn title_set(m: &Map, wide: bool) -> Vec<u8> {
 }
 
 /// VIDEO_TS.IFO。`title` は VTS_01_0.IFO
-pub fn manager(title: &[u8], chapters: u16) -> Vec<u8> {
+pub fn manager(title: &[u8], chapters: u16, menu: bool) -> Vec<u8> {
     let mut b = vec![0u8; SECTOR];
-    // 入れたらすぐタイトル 1 を再生する（JumpTT 1）
-    let first = pgc(None, Some([0x30, 2, 0, 0, 0, 1, 0, 0]), None);
+    // 入れたらすぐタイトル 1 を再生する（JumpTT 1）。メニューがあれば、それを開く（JumpSS）
+    let go = if menu {
+        [0x30, 6, 0, 1, 1, 0x83, 0, 0]
+    } else {
+        [0x30, 2, 0, 0, 0, 1, 0, 0]
+    };
+    let first = pgc(None, Some(go), None);
     b[0x400..0x400 + 0xfc].copy_from_slice(&first[..0xfc]);
 
     let mut t = vec![0u8; 20];

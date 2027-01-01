@@ -5,7 +5,7 @@
 //! 3. 進み具合を "export-job" イベントで知らせる。中止は export_cancel
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -217,6 +217,79 @@ pub struct DvdReq {
     /// チャプターの始まり（書き出す範囲の先頭からの秒）
     #[serde(default)]
     chapters: Vec<f64>,
+    /// メニューのページ（なければ、入れるとすぐ再生する）
+    #[serde(default)]
+    menu: Vec<MenuPage>,
+}
+
+/// DVD のメニューの 1 ページ。場所は [x, y, 幅, 高さ]（DVD の画素）
+#[derive(Debug, Deserialize)]
+pub struct MenuPage {
+    /// 重ねる絵（PNG を base64 にしたもの）
+    png: String,
+    /// 本編の 1 コマを入れる所：[秒, x, y, 幅, 高さ]
+    #[serde(default)]
+    pics: Vec<(f64, u16, u16, u16, u16)>,
+    buttons: Vec<MenuButton>,
+}
+#[derive(Debug, Deserialize)]
+pub struct MenuButton {
+    at: (u16, u16, u16, u16),
+    /// この時刻（秒）のチャプターから再生
+    #[serde(default)]
+    play: Option<f64>,
+    /// 開くページ（0 から）
+    #[serde(default)]
+    page: Option<usize>,
+}
+
+/// メニューのページを確かめて、絵を作業用のフォルダーに書く
+fn dvd_menu(pages: &[MenuPage], pal: bool, work: &Path) -> Result<Vec<dvd::menu::Page>, String> {
+    use dvd::menu::{Button, Go, Page, Rect, BUTTONS, PAGES};
+    let bad = || "DVD のメニューの内容が正しくありません".to_string();
+    let height = if pal { 576 } else { 480 };
+    let rect = |x: u16, y: u16, w: u16, h: u16| {
+        let fit = |a: u16, l: u16, max: u16| a as u32 + l as u32 <= max as u32;
+        (w >= 16 && h >= 16 && y % 2 == 0 && h % 2 == 0 && fit(x, w, 720) && fit(y, h, height))
+            .then_some(Rect { x, y, w, h })
+            .ok_or_else(bad)
+    };
+    if pages.len() > PAGES {
+        return Err(bad());
+    }
+    pages
+        .iter()
+        .enumerate()
+        .map(|(k, p)| {
+            if p.buttons.is_empty() || p.buttons.len() > BUTTONS || p.pics.len() > BUTTONS + 1 {
+                return Err(bad());
+            }
+            let png = work.join(format!("menu{k}.png"));
+            let data = base64::engine::general_purpose::STANDARD
+                .decode(&p.png)
+                .map_err(|_| bad())?;
+            std::fs::write(&png, data).map_err(|e| e.to_string())?;
+            let pics = p
+                .pics
+                .iter()
+                .map(|&(t, x, y, w, h)| Ok((t, rect(x, y, w, h)?)))
+                .collect::<Result<_, String>>()?;
+            let buttons = p
+                .buttons
+                .iter()
+                .map(|b| {
+                    let go = match (b.play, b.page) {
+                        (Some(t), None) => Go::Play(t),
+                        (None, Some(n)) if n < pages.len() => Go::Page(n),
+                        _ => return Err(bad()),
+                    };
+                    let rect = rect(b.at.0, b.at.1, b.at.2, b.at.3)?;
+                    Ok(Button { rect, go })
+                })
+                .collect::<Result<_, String>>()?;
+            Ok(Page { png, pics, buttons })
+        })
+        .collect()
 }
 
 pub fn emit(app: &AppHandle, id: &str, st: &str, p: f64, data: Value) {
@@ -564,6 +637,12 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
         mut settings,
         work,
     } = prepare(&app, &req)?;
+    let menu = match &req.dvd {
+        Some(d) => {
+            dvd_menu(&d.menu, d.pal, &work).inspect_err(|_| matsuko_core::run::clean(&work))?
+        }
+        None => Vec::new(),
+    };
     let mut encoders = match req.codec.as_deref() {
         Some("prores") => vec!["prores_ks".to_string()],
         Some("mjpeg") => vec!["mjpeg".to_string()],
@@ -611,6 +690,7 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
     let id = req.id.clone();
     let lufs = req.lufs;
     let dvd = req.dvd.map(|d| dvd::Disc {
+        menu,
         label: d.label,
         standard: if d.pal {
             dvd::Standard::Pal
@@ -716,5 +796,34 @@ pub fn export_cancel(app: AppHandle, id: String) {
 pub fn cancel_all(app: &AppHandle) {
     for (_, c) in app.state::<Exports>().running.lock().unwrap().iter() {
         c.store(true, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 画面側の送る形（src/ui/dvdMenu.ts）を読めて、画面の外のボタンやないページは断る
+    #[test]
+    fn reads_the_dvd_menu() {
+        let dir = std::env::temp_dir().join(format!("matsuko-menu-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let read = |button: &str| {
+            let j = format!(
+                r#"[{{"png":"AAAA","pics":[[12,0,0,720,480],[0.2,79,92,171,114]],"buttons":[{button}]}}]"#
+            );
+            dvd_menu(
+                &serde_json::from_str::<Vec<MenuPage>>(&j).unwrap(),
+                false,
+                &dir,
+            )
+        };
+        let ok =
+            read(r#"{"at":[63,306,169,44],"play":0},{"at":[63,366,169,42],"page":0}"#).unwrap();
+        assert_eq!((ok[0].pics.len(), ok[0].buttons.len()), (2, 2));
+        assert!(read(r#"{"at":[700,306,169,44],"play":0}"#).is_err());
+        assert!(read(r#"{"at":[63,366,169,42],"page":1}"#).is_err());
+        assert!(read(r#"{"at":[63,366,169,42]}"#).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

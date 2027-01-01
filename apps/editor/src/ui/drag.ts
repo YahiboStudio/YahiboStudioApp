@@ -54,6 +54,7 @@ import { atl, tAt, trackAtY, snapBy as atlSnap } from './audioTl';
 import { pickCodec } from './exporter';
 import { shgItems, shgPicItem } from './shigoroLink';
 import { libImport, libItem } from './library';
+import { dvdMenuSet } from './dvdMenu';
 
 /* 画面の中のドラッグ（仮編集の並べ替え・素材をタイムラインへ）はマウス操作だけで行う。
    デスクトップ版（Windows）では OS からのファイルのドロップを受けると HTML のドラッグ＆ドロップが使えなくなるため。
@@ -253,6 +254,7 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
   else if(k==='pSnap'){PREF.snap=e.target.checked;S.snap=PREF.snap;savePref();}else if(k==='pFollow'){PREF.follow=e.target.checked;savePref();}else if(k==='pTips'){setTipsOn(e.target.checked);}else if(k==='pAutoUpd'){PREF.autoUpdate=e.target.checked;savePref();}
   else if(k==='silthr'||k==='silmin'){S.sil[k==='silthr'?'thr':'min']=e.target.value;draw();}
   else if(k==='rights'){var m=M(S.media);if(m){mark();m.r=e.target.value;saveP();draw();}}
+  else if(k==='xdmenu')dvdMenuSet(e.target.checked);
   else if(k==='xcrtxt'){S.x.crTxt=!!e.target.checked;draw();}
   else if(k==='xcodec'){pickCodec(e.target.value);}
   else if(k.charAt(0)==='x'&&k!=='xfile'){S.x[k.slice(1)]=e.target.value;draw();}});
