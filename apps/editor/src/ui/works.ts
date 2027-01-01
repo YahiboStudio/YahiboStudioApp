@@ -27,6 +27,7 @@ import { goalFrom } from './goal';
 import { xFmt, xTile, num } from './exporter';
 import { addSeq, seqId } from '../core/seqs';
 import { seqMedia } from '../core/nest';
+import { MAT, matOf } from '../core/contestMat';
 import { CONTESTS, LEADS, fmtProblems, hms, lenProblem, limText } from '../core/contest';
 import { content, findWork, leaves, newWork, sceneLens, total, usage, workKey, workKeys, workNos } from '../core/works';
 import { editOnce, readSnap } from '../core/swRoom';
@@ -53,7 +54,12 @@ export function contestRow() {
   Object.keys(CONTESTS).forEach(function (k) { (g[CONTESTS[k].g] = g[CONTESTS[k].g] || []).push(k); });
   var o = function (v, t) { return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + h(t) + '</option>'; };
   return '<select class="inp" style="width:100%" aria-label="コンテスト" data-wkct>' + (sk ? o('', '台本と同じ（' + CONTESTS[sk].n + '）') + o('none', 'なし') : '<option value=""' + (!cur || cur === 'none' ? ' selected' : '') + '>なし</option>') +
-    Object.keys(g).map(function (n) { return '<optgroup label="' + h(n) + '">' + g[n].map(function (k) { return o(k, CONTESTS[k].n); }).join('') + '</optgroup>'; }).join('') + '</select>';
+    Object.keys(g).map(function (n) { return '<optgroup label="' + h(n) + '">' + g[n].map(function (k) { return o(k, CONTESTS[k].n); }).join('') + '</optgroup>'; }).join('') + '</select>' + (matOf(ctKey()) ? '<div style="margin-top:6px;text-align:right">' + btn('素材の規定…', 'ctMat', '', 's') + '</div>' : '');
+}
+/* 素材に関する規定の要約（core/contestMat.ts） */
+function matDlg() {
+  var m = MAT[matOf(ctKey())]; if (!m) return; var ul = function (L) { return '<ul style="margin:4px 0 12px;padding-left:1.4em;display:grid;gap:5px">' + L.map(function (t) { return '<li>' + h(t) + '</li>'; }).join('') + '</ul>'; };
+  dlg('素材の規定', '<p class="mu">' + h(m.n + '　' + m.r) + 'の要約です。提出の前に、公式の要項で確認してください</p>' + ul(m.u.map(function (x) { return x.t; })) + '<b>添付・記入するもの</b>' + ul(m.d), btn('閉じる', 'dlgNo', '', 'pri'), 560);
 }
 function leadsOf() { return P.clips.filter(function (c) { return c.lead; }); }
 function creditAt(sch, end) { var t = [], n = function (s) { return String(s || '').normalize('NFKC').replace(/\s/g, ''); }; leaves(P).forEach(function (x) { if (x.c.type === 'title' && x.b >= end - 20) t.push(n(x.c.label)); }); return t.some(function (s) { return s.indexOf(n(sch)) >= 0; }); }
@@ -191,4 +197,4 @@ document.addEventListener('change', function (e) {
   var t = e.target; if (!t || !t.dataset || t.dataset.wkct === undefined) return;
   mark(); var s = Object.assign({}, P.settings || {}); if (t.value) s.contest = t.value; else delete s.contest; P.settings = s; changed();
 });
-export function init() { Object.assign(ACT, { wkOpen: open, wkGo: send, wkFit: fit, wkLead: leadDlg, wkTpPick: leadPick, wkTpGo: function () { var m = M(LD); if (m) leadMake(m); } }); }
+export function init() { Object.assign(ACT, { ctMat: matDlg, wkOpen: open, wkGo: send, wkFit: fit, wkLead: leadDlg, wkTpPick: leadPick, wkTpGo: function () { var m = M(LD); if (m) leadMake(m); } }); }

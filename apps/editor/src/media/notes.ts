@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 規約の写し：重要な言葉の印、確認メモ、追加のページ（docs/terms-copy-plan.md の T4）
+import { MAT } from '../core/contestMat';
 import { ANS, ASK, KW, ansLabel, countKw, pageId, pageKey, splitKey, splitKw } from '../core/termsNote';
 
 let X = null; // web.ts から渡される道具
@@ -40,6 +41,15 @@ export function pagesBox(sc, s, ed) {
 
 /* ---------- 確認メモ ---------- */
 const short = (t) => (t.length > 70 ? t.slice(0, 70) + '…' : t);
+/* コンテストの素材の規定を、メモの横（狭い画面では下）に並べる。選んだコンテストは、この端末に覚える */
+const CKEY = 'ymb.ctm';
+const ctm = () => { try { const v = localStorage.getItem(CKEY) || ''; return MAT[v] ? v : ''; } catch (e) { return ''; } };
+function ctBox(o, ed) {
+  const k = ctm(), m = MAT[k], q = o['q.contest'], a = q ? q.v.v : '';
+  return '<div class="ntc"><label class="ntcs"><span>コンテストの規定</span><select data-ch="ntCt"><option value="">選択しない</option>' + Object.keys(MAT).map((x) => '<option value="' + x + '"' + (x === k ? ' selected' : '') + '>' + X.h(MAT[x].n) + '</option>').join('') + '</select></label>' +
+    (!m ? '' : '<p class="mu">' + X.h(m.r) + 'の素材に関する規定の要約</p><ul>' + m.u.map((x) => '<li>' + X.h(x.t) + '</li>').join('') + '</ul><b class="ntch">添付・記入するもの</b><ul>' + m.d.map((x) => '<li>' + X.h(x) + '</li>').join('') + '</ul>' +
+      (a === 'n' ? '<div class="warnbox">この規約は「コンテスト・放送」が不可と記録されています</div>' : a === 'y' || !ed ? '' : '<p class="mu">「コンテスト・放送」を、' + (a === 'c' ? '条件と照らし合わせて確認してください' : '確認メモに記録してください') + '</p>') + '<p class="mu">提出の前に、公式の要項で確認してください</p>') + '</div>';
+}
 /** view は、写しを見ている画面（根拠の行を選べる） */
 export function noteBox(sc, site, ed, view) {
   const l = (X.st.latest[sc] || {})[site], o = (X.st.notes[sc] || {})[site] || {}, any = ASK.some(([k]) => o['q.' + k]) || o.memo;
@@ -49,7 +59,7 @@ export function noteBox(sc, site, ed, view) {
   const sh = !view || (open == null ? innerWidth > 760 : open), sum = sh ? '' : '<span class="mu">' + (ASK.filter(([k]) => o['q.' + k] && o['q.' + k].v.v).length + ' / ' + ASK.length + ' 件を記録') + '</span>';
   const hd = '<section class="ntb"><div class="sh">' + (view ? '<button class="ntf0" data-a="ntOpen" aria-expanded="' + sh + '"><span>' + (sh ? '▼' : '▶') + '</span>確認メモ</button>' + sum : '<h2>確認メモ</h2>') + '</div>';
   if (!sh) return hd + '</section>';
-  return hd + (old ? '<div class="warnbox">確認したあとに、規約の新しい写しが保存されています。もう一度確認してください</div>' : '') +
+  return hd + '<div class="ntg"><div>' + (old ? '<div class="warnbox">確認したあとに、規約の新しい写しが保存されています。もう一度確認してください</div>' : '') +
     ASK.map(([k, t]) => {
       const q = o['q.' + k], v = q ? q.v : { v: '' };
       return '<div class="ntr"><label for="nt-' + k + '">' + t + '</label>' + (ed ? '<select id="nt-' + k + '" data-ch="ntAns" data-k="' + X.h(id + '|' + k) + '">' + ANS.map(([a, b]) => '<option value="' + a + '"' + (a === v.v ? ' selected' : '') + '>' + b + '</option>').join('') + '</select>' : '<b class="nta-' + (v.v || 'x') + '">' + ansLabel(v.v) + '</b>') +
@@ -57,7 +67,7 @@ export function noteBox(sc, site, ed, view) {
         (ed && view ? '<button class="lnkb" data-a="ntPick" data-v="' + X.h(k) + '">' + (pick === k ? '選択をやめる' : v.t ? '根拠を変更' : '根拠を選択') + '</button>' : '') + (ed && v.t ? '<button class="lnkb" data-a="ntClr" data-v="' + X.h(id + '|' + k) + '">根拠を削除</button>' : '') + '</div></div>';
     }).join('') +
     (ed ? '<textarea class="ntm" rows="2" maxlength="2000" data-ch="ntMemo" data-k="' + X.h(id) + '" aria-label="メモ" placeholder="メモ">' + X.h(o.memo ? o.memo.v : '') + '</textarea>' : o.memo ? '<div class="val pre">' + X.h(o.memo.v) + '</div>' : '') +
-    '<p class="mu ntf">' + (last ? '最後の変更：' + X.h([last.byName, X.day(last.at)].filter(Boolean).join('　')) : 'ご自身で規約を読んで判断した結果を記録します') + '</p></section>';
+    '<p class="mu ntf">' + (last ? '最後の変更：' + X.h([last.byName, X.day(last.at)].filter(Boolean).join('　')) : 'ご自身で規約を読んで判断した結果を記録します') + '</p></div>' + ctBox(o, ed) + '</div></section>';
 }
 /** 素材の情報に出す、短いまとめ */
 export function noteSum(sc, site) {
@@ -88,6 +98,7 @@ document.addEventListener('click', async (e) => {
 const parse = (v) => { const [sc, site, k] = v.split('|'); return { sc, site, k }; };
 export function notesChange(k, el) {
   if (k === 'ntAns') { const p = parse(el.dataset.k), q = noteOf(p.sc, p.site, 'q.' + p.k), t = q && q.v.t; save(p.sc, p.site, 'q.' + p.k, el.value || t ? Object.assign({ v: el.value }, t ? { t, c: q.v.c, s: q.v.s } : {}) : null); return true; }
+  if (k === 'ntCt') { try { localStorage.setItem(CKEY, el.value); } catch (e) { } X.draw(); return true; }
   if (k === 'ntMemo') { const p = parse(el.dataset.k); save(p.sc, p.site, 'memo', el.value.trim() ? el.value : null); return true; }
   return false;
 }

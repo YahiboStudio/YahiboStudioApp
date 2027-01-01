@@ -428,3 +428,6 @@ td.ckc,th.ckc{width:30px;padding-right:0}
 .nta-y{color:#2f7a47}.nta-c{color:#b56a00}.nta-n{color:#c0392b}
 @media(max-width:760px){.cmpw .hd h1{flex-basis:100%}.cmpw .hd .grow{display:none}.ntr{grid-template-columns:minmax(0,1fr) 104px}.ntt{grid-column:1/-1}.ntr select{height:34px}.kwb button{height:34px}}
 @media(prefers-color-scheme:dark){.nta-y{color:#5cc27e}.nta-c{color:#f0b55a}.nta-n{color:#f0645c}}
+/* 確認メモとコンテストの規定を並べる */
+.ntg{display:grid;gap:14px 24px}.ntc{min-width:0;border-top:1px solid var(--dv,var(--line));padding-top:10px}.ntc ul{margin:4px 0 10px;padding-left:1.4em;display:grid;gap:4px}.ntcs{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ntcs select{flex:1;min-width:160px;height:28px;padding:0 6px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;border-radius:0}@media (pointer:coarse){.ntcs select{height:34px}}.ntch{display:block;margin-top:4px}
+@media (min-width:1000px){.cmpw .ntg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cmpw .ntc{border-top:0;padding-top:0}}
