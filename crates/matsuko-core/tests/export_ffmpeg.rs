@@ -336,6 +336,58 @@ fn exports_the_whole_programme() {
     }
 }
 
+/// H.265・AV1：区間をつないでも、最後まで読めて、フレームの数が合う
+#[test]
+fn exports_hevc_and_av1() {
+    let (Some(ffmpeg), Some(ffprobe)) = (tool("ffmpeg"), tool("ffprobe")) else {
+        return;
+    };
+    let have = Command::new(&ffmpeg)
+        .args(["-hide_banner", "-encoders"])
+        .output()
+        .unwrap();
+    let have = String::from_utf8_lossy(&have.stdout).into_owned();
+    let fx = fixture(&ffmpeg, "modern");
+    for (enc, codec, ext, tag) in [
+        ("libx265", "hevc", "mp4", "hvc1"),
+        ("libsvtav1", "av1", "mp4", "av01"),
+        ("libsvtav1", "av1", "webm", ""),
+    ] {
+        if !have.contains(enc) {
+            continue;
+        }
+        let out = fx.dir.join(format!("{codec}.{ext}"));
+        export(
+            &ffmpeg,
+            &fx.project,
+            &fx.titles,
+            &settings(0.0, 10.0),
+            &fx.dir.join(format!("work-{codec}-{ext}")),
+            &out,
+            &[enc.to_string()],
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        let v = probe(&ffprobe, &out);
+        let vs = stream(&v, "video").unwrap();
+        assert_eq!(vs["codec_name"], codec);
+        assert_eq!(vs["nb_read_frames"], "300", "{codec}.{ext}");
+        if !tag.is_empty() {
+            assert_eq!(vs["codec_tag_string"], tag);
+        }
+        let o = Command::new(&ffmpeg)
+            .args(["-v", "error", "-i"])
+            .arg(&out)
+            .args(["-f", "null", "-"])
+            .output()
+            .unwrap();
+        let e = String::from_utf8_lossy(&o.stderr).into_owned();
+        assert!(e.trim().is_empty(), "{codec}.{ext}: {e}");
+    }
+    let _ = std::fs::remove_dir_all(&fx.dir);
+}
+
 #[test]
 fn exports_a_range_and_audio_only() {
     let (Some(ffmpeg), Some(ffprobe)) = (tool("ffmpeg"), tool("ffprobe")) else {

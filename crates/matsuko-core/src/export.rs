@@ -359,6 +359,19 @@ pub fn encoder_args(enc: &str, bitrate: u64, fps: Fps, t: &Tune) -> Vec<String> 
             a.extend(tag.iter().map(s));
             return a;
         }
+        e if e.starts_with("hevc_")
+            || e.starts_with("av1_")
+            || matches!(e, "libx265" | "libkvazaar" | "libsvtav1") =>
+        {
+            a.extend(modern_args(e, &br, peak.as_deref(), q, t));
+            a.extend(["-g", &gop, "-pix_fmt", "yuv420p"].map(s));
+            // iPhone・Mac で再生できる印
+            if !e.contains("av1") {
+                a.extend(["-tag:v", "hvc1"].map(s));
+            }
+            a.extend(tag.iter().map(s));
+            return a;
+        }
         _ => {}
     }
     match enc {
@@ -451,6 +464,91 @@ pub fn encoder_args(enc: &str, bitrate: u64, fps: Fps, t: &Tune) -> Vec<String> 
     a
 }
 
+/// H.265・AV1 のエンコーダーの引数（ビットレート・速さ・画質）
+fn modern_args(enc: &str, br: &str, peak: Option<&str>, q: f64, t: &Tune) -> Vec<String> {
+    let av1 = enc.contains("av1");
+    let speed = |fast, normal, good, best| match t.speed.as_deref() {
+        Some("fast") => fast,
+        Some("good") => good,
+        Some("best") => best,
+        _ => normal,
+    };
+    let rate = t.rate.as_deref();
+    let quality = rate == Some("quality");
+    // 画質 1〜100 を、量子化の値（小さいほどきれい）にする。AV1 は 0〜63、H.265 は 0〜51
+    let qp = if av1 { 58.0 - q * 0.4 } else { 42.0 - q * 0.28 }.round();
+    let qps = qp.to_string();
+    let mut a: Vec<String> = vec![];
+    match enc {
+        "libsvtav1" => {
+            a.extend(["-preset", speed("11", "9", "7", "5")].map(s));
+            // 長さの決まった区間では、固定のビットレートは使えない
+            if quality {
+                a.extend(["-crf", &qps].map(s));
+            } else {
+                a.extend(["-b:v", br].map(s));
+            }
+            return a;
+        }
+        "libkvazaar" => return ["-b:v", br].map(s).to_vec(),
+        _ => {}
+    }
+    match enc.split_once('_').map_or("", |x| x.1) {
+        "videotoolbox" => a.extend(["-b:v", br, "-allow_sw", "1"].map(s)),
+        "mf" => match rate {
+            Some("quality") => {
+                let v = q.round().to_string();
+                a.extend(["-rate_control", "quality", "-quality", &v].map(s));
+            }
+            Some("vbr") => a.extend(["-b:v", br, "-rate_control", "u_vbr"].map(s)),
+            _ => a.extend(["-b:v", br, "-rate_control", "cbr"].map(s)),
+        },
+        "nvenc" => {
+            a.extend(["-preset", speed("p1", "p4", "p6", "p7")].map(s));
+            match rate {
+                Some("quality") => a.extend(["-rc", "vbr", "-cq", &qps, "-b:v", "0"].map(s)),
+                Some(r @ ("vbr" | "cbr")) => a.extend(["-rc", r, "-b:v", br].map(s)),
+                _ => a.extend(["-b:v", br].map(s)),
+            }
+        }
+        "amf" => {
+            let v = speed("speed", "speed", "balanced", "quality");
+            a.extend(["-quality", v].map(s));
+            match rate {
+                Some("quality") => {
+                    // AMD の AV1 は 0〜255 で指定する
+                    let v = (if av1 { qp * 4.0 } else { qp }).to_string();
+                    a.extend(["-rc", "cqp", "-qp_i", &v, "-qp_p", &v].map(s));
+                }
+                Some("vbr") => a.extend(["-rc", "vbr_peak", "-b:v", br].map(s)),
+                Some("cbr") => a.extend(["-rc", "cbr", "-b:v", br].map(s)),
+                _ => a.extend(["-b:v", br].map(s)),
+            }
+        }
+        _ => {
+            let v = speed("veryfast", "veryfast", "medium", "slower");
+            a.extend(["-preset", v].map(s));
+            if quality {
+                let k = if enc.ends_with("_qsv") {
+                    "-global_quality"
+                } else {
+                    "-crf"
+                };
+                a.extend([k, &qps].map(s));
+            } else {
+                a.extend(["-b:v", br].map(s));
+            }
+        }
+    }
+    if !enc.ends_with("_mf") && !enc.ends_with("_videotoolbox") {
+        if let Some(m) = peak {
+            let buf = (m.parse::<u64>().unwrap_or(0) * 2).to_string();
+            a.extend(["-maxrate", m, "-bufsize", &buf].map(s));
+        }
+    }
+    a
+}
+
 const LEVELS: [&str; 7] = ["3.1", "4.0", "4.1", "4.2", "5.0", "5.1", "5.2"];
 
 /// 区間の映像を最後にそろえる形。Motion JPEG は SD の色の決まり（BT.601）・フルレンジで読まれるので、合わせて直す
@@ -496,6 +594,29 @@ pub const ALPHA_ENCODERS: &[&str] = &["prores_ks", "qtrle"];
 
 /// 書き出しに使える H.264 のエンコーダー（好ましい順）
 pub const H264_ENCODERS: &[&str] = &["h264_videotoolbox", "h264_mf", "libopenh264", "libx264"];
+
+/// H.265 のエンコーダー（自動で試す順。libx265 は開発用）
+pub const HEVC_ENCODERS: &[&str] = &[
+    "hevc_videotoolbox",
+    "hevc_nvenc",
+    "hevc_qsv",
+    "hevc_amf",
+    "hevc_mf",
+    "libkvazaar",
+    "libx265",
+];
+
+/// AV1 のエンコーダー（自動で試す順）
+pub const AV1_ENCODERS: &[&str] = &["av1_nvenc", "av1_qsv", "av1_amf", "libsvtav1", "av1_mf"];
+
+/// そのコーデックのエンコーダー（自動で試す順）。H.264 は別に決める
+pub fn codec_encoders(codec: &str) -> &'static [&'static str] {
+    match codec {
+        "hevc" => HEVC_ENCODERS,
+        "av1" => AV1_ENCODERS,
+        _ => &[],
+    }
+}
 
 /// ハードウェアの H.264 のエンコーダー（NVIDIA・Intel・AMD）。自動では使わず、環境設定で選んだときだけ先に試す
 pub const HW_H264: &[&str] = &["h264_nvenc", "h264_qsv", "h264_amf"];
@@ -603,6 +724,11 @@ pub fn plan(
     mux.push("-i".into());
     mux.push(audio_out.to_string_lossy().into_owned());
     mux.extend(["-map", "0:v:0", "-map", "1:a:0", "-c", "copy"].map(s));
+    if matches!(ext.as_str(), "mp4" | "mov")
+        && (encoder.starts_with("hevc_") || matches!(encoder, "libx265" | "libkvazaar"))
+    {
+        mux.extend(["-tag:v", "hvc1"].map(s));
+    }
     if !matches!(ext.as_str(), "avi" | "webm") && !st.tune.no_fast {
         mux.extend(["-movflags", "+faststart"].map(s));
     }
@@ -3013,6 +3139,25 @@ mod tests {
         ] {
             assert_eq!(encoder_args(e, 8_000_000, f, &Tune::default()).join(" "), want);
         }
+    }
+
+    #[test]
+    fn modern_encoder_args() {
+        let f = Fps { num: 30, den: 1 };
+        let d = Tune::default();
+        for (e, want) in [
+            ("hevc_nvenc", "-c:v hevc_nvenc -preset p4 -b:v 8000000 -g 60 -pix_fmt yuv420p -tag:v hvc1"),
+            ("hevc_mf", "-c:v hevc_mf -b:v 8000000 -rate_control cbr -g 60 -pix_fmt yuv420p -tag:v hvc1"),
+            ("hevc_videotoolbox", "-c:v hevc_videotoolbox -b:v 8000000 -allow_sw 1 -g 60 -pix_fmt yuv420p -tag:v hvc1"),
+            ("libsvtav1", "-c:v libsvtav1 -preset 9 -b:v 8000000 -g 60 -pix_fmt yuv420p"),
+            ("av1_qsv", "-c:v av1_qsv -preset veryfast -b:v 8000000 -g 60 -pix_fmt yuv420p"),
+        ] {
+            assert_eq!(encoder_args(e, 8_000_000, f, &d).join(" "), want);
+        }
+        let t: Tune = serde_json::from_str(r#"{"rate":"quality","quality":70}"#).unwrap();
+        assert!(encoder_args("libsvtav1", 1, f, &t).join(" ").contains("-crf 30"));
+        assert!(encoder_args("hevc_amf", 1, f, &t).join(" ").contains("-qp_i 22"));
+        assert!(encoder_args("av1_amf", 1, f, &t).join(" ").contains("-qp_i 120"));
     }
 
     #[test]

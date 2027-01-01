@@ -28,6 +28,7 @@ import { goalSec } from '../goal';
 import { lenClock } from '../../core/goal';
 import { contestRow, workChecks, workLen } from '../works';
 import { jobTune, noEst, presetFile, presetName, presetPanel, tuneBtn } from '../exportPresets';
+import { manyBtns, trialText } from '../exportMany';
 /* 書き出しのラウドネス（デスクトップ版）：そのまま・目標の LUFS */
 function lufsOf(label){var t=LUFS_TARGETS.filter(function(x){return x[1]===label;})[0];return t?t[0]:null;}
 
@@ -91,7 +92,8 @@ function chapPanel(){var L=chapList(),mk=(S.x.chap||CHAPS[0])===CHAPS[0],t0=xRan
   return '<div class="pn l" style="width:280px">'+ph('チャプター','<span class="x">'+L.length+'</span>')+'<div class="scroll">'+L.map(function(c,i){
     return '<div class="xch"><button'+A('xseek',(t0+c.t).toFixed(3))+'><span class="t2">'+(i+1)+'</span><span class="n">'+h(c.name)+'</span><span class="t2">'+mmss(c.t)+'</span></button>'+(c.i>=0?ibtn('pen','名前を変更','atlMkRen').replace('data-a="atlMkRen"','data-a="atlMkRen" data-v="'+c.i+'"')+ibtn('trash','マーカーを削除','atlMkDel').replace('data-a="atlMkDel"','data-a="atlMkDel" data-v="'+c.i+'"'):'')+'</div>';}).join('')+
     (mk?'<div style="padding:14px">'+btn('＋ 再生位置に追加','atlMkAdd','','','','width:100%')+'</div>':'')+'</div></div>';}
-export function newJob(){var f=xFmt(),rg=xRange();if(S.x.range==='イン点〜アウト点'&&P.pin==null&&P.pout==null){toast('編集ページで I・O キーを押して範囲を決めてください');return null;}if(rg[1]-rg[0]<0.5&&P.clips.length){toast('書き出す範囲が短すぎます');return null;}if(!f){toast('このブラウザでは書き出せません');return null;}if(isDvd()&&!dvdBitrate(rg[1]-rg[0])){toast('DVD（片面 1 層）に収まらない長さです');return null;}if(!P.clips.length){toast('タイムラインにクリップがありません');return null;}
+/** 今の設定から、キューに入れるものを作る。rg：範囲を決めて作るとき（試し書き出し） */
+export function newJob(rg0){var f=xFmt(),rg=rg0||xRange();if(!rg0&&S.x.range==='イン点〜アウト点'&&P.pin==null&&P.pout==null){toast('編集ページで I・O キーを押して範囲を決めてください');return null;}if(rg[1]-rg[0]<0.5&&P.clips.length){toast('書き出す範囲が短すぎます');return null;}if(!f){toast('このブラウザでは書き出せません');return null;}if(isDvd()&&!dvdBitrate(rg[1]-rg[0])){toast('DVD（片面 1 層）に収まらない長さです');return null;}if(!P.clips.length){toast('タイムラインにクリップがありません');return null;}
   var x=S.x,b=xBits(),j={id:uid('j'),n:(x.file||'書き出し').replace(/[\\/:*?"<>|]/g,'_')+'.'+f[2],st:'wait',p:0,set:{from:rg[0],to:rg[1],audio:x.audio,res:x.res,fps:num(x.fps)||30,v:b.v,a:b.a,mime:f[1],lufs:lufsOf(x.lufs),tune:HOST&&!isDvd()?jobTune():null},crTxt:x.crTxt?creditTextNow():''};
   if(xTile()==='dvd'&&!burnDrive()){toast('DVD に書き込めるドライブが見つかりません');return null;}
   /* DVD：途中の映像は DVD と同じフレームレートの、高いビットレートで作り、そのあと DVD の形にする */
@@ -119,7 +121,7 @@ R.export=function(){
     '<div class="xb"><div class="xl">'+ph('書き出し前のチェック',nw?'<span style="font-weight:400" class="t-wn">要確認 '+nw+'件</span>':'<span class="t-ok" style="font-weight:400">問題なし</span>')+
     '<div class="scroll xcks">'+ck.map(function(c){return '<div class="xck"><span class="chip '+(c[0]==='ok'?'c-ok':c[0]==='wn'?'c-wn':'c-er')+'" style="text-align:center">'+(c[0]==='ok'?'OK':c[0]==='wn'?'警告':'エラー')+'</span><span>'+h(c[1])+'</span><span class="d">'+h(c[2])+'</span><span style="text-align:right">'+(c[3]?btn(c[3],c[4],'','s'):'')+'</span></div>';}).join('')+'</div>'+
     ph('書き出しキュー',X&&X.run&&!HOST?'<span class="x">書き出し中はこのタブを表示したままにしてください</span>':'')+'<div class="scroll xq">'+(S.queue.length?S.queue.map(function(q){var st,btns;
-      if(q.st==='done'){st='<span class="t-ok">'+(q.burned?'書き込み完了　':'完了　')+q.at+'　'+mb(q.size)+(q.secs!=null?'（'+mmss(q.secs)+'で書き出し）':'')+'</span>';btns=(q.set.dvd?bb(q)+(q.burn?ibt('削除','xdel',q.id,'s'):''):/\.(mp4|m4a|webm|wav|mp3)$/i.test(q.n)?ibt('再生','xview',q.id,'s'):'')+(HOST?'':btn('保存','xsave',q.id,'s on'));}
+      if(q.st==='done'){st='<span class="t-ok">'+(q.burned?'書き込み完了　':'完了　')+q.at+'　'+mb(q.size)+trialText(q)+(q.secs!=null?'（'+mmss(q.secs)+'で書き出し）':'')+'</span>';btns=(q.set.dvd?bb(q)+(q.burn?ibt('削除','xdel',q.id,'s'):''):/\.(mp4|m4a|webm|wav|mp3)$/i.test(q.n)?ibt('再生','xview',q.id,'s'):'')+(q.trial?ibt('削除','xdel',q.id,'s'):'')+(HOST||q.trial?'':btn('保存','xsave',q.id,'s on'));}
       else if(q.st==='wait'){st='<span class="mu">待機中</span>';btns=ibt('取り消し','xdel',q.id,'s');}
       else if(q.st==='err'){st='<span class="t-er">'+h(q.msg||'失敗しました')+'</span>';btns=bb(q)+ibt('削除','xdel',q.id,'s');}
       else{st='<span class="row" style="gap:8px"><span class="prog" style="width:200px"><i data-q="'+q.id+'" style="width:'+q.p+'%"></i></span><span class="t-ac" style="white-space:nowrap" data-qt="'+q.id+'">'+(q.step?stepText(q):Math.round(q.p)+'%')+(q.st==='pause'?'（一時停止中）':'')+'</span></span>';btns=(HOST?'':ibt(q.st==='pause'?'再開':'一時停止','xpause',q.id,'s'))+(q.step==='close'?'':ibt('中止','xcancel',q.id,'s'));}
@@ -131,7 +133,7 @@ R.export=function(){
      .concat([['ラウドネス',sel('ラウドネス',['そのまま'].concat(LUFS_TARGETS.map(function(t){return t[1];})),x.lufs||'そのまま','width:100%','xlufs')]])
      .concat(creditCount()&&!burn?[['クレジット','<label class="ck"><input type="checkbox" data-in="xcrtxt"'+(x.crTxt?' checked':'')+'> 文も保存する</label>']]:[])
      .map(function(r){return '<div style="display:grid;grid-template-columns:100px 1fr;align-items:center;height:40px"><span class="t2">'+r[0]+'</span>'+r[1]+'</div>';}).join('')+
-    (dvd||!f?'':tuneBtn())+'<div class="box" style="margin-top:12px;padding:14px;border:1px solid var(--dv);line-height:1.9">推定サイズ　'+(noEst()?'映像の内容で変わります':'約 '+mb(est||0))+(HOST?'<br>':'<br>書き出しにかかる時間　約 '+mmss(rg[1]-rg[0])+'（実際の長さと同じ）<br>')+'</div></div>'+
+    (dvd||!f?'':tuneBtn()+manyBtns())+'<div class="box" style="margin-top:12px;padding:14px;border:1px solid var(--dv);line-height:1.9">推定サイズ　'+(noEst()?'映像の内容で変わります':'約 '+mb(est||0))+(HOST?'<br>':'<br>書き出しにかかる時間　約 '+mmss(rg[1]-rg[0])+'（実際の長さと同じ）<br>')+'</div></div>'+
     '<div class="row" style="gap:8px;padding:12px 16px;border-top:1px solid var(--dv)">'+btn('キューに追加','qadd','','sec','','flex:1;height:36px')+btn(burn?'書き込み':'書き出し','xrun','','pri','','flex:1;height:36px')+'</div></div>';
 };
 }

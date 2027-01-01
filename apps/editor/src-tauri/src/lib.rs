@@ -344,6 +344,7 @@ pub fn run() {
             three::three_done,
             three::three_end,
             export::export_codecs,
+            export::export_modern,
             export::export_space,
             burn::burn_drives,
             burn::burn_media,

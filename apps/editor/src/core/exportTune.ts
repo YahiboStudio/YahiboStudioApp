@@ -32,12 +32,19 @@ const HW: Record<string, Key[]> = {
   h264_videotoolbox: ['profile', 'level'],
   libopenh264: ['profile'],
   libx264: ['speed', 'rate', 'maxRate', 'profile', 'level', 'bframes'],
+  hevc_nvenc: ['speed', 'rate', 'maxRate'], hevc_qsv: ['speed', 'rate', 'maxRate'], hevc_amf: ['speed', 'rate', 'maxRate'], hevc_mf: ['rate'],
+  av1_nvenc: ['speed', 'rate', 'maxRate'], av1_qsv: ['speed', 'rate', 'maxRate'], av1_amf: ['speed', 'rate', 'maxRate'], av1_mf: ['rate'], libsvtav1: ['speed', 'rate'],
 };
-export const ENC_NAMES: Record<string, string> = { h264_nvenc: 'NVIDIA（NVENC）', h264_qsv: 'Intel（Quick Sync）', h264_amf: 'AMD（AMF）', h264_mf: 'Windows の機能', h264_videotoolbox: 'Mac の機能（VideoToolbox）', libopenh264: 'OpenH264', libx264: 'x264' };
+/** そのコーデックのエンコーダーか（H.264 のグラフィックボードを選んだ設定を、H.265・AV1 で使わない） */
+export function encFits(codec: string, enc: string): boolean {
+  return codec === 'hevc' ? /^hevc_|265$|kvazaar$/.test(enc) : codec === 'av1' ? /^av1_|av1$/.test(enc) : codec === 'h264' ? /^h264_|264$/.test(enc) : false;
+}
+export const ENC_NAMES: Record<string, string> = { hevc_nvenc: 'NVIDIA（NVENC）', hevc_qsv: 'Intel（Quick Sync）', hevc_amf: 'AMD（AMF）', hevc_mf: 'Windows の機能', hevc_videotoolbox: 'Mac の機能（VideoToolbox）', av1_nvenc: 'NVIDIA（NVENC）', av1_qsv: 'Intel（Quick Sync）', av1_amf: 'AMD（AMF）', av1_mf: 'Windows の機能', libsvtav1: 'SVT-AV1（CPU）', libkvazaar: 'Kvazaar（CPU）', libx265: 'x265', h264_nvenc: 'NVIDIA（NVENC）', h264_qsv: 'Intel（Quick Sync）', h264_amf: 'AMD（AMF）', h264_mf: 'Windows の機能', h264_videotoolbox: 'Mac の機能（VideoToolbox）', libopenh264: 'OpenH264', libx264: 'x264' };
 /** その形式・エンコーダーで効く項目。enc は実際に使うもの（自動なら、先に試すもの） */
 export function tuneKeys(codec: string, enc: string, ext: string): Key[] {
   const fast: Key[] = ext === 'mp4' || ext === 'mov' ? ['noFast'] : [], snd: Key[] = ext === 'webm' ? ['mono'] : ['mono', 'rateHz'];
   if (codec === 'h264') return ['encoder', ...(HW[enc] || []), 'gop', 'tag', ...snd, ...fast];
+  if (codec === 'hevc' || codec === 'av1') return ['encoder', ...(HW[enc] || []), 'gop', 'tag', ...snd, ...fast];
   if (codec === 'vp9') return ['speed', 'rate', 'maxRate', 'gop', 'tag', ...snd];
   if (codec === 'prores') return ['prores', 'tag', 'bits24', ...snd, ...fast];
   if (codec === 'mjpeg') return ['mjpeg', ...snd];

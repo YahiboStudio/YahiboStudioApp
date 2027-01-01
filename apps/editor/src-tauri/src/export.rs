@@ -12,7 +12,9 @@ use std::time::{Duration, Instant};
 
 use base64::Engine;
 use matsuko_core::dvd;
-use matsuko_core::export::{Deco, Fps, Seq, Settings, TitleImage, H264_ENCODERS, HW_H264};
+use matsuko_core::export::{
+    Deco, Fps, Seq, Settings, TitleImage, AV1_ENCODERS, H264_ENCODERS, HEVC_ENCODERS, HW_H264,
+};
 use matsuko_core::model::Project;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -255,8 +257,61 @@ pub async fn available_encoders() -> Vec<String> {
 pub async fn export_codecs() -> Vec<String> {
     const WANT: &[&str] = &["prores_ks", "mjpeg", "libvpx-vp9", "libopus", "libmp3lame"];
     let mut v = all_encoders().await;
-    v.retain(|e| WANT.contains(&e.as_str()));
+    v.retain(|e| {
+        WANT.contains(&e.as_str())
+            || HEVC_ENCODERS.contains(&e.as_str())
+            || AV1_ENCODERS.contains(&e.as_str())
+    });
     v
+}
+
+/// H.265・AV1 のエンコーダーのうち、この PC で実際に動くもの（自動で使う順）。
+/// 同梱の FFmpeg に名前があっても、グラフィックボードなどがないと動かないので、短い映像で 1 回だけ試す
+pub async fn modern_encoders() -> &'static Vec<String> {
+    static OK: tokio::sync::OnceCell<Vec<String>> = tokio::sync::OnceCell::const_new();
+    OK.get_or_init(|| async {
+        let have = all_encoders().await;
+        let mut jobs = vec![];
+        for e in HEVC_ENCODERS.iter().chain(AV1_ENCODERS) {
+            if have.iter().any(|h| h == e) {
+                jobs.push((*e, tauri::async_runtime::spawn(works(e))));
+            }
+        }
+        let mut v = vec![];
+        for (e, j) in jobs {
+            if j.await.unwrap_or(false) {
+                v.push(e.to_string());
+            }
+        }
+        v
+    })
+    .await
+}
+
+/// そのエンコーダーで、短い映像を作れるか
+async fn works(enc: &'static str) -> bool {
+    let mut c = tools::command("ffmpeg");
+    c.args(["-v", "error", "-nostdin", "-f", "lavfi", "-i"])
+        .arg("color=black:s=1280x720:r=30")
+        .args(["-frames:v", "5"])
+        .args(matsuko_core::export::encoder_args(
+            enc,
+            2_000_000,
+            Fps { num: 30, den: 1 },
+            &Default::default(),
+        ))
+        .args(["-f", "null", "-"])
+        .kill_on_drop(true);
+    matches!(
+        tokio::time::timeout(Duration::from_secs(15), c.output()).await,
+        Ok(Ok(o)) if o.status.success()
+    )
+}
+
+/// 画面から：この PC で動く H.265・AV1 のエンコーダー
+#[tauri::command]
+pub async fn export_modern() -> Vec<String> {
+    modern_encoders().await.clone()
 }
 
 /// 作業用のフォルダーがあるディスクの空き容量（バイト）
@@ -513,6 +568,28 @@ pub async fn export_start(app: AppHandle, req: ExportReq) -> Result<(), String> 
         Some("prores") => vec!["prores_ks".to_string()],
         Some("mjpeg") => vec!["mjpeg".to_string()],
         Some("vp9") => vec!["libvpx-vp9".to_string()],
+        Some(c @ ("hevc" | "av1")) => {
+            let list = matsuko_core::export::codec_encoders(c);
+            let mut v = modern_encoders().await.clone();
+            v.retain(|e| list.contains(&e.as_str()));
+            if v.is_empty() {
+                return Err(format!(
+                    "この PC には、{} で書き出せる機能がありません。H.264 を選んでください",
+                    if c == "hevc" { "H.265" } else { "AV1" }
+                ));
+            }
+            // 書き出しの設定・環境設定で選んだグラフィックボードがあれば、先に試す
+            let pick = settings.tune.encoder.clone().unwrap_or_else(|| {
+                crate::settings::opts()
+                    .encoder
+                    .replacen("h264_", &format!("{c}_"), 1)
+            });
+            if let Some(i) = v.iter().position(|e| *e == pick) {
+                let e = v.remove(i);
+                v.insert(0, e);
+            }
+            v
+        }
         _ => h264_encoders().await,
     };
     // 書き出しの設定で選んだエンコーダーを先に試す（だめなら自動の順へ）

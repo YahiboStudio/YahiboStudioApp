@@ -3564,5 +3564,13 @@
   "すべて再試行": "Retry all",
   "再試行": "Retry",
   "一覧から削除": "Remove from list",
-  "このブラウザでは、60 MB を超えるファイルは読み込んでから再生してください": "In this browser, import files over 60 MB before playing them"
+  "このブラウザでは、60 MB を超えるファイルは読み込んでから再生してください": "In this browser, import files over 60 MB before playing them",
+  "試し書き出し": "Test export",
+  "まとめて追加…": "Add several\u2026",
+  "まとめてキューに追加": "Add several to queue",
+  "再生位置から 10 秒だけ書き出して、画質と大きさを確かめます": "Export 10 seconds from the playhead to check quality and size",
+  "複数のプリセットを、一度にキューに追加します": "Add several presets to the queue at once",
+  "プリセットを選択してください": "Select a preset",
+  "試し書き出しは、もう始まっています": "A test export is already in progress",
+  "プリセットごとの形式": "Format of each preset"
 }

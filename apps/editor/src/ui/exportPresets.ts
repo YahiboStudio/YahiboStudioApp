@@ -7,8 +7,8 @@ import { A, btn, h, ibtn, ph, sel } from './util';
 import { HOST } from './desktop';
 import { draw } from './render';
 import { ask, toast } from './menus';
-import { AM, VM, estBits, num, presetX, saveJob, supported, xFmt, xTile } from './exporter';
-import { ENC_NAMES, cleanName, cleanSet, freeName, fromFile, levelsFor, sameSet, toFile, tuneKeys, useTune } from '../core/exportTune';
+import { AM, VM, estBits, num, presetX, saveJob, supported, xFmt, xTile, dropModern } from './exporter';
+import { ENC_NAMES, encFits, cleanName, cleanSet, freeName, fromFile, levelsFor, sameSet, toFile, tuneKeys, useTune } from '../core/exportTune';
 
 var KEY = 'matsuko.xpresets', MY = load(), ENC = null;
 function load() { try { var L = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(L) ? L.filter(function (p) { return p && p.id && cleanName(p.n); }).map(function (p) { return { id: String(p.id), n: cleanName(p.n), x: cleanSet(p.x) }; }) : []; } catch (e) { return []; } }
@@ -31,6 +31,10 @@ export function pickPreset(i) {
   S.preset = i; if (o) { x.range = o.range; x.crTxt = o.crTxt; if (o.fileAuto === false) { x.fileAuto = false; x.file = o.file; } }
   S.x = x; draw();
 }
+/** まとめてキューに追加する画面で使う：[番号, 名前, 説明, この環境で使えるか] */
+export function presetList() { return D.presets.map(function (p, i) { return [i, p.n, p.d, true]; }).concat(MY.map(function (p, i) { return [nb() + i, p.n, desc(p.x), !!mineX(p)]; })); }
+/** プリセットの設定（書き出しの画面の S.x と同じ形） */
+export function presetSet(i) { var p = mine(i); return p ? mineX(p) : presetX(i); }
 /** ファイル名のもとに使う、プリセットの名前（defFile に渡す） */
 export function presetFile() { var p = mine(S.preset); return p ? { file: '地元商店街_' + p.n } : D.presets[S.preset] || D.presets[0]; }
 function desc(x) { var t = x.fmt.split('（')[0] || x.tile.toUpperCase(); return x.audio ? t + '　' + (/WAV/.test(t) ? '無圧縮' : x.au) : t + '　' + x.res + '　' + x.fps; }
@@ -78,19 +82,26 @@ export var XP_ACT = {
 };
 
 /* ---------- 詳しい設定 ---------- */
-var TAB = 'v';
+var TAB = 'v', MOD = null;
 /** 使えるエンコーダー（先頭が、自動で使うもの） */
 function encs(cb) { if (!HOST || ENC) return; ENC = []; HOST.sys.encoders().then(function (L) { ENC = L || []; if (cb) cb(); }).catch(function () {}); }
-function autoEnc() { return (ENC || []).filter(function (e) { return !/_(nvenc|qsv|amf)$/.test(e); })[0] || ''; }
+/** H.265・AV1：この PC で動くエンコーダーを調べる（アプリを開いている間に 1 回だけ）。動かない形式は選べなくする */
+function modern() {
+  if (!HOST || MOD || !HOST.export.modern) return; MOD = [];
+  HOST.export.modern().then(function (L) { MOD = L || []; dropModern(function (c) { return !MOD.some(function (e) { return encFits(c, e); }); }); draw(); }).catch(function () {});
+}
+function encList() { var c = codec(); return (c === 'hevc' || c === 'av1' ? MOD || [] : ENC || []).filter(function (e) { return encFits(c, e); }); }
+function tuneEnc() { var e = (S.x.tune || {}).encoder; return e && encFits(codec(), e) ? e : ''; }
+function autoEnc() { var c = codec(); if (c === 'hevc' || c === 'av1') return encList()[0] || ''; return (ENC || []).filter(function (e) { return !/_(nvenc|qsv|amf)$/.test(e); })[0] || ''; }
 function codec() { var f = xFmt(); return f ? f[1] : ''; }
-function keys() { var f = xFmt(), t = S.x.tune || {}; return HOST && f && f[1] !== 'dvd' ? tuneKeys(f[1], t.encoder || autoEnc(), f[2]) : []; }
+function keys() { var f = xFmt(), t = S.x.tune || {}; return HOST && f && f[1] !== 'dvd' ? tuneKeys(f[1], tuneEnc() || autoEnc(), f[2]) : []; }
 function levels() { var w = String(S.x.res).split('×'); return levelsFor(+w[0] || 1920, +w[1] || 1080, num(S.x.fps) || 30); }
 /** 書き出しに渡す設定（効く項目だけ） */
-export function jobTune() { return useTune(S.x.tune || {}, keys(), levels()); }
+export function jobTune() { var t = Object.assign({}, S.x.tune); if (!tuneEnc()) delete t.encoder; if (t.rate === 'cbr' && (t.encoder || autoEnc()) === 'libsvtav1') delete t.rate; return useTune(t, keys(), levels()); }
 /** 詳しい設定で変えたものがあるか・推定サイズが出せないか */
 export function tuneOn() { return Object.keys(jobTune()).length; }
 export function noEst() { return jobTune().rate === 'quality'; }
-export function tuneBtn() { encs(function () { draw(); }); var n = tuneOn(); return '<div style="padding:8px 0 2px">' + btn('詳しい設定…' + (n ? '（' + n + ' 項目を変更）' : ''), 'xpTune', '', '', '', 'width:100%') + '</div>'; }
+export function tuneBtn() { encs(function () { draw(); }); modern(); var n = tuneOn(); return '<div style="padding:8px 0 2px">' + btn('詳しい設定…' + (n ? '（' + n + ' 項目を変更）' : ''), 'xpTune', '', '', '', 'width:100%') + '</div>'; }
 function tuneOpen() { encs(tuneDraw); TAB = S.x.audio ? 'a' : 'v'; tuneDraw(true); }
 /* 1 行：名前・入力・説明 */
 function row(n, c, d) { return '<div class="xtr"><span>' + n + '</span><div>' + c + '</div><small class="t2">' + (d || '') + '</small></div>'; }
@@ -103,8 +114,8 @@ function tuneDraw(open) {
   if (TAB === 'v') {
     o += row('画面の大きさ', '<span class="row" style="gap:6px"><input class="inp" type="number" data-xt="w" value="' + wh[0] + '" min="64" max="7680" step="2" style="width:84px" aria-label="幅">×<input class="inp" type="number" data-xt="h" value="' + wh[1] + '" min="64" max="7680" step="2" style="width:84px" aria-label="高さ"></span>', 'px');
     o += row('フレームレート', numb('fps', num(x.fps), 1, 120, 'any', 'fps'));
-    if (on('encoder')) o += row('エンコーダー', pick('encoder', [['', '自動' + (autoEnc() ? '（' + (ENC_NAMES[autoEnc()] || autoEnc()) + '）' : '')]].concat((ENC || []).map(function (e) { return [e, ENC_NAMES[e] || e]; }), t.encoder && (ENC || []).indexOf(t.encoder) < 0 ? [[t.encoder, (ENC_NAMES[t.encoder] || t.encoder) + '（この PC では使えません）']] : []), t.encoder), 'グラフィックボードの機能を選ぶと、速く書き出せます');
-    if (on('rate')) o += row('品質の決め方', pick('rate', [['', '標準'], ['vbr', 'ビットレート（可変）'], ['cbr', 'ビットレート（固定）'], ['quality', '画質で決める']], t.rate), t.rate === 'quality' ? 'ファイルの大きさは、映像の内容で変わります' : '');
+    if (on('encoder')) o += row('エンコーダー', pick('encoder', [['', '自動' + (autoEnc() ? '（' + (ENC_NAMES[autoEnc()] || autoEnc()) + '）' : '')]].concat(encList().map(function (e) { return [e, ENC_NAMES[e] || e]; }), tuneEnc() && encList().indexOf(t.encoder) < 0 ? [[t.encoder, (ENC_NAMES[t.encoder] || t.encoder) + '（この PC では使えません）']] : []), tuneEnc()), 'グラフィックボードの機能を選ぶと、速く書き出せます');
+    if (on('rate')) o += row('品質の決め方', pick('rate', [['', '標準'], ['vbr', 'ビットレート（可変）'], ['cbr', 'ビットレート（固定）'], ['quality', '画質で決める']].filter(function (r) { return r[0] !== 'cbr' || (tuneEnc() || autoEnc()) !== 'libsvtav1'; }), t.rate), t.rate === 'quality' ? 'ファイルの大きさは、映像の内容で変わります' : '');
     if (q) o += row('画質', numb('quality', t.quality || 70, 1, 100, 1, '1〜100'), '大きいほどきれいで、ファイルも大きくなります');
     else if (!raw) o += row('ビットレート', numb('br', num(x.br), 0.5, 400, 0.1, 'Mbps'));
     if (on('maxRate') && t.rate === 'vbr') o += row('最大ビットレート', numb('maxRate', t.maxRate ? t.maxRate / 1e6 : '', 0.5, 400, 0.1, 'Mbps'), '空欄で、エンコーダーに任せます');

@@ -2,6 +2,7 @@
 import { stabReq } from './stabUi';
 import { fullAll, fullUsed, hasLight, videosReady } from './cloudLight';
 import { jobTune } from './exportPresets';
+import { encFits } from '../core/exportTune';
 import { deskPrep } from './tachie';
 import { recordUse } from './mediaState';
 import { burnEnd, burnEnqueue, burnGo, stepText } from './burn';
@@ -57,6 +58,8 @@ export function supported(list){if(HOST)return list;if(!window.MediaRecorder||!M
 export function defFile(p){var base=projName()||(P.sample?'地元商店街':'無題のプロジェクト');return String(p.file||'').replace(/^地元商店街/,base)||base;}
 export function presetX(i){var p=D.presets[i],fm=supported(p.audio?AM:VM);return {fileAuto:true,file:defFile(p),res:p.res,fps:p.fps,br:p.br,au:p.au,audio:!!p.audio,fmt:fm.length?fm[0][0]:'—'};}
 export function xFmt(){var L=supported(S.x.audio?AM:VM);for(var i=0;i<L.length;i++)if(L[i][0]===S.x.fmt)return L[i];return L[0]||null;}
+/** この PC で動かない H.265・AV1 を、選べる形式から除く（gone：そのコーデックが使えないか） */
+export function dropModern(gone){VM=VM.filter(function(f){return !((f[1]==='hevc'||f[1]==='av1')&&gone(f[1]));});}
 /** 選んでいる出力形式のタイル（mp4・mov・dvd など） */
 export function xTile(){var f=S.x&&xFmt();return f?f[3]:'';}
 /** タイルを選ぶ。映像と音声が変わるときは、合うプリセットの設定に替える */
@@ -274,16 +277,17 @@ export function saveJob(j){if(!j||!j.blob)return;
 export function init(){
 VM=[['MP4（H.264）','video/mp4;codecs=avc1.640028,mp4a.40.2','mp4'],['MP4（H.264）','video/mp4;codecs=avc1.42E01E,mp4a.40.2','mp4'],['MP4（H.264）','video/mp4;codecs=avc1,mp4a.40.2','mp4'],['MP4','video/mp4','mp4'],['WebM（VP9）','video/webm;codecs=vp9,opus','webm'],['WebM（VP8）','video/webm;codecs=vp8,opus','webm'],['WebM','video/webm','webm']];
 AM=[['MP4（AAC 音声）','audio/mp4','mp4'],['WebM（Opus 音声）','audio/webm;codecs=opus','webm'],['WebM（音声）','audio/webm','webm']];
+if(!HOST)VM.push(['MP4（H.265）','video/mp4;codecs=hvc1.1.6.L153.B0,mp4a.40.2','mp4'],['MP4（AV1）','video/mp4;codecs=av01.0.09M.08,mp4a.40.2','mp4'],['WebM（AV1）','video/webm;codecs=av01.0.09M.08,opus','webm']);
 X=null;
 DL=null;
 if(HOST){
-  VM=[['MP4（H.264・AAC）','h264','mp4','mp4'],['MOV（ProRes 422・PCM）','prores','mov','mov'],['MOV（H.264・AAC）','h264','mov','mov'],['AVI（Motion JPEG・PCM）','mjpeg','avi','avi'],['WebM（VP9・Opus）','vp9','webm','webm'],
+  VM=[['MP4（H.264・AAC）','h264','mp4','mp4'],['MOV（ProRes 422・PCM）','prores','mov','mov'],['MOV（H.264・AAC）','h264','mov','mov'],['MP4（H.265・AAC）','hevc','mp4','mp4'],['MP4（AV1・AAC）','av1','mp4','mp4'],['MOV（H.265・AAC）','hevc','mov','mov'],['AVI（Motion JPEG・PCM）','mjpeg','avi','avi'],['WebM（VP9・Opus）','vp9','webm','webm'],['WebM（AV1・Opus）','av1','webm','webm'],
     ['DVD（DVD-Video）','dvd','iso','dvd'],['ISO ファイル（DVD-Video）','dvd','iso','iso']];
   AM=[['M4A（AAC）','aac','m4a','m4a'],['WAV（PCM）','pcm','wav','wav'],['MP3','mp3','mp3','mp3']];
   HOST.export.onJob(deskEvent);
   /* 同梱の FFmpeg にない形式は出さない（Mac 版の VP9・MP3） */
   HOST.export.codecs().then(function(c){if(!c)return;var no=function(e){return c.indexOf(e)<0;};
-    VM=VM.filter(function(f){return !(f[1]==='vp9'&&(no('libvpx-vp9')||no('libopus')))&&!(f[1]==='prores'&&no('prores_ks'))&&!(f[1]==='mjpeg'&&no('mjpeg'));});
+    VM=VM.filter(function(f){return !(f[1]==='vp9'&&(no('libvpx-vp9')||no('libopus')))&&!(f[1]==='av1'&&f[2]==='webm'&&no('libopus'))&&!((f[1]==='hevc'||f[1]==='av1')&&!c.some(function(e){return encFits(f[1],e);}))&&!(f[1]==='prores'&&no('prores_ks'))&&!(f[1]==='mjpeg'&&no('mjpeg'));});
     AM=AM.filter(function(f){return !(f[1]==='mp3'&&no('libmp3lame'));});if(S.page==='export')draw();}).catch(function(){});}
 else{VM.forEach(function(f){f[3]=f[2];});AM.forEach(function(f){f[3]=f[2]==='mp4'?'m4a':'weba';});}
 try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(function(d){DL=d;}).catch(function(){});}catch(e){}

@@ -163,6 +163,8 @@ export interface Host {
     write(path: string, data: Blob): Promise<void>;
     /** H.264・AAC のほかに使えるエンコーダー */
     codecs(): Promise<string[]>;
+    /** この PC で実際に動く H.265・AV1 のエンコーダー */
+    modern?(): Promise<string[]>;
     /** 作業用のフォルダーがあるディスクの空き容量（バイト） */
     space(): Promise<number>;
     start(req: Record<string, unknown>): Promise<void>;
@@ -466,6 +468,7 @@ const host: Host = {
     nest: (req, job, n) => invoke('export_nest', { req, job, n }),
     nestEnd: (job) => invoke('export_nest_end', { job }),
     codecs: () => invoke('export_codecs'),
+    modern: () => invoke('export_modern'),
     space: () => invoke('export_space'),
     cancel: (id) => invoke('export_cancel', { id }),
     onJob: (fn) => listen('export-job', (e) => fn(e.payload as Parameters<typeof fn>[0])),
