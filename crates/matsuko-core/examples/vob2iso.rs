@@ -12,11 +12,13 @@ fn main() {
         wide: true,
         chapters: a[3..].iter().filter_map(|x| x.parse().ok()).collect(),
         time: 1_798_243_200,
+        menu: Vec::new(),
     };
     let r = write_iso(
         a[0].as_ref(),
         a[1].as_ref(),
         &disc,
+        |_| Ok(None),
         &Default::default(),
         |_| {},
     );

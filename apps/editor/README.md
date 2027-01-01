@@ -1,6 +1,6 @@
 # Matsuko Editor（デスクトップ版）
 
-Rust + Tauri 2 で作る、Matsuko Editor のデスクトップアプリです。計画は [docs/tauri-plan.md](../../docs/tauri-plan.md) にあります。
+Rust + Tauri 2 で作る、Matsuko Editor のデスクトップアプリです。
 
 現在は **M1（プロジェクトと素材）** まで進んでいます。
 - ブラウザ版（`src/matsuko-editor.html`）の画面を、そのままアプリとして起動します。
