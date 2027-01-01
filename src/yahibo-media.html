@@ -1806,6 +1806,43 @@ async function sendKept(key2, make2, opt2, s = localStorage, now2 = Date.now) {
   }
   throw new Error("アップロードできませんでした");
 }
+const MIME = {
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/mp4",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  "3gp": "video/3gpp",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  m4a: "audio/mp4",
+  m4b: "audio/mp4",
+  aac: "audio/aac",
+  ogg: "audio/ogg",
+  oga: "audio/ogg",
+  opus: "audio/ogg",
+  flac: "audio/flac",
+  aif: "audio/aiff",
+  aiff: "audio/aiff",
+  caf: "audio/x-caf",
+  weba: "audio/webm",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp"
+};
+function mimeFor(name) {
+  const m = /\.([a-z0-9]+)$/i.exec(name || "");
+  return m && MIME[m[1].toLowerCase()] || "";
+}
+function typed(b, name) {
+  const t = b.type || "";
+  if (/^(video|audio|image)\//.test(t) && t !== "video/quicktime") return b;
+  const g = mimeFor(name);
+  if (!g) return b;
+  return new File([b], name || "media", { type: g });
+}
 const KEY$1 = "matsuko.gd";
 const AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GSCOPE = "openid email profile https://www.googleapis.com/auth/drive.file";
@@ -2383,6 +2420,48 @@ async function tmPlayUrl(pv, id2) {
   const j = await okJson(await fetch(TEAM.api + "p/" + encodeURIComponent(pv.slice(3)) + "/tplay", { method: "POST", headers: { "content-type": "application/json", "x-pid": t.pid, "x-tok": t.tok }, body: JSON.stringify({ id: id2 }) }));
   return TEAM.api + j.u.replace(/^\/api\//, "");
 }
+let PSW = null;
+function playSw() {
+  if (PSW) return PSW;
+  const p = typeof location !== "undefined" ? location.pathname.match(/^\/(editor|media)(\/|$)/) : null, sw = typeof navigator !== "undefined" && navigator.serviceWorker;
+  if (!p || !sw || !/^https?:$/.test(location.protocol)) return Promise.resolve(false);
+  const wait2 = (f) => new Promise((ok) => {
+    const t = setTimeout(() => ok(false), 6e3);
+    f((v) => {
+      clearTimeout(t);
+      ok(v);
+    });
+  });
+  PSW = wait2(async (ok) => {
+    try {
+      sw.addEventListener("message", (e) => {
+        if (e.data && e.data.playToken && e.ports[0]) token("gd").then((at2) => e.ports[0].postMessage({ at: at2 }), () => e.ports[0].postMessage({ at: "" }));
+      });
+      if (!sw.controller) sw.addEventListener("controllerchange", () => ok(true), { once: true });
+      await sw.register("/play-sw.js", { scope: "/" + p[1] + "/" });
+      if (sw.controller) ok(true);
+    } catch (e) {
+      ok(false);
+    }
+  }).then((v) => {
+    if (!v) PSW = null;
+    return v;
+  });
+  return PSW;
+}
+const PLAY_MAX = 60 * 1048576;
+async function cloudPlayUrl(pv, x, onp) {
+  if (isTm(pv)) return tmPlayUrl(pv, x.id);
+  if (pv === "od") {
+    const m = await okJson(await req("od", GRAPH + "/me/drive/items/" + encodeURIComponent(x.id))), u = m["@microsoft.graph.downloadUrl"];
+    if (u) return u;
+  } else {
+    await token(pv);
+    if (await playSw()) return "/play/gd/" + encodeURIComponent(x.id) + "?s=" + (+x.size || 0) + "&t=" + encodeURIComponent(typed(new Blob([]), x.name || "").type || "");
+  }
+  if ((+x.size || 0) > PLAY_MAX) throw new Error("このブラウザでは、60 MB を超えるファイルは読み込んでから再生してください");
+  return URL.createObjectURL(typed(await cloudBlob(pv, x.id, onp), x.name || ""));
+}
 async function gList(pv, lib) {
   const files2 = [], root = await gRoot(pv, false), seen2 = {};
   const F2 = "id,name,size,modifiedTime,mimeType,thumbnailLink" + (isTm(pv) ? ",description,createdTime,appProperties" : "");
@@ -2710,43 +2789,6 @@ function bindPlayerCtl(root, el) {
     else el.pause();
   });
   upd();
-}
-const MIME = {
-  mp4: "video/mp4",
-  m4v: "video/mp4",
-  mov: "video/mp4",
-  webm: "video/webm",
-  mkv: "video/x-matroska",
-  "3gp": "video/3gpp",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  m4a: "audio/mp4",
-  m4b: "audio/mp4",
-  aac: "audio/aac",
-  ogg: "audio/ogg",
-  oga: "audio/ogg",
-  opus: "audio/ogg",
-  flac: "audio/flac",
-  aif: "audio/aiff",
-  aiff: "audio/aiff",
-  caf: "audio/x-caf",
-  weba: "audio/webm",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp"
-};
-function mimeFor(name) {
-  const m = /\.([a-z0-9]+)$/i.exec(name || "");
-  return m && MIME[m[1].toLowerCase()] || "";
-}
-function typed(b, name) {
-  const t = b.type || "";
-  if (/^(video|audio|image)\//.test(t) && t !== "video/quicktime") return b;
-  const g = mimeFor(name);
-  if (!g) return b;
-  return new File([b], name || "media", { type: g });
 }
 const MAIN = "S1";
 const copy$1 = (v) => JSON.parse(JSON.stringify(v));
@@ -16673,13 +16715,14 @@ function cloudPrev(x) {
   return '<div class="mprev k-' + c + '">' + svg(c === "visual" ? "image" : c === "se" ? "bell" : "note") + "<span>" + h(st.cprev[x.key] === "" ? "読み込んでいます…" : EXT(x.name)) + "</span></div>";
 }
 async function cloudPreview(x) {
-  if (x && tmX(x) && st.cprev[x.key] == null && /^(映像|音声)$/.test(x.kind)) {
+  if (x && x.cloud && st.cprev[x.key] == null && /^(映像|音声)$/.test(x.kind)) {
     st.cprev[x.key] = "";
     try {
-      st.cprev[x.key] = await tmPlayUrl(x.cloud.pv, x.cloud.id);
+      st.cprev[x.key] = await cloudPlayUrl(x.cloud.pv, { id: x.cloud.id, name: x.name, size: x.size });
     } catch (e) {
       delete st.cprev[x.key];
-      toast("再生できませんでした：" + (e.message || e));
+      const m = cloudErr(e, x.cloud.pv);
+      if (m !== "cancel") toast("再生できませんでした：" + m);
     }
     draw();
     return;

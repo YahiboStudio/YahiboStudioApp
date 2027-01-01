@@ -5922,7 +5922,8 @@ const en = {
   "完了した項目を消去": "Clear completed",
   "すべて再試行": "Retry all",
   "再試行": "Retry",
-  "一覧から削除": "Remove from list"
+  "一覧から削除": "Remove from list",
+  "このブラウザでは、60 MB を超えるファイルは読み込んでから再生してください": "In this browser, import files over 60 MB before playing them"
 };
 var LANGS$1 = [["ja", "日本語", null], ["en", "English", en]];
 var I18N = { lang: "ja", t: null };
@@ -37352,6 +37353,48 @@ async function tmPlayUrl(pv2, id2) {
   const j2 = await okJson(await fetch(TEAM.api + "p/" + encodeURIComponent(pv2.slice(3)) + "/tplay", { method: "POST", headers: { "content-type": "application/json", "x-pid": t2.pid, "x-tok": t2.tok }, body: JSON.stringify({ id: id2 }) }));
   return TEAM.api + j2.u.replace(/^\/api\//, "");
 }
+let PSW = null;
+function playSw() {
+  if (PSW) return PSW;
+  const p = typeof location !== "undefined" ? location.pathname.match(/^\/(editor|media)(\/|$)/) : null, sw = typeof navigator !== "undefined" && navigator.serviceWorker;
+  if (!p || !sw || !/^https?:$/.test(location.protocol)) return Promise.resolve(false);
+  const wait2 = (f2) => new Promise((ok2) => {
+    const t2 = setTimeout(() => ok2(false), 6e3);
+    f2((v) => {
+      clearTimeout(t2);
+      ok2(v);
+    });
+  });
+  PSW = wait2(async (ok2) => {
+    try {
+      sw.addEventListener("message", (e) => {
+        if (e.data && e.data.playToken && e.ports[0]) token$2("gd").then((at2) => e.ports[0].postMessage({ at: at2 }), () => e.ports[0].postMessage({ at: "" }));
+      });
+      if (!sw.controller) sw.addEventListener("controllerchange", () => ok2(true), { once: true });
+      await sw.register("/play-sw.js", { scope: "/" + p[1] + "/" });
+      if (sw.controller) ok2(true);
+    } catch (e) {
+      ok2(false);
+    }
+  }).then((v) => {
+    if (!v) PSW = null;
+    return v;
+  });
+  return PSW;
+}
+const PLAY_MAX = 60 * 1048576;
+async function cloudPlayUrl(pv2, x, onp) {
+  if (isTm(pv2)) return tmPlayUrl(pv2, x.id);
+  if (pv2 === "od") {
+    const m = await okJson(await req("od", GRAPH$1 + "/me/drive/items/" + encodeURIComponent(x.id))), u = m["@microsoft.graph.downloadUrl"];
+    if (u) return u;
+  } else {
+    await token$2(pv2);
+    if (await playSw()) return "/play/gd/" + encodeURIComponent(x.id) + "?s=" + (+x.size || 0) + "&t=" + encodeURIComponent(typed$1(new Blob([]), x.name || "").type || "");
+  }
+  if ((+x.size || 0) > PLAY_MAX) throw new Error("このブラウザでは、60 MB を超えるファイルは読み込んでから再生してください");
+  return URL.createObjectURL(typed$1(await cloudBlob(pv2, x.id, onp), x.name || ""));
+}
 async function gList(pv2, lib2) {
   const files = [], root = await gRoot(pv2, false), seen2 = {};
   const F2 = "id,name,size,modifiedTime,mimeType,thumbnailLink" + (isTm(pv2) ? ",description,createdTime,appProperties" : "");
@@ -37842,7 +37885,7 @@ function libPanel$1(ic2) {
   var body2 = L2.length || drow ? drow + order2.map(function(d) {
     return (d ? '<div class="lbd">' + h(d) + "</div>" : "") + g2[d].map(function(x) {
       var inP = hv[x.path], tags = (inP ? '<span class="chip c-mu">読み込み済み</span>' : now2 - (x.at || 0) < 864e5 ? '<span class="chip c-in">新しい</span>' : "") + (x.cred ? "" : '<span class="chip c-wn">ダウンロード元なし</span>');
-      return '<div class="lbr" data-lib="' + h(x.key) + '" title="' + h(x.path || x.name) + '">' + (x.thumb ? '<span class="lbi lbim"><img src="' + h(x.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '<span class="lbi k-' + (KI[x.kind] || "file") + '">' + ic2(KI[x.kind] || "file", 16) + "</span>") + '<span class="lbn"><b>' + h(x.name) + '</b><span class="mu">' + (x.tm ? tmLine(x) : h([x.src, x.where].filter(Boolean).join("・"))) + (VW.sort === "big" && x.size ? "・" + sizeText(x.size) : "") + '</span><span class="lbt">' + tags + "</span></span>" + (x.tm && (x.kind === "映像" || x.kind === "音声") ? '<button class="b s ico" aria-label="「' + h(x.name) + '」を再生" title="再生" data-a="tmPlay" data-v="' + h(x.key) + '">' + ic2("play", 12) + "</button>" : "") + (inP ? "" : '<button class="b s ico" aria-label="「' + h(x.name) + '」をメディアに読み込む" title="メディアに読み込む" data-a="libAdd" data-v="' + h(x.key) + '">' + ic2("plus", 14) + "</button>") + "</div>";
+      return '<div class="lbr" data-lib="' + h(x.key) + '" title="' + h(x.path || x.name) + '">' + (x.thumb ? '<span class="lbi lbim"><img src="' + h(x.thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '<span class="lbi k-' + (KI[x.kind] || "file") + '">' + ic2(KI[x.kind] || "file", 16) + "</span>") + '<span class="lbn"><b>' + h(x.name) + '</b><span class="mu">' + (x.tm ? tmLine(x) : h([x.src, x.where].filter(Boolean).join("・"))) + (VW.sort === "big" && x.size ? "・" + sizeText(x.size) : "") + '</span><span class="lbt">' + tags + "</span></span>" + ((x.tm || x.play) && (x.kind === "映像" || x.kind === "音声") ? '<button class="b s ico" aria-label="「' + h(x.name) + '」を再生" title="再生" data-a="tmPlay" data-v="' + h(x.key) + '">' + ic2("play", 12) + "</button>" : "") + (inP ? "" : '<button class="b s ico" aria-label="「' + h(x.name) + '」をメディアに読み込む" title="メディアに読み込む" data-a="libAdd" data-v="' + h(x.key) + '">' + ic2("plus", 14) + "</button>") + "</div>";
     }).join("");
   }).join("") : '<div class="lbe mu">' + (LIB$2.busy && !LIB$2.at || tab2 !== "dl" && libAutoBusy() ? "読み込んでいます…" : q2 || kd || cur2 ? "該当する素材はありません" : tab2 === "dl" ? "ダウンロードした素材はありません" : tab2 === "cloud" ? "クラウドの素材はありません" : "チームの素材はありません") + "</div>";
   var foot2 = HOST ? '<div class="row lbf" style="flex-wrap:wrap">' + btn$2("Media Browser を開く", "mbSites") + webBtns(tab2).join("") + "</div>" : webFoot(tab2);
@@ -39191,8 +39234,8 @@ function libCx(key2) {
   if (!x) return null;
   var o = [["プロジェクトに読み込む", "libAdd@" + key2]];
   if (S.page === "edit") o.unshift(["タイムラインに追加", "tmAddTl@" + key2]);
+  if ((x.tm || x.play) && (x.kind === "映像" || x.kind === "音声")) o.unshift(["再生", "tmPlay@" + key2], "-");
   if (!x.tm) return o;
-  if (x.kind === "映像" || x.kind === "音声") o.unshift(["再生", "tmPlay@" + key2], "-");
   if (tmCanDel(x.tm, x)) {
     if (x.kind === "音声") o.push("-", [x.kd === "s" ? "音楽に変更" : "効果音に変更", "tmKd@" + key2]);
     o.push("-", ["チームの素材から削除…", "tmDel@" + key2]);
@@ -39237,11 +39280,11 @@ function init$V() {
     },
     tmPlay: function(key2) {
       var x = libItem(key2);
-      if (!x || !x.tm) return;
-      tmPlayUrl(x.tm, x.fid).then(function(u) {
+      if (!x || !x.tm && !x.play) return;
+      (x.tm ? tmPlayUrl(x.tm, x.fid) : x.play()).then(function(u) {
         openPlayer({ id: key2, n: x.name, k: x.kind, url: u });
       }, function(e) {
-        toast("再生できませんでした：" + err(e));
+        toast("再生できませんでした：" + (err(e) === "LOGIN" ? "もう一度ログインしてください" : err(e)));
       });
     },
     tmKd: function(key2) {
@@ -53068,6 +53111,17 @@ function webItem(pv2, x, meta2, where2) {
     cred: c,
     kind: kindOfName(x.name),
     thumb: x.thumb || "",
+    /* 読み込まずに再生する（チームの素材は teamMedia.ts）。デスクトップ版の Google ドライブは、PC に置いてから再生する（読み込むときに使い回す） */
+    play: isTm(pv2) ? null : function() {
+      if (HOST && pv2 === "gd") return xfNote(x.name, "down", where2, +x.size || 0, function() {
+        return token$2("gd").then(function(at2) {
+          return window.__TAURI_INTERNALS__.invoke("cloud_media_get", { pv: pv2, at: at2, pid: null, id: x.id, drive: null, name: x.name });
+        });
+      }).then(function(path2) {
+        return HOST.media.url(path2);
+      });
+      return cloudPlayUrl(pv2, x);
+    },
     web: function(each0, done2) {
       var each = function(m) {
         if (isTm(pv2) && x.size && +m.size === +x.size) m.tmf = { pv: pv2, id: x.id, size: +x.size };
@@ -81797,7 +81851,7 @@ function init$f() {
       });
       else {
         var ua = navigator.userAgent, br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "ブラウザ", os = /iPad|iPhone/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? "iPadOS / iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Linux/.test(ua) ? "Linux" : "—";
-        show2([["バージョン", "0.59.0（ブラウザ版）"], ["更新日時", "2027/01/01 09:10"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
+        show2([["バージョン", "0.59.0（ブラウザ版）"], ["更新日時", "2027/01/01 09:14"], ["ブラウザ", br + " / " + os], ["動作環境", ua]]);
       }
     },
     licenses: function() {
@@ -82991,7 +83045,7 @@ function init$9() {
 function init$8() {
   window.__matsuko = { E, S, P: function() {
     return P;
-  }, setP, changed, setProg, drawFrame, deskReq, fxApply, setFxGpuOff, bake3, threeReady, render3, drawTitleClip, openRough, XF };
+  }, setP, changed, setProg, drawFrame, deskReq, fxApply, setFxGpuOff, bake3, threeReady, render3, drawTitleClip, openRough, XF, playUrl: cloudPlayUrl };
   if (HOST) {
     refreshRecent();
     openPending().then(function(done2) {
