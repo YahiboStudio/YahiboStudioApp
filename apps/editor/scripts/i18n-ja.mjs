@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = join(root, '..', '..');
@@ -29,6 +30,10 @@ export const GROUPS = [
   ['Yahibo Media Browser', [...files(join(root, 'src/media'), TS), join(root, 'media.html'), join(root, 'media-web.html')]],
   ['Scenario Writer', [join(repo, 'src/yahibo-scenario-writer.html'), ...files(join(root, 'src/scenario'), TS)]],
   ['デスクトップ版（メニュー・エラーなど）', files(join(root, 'src-tauri/src'), /\.rs$/)],
+  ['アプリ共通の部品（メニューバー・チーム・絵コンテとボードの描く画面）', ['shell', 'team', 'draw', 'board'].flatMap((d) => files(join(root, 'src', d), TS))],
+  // 隣に置いた別のリポジトリ（あるときだけ）
+  ['Shigoro', files(join(repo, '..', 'yahibostudio_shigoro', 'src'), TS).concat(join(repo, '..', 'yahibostudio_shigoro', 'index.html'))],
+  ['サーバーからのメッセージ', [...['functions', 'collab/client', 'collab/shared', 'collab/worker/src'].flatMap((d) => files(join(repo, '..', 'YahiboStudio', d), TS)), ...['team', 'sw-cloud', 'play-sw'].map((n) => join(repo, '..', 'YahiboStudio', 'public', n + '.js'))]],
 ].map(([n, l]) => [n, l.filter(existsSync)]);
 
 /* データとして保存したり、サーバー（YahiboStudio の functions）と比べたりしている文字。画面の文字として直すと、
@@ -56,7 +61,7 @@ const TOK = new RegExp('(<[^>]*>|<[^>]*$|^[^<]*>)|(\\b' + AN + '=\\\\?")([^"\\\\
 function part(p, q, vis) {
   const mm = /^(\s*)([\s\S]*?)(\s*)$/.exec(p);
   const key = unesc(mm[2]);
-  if (!key || !JA.test(key) || KEEP.has(key)) return p;
+  if (!key || !JA.test(key) || KEEP.has(key) || /\d\.\d+,\d+\.\d|=\"|\)\{|\);|^bgm se me /.test(key)) return p;
   const nk = vis(key);
   return nk === key ? p : mm[1] + esc(nk, q) + mm[3];
 }
@@ -70,15 +75,31 @@ function body(b, q, vis) {
     return text != null ? part(text, q, vis) : m;
   });
 }
-/* JavaScript・TypeScript：コメントは飛ばし、文字列だけ */
+/* JavaScript・TypeScript：構文を読み、文字列だけを取り出す（コメント・正規表現・プログラムは触らない）。
+   `…${式}…` は、タグがなく、式の中にも日本語がなければ 1 つの文としてそのまま扱う。それ以外は、文字の切れ端ごとに分けて、式の中も見る */
 function js(s, vis) {
-  return s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g, (m, a, b, c) => {
-    if (a != null) return "'" + body(a, "'", vis) + "'";
-    if (b != null) return '"' + body(b, '"', vis) + '"';
-    if (c != null) return '`' + body(c, '`', vis) + '`';
-    return m;
-  });
+  const src = ts.createSourceFile('x.ts', s, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS), out = [];
+  const put = (a, b, q) => { const o = s.slice(a, b), n = JA.test(o) ? body(o, q, vis) : o; if (n !== o) out.push([a, b, n]); };
+  const walk = (n) => {
+    if (ts.isStringLiteral(n)) { const a = n.getStart(src); return put(a + 1, n.end - 1, s[a]); }
+    if (ts.isNoSubstitutionTemplateLiteral(n)) return put(n.getStart(src) + 1, n.end - 1, '`');
+    if (ts.isTemplateExpression(n)) {
+      const a = n.getStart(src) + 1, b = n.end - 1, x = s.slice(a, b);
+      if (!/[<>]/.test(x) && !/['"`]/.test(x.replace(/\('[\w.-]*'\)/g, '')) && !n.templateSpans.some((t) => JA.test(t.expression.getText(src)))) return put(a, b, '`');
+      put(a, n.head.end - 2, '`');
+      for (const t of n.templateSpans) { walk(t.expression); put(t.literal.getStart(src) + 1, t.literal.end - (t.literal.kind === ts.SyntaxKind.TemplateTail ? 1 : 2), '`'); }
+      return;
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(src);
+  let r = '', at = 0;
+  for (const [a, b, n] of out.sort((x, y) => x[0] - y[0])) { r += s.slice(at, a) + n; at = b; }
+  return r + s.slice(at);
 }
+// ビルドで入れた部分（「drawJs」などの印で囲んだところ）は触らない。元のファイルを直して、ビルドし直す
+const GEN = /\/\*(\w+(?:Css|Js))\*\/[\s\S]*?\/\*\/\1\*\//g;
+function noGen(s, fn) { const keep = []; return fn(s.replace(GEN, (m) => `/*gen${keep.push(m) - 1}gen*/`)).replace(/\/\*gen(\d+)gen\*\//g, (_, i) => keep[i]); }
 /* Rust：コメントは飛ばし、"…" の文字列だけ（'a' の文字やライフタイムは文字列として扱わない） */
 function rs(s, vis) {
   return s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|r#*"[\s\S]*?"#*|'(?:[^'\\\n]|\\.)'|"((?:[^"\\]|\\[\s\S])*)"/g, (m, b) => {
@@ -97,7 +118,7 @@ function html(s, vis) {
     return m;
   });
 }
-function visit(f, s, vis) { return f.endsWith('.html') ? html(s, vis) : f.endsWith('.rs') ? rs(s, vis) : js(s, vis); }
+function visit(f, s, vis) { return f.endsWith('.html') ? noGen(s, (x) => html(x, vis)) : f.endsWith('.rs') ? rs(s, vis) : js(s, vis); }
 
 const [cmd, path, ...rest] = process.argv.slice(2);
 if (!/^(export|apply)$/.test(cmd || '') || !path) {
@@ -118,6 +139,7 @@ if (cmd === 'export') {
       '「共通」は、いくつかのアプリで同じ文を使っているものです。直すと、どのアプリでも変わります。',
       '{0}・{1}・{}・{e}・{name} のような { } の部分には、名前や数字が入ります。そのまま残してください。',
       '文の端が切れているもの（「 を開きました」など）は、前後に名前などが入る文の一部です。',
+      '${…} の部分にも、名前や数字が入ります。{ } の中も含めて、そのまま残してください。',
       '\\n は改行です。',
       '「_変えられない文」は、データとして保存している文です。ここを直しても変わりません（変えたいときは、別に相談してください）。',
     ],
