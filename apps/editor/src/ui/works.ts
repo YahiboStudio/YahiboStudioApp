@@ -31,6 +31,7 @@ import { MAT, matOf } from '../core/contestMat';
 import { CONTESTS, LEADS, fmtProblems, hms, lenProblem, limText } from '../core/contest';
 import { content, findWork, leaves, newWork, sceneLens, total, usage, workKey, workKeys, workNos } from '../core/works';
 import { editOnce, readSnap } from '../core/swRoom';
+import { dvdMenuOn, dvdMenuSet } from './dvdMenu';
 
 var SN = null, AT = {}, BUSY = false; /* 読んだ台本の写し・読んだ時刻 */
 var ST = ['未確認', '許諾済み', 'フリー', '不要'];
@@ -70,6 +71,7 @@ export function workChecks() {
     var e = lenProblem(c, len); o.push([e ? 'wn' : 'ok', 'コンテストの時間', c.n + '　' + hms(len) + '（規定 ' + limText(c) + '）' + (e ? '　' + e : '')]);
     var f = xFmt(), x = S.x, r = String(x && x.res || '').split('×').map(Number), q = !x || !f ? [] : fmtProblems(c, { audio: !!x.audio, tile: xTile(), codec: cdc(f), w: r[0] || 0, h: r[1] || 0, fps: num(x.fps) || 0 });
     o.push(q.length ? ['wn', 'コンテストの形式', q.join('。'), '形式を合わせる', 'wkFit'] : ['ok', 'コンテストの形式', '規定に合っています']);
+    if (c.nomenu && dvdMenuOn() && /^(dvd|iso)$/.test(xTile())) o.push(['wn', 'DVD のメニュー', 'このコンテストでは、DVD にメニューを付けられません', '付けない', 'wkNoMenu']);
     if (c.lead) { var L = LEADS[c.lead], n = leadsOf().length; o.push(n ? ['ok', L.n, '前後に付いています（作品の時間には入れていません）'] : ['wn', L.n, '作品の前後に ' + L.s + ' 秒ずつ必要です', '提出用を作る', 'wkLead']); }
     if (c.cr) { var sch = p && String(p.plan.csch || '').trim(); o.push(!sch ? ['wn', '学校名のクレジット', '作品の最後に、学校名のクレジットが必要です。台本に学校名を入力すると、自動で確認します'] : creditAt(sch, len) ? ['ok', '学校名のクレジット', sch] : ['wn', '学校名のクレジット', '最後の 20 秒のテロップに「' + sch + '」が見つかりません']); }
   }
@@ -197,4 +199,4 @@ document.addEventListener('change', function (e) {
   var t = e.target; if (!t || !t.dataset || t.dataset.wkct === undefined) return;
   mark(); var s = Object.assign({}, P.settings || {}); if (t.value) s.contest = t.value; else delete s.contest; P.settings = s; changed();
 });
-export function init() { Object.assign(ACT, { ctMat: matDlg, wkOpen: open, wkGo: send, wkFit: fit, wkLead: leadDlg, wkTpPick: leadPick, wkTpGo: function () { var m = M(LD); if (m) leadMake(m); } }); }
+export function init() { Object.assign(ACT, { ctMat: matDlg, wkOpen: open, wkGo: send, wkFit: fit, wkNoMenu: function () { dvdMenuSet(false); }, wkLead: leadDlg, wkTpPick: leadPick, wkTpGo: function () { var m = M(LD); if (m) leadMake(m); } }); }

@@ -3598,5 +3598,7 @@
   "時刻（秒）": "Time (s)",
   "灰色の部分には、書き出した映像の 1 コマが入ります。": "Grey areas will show frames from the exported video.",
   "付ける": "Add",
-  "編集…": "Edit\u2026"
+  "編集…": "Edit\u2026",
+  "このコンテストでは、DVD にメニューを付けられません": "This contest doesn't allow a menu on the DVD",
+  "付けない": "Don't add"
 }

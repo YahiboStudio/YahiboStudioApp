@@ -1,9 +1,9 @@
 // コンテストの規定（書き出し前のチェック・提出用のシーケンス）。画面には触らない。
 // 鍵（k）と時間は Scenario Writer の CTS と同じ。片方を変えたら、もう片方も変える
-export interface Contest { g: string; n: string; min: number; max: number; tv?: 1; /** 作品の前後に付けるもの */ lead?: 'tp' | 'bk' | 'si'; /** 作品の最後に学校名のクレジットが要る */ cr?: 1; /** 決まっている映像の形式（MP4・H.264・1920×1080 以下・30fps 以下） */ mp4?: 1 }
+export interface Contest { g: string; n: string; min: number; max: number; tv?: 1; /** 作品の前後に付けるもの */ lead?: 'tp' | 'bk' | 'si'; /** DVD にメニューを付けられない */ nomenu?: 1; /** 作品の最後に学校名のクレジットが要る */ cr?: 1; /** 決まっている映像の形式（MP4・H.264・1920×1080 以下・30fps 以下） */ mp4?: 1 }
 const JH = 'NHK杯全国中学校放送コンテスト', HS = 'NHK杯全国高校放送コンテスト', SB = '全国高等学校総合文化祭（放送部門）', UN = 'NHK全国大学放送コンテスト', EX = 'そのほかの映像コンテスト';
 export const CONTESTS: Record<string, Contest> = {
-  jh43tv: { g: JH, n: 'N コン（中学校）テレビ番組', min: 300, max: 480, tv: 1, lead: 'tp' },
+  jh43tv: { g: JH, n: 'N コン（中学校）テレビ番組', min: 300, max: 480, tv: 1, lead: 'tp', nomenu: 1 },
   jh43ra: { g: JH, n: 'N コン（中学校）ラジオ番組', min: 300, max: 420 },
   hs73rd: { g: HS, n: 'N コン（高校）ラジオドキュメント', min: 390, max: 420, lead: 'si' },
   hs73td: { g: HS, n: 'N コン（高校）テレビドキュメント', min: 450, max: 480, tv: 1, lead: 'tp', cr: 1, mp4: 1 },
