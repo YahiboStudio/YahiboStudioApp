@@ -30,6 +30,8 @@ export function fillRange(root) { for (const e of root.querySelectorAll('input[t
 
 export const toSize = (v) => Math.max(1, Math.round(Math.pow(v / 100, 2) * 149 + 1)), fromSize = (s) => Math.round(Math.sqrt((s - 1) / 149) * 100);
 
+/** 配色が暗いか（文字の色が明るいか）で見る */
+export function darkOf(el) { const m = (getComputedStyle(el).color.match(/[\d.]+/g) || []).map(Number); return m[0] * 0.3 + m[1] * 0.6 + m[2] * 0.1 > 128; }
 /** 今の道具の色・太さ・濃さを、ボタンとパネルに表示する */
 export function lineSync(D) {
   const s = D.set, t = s.tool, el = D.el, q = (x) => el.querySelector(x), c = s[t], gap = t === 'fill';

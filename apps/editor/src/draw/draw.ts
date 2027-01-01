@@ -6,7 +6,7 @@ import { CAMS, RATIO, camName, camOf, clock, hold as holdF, secOf, sum } from '.
 import { play } from './player';
 import { ID, about, at as mapAt, flood, isId, mul, outline, shift, snap } from './geo';
 import { FONT, LH, RES, XY, drop, hole, isShape, lift, loadImg, mk, paint, put } from './ink';
-import { COL, FINGER_ASK, I, LINE_BTN, LINE_PANEL, add, ask, btn, fillRange, finger, gDown, gMove, gUp, helpUi, isEra, lineInput, lineSync, lineUi, loadSet, loc, meter, note, press, say, slim, sv, touches } from './kit';
+import { COL, FINGER_ASK, I, LINE_BTN, LINE_PANEL, add, ask, btn, darkOf, fillRange, finger, gDown, gMove, gUp, helpUi, isEra, lineInput, lineSync, lineUi, loadSet, loc, meter, note, press, say, slim, sv, touches } from './kit';
 import { MAXL, bounds, firstOf, hasInk, newDoc, okDoc } from './stroke';
 
 export * as board from '../board/board';
@@ -76,7 +76,7 @@ export async function open(h, id = null, meta = null) {
   if (D.set.tool === 'hand') D.set.tool = 'pen';
   D.ly.hidden = !(D.set.lay ?? innerWidth > 1240) || innerWidth < 900; D.fw.hidden = !(D.set.flow ?? (innerWidth >= 900 && innerHeight >= 700));
   D.side = () => { D.ly.hidden = D.nf.hidden = true; D.el.querySelector('[data-yd=lay]').setAttribute('aria-expanded', false); };
-  bind(); ui(); D.ro = new ResizeObserver(size); D.ro.observe(D.box); size(); el.focus({ preventScroll: true });
+  watch(); bind(); ui(); D.ro = new ResizeObserver(size); D.ro.observe(D.box); size(); el.focus({ preventScroll: true });
   await load(id);
 }
 const keyOf = (c) => (c ? (c.dw || '') + '|' + (c.name || '') : '');
@@ -92,7 +92,7 @@ async function load(id, from) {
   const rt = from || RATIO.find((r) => r[0] === me.set.rt)?.slice(1) || [1280, 720]; doc = doc || newDoc(rt[0], rt[1]); doc.L = doc.L.map((l) => ({ ...l, s: l.s.slice(firstOf(l.s)) }));
   me.free?.(); me.id = id; me.doc = doc; me.act = (doc.L.filter((l) => !l.h).pop() || doc.L[doc.L.length - 1]).id; me.H = [{ L: doc.L, a: me.act, w: doc.w, h: doc.h }]; me.hi = 0; me.C.clear(); me.rev = newRev(); me.free = lock(me.rev); me.dirty = false; me.saved = Promise.resolve(); me.base = keyOf(id && me.h.get(id)); me.h.at?.(id);
   me.bg = doc.bg ? await loadImg(doc.bg).catch(() => null) : null; if (D !== me) return;
-  if (id) { me.meta = {}; me.after = null; } me.prev = null; me.busy--; under(); dirty(); fit(); ui(); info(); say(D, '');
+  if (id) { me.meta = {}; me.after = null; } me.prev = null; me.busy--; under(); shade(); dirty(); fit(); ui(); info(); say(D, '');
 }
 /* ---------- コマの流れ ---------- */
 const card = () => (D.id && D.h.get(D.id)) || D.meta;
@@ -200,6 +200,25 @@ const go = (d) => hop(async (me) => { // d：-1 前・1 次・0 新しいコマ�
 });
 
 /* ---------- 表示 ---------- */
+/* ダークモード：画面だけ、用紙を黒系にする。線のデータ・書き出す画像・小さな絵・塗りつぶしと色の取得の計算は、いつも白い用紙のまま。
+   写真などの上に描くコマは、そのままの色で表示する。色は、色合いを残して明るさだけを反対にする（画面の用紙は night、パネルの色の見本は vis。同じ計算） */
+const PK = [0x14, 0xeb];
+export function vis(c) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c); if (!m) return c; const a = m.slice(1).map((x) => parseInt(x, 16) / 255), lum = (v) => v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11, l = 1 - lum(a), b = a.map((x) => x + l - lum(a)), lo = Math.min(...b), hi = Math.max(...b);
+  const o = b.map((x) => (lo < 0 ? l + (x - l) * l / (l - lo) : hi > 1 ? l + (x - l) * (1 - l) / (hi - l) : x)); return '#' + o.map((x) => Math.min(PK[1], Math.max(PK[0], Math.round(x * 255))).toString(16).padStart(2, '0')).join('');
+}
+/** 用紙の範囲（画面の座標）の明るさを反対にする */
+function night(g, x, y, w, h) {
+  const X = Math.ceil(x), Y = Math.ceil(y), X1 = Math.floor(x + w), Y1 = Math.floor(y + h), x0 = Math.max(0, X), y0 = Math.max(0, Y), W = Math.min(D.cv.width, X1) - x0, H = Math.min(D.cv.height, Y1) - y0; if (W < 1 || H < 1) return;
+  const t = D.nt = D.nt && D.nt.width === W && D.nt.height === H ? D.nt : mk(W, H), q = t.getContext('2d'); q.clearRect(0, 0, W, H); q.drawImage(D.cv, x0, y0, W, H, 0, 0, W, H);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const op = (o, c) => { g.globalCompositeOperation = o; g.fillStyle = c; g.fillRect(x0, y0, W, H); }; op('difference', '#fff'); g.globalCompositeOperation = 'hue'; g.drawImage(t, x0, y0); op('lighten', '#141414'); op('darken', '#ebebeb');
+  // 端の半端な画素は消して、用紙の端が分かるように細い線で囲む
+  g.globalCompositeOperation = 'source-over'; const e = Math.max(1, Math.round(D.k)); for (const r of [[X - e, Y - e, X1 - X + e * 2, e], [X - e, Y1, X1 - X + e * 2, e], [X - e, Y, e, Y1 - Y], [X1, Y, e, Y1 - Y]]) { g.clearRect(...r); g.fillStyle = '#4a4a4a'; g.fillRect(...r); } g.restore();
+}
+/** 配色や用紙が変わったとき、見本の色も合わせる */
+function shade() { if (!D || !D.el) return; const v = !!D.doc && !D.doc.bg && darkOf(D.el); if (v === !!D.vis) return; D.vis = v ? vis : null; ui(); dirty(); }
+let WT = false;
+function watch() { if (WT) return; WT = true; new MutationObserver(shade).observe(document.documentElement, { attributes: true }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', shade); }
 function size() { if (!D) return; const r = D.box.getBoundingClientRect(), k = Math.min(3, devicePixelRatio || 1); D.k = k; D.cv.width = Math.max(1, Math.round(r.width * k)); D.cv.height = Math.max(1, Math.round(r.height * k)); D.bw = r.width; D.bh = r.height; if (D.fit) fit(); else dirty(); }
 function fit() { if (!D.doc) return; const p = Math.min(28, D.bw * 0.03), s = Math.max(0.05, Math.min((D.bw - p * 2) / D.doc.w, (D.bh - p * 2) / D.doc.h)); D.v = { s, x: (D.bw - D.doc.w * s) / 2, y: (D.bh - D.doc.h * s) / 2 }; D.fit = true; dirty(); }
 function zoom(k, x = D.bw / 2, y = D.bh / 2) { const s = Math.min(16, Math.max(0.05, D.v.s * k)), r = s / D.v.s; D.v = { s, x: x - (x - D.v.x) * r, y: y - (y - D.v.y) * r }; hold(); }
@@ -220,7 +239,7 @@ function frame() {
     g.globalAlpha = 1;
     if (l === A && L && L.k.t !== 'era' && L.k.p.length) paint(g, { ...L.k, o: L.k.o * o, p: L.more ? L.k.p.concat(L.more) : L.k.p }, W, H);
   }
-  g.restore();
+  g.restore(); if (D.vis) night(g, k * v.x, k * v.y, k * v.s * W, k * v.s * H);
   g.setTransform(k, 0, 0, k, 0, 0); const scr = (z) => [z[0] * v.s + v.x, z[1] * v.s + v.y];
   guides(g, scr); cams(g, scr);
   if (D.las) line2(g, D.las.P.map(scr), false);
@@ -320,7 +339,7 @@ function textAt(x, y) {
 }
 function fitText() {
   const t = D.ta; if (!t) return; const { k } = D.tk, z = D.v.s; const [w] = textBox({ ...k, x: t.value || '　' });
-  Object.assign(t.style, { left: k.p[0] / 10 * z + D.v.x + 'px', top: k.p[1] / 10 * z + D.v.y + 'px', color: k.c, font: `${k.s}px ${FONT}`, lineHeight: LH, width: w + k.s * 1.2 + 'px', height: t.value.split('\n').length * k.s * LH + 'px', transform: `scale(${z})` });
+  Object.assign(t.style, { left: k.p[0] / 10 * z + D.v.x + 'px', top: k.p[1] / 10 * z + D.v.y + 'px', color: D.vis ? D.vis(k.c) : k.c, font: `${k.s}px ${FONT}`, lineHeight: LH, width: w + k.s * 1.2 + 'px', height: t.value.split('\n').length * k.s * LH + 'px', transform: `scale(${z})` });
 }
 function endText(cancel) {
   const t = D.ta; if (!t) return; const { k, old } = D.tk, x = t.value.replace(/\s+$/, ''); D.ta = D.tk = null; t.remove(); const n = k;

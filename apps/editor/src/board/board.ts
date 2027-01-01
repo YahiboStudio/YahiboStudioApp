@@ -3,7 +3,7 @@
 // - 上の帯・線の設定・筆圧・ジェスチャー・線の描き方は、絵コンテと同じ部品（../draw/kit.ts・ink.ts）を使う
 // - 用紙に端がないので、見えている範囲とその周りだけを 1 枚の絵（base）に描いておき、動かすときはずらして足りない所だけを描く
 import { FONT, XY, isShape, mk, paint, trail } from '../draw/ink';
-import { COL, FINGER_ASK, LINE_BTN, LINE_PANEL, add, ask, btn, finger, gDown, gMove, gUp, helpUi, isEra, lineInput, lineSync, lineUi, loadSet, loc, meter, note, press, say, slim, sv, touches, I as IC } from '../draw/kit';
+import { COL, FINGER_ASK, LINE_BTN, LINE_PANEL, add, ask, btn, darkOf, finger, gDown, gMove, gUp, helpUi, isEra, lineInput, lineSync, lineUi, loadSet, loc, meter, note, press, say, slim, sv, touches, I as IC } from '../draw/kit';
 import { snap } from '../draw/geo';
 import { penWidth, smooth } from '../draw/stroke';
 import { LAB, MAXN, NOTE, apply, area, boxOf, canLink, chain, clone, curveOf, ends, fitTo, group, hit, hitCurve, ink, inOrder, inside, isLine, join, meet, okBoard, rebased, seqOf, shape, shapeP, units, within, words, wrap } from './model';
@@ -58,7 +58,7 @@ function over(x, y, z) { const O = order(); if (D.cdo !== O) { D.cdo = O; D.cds 
 function onCard(i) { order(); if (D.cdo !== D.ord) over(0, 0, -1); let v = D.ovm.get(i); if (v === undefined) D.ovm.set(i, v = over(i.x + i.w / 2, i.y + i.h / 2, i.z)); return v; }
 const tone = (i, src = i) => (dark() && !onCard(src) ? vis(i.c) : i.c);
 /** 配色が変わったら描き直す */
-function shade() { if (!D || D.wait || !D.el) return; const m = (getComputedStyle(D.el).color.match(/[\d.]+/g) || []).map(Number), v = m[0] * 0.3 + m[1] * 0.6 + m[2] * 0.1 > 128; if (D.dk === v) return; D.dk = v; D.vis = v ? vis : null; D.base = null; D.tc = null; D.sig = ''; D.el.classList.toggle('yddk', v); if (D.items) { ui(); dirty(); } }
+function shade() { if (!D || D.wait || !D.el) return; const v = darkOf(D.el); if (D.dk === v) return; D.dk = v; D.vis = v ? vis : null; D.base = null; D.tc = null; D.sig = ''; D.el.classList.toggle('yddk', v); if (D.items) { ui(); dirty(); } }
 let WT = false;
 function watch() { if (WT) return; WT = true; new MutationObserver(shade).observe(document.documentElement, { attributes: true }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', shade); }
 function draw(g, i, src) {
