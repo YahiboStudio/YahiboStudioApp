@@ -12,10 +12,10 @@
 |---|---|---|
 | [GitHub の Releases](https://github.com/YahiboStudio/YahiboStudioApp/releases/latest) | Windows・Mac・Linux | 無料 |
 | [Web 版](https://yahibostudio.com/editor/) | ブラウザ | 無料・インストールなし |
-| Microsoft Store | Windows | 準備中（有料・無料体験あり） |
+| Microsoft Store | Windows | 準備中（無料） |
 | Flathub・Snap Store | Linux | 準備中 |
 
-どこで入手しても、機能は同じです。Microsoft Store の版は、インストールと更新が手軽になり、開発の応援にもなります。
+どこで入手しても、機能は同じです。Microsoft Store の版は、インストールと更新が手軽になります。
 
 - 入れ方：[導入の手引き](docs/install-guide.md)
 - 使い方：<https://yahibostudio.com/guide/>
