@@ -10,6 +10,7 @@ import { HOST } from '../desktop';
 import { R } from './media';
 import { LABEL_FIELD, counts, excerpt, linksOfRow, nums, scriptSettings, stateOf } from '../scriptLink';
 import { ROW_TEXT_KEYS } from '../../core/link';
+import { rowNeeds } from '../../core/sceneFind';
 
 function clipName(c) { var m = c.m && M(c.m); return c.type === 'title' ? (String(c.label || '').split('\n')[0] || 'テロップ') : m ? m.n : c.label || 'クリップ'; }
 function chipFor(l) {
@@ -53,7 +54,7 @@ function linkView() {
       '</div>' +
       '<div class="scl">' + ls.map(chipFor).join('') +
         (orph ? (ls.length ? '<div class="row" style="gap:6px;margin-top:4px"><select class="inp" data-in="scrRelink" data-row="' + r.id + '" aria-label="付け替える行" style="height:26px;min-width:0;flex:1"><option value="">別の行へ付け替える…</option>' + opts + '</select></div>' : '')
-          : '<button class="b s"' + A('scrLink', r.id) + (sel.length ? '' : ' disabled') + ' title="編集ページで選んでいるクリップを、この行に紐づける">＋ 選んだクリップ</button>') +
+          : '<button class="b s"' + A('scrLink', r.id) + (sel.length ? '' : ' disabled') + ' title="編集ページで選んでいるクリップを、この行に紐づける">＋ 選んだクリップ</button>' + (!ls.length && rowNeeds(r).length ? '<button class="b s"' + A('scrFind', r.id) + '>素材を探す</button>' : '')) +
       '</div></div>';
   };
   var body = '', any = false;
@@ -71,7 +72,7 @@ function linkView() {
     '<div class="row" style="height:50px;flex:none;gap:10px;padding:0 16px;border-bottom:1px solid var(--dv)">' +
       '<b style="font-size:14px">' + h(s.title || '台本') + '</b><span class="mu">書き出し #' + s.exportSeq + '　取り込み ' + h(new Date(s.importedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</span>' +
       (S.scrNotice ? '<span class="chip c-wn">台本が更新されました</span>' : '') +
-      teamBadge() + '<span class="grow"></span>' + (teamOk() && !st.team ? btn('チームのプロジェクトから…', 'teamPick', '', 's') : '') + (P.scriptBackup ? btn('取り込みを元に戻す', 'scrUndo', '', 's') : '') + (!st.team && s.rows.some(function (r) { return !r.deleted && r.type === 'テロップ'; }) ? btn('テロップを並べる…', 'scrTelop', '', 's') : '') + (!st.team && (s.cards || []).length ? btn('絵コンテを並べる…', 'scrBoard', '', 's') : '') + btn((HOST && st.path) || st.team ? '取り込む' : '取り込む…', 'scrImport', '', S.scrNotice ? 'pri' : '') + '</div>' +
+      teamBadge() + '<span class="grow"></span>' + (teamOk() && !st.team ? btn('チームのプロジェクトから…', 'teamPick', '', 's') : '') + (P.scriptBackup ? btn('取り込みを元に戻す', 'scrUndo', '', 's') : '') + btn('素材を探す…', 'scrFind', '', 's') + (!st.team && s.rows.some(function (r) { return !r.deleted && r.type === 'テロップ'; }) ? btn('テロップを並べる…', 'scrTelop', '', 's') : '') + (!st.team && (s.cards || []).length ? btn('絵コンテを並べる…', 'scrBoard', '', 's') : '') + btn((HOST && st.path) || st.team ? '取り込む' : '取り込む…', 'scrImport', '', S.scrNotice ? 'pri' : '') + '</div>' +
     '<div class="row" style="flex:none;gap:6px;padding:8px 16px;border-bottom:1px solid var(--dv)"><span class="seg">' + seg.map(function (x) { return btn(x[1] + (x[2] !== '' ? ' ' + x[2] : ''), 'scrFilter', x[0], 's' + (f === x[0] ? ' on' : '')); }).join('') + '</span></div>' +
     '<div class="srh"><div>番号</div><div>時間</div><div>図画・音楽</div><div>映像</div><div>内容</div><div>クリップ</div></div>' +
     '<div class="scroll">' + body + '</div></div>';

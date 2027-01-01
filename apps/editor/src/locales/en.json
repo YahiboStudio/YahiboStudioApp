@@ -3578,5 +3578,15 @@
   "リンクをコピーしました": "Link copied",
   "チームに共有したプロジェクトで使えます": "Available for projects shared with a team",
   "メンバー以外は、リンクを開いても見られません。": "Only team members can open this link.",
-  "チームのメンバーが、ブラウザで動画を見て、時刻付きのコメントを書けます。コメントは、このプロジェクトのタイムラインにも表示されます。": "Team members can watch the video in a browser and leave timed comments. Comments also appear on this project's timeline."
+  "チームのメンバーが、ブラウザで動画を見て、時刻付きのコメントを書けます。コメントは、このプロジェクトのタイムラインにも表示されます。": "Team members can watch the video in a browser and leave timed comments. Comments also appear on this project's timeline.",
+  "素材を探す…": "Find media\u2026",
+  "素材を探す": "Find media",
+  "台本から素材を探す": "Find media from the script",
+  "台本の「映像」「図画・音楽」から、名前の近い素材を探します。配置したクリップは、台本の行に紐づきます。": "Finds media with similar names from the script's video and audio columns. Placed clips are linked to the script row.",
+  "配置済みの行も表示": "Also show placed rows",
+  "名前の近い素材がありません": "No media with a similar name",
+  "素材サイトで探す": "Search media sites",
+  "配置しました": "Placed",
+  "素材が必要な行は、すべて配置済みです": "Every row that needs media is placed",
+  "素材の説明が書かれた行がありません": "No rows describe media"
 }
