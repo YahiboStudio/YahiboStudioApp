@@ -7,6 +7,7 @@
    - 選んでいるクリップの範囲を点線の枠で示す
    当たり判定は、クリップを 1 つだけ小さな絵に描いて、押した所が透明でないかで決める（形・回転・エフェクトに沿う）
    ================================================================ */
+import { snapEnd, snapMove } from './guides';
 import { hidden3 } from '../core/skin3';
 import { S } from './state';
 import { C, P, T, cEnd, vTracks } from './project';
@@ -312,11 +313,14 @@ function onDown(e) {
   /* 選んでいるもののうち、いま見えていて動かせるものを、同じだけ動かす */
   var grp = S.sel.map(C).filter(function (x) { return x && editable(x) && S.t.edit >= x.start - 1e-9 && S.t.edit < cEnd(x); });
   if (grp.indexOf(c) < 0) grp = [c];
-  var p0 = grp.map(function (x) { return [propVal(x, 'x'), propVal(x, 'y')]; }), sx = e.clientX, sy = e.clientY, moved = false;
+  var p0 = grp.map(function (x) { return [propVal(x, 'x'), propVal(x, 'y')]; }), sx = e.clientX, sy = e.clientY, moved = false, sb0 = null;
   var mv = function (ev) {
     var dx = ev.clientX - sx, dy = ev.clientY - sy;
     if (!moved) { if (Math.abs(dx) + Math.abs(dy) < 4) return; moved = true; mark(); document.body.classList.add('cvmove'); }
     if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    /* 表示しているガイドに合わせる（Ctrl・⌘ で無効） */
+    if (!sb0) { if (GEO && GEO.pts && GEO.id === c.id) { var gx = GEO.pts.map(function (q) { return q[0]; }), gy = GEO.pts.map(function (q) { return q[1]; }), ml = Math.min.apply(null, gx), mt0 = Math.min.apply(null, gy); sb0 = [ml, mt0, Math.max.apply(null, gx) - ml, Math.max.apply(null, gy) - mt0]; var px0 = (propVal(c, 'x') - p0[grp.indexOf(c)][0]) / 100, py0 = (propVal(c, 'y') - p0[grp.indexOf(c)][1]) / 100; sb0[0] -= px0; sb0[1] -= py0; } else sb0 = null; }
+    var sn = snapMove(sb0, dx / f.bw, dy / f.bh, f.bw, f.bh, ev.ctrlKey || ev.metaKey); dx = sn[0] * f.bw; dy = sn[1] * f.bh;
     if (grp.length < 2) { setProp(c.id, 'x', +(p0[0][0] + dx / f.bw * 100).toFixed(2)); setProp(c.id, 'y', +(p0[0][1] + dy / f.bh * 100).toFixed(2)); return; }
     /* グループ：動かす量を 0.1% 単位にそろえ、それぞれの位置に足す（1 つずつ丸めると、文字の間がずれるため） */
     var mx = Math.round(dx / f.bw * 1000) / 10, my = Math.round(dy / f.bh * 1000) / 10;
@@ -326,7 +330,7 @@ function onDown(e) {
     });
     redrawProg();
   };
-  var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); document.body.classList.remove('cvmove'); if (moved) changed(); };
+  var up = function () { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); document.body.classList.remove('cvmove'); snapEnd(); if (moved) changed(); };
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 /* 上に乗ったら、動かせるものの上では手の形のカーソル */

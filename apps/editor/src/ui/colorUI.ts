@@ -15,6 +15,7 @@ import { applyMotionPreset, srcTime } from '../core/keyframes';
 import { canFx } from './pages/fx';
 import { FXN_BY, fxnAdd, fxnOn } from './fxNew';
 import { MULTI, addInstance, moveLast, unitOn } from './deco';
+import { applyMy } from './fxPresets';
 import { S } from './state';
 import { analyse } from './stabUi';
 import { FAN, fanReset, multiTitles } from './fanout';
@@ -56,6 +57,7 @@ export function lutOff(cid) { var c = C(cid); if (!c) return; mark(); delete c.c
 
 /** 選んでいるクリップに付ける。テロップを複数選んでいれば、それぞれに付ける（元に戻すのは 1 回で） */
 export function fxApplySel(c, id) {
+  if (id.indexOf('my:') === 0) { if (c && S.sel.indexOf(c.id) < 0) S.sel = [c.id]; return applyMy(id.slice(3)); } /* マイプリセット */
   if (id.indexOf('d3:') === 0) return addAux3(id.slice(3), S.t.edit); /* 3D のカメラ・ヌル・ライト */
   var L = multiTitles();
   if (!L || !c || L.indexOf(c) < 0) return fxApply(c, id);

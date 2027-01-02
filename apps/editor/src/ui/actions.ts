@@ -119,7 +119,7 @@ ACT={
   delSel:function(){delClips(S.sel.slice(),false);},rdel:function(){delClips(S.sel.slice(),true);},
   split:function(){if(S.page!=='edit'&&S.page!=='fx')go('edit');var ids=S.sel.filter(function(id){var c=C(id);return c&&S.t.edit>c.start&&S.t.edit<cEnd(c);});splitAt(S.t.edit,ids);},
   /* エフェクトページでキーフレームを選んでいるときは、キーフレームのコピー・切り取り・貼り付け */
-  copy:function(){if(kfFocus()&&kfCopySel())return;if(copySel())toast('コピーしました');},cut2:function(){if(kfFocus()&&kfCopySel(true))return;if(copySel())delClips(S.sel.slice(),false);},paste:function(){if(kfFocus()&&kfPaste())return;pasteAt(S.t.edit,null,S.tgtTrack);},
+  copy:function(){if(S.page==='fx'&&S.fxFoc==='fx'&&S.fxU){ACT.fxCopy(S.fxU);return;}if(kfFocus()&&kfCopySel())return;if(copySel())toast('コピーしました');},cut2:function(){if(kfFocus()&&kfCopySel(true))return;if(copySel())delClips(S.sel.slice(),false);},paste:function(){if(S.page==='fx'&&S.fxFoc==='fx'&&S.fxU){ACT.fxPaste();return;}if(kfFocus()&&kfPaste())return;pasteAt(S.t.edit,null,S.tgtTrack);},
   /* 右クリックした所（トラックと時刻）に貼り付ける */
   dup:function(){var L=copySel();if(!L)return;var end=Math.max.apply(null,L.map(cEnd));pasteAt(end);},
   selAll:function(){S.sel=P.clips.filter(function(c){return !locked(c);}).map(function(c){return c.id;});draw();},

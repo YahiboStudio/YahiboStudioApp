@@ -16,7 +16,8 @@ import { HOST } from './desktop';
 import { closeMenu, openCx, toast } from './menus';
 import { draw, go } from './render';
 import { changed, mark } from './store';
-import { fxClip } from './pages/fx';
+import { fxClip, keysOf } from './pages/fx';
+import { hasFxClip } from './fxPresets';
 import { moveBefore, moveLast } from './deco';
 import { links, linksOfRow } from './scriptLink';
 import { RC } from './recorder';
@@ -62,6 +63,7 @@ function fxSecItems(sec) {
   }
   var ck = sec.querySelector('.fxon');
   if (ck) { if (o.length) o.push('-'); o.push([ck.checked ? 'エフェクトを無効にする' : 'エフェクトを有効にする', 'fxTgl@' + ck.dataset.cid + '|' + key]); }
+  if (ck) { var cc0 = ck.dataset.cid.split('::')[0]; o.push(['エフェクトをコピー', 'fxCopy@' + cc0 + '|' + key], ['すべてのエフェクトをコピー', 'fxCopyAll@' + cc0], ['エフェクトを貼り付け', 'fxPaste', '', '', !hasFxClip()], ['プリセットを保存…', 'fpNew@' + cc0], '-'); }
   if (x) { if (o.length && !ck) o.push('-'); o.push(['エフェクトを削除', 'fxOff@' + x.dataset.v]); }
   return o.length ? o : null;
 }
@@ -72,8 +74,9 @@ export function kfItems() {
   var c = fxClip(), dis = !c, e = easeNow(), mode = function (l, v) { return [l, 'ezSet@' + v, '', e === v || v === 'linear' && e == null, dis]; };
   return [['キーフレームを追加／削除', 'kfToggle', '', '', dis], ['前のキーフレームへ', 'kfPrev', '', '', dis], ['次のキーフレームへ', 'kfNext', '', '', dis], '-',
     mode('リニア', 'linear'), mode('停止', 'hold'),
+    ['イージーイーズ', 'ezEasy@both', 'F9', '', dis], ['イージーイーズ（入る側）', 'ezEasy@in', 'Shift+F9', '', dis], ['イージーイーズ（出る側）', 'ezEasy@out', 'Ctrl+Shift+F9', '', dis],
     ['イージング…', 'ezOpen', '', !!e && !/^(linear|hold)$/.test(e), dis], { h: 'よく使う番号' }].concat(easeRecent().map(function (n) { return [n + '　' + easeNumName(n), 'ezNum@' + n, '', e === 'n' + n, dis]; }), ['-',
-    ['選んだキーフレームをコピー', 'copy', 'Ctrl+C', '', !(S.kfSel || []).length], ['選んだキーフレームを切り取り', 'cut2', 'Ctrl+X', '', !(S.kfSel || []).length], ['キーフレームを貼り付け', 'paste', 'Ctrl+V', '', dis || !S.kfClip], '-',
+    ['選んだキーフレームの時間を反転', 'kfRev', '', '', (S.kfSel || []).length < 2], ['選んだキーフレームをコピー', 'copy', 'Ctrl+C', '', !(S.kfSel || []).length], ['選んだキーフレームを切り取り', 'cut2', 'Ctrl+X', '', !(S.kfSel || []).length], ['キーフレームを貼り付け', 'paste', 'Ctrl+V', '', dis || !S.kfClip], '-',
     ['このプロパティのキーフレームをすべて削除', 'kfClear', '', '', dis]]);
 }
 
@@ -81,7 +84,7 @@ export function kfItems() {
 function monitorItems() {
   if (S.page === 'cut') return [playItem(), '-', ['イン点を設定', 'setIn'], ['アウト点を設定', 'setOut'], '-', ['インサート', 'cutIns'], ['上書き', 'cutOvr']];
   var st = C(S.sel[0]), tpl = st && st.type === 'title' && st.st !== 'credit' && (S.page === 'edit' || S.page === 'fx') ? ['-', ['テンプレートを作成', 'tplNew@' + st.id]].concat(splittable(st) && !st.link ? [['文字ごとに分割', 'tSplit@' + st.id]] : []) : [];
-  var fo = ['-', ['現在のフレームを画像で書き出す…', 'frameOut']];
+  var fo = ['-', { h: '表示の倍率' }, ['全体を表示', 'pvScale@fit'], ['50%', 'pvScale@50'], ['100%', 'pvScale@100'], ['200%', 'pvScale@200'], '-', ['現在のフレームを画像で書き出す…', 'frameOut']];
   if (S.page === 'fx') return [playItem(), ['先読みプレビュー', 'ramPv', 'Shift+Space'], ['先読みしたコマを消去', 'ramClear'], '-', ['イン点を設定', 'pin'], ['アウト点を設定', 'pout'], ['イン・アウトを消去', 'pclear', '', '', P.pin == null && P.pout == null], '-', ['テロップを追加', 'addTitle'], ['図形を追加', 'shapeAdd@rect'], '-'].concat(kfItems().slice(0, 3), tpl, fo);
   if (S.page === 'edit') return [playItem(), ['先読みプレビュー', 'ramPv', 'Shift+Space'], ['先読みしたコマを消去', 'ramClear'], '-', ['イン点を設定', 'pin'], ['アウト点を設定', 'pout'], ['イン・アウトを消去', 'pclear', '', '', P.pin == null && P.pout == null], '-', ['テロップを追加', 'addTitle'], ['図形を追加', 'shapeAdd@rect']].concat(tpl, fo);
   return [playItem()];
@@ -128,6 +131,9 @@ function itemsFor(t) {
   if (el) return [['使う', 'tMine@' + el.dataset.v], '-', ['名前を変更…', 'tplRen@' + el.dataset.v], ['削除', 'tplDel@' + el.dataset.v]];
   el = q('[data-a="shapeAdd"]');
   if (el) return [['再生ヘッドの位置に追加', 'shapeAdd@' + el.dataset.v]];
+  /* マイプリセット */
+  el = q('[data-a="fxApply"]');
+  if (el && el.dataset.v.indexOf('my:') === 0) { var my = el.dataset.v.slice(3); return [['選んでいるクリップに適用', 'fxApply@' + el.dataset.v, '', '', !fxClip()], '-', ['名前を変更…', 'fpRen@' + my], ['削除', 'fpDel@' + my]]; }
   /* エフェクト */
   el = q('[data-a="fxApply"]');
   if (el && el.dataset.v.indexOf('d3:') === 0) return [['再生ヘッドの位置に追加', 'fxApply@' + el.dataset.v]];
@@ -147,7 +153,7 @@ function itemsFor(t) {
   }
   /* ボーンのまとまりの◇：同じ時刻の、その部分のキーフレームをすべて選ぶ */
   el = q('[data-kfg]');
-  if (el) { var gc = fxClip(), ga = el.dataset.kfg.split('|'), gl = gc ? keysAt(gc, ga[0], +ga[1]) : []; if (gl.length) { if (!gl.every(function (x) { return S.kfSelC === gc.id && (S.kfSel || []).some(function (y) { return y[0] === x[0] && Math.abs(y[1] - x[1]) < 1e-4; }); })) { S.kfSel = gl; S.kfSelC = gc.id; setProg(gc.start + (+ga[1] - gc.in)); } S.kfProp = ga[0]; draw(); } return kfItems(); }
+  if (el) { var gc = fxClip(), ga = el.dataset.kfg.split('|'), gl = gc ? keysOf(gc, ga[0], +ga[1]) : []; if (gl.length) { if (!gl.every(function (x) { return S.kfSelC === gc.id && (S.kfSel || []).some(function (y) { return y[0] === x[0] && Math.abs(y[1] - x[1]) < 1e-4; }); })) { S.kfSel = gl; S.kfSelC = gc.id; setProg(gc.start + (+ga[1] - gc.in)); } if (ga[0][0] !== '#') S.kfProp = ga[0]; draw(); } return kfItems(); }
   if (q('[data-kfarea]')) { var ka = q('[data-kfarea]'); if (ka.dataset.kfarea && S.kfProp !== ka.dataset.kfarea) { S.kfProp = ka.dataset.kfarea; draw(); } return kfItems(); }
   /* 録音・テイク */
   el = q('[data-a="recRow"]');

@@ -31,6 +31,11 @@ import { init as i24 } from './drag';
 import { init as i25 } from './fit';
 import { init as i26 } from './boot';
 import { init as iRam } from './ramPreview';
+import { init as iGraph } from './graphEd';
+import { init as iGuides } from './guides';
+import { init as iFxPre } from './fxPresets';
+import { init as iWa } from './workArea';
+import { init as iKfT } from './kfTools';
 import { init as iTrans } from './transPreview';
 import { init as iFan } from './fanout';
 import { init as iScript } from './scriptLink';
@@ -157,7 +162,7 @@ iTm();
 iTmd(); iTidy(); iLight();iDz();
 iSq(); iNest();
 iFd();iAp();iMs(); // 保存・開くの画面
-iRam();
+iRam();iKfT();iGraph();iGuides();iFxPre();iWa();
 i26();
 initShigoro(); // Shigoro との受け渡し
 initMediaLink(); // Media Browser でダウンロードした素材を取り込む（デスクトップ版）

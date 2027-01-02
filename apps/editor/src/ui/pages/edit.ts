@@ -1,5 +1,8 @@
 // @ts-nocheck
 import { ramBar, ramBtn } from '../ramPreview';
+import { waBar } from '../workArea';
+import { kfMarks } from '../kfTools';
+import { guideBtn } from '../guides';
 import { nestLook } from '../nestUi';
 import { goalEdge, goalEdgeSync, goalFlag, goalLine, goalSec } from '../goal';
 import { midBtns, midName, notesSvg } from '../midi';
@@ -87,7 +90,7 @@ export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=
     fx=(is3d(c)?'<span class="fxb d3b">3D</span>':'')+((c.type==='title'||r.kind==='v'&&c.type==='media'&&(hasFx(c)||m&&m.sample))?'<span class="fxb" style="width:16px;height:12px;line-height:12px">fx</span>':''),
     nm=h(isPrim(c)?(MODELS.filter(function(x){return x[0]===c.md;})[0]||[0,'3D オブジェクト'])[1]:isShape(c)?(SHAPES.filter(function(x){return x[0]===(c.spK||'rect');})[0]||[0,'図形'])[1]:c.type==='title'?(String(c.label||'').split('\n')[0]||'テキストを入力'):c.type==='adj'?c.label:c.nt?midName(c):m?m.n:'（素材なし）'),
     cc=clipColor(c),cst=cc?'background:'+cc+';border-color:'+cc+';':'',
-    tip=' title="'+nm+'　'+tc(c.start)+'〜'+tc(cEnd(c))+(c.link?'（リンク）':'')+'"',tm=linkBadge(c)+'<span class="trim l"></span><span class="trim r"></span>';
+    tip=' title="'+nm+'　'+tc(c.start)+'〜'+tc(cEnd(c))+(c.link?'（リンク）':'')+'"',tm=linkBadge(c)+(r.kind==='v'?kfMarks(c,pps,w):'')+'<span class="trim l"></span><span class="trim r"></span>';
   if(r.kind==='v'){
     if(c.type==='title')return '<div class="ci title'+(isShape(c)?' shape':'')+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'line-height:'+(r.h-2)+'px">'+fx+nm+tm+'</div>';
     if(c.type==='trans'){var tdef=transitionById(c.tk);return '<div class="ci trans'+cls+'" data-c="'+c.id+'" title="'+h(tdef?tdef.name:'トランジション')+'　'+tc(c.start)+'〜'+tc(cEnd(c))+'" style="'+st+cst+'line-height:'+(r.h-2)+'px">'+h(tdef?tdef.name:'トランジション')+tm+'</div>';}
@@ -147,7 +150,7 @@ export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelect
     ln+='<div class="lane'+(tr.lock?' lk':'')+(off?' off':'')+'" data-lane="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px;width:'+W+'px"></div>';y+=tr.h+4;});
   var H=y;cl=tlClips(pps,bw);
   var step=tickStep(pps),lab='';for(var t=0;t*pps<W;t+=step)lab+='<div class="rl" style="left:'+(t*pps).toFixed(1)+'px">'+tc(t)+'</div>';
-  var rng=P.pin!=null||P.pout!=null?'<div class="rng" style="left:'+((P.pin||0)*pps)+'px;width:'+(((P.pout!=null?P.pout:dur)-(P.pin||0))*pps)+'px" title="書き出し範囲"></div>':'',ph0=S.t.edit*pps;
+  var rng=waBar(pps,dur),ph0=S.t.edit*pps;
   return '<div class="corner" data-time="edit">'+tc(S.t.edit)+'</div>'+
     '<div class="rul" data-rul><div class="rin" style="width:'+W+'px;background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px '+(step*pps/5).toFixed(2)+'px)">'+lab+''+ramBar(pps)+rng+goalFlag(pps)+(S.page==='edit'?cmFlags(pps):'')+'<div class="phk" data-head="edit" style="left:'+ph0+'px;top:16px"></div></div>'+goalEdge()+'</div>'+
     '<div class="heads" data-heads><div class="hin" style="height:'+H+'px">'+hd+'</div></div>'+
@@ -555,7 +558,7 @@ R.edit=function(){
   var ins=inspector();
   return '<div class="pn l" style="width:'+leftWidth()+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'||S.etab==='three'?S.etab:'assets')+left+'</div>'+
   '<div class="pc" style="background:var(--bg0)">'+
-    '<div '+(S.pvMax?'class="pvmax" ':'')+pvh('editP',280)+';flex:none;display:flex;flex-direction:column;background:var(--bg1)">'+ph('プレビュー','<span class="x">全長 '+mmss(progDur())+'</span>')+bar3()+'<div class="mon'+monCls3()+'" style="flex:1;min-height:0"><canvas data-prog '+canvasAttrs()+' '+pvh('editP',203)+';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>'+canvas3()+vsplitter('editP')+'</div>'+
+    '<div '+(S.pvMax?'class="pvmax" ':'')+pvh('editP',280)+';flex:none;display:flex;flex-direction:column;background:var(--bg1)">'+ph('プレビュー','<span class="x">全長 '+mmss(progDur())+'</span>'+guideBtn())+bar3()+'<div class="mon'+monCls3()+'" style="flex:1;min-height:0"><canvas data-prog '+canvasAttrs()+' '+pvh('editP',203)+';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>'+canvas3()+vsplitter('editP')+'</div>'+
       '<div class="tp" style="height:34px;border-bottom:0;padding:0 12px"><span class="row tpl"><span class="tc" data-time="edit">'+tc(S.t.edit)+'</span>'+tlTools()+''+seqBtn()+'</span><span class="mid">'+ibtn('inPt','イン点を設定（I キー）','pin')+ibtn('outPt','アウト点を設定（O キー）','pout')+'<span class="vsep"></span>'+ibtn('prevCut','前の編集点へ（↑）','prev')+ibtn('back','1フレーム戻る（←）','fb')+playBtn(E.playing)+ibtn('fwd','1フレーム進む（→）','ff')+ibtn('nextCut','次の編集点へ（↓）','next')+ramBtn()+'<span class="vsep"></span>'+ibtn('split','再生ヘッドで分割（S キー）','split')+'</span><span class="end row" style="justify-content:flex-end;gap:6px"><button class="b s" style="height:24px;padding:0 8px;border:0;background:none;color:var(--mu)" title="プレビューの画質"'+A('psOpen')+'>'+pqLabel()+'</button>'+ibtn(S.pvMax?'shrink':'full',S.pvMax?'プレビューを元に戻す（'+(keyOf('pvMax')||'Esc')+' キー）':'プレビューを最大化（'+keyOf('pvMax')+' キー）','pvMax',S.pvMax?'on':'')+'</span></div></div>'+
     tlPanel()+'</div>'+
   /* インスペクタ：幅は固定（前にドラッグで広げられた最大の幅の 85%）。見出しの右のボタンで閉じて、細い帯にできる */

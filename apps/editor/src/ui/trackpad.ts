@@ -19,6 +19,8 @@ import { atl, tAt } from './audioTl';
 import { zoomAtl } from './audioTlInput';
 import { glide3, pinch3, wheel3 } from './view3';
 import { TOUCH, wheelPx, wheelZoom } from './wheel';
+import { seqWH } from './projectSettings';
+import { toast } from './menus';
 
 /* ---------- プレビューの拡大 ----------
    PV.z 倍率（1〜8）、PV.x・PV.y 真ん中からのずれ（画面の中の px）。プレビューの絵・上に重ねる絵（テロップ・枠）・トラッキングの絵に同じ変形をかける */
@@ -47,6 +49,13 @@ export function applyPv() {
   });
   /* 描き直した画面に変形をかけ直したときは、上に重ねる絵をその細かさで描き直す */
   if (fresh && PV.z > 1.0001) redraw();
+}
+/** 表示の倍率：'fit' は全体、数は実寸に対する %（100 で、映像の 1 px が画面の 1 px） */
+export function scalePv(v) {
+  var m = [].filter.call(document.querySelectorAll('.mon'), function (x) { return x.querySelector('canvas[data-prog]') && x.offsetWidth; })[0]; if (!m) return; if (v === 'fit') return resetPv();
+  var cv = m.querySelector('canvas[data-prog]'), r = cv.getBoundingClientRect(), now = r.width * (window.devicePixelRatio || 1) / seqWH()[0], mr = m.getBoundingClientRect(), f = +v / 100 / now;
+  if (PV.z * f < 1) { resetPv(); return toast('この画面では、全体表示のほうが大きく表示されます'); } if (PV.z * f > 8) toast('拡大できる上限まで表示しました');
+  zoomPv(m, f, mr.left + mr.width / 2, mr.top + mr.height / 2);
 }
 export function resetPv() { PV.z = 1; PV.x = 0; PV.y = 0; applyPv(); redraw(); }
 /* 拡大すると上に重ねる絵の細かさが変わるので、描き直す */

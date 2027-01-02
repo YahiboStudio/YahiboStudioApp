@@ -2112,3 +2112,33 @@ html.phone .prl-nm,html.phone .prl-nm+.mu{display:none}
 .xfr{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--dv)}.xfr>div{flex:1;min-width:0;display:grid;gap:3px}.xfr b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xfr .prog{margin-top:3px}
 /* DVD のメニュー */
 .dmf{display:flex;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px}.dmf label{display:flex;flex-direction:column;gap:5px}.dmf label:first-child{flex:1 1 220px}.dmf label[hidden]{display:none}#dmA{width:110px}.dmpv{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.dmpv canvas{height:210px;width:auto;flex:none}
+
+/* エフェクトページの作業画面：まとまりの見出し・グラフ・ガイド・ワークエリア */
+[data-fxtl] .hd.kfgh{display:flex;align-items:center;gap:6px;font-weight:600;background:var(--bg3);cursor:pointer}
+[data-fxtl] .hd.kfgh svg{flex:none}
+[data-fxtl] .lane.kfgl{background:color-mix(in srgb,var(--tx) 7%,transparent)}
+.kfnoru [data-fxar]{bottom:-36px}
+.kfvw{width:26px;height:20px;color:var(--tx2)}.kfvw.on{background:var(--bg4);color:var(--tx)}
+.gfarea{position:absolute;left:0;right:0}
+.gfsvg{position:absolute;left:0;width:100%;overflow:visible;pointer-events:none;z-index:2}
+.gfln{position:absolute;left:0;right:0;height:1px;background:color-mix(in srgb,var(--tx) 18%,transparent);pointer-events:none}
+.gfln.z{background:color-mix(in srgb,var(--tx) 38%,transparent)}
+.gfln span{position:absolute;left:4px;top:-13px;font-size:10px;line-height:12px;color:var(--tx2);font-variant-numeric:tabular-nums;z-index:3}
+.gfout{position:absolute;top:36px;bottom:0;background:color-mix(in srgb,var(--tx) 8%,transparent);pointer-events:none}
+.gfk{position:absolute;z-index:7;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;transform:rotate(45deg);background:var(--c);border:1.5px solid var(--bg1);cursor:move;touch-action:none}
+.gfk.hold{transform:none}.gfk.sel{background:#ffd21f;border-color:#000}.gfk.half{z-index:4;width:6px;height:6px;margin:-3px 0 0 -3px;opacity:.7;pointer-events:none}
+html.touch .gfk::before{content:'';position:absolute;inset:-9px}
+.gfdot{flex:none;width:12px;height:12px;margin:0 7px 0 0;padding:0;box-sizing:border-box;border:2px solid var(--c);border-radius:50%;background:transparent;cursor:pointer}
+.gfdot[aria-pressed=true]{background:var(--c)}.gfdot.no{display:inline-block;border-color:transparent;cursor:default}
+.gftip{position:fixed;z-index:95;padding:3px 8px;background:rgba(20,20,22,.92);color:#fff;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.tl .rng .wam,.tl .rng .wae{position:absolute;pointer-events:auto;touch-action:none}
+.tl .rng .wam{left:0;right:0;top:0;height:8px;background:color-mix(in srgb,var(--ac) 75%,transparent);cursor:grab}
+.tl .rng .wae{top:0;width:9px;height:32px;cursor:ew-resize}.tl .rng .wae.l{left:-5px}.tl .rng .wae.r{right:-5px}
+html.touch .tl .rng .wae{width:24px}html.touch .tl .rng .wae.l{left:-16px}html.touch .tl .rng .wae.r{right:-16px}html.touch .tl .rng .wam{height:14px}
+.kfmk{position:absolute;left:0;right:0;bottom:1px;height:6px;pointer-events:none}
+.kfmk i{position:absolute;bottom:0;width:5px;height:5px;margin-left:-2.5px;transform:rotate(45deg);background:#ffd21f;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.mon .grt,.mon .grl{position:absolute;left:0;top:0;z-index:4;touch-action:none}
+.mon .grt{width:100%;height:16px;cursor:row-resize}.mon .grl{width:16px;height:100%;cursor:col-resize}
+.mon.gdx canvas[data-prog]{cursor:col-resize!important}.mon.gdy canvas[data-prog]{cursor:row-resize!important}
+.fxpk{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto;padding:10px 12px;border:1px solid var(--dv)}
+.fxpk + .ck{display:block;margin:12px 0 18px!important}

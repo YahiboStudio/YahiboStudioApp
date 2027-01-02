@@ -55,6 +55,8 @@ export function runKey(a,e){var pg=S.page;
     else if(a==='prev'||a==='next'){var Ls=[].map.call(document.querySelectorAll('[data-a="csrc"]'),function(x){return x.dataset.v;}),q=Ls.indexOf(S.src);if(Ls.length){e.preventDefault();ACT.csrc(Ls[Math.max(0,Math.min(Ls.length-1,q<0?0:q+(a==='prev'?-1:1)))]);}}
     else if((a==='delSel'||a==='rdel')&&primary()&&primary().tr==='V1'){e.preventDefault();ACT.rdel();}return;}
   /* エフェクトページ：タイムラインの拡大・縮小・全体表示 */
+  var KT={ezEasy:'both',ezIn:'in',ezOut:'out'};if(KT[a]||a==='kfOnly'||a==='gfNext'){if(pg==='fx'){e.preventDefault();KT[a]?ACT.ezEasy(KT[a]):ACT[a]();}return;}
+  if(a==='attrPaste'){if(pg==='fx'||pg==='edit'){e.preventDefault();ACT.attrPaste();}return;}
   if(pg==='fx'&&(a==='zin'||a==='zout'||a==='zfit')){e.preventDefault();ACT[a]();return;}
   /* エフェクトページ：キーフレームのコピー・切り取り・貼り付け（キーフレームを選んでいなければ、クリップ） */
   if(pg==='fx'&&(a==='copy'||a==='cut2'||a==='paste')){e.preventDefault();ACT[a]();return;}
@@ -129,7 +131,7 @@ KB=[['play','再生','再生／停止',['Space']],['ramPv','再生','先読み�
   ['aArm','オーディオ','選んだトラックを録音するトラックにする',['Alt+R']],['aVolUp','オーディオ','選んだトラックの音量を 1 dB 上げる',['Alt+Shift+ArrowUp']],['aVolDn','オーディオ','選んだトラックの音量を 1 dB 下げる',['Alt+Shift+ArrowDown']],
   ['aAuto','オーディオ','オートメーションの表示を切り替え（なし・音量・パン）',['Shift+E']],['aWdb','オーディオ','波形の表示（直線／dB）を切り替え',['Shift+D']],['aMkNext','オーディオ','次のマーカーへ',['.']],
   ['aMix','オーディオ','ミキサーを開く／たたむ',['X']],
-  ['kfAdd','エフェクト','キーフレームを追加／削除',['K']],['kfPrev','エフェクト','前のキーフレームへ',['[']],['kfNext','エフェクト','次のキーフレームへ',[']']],['baTog','エフェクト','適用前・適用後の切り替え',['Alt+B']],
+  ['kfAdd','エフェクト','キーフレームを追加／削除',['K']],['kfPrev','エフェクト','前のキーフレームへ',['[']],['kfNext','エフェクト','次のキーフレームへ',[']']],['ezEasy','エフェクト','イージーイーズ',['F9']],['ezIn','エフェクト','イージーイーズ（入る側）',['Shift+F9']],['ezOut','エフェクト','イージーイーズ（出る側）',['Ctrl+Shift+F9']],['gfNext','エフェクト','値のグラフ・速度のグラフの切り替え',['Shift+F3']],['kfOnly','エフェクト','キーフレームのある項目だけを表示',['U']],['attrPaste','エフェクト','属性を貼り付け',['Ctrl+Alt+V']],['baTog','エフェクト','適用前・適用後の切り替え',['Alt+B']],
   ['v3Move','3D','位置を動かす',['W']],['v3Rot','3D','回転する',['E']],['v3Scl','3D','拡大・縮小する',['R']],['v3Cam','3D','カメラの操作を切り替え（回り込み・上下左右・前後）',['Q']],['v3View','3D','カメラと作業用の視点を切り替え',['Shift+V']],['v3Two','3D','2 画面で表示',['Shift+W']],['v3Grid','3D','グリッドを表示',['G']],['v3Fit','3D','全体が入る視点にする',['Shift+F']],
   ['trPrev','トラック','前のトラックを選ぶ',['Ctrl+ArrowUp']],['trNext','トラック','次のトラックを選ぶ',['Ctrl+ArrowDown']],['trMute','トラック','選んだトラックのミュート（映像は非表示）',['Alt+M']],['trSolo','トラック','選んだトラックのソロ',['Alt+S']],['trLock','トラック','選んだトラックのロック',['Alt+L']],
   ['mView','メディア','表示の切り替え（サムネイル・リスト）',['Alt+V']],['mMb','メディア','Media Browser で管理',['Alt+B']],['mFind','メディア','似た素材を探す',['Alt+F']],
