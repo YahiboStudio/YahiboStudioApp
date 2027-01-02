@@ -128,10 +128,16 @@ function tlBar(c) {
     '<button class="ib tlib' + (S.snap ? ' on' : '') + '" aria-pressed="' + S.snap + '"' + A('snapT') + ' title="スナップ（N キー）" aria-label="スナップ">' + ic('magnet', 16) + '</button><button class="ib tlib" aria-label="トラックを追加" title="トラックを追加"' + A('addTrk') + '>' + ic('addTrk', 16) + '</button><span class="vsep"></span>' +
     '<button class="ib kfvw" aria-label="イージング" title="イージング：リニア・停止・番号（1〜41）・ベジェから選択"' + A('ezOpen') + '>' + KF_ICONS.ez + '</button><button class="ib kfvw" aria-label="イージーイーズ" title="イージーイーズ（F9）"' + A('ezEasy', 'both') + '>' + KF_ICONS.ee + '</button><span class="grow"></span>' + kfTitleTools(c, true) + '</div>';
 }
+/** エフェクトコントロールを、画面のいちばん下まで伸ばす・元に戻すボタン */
+export function tallBtn() {
+  var on = !!S.fxTall, l = on ? 'エフェクトコントロールを元の高さに戻す' : 'エフェクトコントロールを下まで広げる';
+  return '<button class="ib" aria-pressed="' + on + '" aria-label="' + l + '" title="' + l + '"' + A('fxTall') + '><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="' + (on ? 'M5 4h14M12 20V8M7 13l5-5 5 5' : 'M5 20h14M12 4v12M7 11l5 5 5-5') + '"/></svg></button>';
+}
 export function layout(c, q) {
-  return '<div class="fxw" style="--fxh:' + headW() + 'px">' + toolbar(q.bar) + '<div class="fxtop"><div class="pn l fxlib">' + splitter('fxH', 'l') + q.lib + '</div><div class="pc fxpc">' + q.head + q.mon +
-    '<div class="tp"><span class="row tpl"><span class="tc" data-time="edit">' + tc(S.t.edit) + '</span></span>' + q.mid + '<span class="end"></span></div></div>' + q.ins + '</div>' +
-    '<div class="fxl">' + tlBar(c) + '<div class="fxlb">' + tlPanel(true) + '</div>' + tlFoot() + '</div></div>';
+  var tall = !!S.fxTall;
+  return '<div class="fxw" style="--fxh:' + headW() + 'px">' + toolbar(q.bar) + '<div class="fxmain"><div class="fxcol"><div class="fxtop"><div class="pn l fxlib">' + splitter('fxH', 'l') + q.lib + '</div><div class="pc fxpc">' + q.head + q.mon +
+    '<div class="tp"><span class="row tpl"><span class="tc" data-time="edit">' + tc(S.t.edit) + '</span></span>' + q.mid + '<span class="end"></span></div></div>' + (tall ? '' : q.ins) + '</div>' +
+    '<div class="fxl">' + tlBar(c) + '<div class="fxlb">' + tlPanel(true) + '</div>' + tlFoot() + '</div></div>' + (tall ? q.ins : '') + '</div></div>';
 }
 
 /* ---------- 時刻を動かしたとき：値・◇だけを書き直す ---------- */
@@ -163,7 +169,9 @@ export function init() {
     if (e.ctrlKey || e.metaKey) { var r = b.getBoundingClientRect(), k = r.width / Math.max(1, b.offsetWidth); import('./editOps').then(function (m) { m.zoomTo((S.pps || 10) * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 200), ((e.clientX - r.left) / k + b.scrollLeft) / (S.pps || 10)); }); return; }
     if (e.shiftKey && !e.deltaX) b.scrollLeft += e.deltaY; else { b.scrollLeft += e.deltaX; b.scrollTop += e.deltaY; }
   }, { passive: false, capture: true });
+  try { S.fxTall = localStorage.getItem('matsuko.fxTall') === '1'; } catch (e) {}
   Object.assign(ACT, {
+    fxTall: function () { S.fxTall = !S.fxTall; try { localStorage.setItem('matsuko.fxTall', S.fxTall ? '1' : '0'); } catch (e) {} draw(); },
     fxOpen: function (id) { var tr = T(id), c = tr && repClip(tr); if (!c) return; var op = isOpen(tr, c), o = {}; P.tracks.forEach(function (t) { var q = t.kind === 'v' && repClip(t); if (q) o[t.id] = S.fxSolo ? false : isOpen(t, q); }); o[id] = S.fxSolo ? true : !op; S.fxSolo = null; S.fxTq = ''; S.fxOpen = o; draw(); },
     fxNav: function (v) { var a = v.split('|'), d = +a.pop(), c = C(a.shift()), p = a.join('|'); if (!c) return; var now = srcTime(c, S.t.edit), L = (isGroup(p) ? groupTimes(c, p) : (kfList(c, p) || []).map(function (k) { return k.t; })).filter(function (t) { return d < 0 ? t < now - 0.004 : t > now + 0.004; }).sort(function (x, y) { return x - y; }); if (!L.length) return; S.kfProp = p; setProg(c.start + (L[d < 0 ? L.length - 1 : 0] - c.in)); draw(); },
     fxGraph: function (v) { var j = v.indexOf('|'), p = v.slice(j + 1); if (gfMode() && curProp(fxClip()) !== p) { ACT.gfShow(p); return; } S.kfProp = p; if (gfMode()) draw(); else ACT.gfMode('v'); },

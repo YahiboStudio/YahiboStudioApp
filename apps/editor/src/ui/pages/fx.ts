@@ -7,7 +7,7 @@
    - 右：エフェクトコントロール（モーション・色補正・ぼかし／モザイク・周辺を暗く・開始トランジション）
    キーフレームの計算は core/keyframes.ts、プレビューの色補正・エフェクトは colorGL.ts、書き出しは matsuko-core の export.rs
    ================================================================ */
-import { fxNew, fxScrolled, layout, relane, rowH } from '../fxTl';
+import { tallBtn, fxNew, fxScrolled, layout, relane, rowH } from '../fxTl';
 import { ramBtn } from '../ramPreview';
 import { gfMode, graphHtml } from '../graphEd';
 import { guideBtn } from '../guides';
@@ -938,7 +938,7 @@ export function init() {
       (c && ((isVideoClip(c) || c.fc) && HOST || selList(c).length || pathList(c).length || S.pmDraw && S.pmDraw.cid === c.id || c.type === 'adj' && (c.maskS === 'path' || S.pDraw && S.pDraw.cid === c.id)) ? '<canvas data-trov="' + c.id + '" style="position:absolute;' + (S.trSel || S.pDraw && S.pDraw.cid === c.id ? 'cursor:crosshair' : S.trDets && S.trDets.cid === c.id || c.fc && c.fcT === 'sel' ? 'cursor:pointer' : 'pointer-events:none') + '"></canvas>' : '') + canvas3() + vsplitter('fxP') + '</div>',
       mid: '<span class="mid">' + ibtn('inPt', 'イン点を設定（I キー）', 'pin') + ibtn('outPt', 'アウト点を設定（O キー）', 'pout') + '<span class="vsep"></span>' + ibtn('toStart', '前のカットへ', 'fxPrevCut') + ibtn('back', '1フレーム戻る（←）', 'fb') + playBtn(E.playing) + ibtn('fwd', '1フレーム進む（→）', 'ff') + ibtn('nextCut', '次のカットへ', 'fxNextCut')+ramBtn() + '<span class="vsep"></span>' + ibtn('split', '再生ヘッドで分割' + (fxNew() ? '（Ctrl＋K）' : '（S キー）'), 'split') + '</span>',
       ins: (insClosed() ? '<div class="pn r insc"><button class="ib" aria-label="エフェクトコントロールを開く" title="エフェクトコントロールを開く"' + A('insToggle') + '>' + ic('chevL', 16) + '</button><span class="vt">エフェクトコントロール</span></div>' :
-      '<div class="pn r" style="width:' + insWidth() + 'px">' + ph('エフェクトコントロール', '<span class="x">' + h(clipName(c)) + '</span><button class="ib" aria-label="エフェクトコントロールを閉じる" title="エフェクトコントロールを閉じる"' + A('insToggle') + '>' + ic('chevR', 16) + '</button>') + '<div class="scroll">' + controls(c) + '</div></div>') };
+      '<div class="pn r" style="width:' + insWidth() + 'px">' + ph('エフェクトコントロール', '<span class="x">' + h(clipName(c)) + '</span>' + (fxNew() ? tallBtn() : '<button class="ib" aria-label="エフェクトコントロールを閉じる" title="エフェクトコントロールを閉じる"' + A('insToggle') + '>' + ic('chevR', 16) + '</button>')) + '<div class="scroll">' + controls(c) + '</div></div>') };
     if (fxNew()) return layout(c, q);
     return '<div class="pn l" style="width:' + pw('fxL') + 'px">' + splitter('fxL', 'l') + q.lib + '</div><div class="pc">' + q.head + q.bar + q.mon +
       '<div class="tp"><span class="row tpl"><span class="tc" data-time="edit">' + tc(S.t.edit) + '</span>' + (onPhone() ? '' : '<select class="inp" data-in="fxWs" aria-label="ワークスペース" title="ワークスペース"><option value="new">標準</option><option value="old" selected>以前の配置</option></select>') + (onPhone() && tlMode() === 'kf' ? '' : tlTools()) + seqBtn() + '</span>' + q.mid + '<span class="end"></span></div>' +
