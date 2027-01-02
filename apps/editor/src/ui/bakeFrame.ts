@@ -24,6 +24,7 @@ import { threeReady } from './three/load';
 import { modelReady } from './three/model';
 import { motsReady } from './three/mots';
 import { flush3, pixels3 } from './three/render';
+import { feedNote, holdHz, lagOn } from './srcFrames';
 
 var RAW = 'raw-', INS = 'rawi-', TR = 'mxfull', NO = 1000;
 
@@ -68,7 +69,8 @@ export function withRaw(req, fps, SG) {
       var c = C(id), m = c && c.type === 'media' && M(c.m); if (!c || seen[id]) return; seen[id] = 1;
       if (m && m.k === '映像') {
         var o = { id: RAW + id, type: 'media', m: c.m, tr: c.tr, start: c.start, in: c.in, out: c.out };
-        ['spd', 'sa', 'ms', 'rate'].forEach(function (k) { if (c[k] != null) o[k] = c[k]; }); if (c.kf && c.kf.spd) o.kf = { spd: c.kf.spd };
+        ['spd', 'sa', 'ms', 'rate', 'itp'].forEach(function (k) { if (c[k] != null) o[k] = c[k]; }); if (c.kf && (c.kf.spd || c.kf.trm)) o.kf = { spd: c.kf.spd, trm: c.kf.trm };
+        if (holdHz(c)) o.hz = holdHz(c);
         add = add.concat(splitSpeedClips([o], fps));
       }
       /* 合成する動画は、クリップの頭から、終わったら初めに戻って繰り返す */
@@ -108,9 +110,9 @@ export function* bakeFrames(req, fps, io, SG, o, each) {
       if (m && m.k === '映像' && (m.url || m.seq)) add(RAW + id, 'v', m, zoomOf(c), srcDims(c));
       inserts(c).forEach(function (mid) { var k = M(mid), r = String(k.res || '').split(/[×x]/); add(INS + id + '-' + mid, 'i', k, zoomOf(c), +r[0] && +r[1] ? [+r[0], +r[1]] : [W, H]); });
     });
-    var n0 = NO + si, wr = null; yield io.out(n0);
+    var n0 = NO + si, wr = null, hist = {}; yield io.out(n0);
     for (var fr = s.a; fr < s.b; fr++) {
-      var t = fr / fps + 1e-6, feed = { v: {}, i: {} }, i, q;
+      var t = fr / fps + 1e-6, feed = { v: {}, i: {}, h: hist }, i, q;
       /* 素材は、使う少し前に開く（長い区間でも、同時に開く数を増やさない） */
       for (i = 0; i < Q.length; i++) { q = Q[i]; if (!q.n && fr >= q.a - 12 && fr < q.b) { q.n = ++rn; yield io.layer(q.n, q.key, q.a, q.b, q.z); q.next = io.read(q.n); q.next.catch(function () {}); } }
       for (i = 0; i < Q.length; i++) {
@@ -119,7 +121,7 @@ export function* bakeFrames(req, fps, io, SG, o, each) {
         q.next = fr + 1 < q.b ? io.read(q.n) : null; if (q.next) q.next.catch(function () {});
         q.x.putImageData(new ImageData(new Uint8ClampedArray(b.buffer, b.byteOffset, b.length), q.z[0], q.z[1]), 0, 0);
         q.v._t = q.kind === 'v' ? mediaAt(q.c, q.c.in + (t - q.c.start)) : t;
-        if (q.kind === 'v') feed.v[q.c.id] = q.v; else feed.i[q.mid + '|' + q.c.id] = q.v;
+        if (q.kind === 'v') { feed.v[q.c.id] = q.v; if (lagOn(q.c)) feedNote(hist, q.c, q.c.in + (t - q.c.start), q.v, fps); } else feed.i[q.mid + '|' + q.c.id] = q.v;
       }
       /* 人物・顔のマスク */
       var ms = Object.keys(s.use); for (i = 0; i < ms.length; i++) { var mc = C(ms[i]), u = s.use[ms[i]]; if (!mc || fr < u[0] || fr >= u[1]) continue; var lt = mediaAt(mc, mc.in + (t - mc.start)); if (mc.sg && mc.sgM) yield maskWait(mc.sg, lt); if (mc.fc && mc.fcM) yield maskWait(mc.fc, lt); }

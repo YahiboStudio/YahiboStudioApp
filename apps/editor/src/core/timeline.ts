@@ -3,7 +3,7 @@
 import { relink } from './link2';
 import type { Clip, IdMaker, Media, Project, Track, TrackKind } from './model';
 import { hasColor, type ColorParams } from './color';
-import { clipAt, type SpdClip } from './speed';
+import { clipAt, type SpdClip, hasRemap } from './speed';
 import { deepClips, seqMedia, seqOf } from './nest';
 import { eachSeq } from './seqs';
 
@@ -42,9 +42,11 @@ export const isUsed = (p: Project, m: Media): boolean => p.clips.some((c) => use
 export const isUsedHere = (p: Project, m: Media): boolean => deepClips(p).some((c) => usesM(c, m.id));
 /** 素材の中で使える範囲（テロップなどは制限なし） */
 /** クリップの秒で返す（再生速度を変えたクリップは、素材の秒から直す） */
-export const srcMin = (c: Clip): number => (c.type === 'media' && !c.nt ? clipAt(c as SpdClip, 0) : -1e9);
+export const srcMin = (c: Clip): number => (c.type === 'media' && !c.nt && !hasRemap(c as SpdClip) ? clipAt(c as SpdClip, 0) : -1e9);
 export function srcMax(p: Project, c: Clip): number {
   if (c.type !== 'media') return 1e9;
+  /* タイムリマップは、素材の長さを越えて伸ばせる（最後の絵で止まる） */
+  if (hasRemap(c as SpdClip)) return 1e9;
   const m = c.nt ? null : mediaOf(p, c.m);
   return !m || m.k === '画像' ? 1e9 : m.d ? clipAt(c as SpdClip, m.d) : c.out;
 }

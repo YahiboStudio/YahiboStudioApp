@@ -4465,7 +4465,155 @@ fn stabilised_clip_moves_the_picture() {
         (x / n, y / n)
     };
     let (a, b) = (centre("0.5"), centre("1.5"));
-    assert!((a.0 - 464.0).abs() < 1.5 && (a.1 - 180.0).abs() < 1.5, "{a:?}");
-    assert!((b.0 - 320.0).abs() < 1.5 && (b.1 - 260.0).abs() < 1.5, "{b:?}");
+    assert!(
+        (a.0 - 464.0).abs() < 1.5 && (a.1 - 180.0).abs() < 1.5,
+        "{a:?}"
+    );
+    assert!(
+        (b.0 - 320.0).abs() < 1.5 && (b.1 - 260.0).abs() < 1.5,
+        "{b:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 時間のエフェクト：コマごとに明るさの違う素材で、どのコマが映っているかを調べる
+/// （逆再生・静止・コマ落とし・フレーム補間。素材の n 番目のコマの明るさは 20＋3n）
+#[test]
+fn time_remap_hold_and_blend() {
+    let Some(ffmpeg) = tool("ffmpeg") else { return };
+    let dir = std::env::temp_dir().join(format!("matsuko-export-{}-time", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("n.mkv").to_string_lossy().into_owned();
+    ff(
+        &ffmpeg,
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=64x36:r=30:d=2,format=yuv420p,geq=lum='20+3*N':cb=128:cr=128",
+            "-c:v",
+            "ffv1",
+            &src,
+        ],
+    );
+    let run = |name: &str, clips: Vec<Clip>, to: f64| -> Vec<f64> {
+        let project = Project {
+            v: 2,
+            media: vec![Media {
+                id: "s".into(),
+                n: "s".into(),
+                k: "映像".into(),
+                d: 2.0,
+                file: 1,
+                no_audio: 1,
+                path: Some(src.clone()),
+                ..Default::default()
+            }],
+            tracks: vec![Track {
+                id: "V1".into(),
+                kind: TrackKind::Video,
+                h: 40.0,
+                ..Default::default()
+            }],
+            clips,
+            ..Default::default()
+        };
+        let mut st = settings(0.0, to);
+        (st.width, st.height) = (64, 36);
+        let out = dir.join(format!("{name}.mp4"));
+        let encs: Vec<String> = ["libopenh264", "libx264"].map(String::from).to_vec();
+        export(
+            &ffmpeg,
+            &project,
+            &[],
+            &st,
+            &dir.join(name),
+            &out,
+            &encs,
+            &AtomicBool::new(false),
+            |_| {},
+        )
+        .unwrap();
+        let o = Command::new(&ffmpeg)
+            .args(["-v", "error", "-i"])
+            .arg(&out)
+            .args([
+                "-vf",
+                "extractplanes=y,scale=1:1:flags=area",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ])
+            .output()
+            .unwrap();
+        o.stdout.iter().map(|v| (*v as f64 - 20.0) / 3.0).collect()
+    };
+    let clip = |id: &str, start: f64, a: f64, b: f64, ms: f64, rate: f64| Clip {
+        id: id.into(),
+        tr: "V1".into(),
+        kind: ClipType::Media,
+        m: Some("s".into()),
+        start,
+        src_in: a,
+        src_out: b,
+        ms: Some(ms),
+        rate: Some(rate),
+        ..Default::default()
+    };
+    let near = |n: &str, v: &[f64], want: &dyn Fn(usize) -> f64, tol: f64| {
+        for (i, x) in v.iter().enumerate() {
+            assert!((x - want(i)).abs() <= tol, "{n} {i}：{x} ／ {}", want(i));
+        }
+    };
+    // 1.5 秒の位置から 0.5 秒逆再生 → 1.0 秒の絵で 0.5 秒静止 → 2 倍で 0.5 秒
+    let v = run(
+        "rev",
+        vec![
+            clip("a", 0.0, 0.0, 0.5, 1.5, -1.0),
+            clip("b", 0.5, 0.5, 1.0, 1.0, 0.0),
+            clip("c", 1.0, 1.0, 1.5, 0.5, 2.0),
+        ],
+        1.5,
+    );
+    eprintln!("{v:.1?}");
+    assert_eq!(v.len(), 45);
+    near(
+        "逆再生など",
+        &v,
+        &|i| {
+            if i < 15 {
+                45.0 - i as f64
+            } else if i < 30 {
+                30.0
+            } else {
+                15.0 + 2.0 * (i - 30) as f64
+            }
+        },
+        1.6,
+    );
+    // コマ落とし：1 秒 10 コマ。区切りの途中から始まっても、区切りの頭の絵になる
+    let mut c = clip("h", 0.0, 2.0 / 30.0, 1.0 + 2.0 / 30.0, 2.0 / 30.0, 1.0);
+    c.hz = Some(10.0);
+    let v = run("hold", vec![c], 1.0);
+    eprintln!("{v:.1?}");
+    near(
+        "コマ落とし",
+        &v,
+        &|i| ((i as f64 + 2.0) / 3.0 + 0.01).floor() * 3.0,
+        0.9,
+    );
+    // 4 分の 1 の速さ：補間すると、コマの間の明るさになる
+    for m in ["mix", "flow"] {
+        let mut c = clip("m", 0.0, 0.0, 1.0, 0.5, 0.25);
+        c.itp = Some(m.into());
+        let v = run(m, vec![c], 1.0);
+        eprintln!("{m} {v:.1?}");
+        near(m, &v, &|i| 15.0 + i as f64 / 4.0, 1.1);
+        let steps = v.windows(2).filter(|w| (w[1] - w[0]).abs() > 0.1).count();
+        assert!(steps > 15, "{m}：{steps}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

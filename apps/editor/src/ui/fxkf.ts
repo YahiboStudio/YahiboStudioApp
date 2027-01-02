@@ -13,7 +13,7 @@ import { VR_KF } from '../core/vrm3';
 
 /** キーフレームを付けられる値と、その名前 */
 export var FX_KF = {
-  spd: '再生速度',
+  spd: '再生速度', trm: '時間',
   fsz: '文字サイズ', lh: '行間', ls: '文字の間隔',
   slT: '選択範囲の許容量', slX: '選択範囲の位置 X', slY: '選択範囲の位置 Y', slW: '選択範囲の幅', slH: '選択範囲の高さ', slR: '選択範囲の回転', slF: '選択範囲の境界のぼかし', slE: '選択範囲の広げる・狭める',
   fxBlur: 'ぼかし', fxBlurAsp: 'ぼかし（縦横比）', fxMosaic: 'モザイク', fxMosAsp: 'モザイク（縦横比）', fxMosG: 'タイルの溝の太さ', fxMosGo: 'タイルの溝の濃さ', fxVig: '周辺を暗く',

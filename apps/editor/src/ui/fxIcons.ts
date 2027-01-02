@@ -39,6 +39,7 @@ var I = {
   chroma: F + '<path d="M3.5 9 9 3.5M3.5 14.5 14.5 3.5M3.5 20 20 3.5M9 20.5 20.5 9M14.5 20.5l6-6" stroke-width=".6"/>' + '<path d="M9.5 11a2.5 2.5 0 1 1 5 0 2.5 2.5 0 0 1-5 0zM7.5 19a4.5 4.5 0 0 1 9 0"/>',
   /* 追加したエフェクト（fxNew.ts） */
   zrp: '<rect x="3" y="3" width="7" height="7"/><rect x="8.5" y="8.5" width="7" height="7"/>' + f('M14 14h7v7h-7z'),
+  zhd: '<path d="M4 19h4v-5h4V9h4V5h4" stroke-width="1.6"/>',
   zec: '<circle cx="7.5" cy="12" r="4.5" stroke-width=".5"/><circle cx="11" cy="12" r="4.5" stroke-width="1"/>' + f('M15.5 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z'),
   zwg: '<rect x="7" y="7" width="10" height="10" transform="rotate(8 12 12)"/><path d="M4 7l-1.5 2.5L4 12l-1.5 2.5L4 17M20 7l1.5 2.5L20 12l1.5 2.5L20 17"/>',
   zmp: '<path d="M4 18C6 8 12 8 13 12s5 2 7-6"/><circle cx="4" cy="18" r="1.6"/>' + f('M15.5 6.5 21 4l-.5 6z'),

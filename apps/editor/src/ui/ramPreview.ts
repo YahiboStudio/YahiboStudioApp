@@ -17,6 +17,7 @@ import { uses3 } from './three/export3';
 import { threeReady } from './three/load';
 import { maskWait } from './segment';
 import { insertBusy } from './fxExtra';
+import { framesBusy } from './srcFrames';
 import { A, ic, mmss } from './util';
 import { ACT } from './actions';
 import { linkedTo } from './link';
@@ -97,7 +98,7 @@ export async function ramStart() {
       if (!R.has(f)) {
         var t = (f + 0.5) * fr; S.t.edit = t; sync(t, false); await settle(t, pairs, job); if (job.stop || S.edN !== job.ed) break;
         var go = function () { S.t.edit = t; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; drawFrame(x, wh[0], wh[1], t, null); };
-        go(); for (var k = 0; insertBusy() && k < 200 && !job.stop; k++) { await wait(5); if (!insertBusy()) go(); }
+        go(); for (var k = 0, bz = function () { return insertBusy() || framesBusy(); }; bz() && k < 800 && !job.stop; k++) { await wait(5); if (!bz()) go(); }
         if (job.stop) break;
         if (!R.put(f, key(f), await createImageBitmap(cv), wh[0] * wh[1], r)) { full = true; break; }
       }

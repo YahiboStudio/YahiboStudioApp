@@ -16,7 +16,7 @@ import { clipNotes, clipPcm } from './midiPlay';
 import { naSync, payload } from './nativeAudio';
 import { transView } from '../core/transObj';
 import { clipGain } from '../core/clipAudio';
-import { hasSpeed, mediaAt } from '../core/speed';
+import { hasSpeed, mediaAt, hasRemap, rateAt } from '../core/speed';
 import { dbGain, stripGains, stripVal } from '../core/mix';
 import { denoiseOf, fxSpecs } from '../core/fx';
 import { fxFactory } from '../core/fxdsp';
@@ -25,6 +25,8 @@ import { instance, isNest, nestOrder, seqMedia, seqOf, subOf } from '../core/nes
 import { seqList } from '../core/seqs';
 import { draw } from './render';
 import { dnOffline } from './webDenoise';
+import { heldSec, holdT, lagOn } from './srcFrames';
+import { fval } from './fxNew';
 
 var ON = [];
 /** 中のシーケンス sub を P にして fn を動かす（fn は同期だけ）。輪になっているときは動かさない */
@@ -38,12 +40,12 @@ export function withSub(sub, fn) {
 var CV = {}, TICK = 0;
 /* c の中のシーケンスの、外の時刻 t にあたる時刻 */
 function innerT(c, t) {
-  var m = M(c.m), v = mediaAt(c, c.in + (t - c.start));
+  var m = M(c.m), v = mediaAt(c, heldSec(c, c.in + (t - c.start) - (+c._lag || 0))); if (hasRemap(c)) v = Math.max(0, Math.min((m.d || 0) - 0.001, v));
   /* トランジションの間など、クリップの外の時刻では、端の絵で止めておく */
   return t < c.start - 1e-9 || t >= cEnd(c) ? Math.max(0, Math.min((m.d || 0) - 0.001, v)) : v;
 }
 function paint(c, t, W, H) {
-  var o = CV[c.id] || (CV[c.id] = document.createElement('canvas')), lt = innerT(c, t);
+  var id = c.id + (c._lag ? '~L' + c._lag : ''), o = CV[id] || (CV[id] = document.createElement('canvas')), lt = innerT(c, t);
   if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
   var x = o.getContext('2d'), bg = NOBG, at = S.t.edit; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H);
   withSub(instance(P, c), function () { S.t.edit = lt; setNoBg(true); try { drawFrame(x, W, H, lt); } finally { setNoBg(bg); S.t.edit = at; } });
@@ -57,12 +59,16 @@ export function nestPrep(t, W, H) {
   trPairs().forEach(function (q) { if (t < q.w0 - 1e-9 || t >= q.w1 || !vis[q.tr]) return; [q.a, q.b].forEach(function (c) { if (isNest(c)) want[c.id] = c; }); });
   var to = transAt(t);
   if (to) L.forEach(function (c) { if (!vis[c.tr]) return; ['a', 'b'].forEach(function (k) { var v = transView(c, to.c.start, cEnd(to.c), k); if (v && t >= v.start - 1e-9 && t < cEnd(v)) want[c.id] = c; }); });
-  Object.keys(want).forEach(function (id) { paint(want[id], t, W, H); });
+  Object.keys(want).forEach(function (id) {
+    var c = want[id]; paint(c, holdT(c, t), W, H);
+    /* 残像の分（中身も遅らせるとき） */
+    if (lagOn(c)) for (var n = Math.round(+fval(c, 'zecN')), d = +fval(c, 'zecD'), j = 1; j <= n; j++) if (t - j * d >= c.start - 1e-6) paint(Object.assign({}, c, { _lag: j * d }), holdT(c, t), W, H);
+  });
   if (!ON.length && TICK % 200 === 0) { var now = performance.now(); Object.keys(CV).forEach(function (k) { if (now - CV[k].used > 20000) delete CV[k]; }); }
 }
 /** drawClip が使う絵（先に描いたもの。なければ、その場で描く） */
 export function nestSrc(c, t, W, H) {
-  var o = CV[c.id]; if (o && Math.abs(o.at - innerT(c, t)) < 1e-6 && o.width >= Math.min(W, 16)) { o.used = performance.now(); return o; }
+  var o = CV[c.id + (c._lag ? '~L' + c._lag : '')]; if (o && Math.abs(o.at - innerT(c, t)) < 1e-6 && o.width >= Math.min(W, 16)) { o.used = performance.now(); return o; }
   return paint(c, t, W, H);
 }
 /** 再生の用意：want の中のネストした映像を、中のクリップに置き換える（音は 1 本に混ぜたものを鳴らすので、映像だけ） */
@@ -85,7 +91,7 @@ function sigOf(id) {
   return JSON.stringify(parts(id).map(function (k) {
     var s = by[k] || {}, a = {}; (s.tracks || []).forEach(function (t) { if (t.kind === 'a') a[t.id] = 1; });
     return [k, (s.tracks || []).filter(function (t) { return t.kind === 'a'; }).map(function (t) { return [t.id, t.mute, t.solo, t.vol, t.pan, t.out, t.sends, t.au, t.fx, t.inst]; }), s.buses, s.master,
-      (s.clips || []).filter(function (c) { return a[c.tr]; }).map(function (c) { var m = seqOf(c.m) ? null : c.m && M(c.m); return [c.id, c.tr, c.start, c.in, c.out, c.m, c.vol, c.fin, c.fout, c.fic, c.foc, c.env, c.sil, c.xa, c.rev, c.ch, c.nt, c.spd, c.sa, c.kf && c.kf.spd, m && (HOST ? m.path : m.url), m && m.noAudio]; })];
+      (s.clips || []).filter(function (c) { return a[c.tr]; }).map(function (c) { var m = seqOf(c.m) ? null : c.m && M(c.m); return [c.id, c.tr, c.start, c.in, c.out, c.m, c.vol, c.fin, c.fout, c.fic, c.foc, c.env, c.sil, c.xa, c.rev, c.ch, c.nt, c.spd, c.sa, c.kf && c.kf.spd, c.kf && c.kf.trm, m && (HOST ? m.path : m.url), m && m.noAudio]; })];
   }));
 }
 /* 中身が変わったか（シーケンスの入れ物が同じなら、文字列を作り直さない） */

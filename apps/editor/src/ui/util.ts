@@ -36,10 +36,14 @@ export function waveSvg(a,fill){var b='';for(var i=0;i<a.length;i++){var hh=Math
    opt.gain はクリップの音量（倍率）。opt.split が真ならチャンネルごとに上下に分ける。
    0 dBFS を超えた（音が割れる）ところは、上下の端を赤くする */
 var WCACHE={},WKEYS=[];
+/* タイムリマップ：mp（0〜1 の位置 → 素材の秒。音を出さない所は null）に合わせて、波形の列を並べ替える */
+function remapCols(m,mp,n,g){var q=[],lo=1e9,hi=-1e9;for(var x=0;x<n;x++){var v=mp((x+.5)/n);q.push(v);if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v);}}
+  if(hi-lo<.01){hi=lo+.01;if(lo>1e8){lo=0;hi=.01;}}var s=waveCols(m,lo,hi,Math.max(n,2000),g);if(!s)return null;var ch=s.ch,f=function(){return new Float32Array(n*ch);},o=Object.assign({},s,{n:n,max:f(),min:f(),rms:f()});
+  for(var x=0;x<n;x++){if(q[x]==null)continue;var i=Math.max(0,Math.min(s.n-1,Math.floor((q[x]-lo)/(hi-lo)*s.n)));for(var c=0;c<ch;c++){o.max[x*ch+c]=s.max[i*ch+c];o.min[x*ch+c]=s.min[i*ch+c];o.rms[x*ch+c]=s.rms[i*ch+c];}}return o;}
 export function waveOf(m,a,b,n,fill,opt){opt=opt||{};n=Math.max(2,Math.min(2000,Math.round(n)));var g=opt.gain==null?1:opt.gain,sp=!!opt.split;
-  var key=(m?m.id+(m.sv||''):'')+'|'+(m&&m.wf?m.wf.d.length+':'+m.wf.n:m&&m.peaks?'p'+m.peaks.length:'s')+'|'+a.toFixed(3)+'|'+b.toFixed(3)+'|'+n+'|'+g.toFixed(4)+'|'+sp+'|'+(fill||'')+'|'+(opt.fades?opt.fades.map(function(v){return v.toFixed(3);}).join(','):'')+'|'+(opt.gk||'')+'|'+(opt.rev?1:0)+(opt.ch||'');
+  var key=(m?m.id+(m.sv||''):'')+'|'+(m&&m.wf?m.wf.d.length+':'+m.wf.n:m&&m.peaks?'p'+m.peaks.length:'s')+'|'+a.toFixed(3)+'|'+b.toFixed(3)+'|'+n+'|'+g.toFixed(4)+'|'+sp+'|'+(fill||'')+'|'+(opt.fades?opt.fades.map(function(v){return v.toFixed(3);}).join(','):'')+'|'+(opt.gk||'')+'|'+(opt.rev?1:0)+(opt.ch||'')+(opt.mk?'|'+opt.mk:'');
   if(WCACHE[key])return WCACHE[key];
-  var cols=waveCols(m,a,b,n,g);if(!cols)return '';
+  var cols=opt.mp?remapCols(m,opt.mp,n,g):waveCols(m,a,b,n,g);if(!cols)return '';
   /* フェード：クリップの頭と終わりで、波形も小さくする（直線） */
   var fd=opt.fades;if(fd&&(fd[0]>0||fd[1]>0)){var L=b-a;for(var x=0;x<cols.n;x++){var lt=(x+.5)/cols.n*L,k=1;if(fd[0]>0&&lt<fd[0])k=lt/fd[0];if(fd[1]>0&&lt>L-fd[1])k=Math.min(k,(L-lt)/fd[1]);if(k<1)for(var c=0;c<cols.ch;c++){var j=x*cols.ch+c;cols.max[j]*=k;cols.min[j]*=k;cols.rms[j]*=k;}}}
   /* 段階 4：音量の変化（opt.gf：0〜1 の位置 → 倍。キャッシュの見分けに opt.gk）、チャンネル（opt.ch）、逆再生（opt.rev） */

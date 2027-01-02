@@ -4,7 +4,7 @@
    絵そのものは変えず、「どこに、どの大きさ・向き・濃さで置くか」を時刻から決める（motionLayers）。
    プレビューは、同じクリップを何度か描く。書き出しは、1 フレームごとの値をキーフレームに焼き込んだクリップ（個数分）に直す（bakeMotion）
    ================================================================ */
-import { valueAt } from '../core/keyframes';
+import { rawAt, valueAt } from '../core/keyframes';
 import { ID, applyS, invS, isSim, loops2, mulS } from '../core/link2';
 import { bakeExprs, withAsp } from './link';
 import { C } from './project';
@@ -15,6 +15,7 @@ import { audioLevel } from './fxAudio';
 import { isPath } from '../core/maskPath';
 import { ruler } from '../core/pathOps';
 import { seqWH } from './projectSettings';
+import { heldSec, holdHz, holdT, lagOn } from './srcFrames';
 
 var IDS = ['zrp', 'zec', 'zwg', 'zau', 'zmp'], P5 = ['x', 'y', 'scale', 'rot', 'op'];
 export function hasMotionFx(c) { return !!c && (c.type === 'media' || c.type === 'title') && (hasPa(c) || IDS.some(function (u) { return fxnOn(c, u); })); }
@@ -85,8 +86,12 @@ function baseAt(c, T) {
 export function motionLayers(c, T, asp) {
   var e = fxEval(c, T), out = [], en = fxnOn(c, 'zec') ? Math.round(+fval(e, 'zecN')) : 0, ed = +fval(e, 'zecD'), eo = fval(e, 'zecO') / 100;
   var rp = fxnOn(c, 'zrp'), n = rp ? Math.max(1, Math.round(+fval(e, 'zrpN'))) : 1, ty = fval(e, 'zrpT'), C = Math.max(1, Math.round(+fval(e, 'zrpC'))), X = +fval(e, 'zrpX'), Y = +fval(e, 'zrpY'), D = +fval(e, 'zrpD'), sc = fval(e, 'zrpS') / 100, lo = fval(e, 'zrpO') / 100;
+  var lp = lagOn(c);
   for (var j = 0; j <= en; j++) for (var i = 0; i < n; i++) {
     var m = baseAt(c, T - j * ed - i * D); m.op *= Math.pow(eo, j);
+    /* 中身も遅らせるとき：クリップが始まる前の絵は出さない */
+    if (j && lp) { m.lag = j * ed; if (T - j * ed < c.start - 1e-6) m.op = 0; }
+    if (j) m.ech = 1;
     if (rp) {
       if (ty === 'circle') { var a = (i / n * 360 + +fval(e, 'zrpA')) * Math.PI / 180, R = +fval(e, 'zrpQ'); m.x += Math.sin(a) * R / asp; m.y -= Math.cos(a) * R; if (+fval(e, 'zrpF')) m.rot += a * 180 / Math.PI; }
       else if (ty === 'grid') { var rows = Math.ceil(n / C), cols = Math.min(n, C); m.x += (i % C - (cols - 1) / 2) * X; m.y += (Math.floor(i / C) - (rows - 1) / 2) * (Y || X * asp); }
@@ -97,10 +102,27 @@ export function motionLayers(c, T, asp) {
   }
   return out;
 }
+/* 残像の重ね方 */
+var ECB = { add: 1, screen: 1, lighten: 1, darken: 1 };
+/** 残像の 1 枚に使う合成モード（重ね方が加算などのとき。なければ null） */
+export function echoBm(c, m) { var b = m.ech ? fval(c, 'zecB') : null; return ECB[b] ? b : null; }
+/** 描く順（奥から手前）に並べた番号。0 番がもとのクリップ */
+export function paintOrder(c, n) { var L = []; for (var i = n - 1; i >= 0; i--) L.push(i); return fxnOn(c, 'zec') && fval(c, 'zecB') !== 'back' ? L.reverse() : L; }
+/** コマ落とし：動き・エフェクトのキーフレームを、区切りごとに止まるキーフレームに直す（書き出し用） */
+export function bakeHold(c, fps) {
+  var f = holdHz(c); if (!f) return c; var o = Object.assign({}, c, { hz: f }); if (!+fval(c, 'zhdM') || !c.kf) return o;
+  o.kf = {}; Object.keys(c.kf).forEach(function (k) {
+    var l = c.kf[k]; if (!l || !l.length || k === 'trm' || k === 'spd' || l[0].q || l.length < 2 && !c.kfRep || typeof l[0].v !== 'number') { o.kf[k] = l; return; }
+    var L = [], s = Math.max(c.in, heldSec(c, c.in)), z = null;
+    for (var i = 0; s < c.out && i < 20000; i++) { var v = +rawAt(c, k, c.start + Math.max(c.in, s) - c.in).toFixed(4); if (v !== z) { L.push({ t: +Math.max(c.in, s).toFixed(5), v: v, e: 'hold' }); z = v; } s = heldSec(c, s + 1 / f + 1e-3 / f); }
+    o.kf[k] = L;
+  });
+  delete o.kfRep; return o;
+}
 /** 動きのエフェクトとキーフレームを除き、決まった位置に置くクリップの写し（エフェクトのキーフレームは残す） */
 export function layerClip(c, m, T) {
   if (T != null) c = withAsp(c, T);
-  var o = Object.assign({}, c, m); IDS.forEach(function (u) { fxnKeys(u).forEach(function (k) { delete o[k]; }); });
+  var o = Object.assign({}, c, m); delete o.lag; delete o.ech; if (m.lag) o._lag = m.lag; IDS.forEach(function (u) { fxnKeys(u).forEach(function (k) { delete o[k]; }); });
   delete o.kfRep; delete o.pa; delete o.pam;
   if (c.xpr) { o.xpr = {}; Object.keys(c.xpr).forEach(function (k) { if (P5.indexOf(k) < 0 && k !== '@pos' && IDS.indexOf(k.slice(0, 3)) < 0) o.xpr[k] = c.xpr[k]; }); }
   if (c.kf) { o.kf = {}; Object.keys(c.kf).forEach(function (k) { if (P5.indexOf(k) < 0 && IDS.indexOf(k.slice(0, 3)) < 0) o.kf[k] = c.kf[k]; }); if (!Object.keys(o.kf).length) delete o.kf; }
@@ -110,11 +132,11 @@ export function layerClip(c, m, T) {
 export function bakeMotion(clips, fps, asp) {
   var out = []; clips = bakeExprs(clips, fps);
   clips.forEach(function (c) {
-    if (!hasMotionFx(c)) { out.push(c); return; }
+    c = bakeHold(c, fps); if (!hasMotionFx(c)) { out.push(c); return; }
     var nf = Math.max(1, Math.ceil((c.out - c.in) * fps)), F = [], n = 0, i;
-    for (i = 0; i <= nf; i++) { F.push(motionLayers(c, c.start + Math.min(i / fps, c.out - c.in), asp)); n = Math.max(n, F[i].length); }
+    for (i = 0; i <= nf; i++) { F.push(motionLayers(c, holdT(c, c.start + Math.min(i / fps, c.out - c.in)), asp)); n = Math.max(n, F[i].length); }
     /* 奥のものから並べる。もとのクリップ（0 番）は id をそのまま使う */
-    for (var L = n - 1; L >= 0; L--) {
+    paintOrder(c, n).forEach(function (L) {
       var o = JSON.parse(JSON.stringify(layerClip(c, {}))), last = null; o.kf = o.kf || {};
       P5.forEach(function (p) {
         var v = F.map(function (f) { var m = f[L]; if (m) last = m; return m ? m[p] : p === 'op' ? 0 : last ? last[p] : f[0][p]; }), tol = p === 'rot' ? 0.02 : 0.01, at = simplify(v, tol);
@@ -124,9 +146,10 @@ export function bakeMotion(clips, fps, asp) {
       /* テロップは、動きを付けない 1 枚の画像を個数分重ねるので、必ずキーフレームの形にする */
       if (c.type === 'title') P5.forEach(function (p) { if (!o.kf[p]) o.kf[p] = [{ t: c.in, v: o[p] }]; });
       if (!Object.keys(o.kf).length) delete o.kf;
+      var lm = F[0][L] || {}, eb = echoBm(c, lm); if (lm.lag) o.lag = lm.lag; if (eb) o.bm = eb;
       if (L) { o.id = c.id + '~r' + L; o.out -= 0.002; delete o.xin; delete o.xa; delete o.link; }
       out.push(o);
-    }
+    });
   });
   return out;
 }

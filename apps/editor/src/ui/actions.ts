@@ -67,6 +67,7 @@ import { hostById } from './deco';
 import { selDetail, selTrackClear, selTrackStart } from './selTrack';
 import { selPathStart } from './selEdit';
 import { isPmKey, pmKfClear, pmKfTog } from './maskPen';
+import { dropRemap } from '../core/speed';
 import { KF_PROPS, clearKf, kfTimes, setEase, srcTime, toggleKf } from '../core/keyframes';
 import { curProp, fxClip, kfCopySel, kfFocus, kfPaste } from './pages/fx';
 import { ASR, asrCancel, asrRange, asrStart, closeAsr, openAsr } from './asr';
@@ -160,8 +161,8 @@ ACT={
   cstep:function(v){var a=String(v).split('|'),c=hostById(a[0]),k=a[1];if(!c||!PROPS[k])return;var ev=window.event||{};mark();setProp(a[0],k,propVal(c,k)+(+a[2])*(ev.altKey?fineOf(k,true):PROPS[k].step*(ev.shiftKey?10:1)));drawTL();},
   /* キーフレーム（エフェクトページ・インスペクタの◇）。時刻は再生ヘッドの位置 */
   spdReset:function(v){var c=C(v);if(!c)return;mark();if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);changed();},
-  kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;if(isPk(a[1])||isGroup(a[1])){if(locked(c))return;mark();poseKfTog(c,a[1]);S.kfProp=a[1];changed();return;}if(isPmKey(a[1])){if(locked(c))return;mark();pmKfTog(c,a[1]);S.kfProp=a[1];changed();return;}mark();if(KF_PROPS.indexOf(a[1])<0&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}speedKfPrep(c,a[1]);toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
-  kfToggle:function(){var c=fxClip();if(!c)return;var cp0=curProp(c);if(isPk(cp0)||isGroup(cp0)||isPmKey(cp0)){ACT.kfTog(c.id+'|'+cp0);return;}mark();if(KF_PROPS.indexOf(cp0)<0&&c[cp0]==null)c[cp0]=propVal(c,cp0);speedKfPrep(c,cp0);toggleKf(c,cp0,S.t.edit);changed();},
+  kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;if(isPk(a[1])||isGroup(a[1])){if(locked(c))return;mark();poseKfTog(c,a[1]);S.kfProp=a[1];changed();return;}if(isPmKey(a[1])){if(locked(c))return;mark();pmKfTog(c,a[1]);S.kfProp=a[1];changed();return;}mark();if(KF_PROPS.indexOf(a[1])<0&&a[1]!=='trm'&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}speedKfPrep(c,a[1]);toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
+  kfToggle:function(){var c=fxClip();if(!c)return;var cp0=curProp(c);if(isPk(cp0)||isGroup(cp0)||isPmKey(cp0)){ACT.kfTog(c.id+'|'+cp0);return;}mark();if(KF_PROPS.indexOf(cp0)<0&&cp0!=='trm'&&c[cp0]==null)c[cp0]=propVal(c,cp0);speedKfPrep(c,cp0);toggleKf(c,cp0,S.t.edit);changed();},
   kfEase:function(v){var c=fxClip();if(!c)return;mark();speedKfPrep(c,curProp(c));if(!setEase(c,curProp(c),S.t.edit,v))return toast('再生ヘッドの位置にキーフレームがありません');changed();},
   kfClear:function(){var c=fxClip(),p=curProp(c);if(c&&(isPk(p)||isGroup(p))){var gk=groupKeys(c,p);if(!gk.length||locked(c))return;mark();gk.forEach(function(k){clearKf(c,k,S.t.edit);});changed();return;}if(!c||!(c.kf&&c.kf[p]))return;if(isPmKey(p)){mark();pmKfClear(c,p);changed();return;}mark();speedKfPrep(c,p);clearKf(c,p,S.t.edit);changed();},
   kfPrev:function(){var c=fxClip();if(!c)return;var L=kfTl(c).filter(function(t){return t<S.t.edit-0.004;});if(!L.length)return;setProg(L[L.length-1]);draw();},
@@ -193,7 +194,7 @@ ACT={
   shapeAdd:function(v){if(v==='cam3'||v==='null3'||/^lgt:/.test(v))return addAux3(v,S.t.edit);if(/^md:/.test(v))return addPrim(v.slice(3),S.t.edit);addTitle('shape',S.t.edit);var c=C(S.sel[0]);if(c&&c.st==='shape'){setShapeKind(c,v);delete c.label;changed();}},
   fxPrevCut:function(){fxCut(-1);},fxNextCut:function(){fxCut(1);},
   ccReset:function(v){colorReset(v);},ccLut:function(v){pickLut(v);},ccLutOff:function(v){lutOff(v);},
-  mreset:function(v){var c=C(v);if(!c)return;mark();if(c.spd||c.kf&&c.kf.spd){if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);}['x','y','scale','rot','op'].forEach(function(k){delete c[k];});delete c.kf;changed();},
+  mreset:function(v){var c=C(v);if(!c)return;mark();dropRemap(c);delete c.itp;if(c.spd||c.kf&&c.kf.spd){if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);}['x','y','scale','rot','op'].forEach(function(k){delete c[k];});delete c.kf;changed();},
   keys:function(){openPrefs('keys');},prefs:function(){openPrefs();},ptab:function(v){S.ptab=v;S.capture=null;S.kFocus=null;renderPrefs.st=0;renderPrefs();},
   pUi:function(v){PREF.ui=+v;savePref();fit();draw();renderPrefs();},pTheme:function(v){S.theme=v;applyDesign();renderPrefs();},pAcc:function(v){S.accent=v;applyDesign();renderPrefs();},pSkin:function(v){S.skin=v;applyDesign();draw();renderPrefs();},
   kSet:function(v){S.capture=v;S.kFocus=v;renderPrefs();},kCancel:function(){S.capture=null;renderPrefs();},kReset:function(v){var k=KB.filter(function(x){return x[0]===v;})[0];if(k){KEYMAP[v]=k[3].slice();saveKeys();}renderPrefs();},

@@ -25,7 +25,7 @@ import { frameSec } from './projectSettings';
 import { colorOf } from '../core/color';
 import { blurFx, colorize, fxOf, mosaicFx, process, setCubeLoaded } from './colorGL';
 import { valueAt } from '../core/keyframes';
-import { hasSpeed, mediaAt, rateAt } from '../core/speed';
+import { hasSpeed, mediaAt, rateAt, hasRemap } from '../core/speed';
 import { transView } from '../core/transObj';
 import { is3d, isAux } from '../core/scene3';
 import { hidden3 } from '../core/skin3';
@@ -41,7 +41,8 @@ import { CHAR_KINDS, animAt, blockAnim, boxAlpha, charAnim } from './titleAnim';
 import { drawShape, isFree, shapeLen, shapeRect, sv } from './shapes';
 import { drawOnPath } from './textPath';
 import { FXN_BY, fval, fvals, fxnOn } from './fxNew';
-import { hasMotionFx, layerClip, motionLayers, pathFlat } from './fxMotion';
+import { echoBm, hasMotionFx, layerClip, motionLayers, paintOrder, pathFlat } from './fxMotion';
+import { heldSec, holdT, pickSrc } from './srcFrames';
 import { countText, traceDraw } from './fxCustom';
 import { runPix } from './fxGL';
 import { PIX } from '../core/fxPix';
@@ -119,13 +120,17 @@ function driftFix(e,lt,master,base){base=base||1;var now=performance.now();
   /* 映像（音は出ない）：大きなずれは合わせ直し、小さなずれは速さを少し変えて追いつかせる */
   if(ad>0.5){seek();if(e.playbackRate!==base)e.playbackRate=base;return;}
   var r=base*(ad<0.04?1:e._ema>0?1.05:0.95);if(e.playbackRate!==r){try{e.playbackRate=r;}catch(x){}}}
+/* 映す素材の秒。コマ落としは、止まっているときは区切りの頭へ合わせる（再生中は srcFrames.ts が覚えたコマを使う） */
+function hs(c,t,play,a){var s=c.in+(t-c.start);return mediaAt(c,play||a?s:heldSec(c,s));}
+/* 素材をそのまま再生できない速さ（静止・逆再生・極端に速い・遅い）。映像は 1 コマずつ位置を合わせ、音は出さない */
+function odd(r){return r!=null&&(r<0.07||r>15);}
 /* 時刻 t に使う映像・音声のクリップを want に集める。vid：映像だけ（ネストしたシーケンスの中。音は 1 本に混ぜたものを鳴らす） */
 function gather(t,play,want,vid){var near=[];
   P.clips.forEach(function(c){if(c.type!=='media')return;var m=M(c.m),tr=T(c.tr);if(!m||!m.url||m.loading||m.k==='画像'||!tr)return;
     var s=c.start,e=cEnd(c),a=tr.kind==='a';if(a?vid||!audible(tr)||naOn():(m.k!=='映像'||tr.hide))return;
     /* 音のクロスフェード（段階 4）：前のクリップは終わりより後ろまで、後ろのクリップは頭より前から鳴らす */
     var xf=a&&xfMap()[c.id];if(xf){s-=xf.xh;e+=xf.xt;}
-    if(t>=s-1e-6&&t<e)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in+(t-c.start)),r:rateAt(c,c.in+(t-c.start))};else if(s>t&&s-t<1.5)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in),pre:1};
+    if(t>=s-1e-6&&t<e)want[c.id]={c:c,m:m,a:a,lt:hasRemap(c)?srcClamp(m,hs(c,t,play,a)):hs(c,t,play,a),r:rateAt(c,c.in+(t-c.start))};else if(s>t&&s-t<1.5)want[c.id]={c:c,m:m,a:a,lt:mediaAt(c,c.in),pre:1};
     /* 止まっているとき（トラックバーを動かしているとき）は、前後の映像のクリップも用意しておく（入ったときにすぐ絵が出るように） */
     else if(!play&&!a&&(s>t&&s-t<20||e<=t&&t-e<20))near.push({c:c,m:m,a:a,lt:mediaAt(c,s>t?c.in:Math.max(c.in,c.in+(e-s)-0.05)),pre:1,d:s>t?s-t:t-e});});
   near.sort(function(x,y){return x.d-y.d;}).slice(0,4).forEach(function(w){want[w.c.id]=w;});
@@ -158,6 +163,7 @@ export function sync(t,play){var want={};gather(t,play,want);
     /* 音量（dB）とフェード。再生中は少しなめらかに変える */
     if(w.a){var lin=w.pre?0:clipLin(w.c,t-w.c.start);if(e._g){var gg=e._g.gain;if(play&&E.ctx){try{gg.setTargetAtTime(lin,E.ctx.currentTime,0.015);}catch(x){gg.value=lin;}}else{if(gg.cancelScheduledValues&&E.ctx)gg.cancelScheduledValues(E.ctx.currentTime);gg.value=lin;}e.volume=1;}else e.volume=Math.min(1,lin);}
     if(w.pre){if(!e.paused)e.pause();if(Math.abs(e.currentTime-w.lt)>0.05&&!e.seeking){try{e.currentTime=w.lt;}catch(x){}}return;}
+    if(play&&odd(w.r)){if(!e.paused)e.pause();e._ema=null;if(!w.a&&!e.seeking&&Math.abs(e.currentTime-w.lt)>0.01){try{e.currentTime=w.lt;}catch(x){}}return;}
     if(!play){seekTo(e,w.lt);if(e.playbackRate!==1)e.playbackRate=1;e._ema=null;}else{e._want=null;var ms=w.a&&!master;if(ms)master=e;driftFix(e,w.lt,ms,w.r);}
     if(play&&e.paused){e._grace=performance.now()+800;var pr=e.play();if(pr&&pr.catch)pr.catch(function(){});}if(!play&&!e.paused)e.pause();});
   stopOtherSrc(srcKeep);midiSync(t,play);
@@ -197,8 +203,9 @@ function drawTracks(cx,W,H,t,skip,L,view){
       if(!blendOp(c.bm)){G3.push(c);return;}flush3();var b3=blendLayer(W,H);into3(b3.getContext('2d'),W,H,t,[c],view);cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=blendOp(c.bm);cx.drawImage(b3,0,0);cx.restore();return;}flush3();
     /* 合成モード：クリップを透明な層に描いてから、その合成のしかたで重ねる（書き出しの blend と同じ） */
     var bop=c.type!=='adj'&&blendOp(c.bm);
-    if(bop&&hasMotionFx(c)){var nl=motionLayers(c,t,W/H).length,fnL=c.type==='title'?drawTitleClip:drawClip;
-      for(var lj=nl-1;lj>=0;lj--){ONLY=lj;try{var b2=blendLayer(W,H);mbDraw(fnL,b2.getContext('2d'),W,H,c,t);}finally{ONLY=-1;}cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=bop;cx.drawImage(b2,0,0);cx.restore();}return;}
+    var ML=c.type!=='adj'&&E.noFx!==c.id&&hasMotionFx(c)?motionLayers(c,holdT(c,t),W/H):null;
+    if(ML&&(bop||ML.some(function(m){return echoBm(c,m);}))){var fnL=c.type==='title'?drawTitleClip:drawClip,OL=paintOrder(c,ML.length);
+      for(var li=0;li<OL.length;li++){var lj=OL[li],eb=blendOp(echoBm(c,ML[lj]));if(ML[lj].op<=0)continue;ONLY=lj;try{var b2=blendLayer(W,H);mbDraw(fnL,b2.getContext('2d'),W,H,c,t);}finally{ONLY=-1;}cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=eb||bop||'source-over';cx.drawImage(b2,0,0);cx.restore();}return;}
     if(bop){var bl=blendLayer(W,H),bx=bl.getContext('2d');if(c.type==='title')mbDraw(drawTitleClip,bx,W,H,c,t);else mbDraw(drawClip,bx,W,H,c,t);
       cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=bop;cx.drawImage(bl,0,0);cx.restore();return;}
     if(c.type==='title')mbDraw(drawTitleClip,cx,W,H,c,t);
@@ -221,7 +228,7 @@ function drawMatted(cx,W,H,t,tr,mt,view,skip){
   ax.setTransform(1,0,0,1,0,0);ax.globalAlpha=1;ax.globalCompositeOperation=mt.inv?'destination-out':'destination-in';ax.drawImage(b,0,0);ax.globalCompositeOperation='source-over';
   cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=blendOp(mt.bm)||'source-over';cx.drawImage(a,0,0);cx.restore();}
 /* リピーター・残像・揺れ・音に反応（fxMotion.ts）：同じクリップを、奥から順に、決まった場所へ描く */
-function drawLayers(fn,cx,W,H,c,t){motionLayers(c,t,W/H).map(function(m,i){return [m,i];}).reverse().forEach(function(q){if(ONLY>=0&&q[1]!==ONLY||q[0].op<=0)return;fn(cx,W,H,layerClip(c,q[0],t),t);});}
+function drawLayers(fn,cx,W,H,c,t){var ML=motionLayers(c,t,W/H);paintOrder(c,ML.length).map(function(i){return [ML[i],i];}).forEach(function(q){if(ONLY>=0&&q[1]!==ONLY||q[0].op<=0)return;fn(cx,W,H,layerClip(c,q[0],t),t);});}
 /* モーションブラー（c.mb：シャッター角 0〜360°）：動いているクリップは、1 フレームの 1/8 ごとの位置で描いたものを平均する。
    書き出し（matsuko-core の anim_chain）と同じ時刻：フレームの時刻を中心に、シャッター角の分だけ */
 export var MB_SUB=8;
@@ -276,7 +283,7 @@ export function adjust(cx,W,H,c,t){if(c&&E.noFx===c.id)return;var p=colorOf(c||{
       var cm=process(tmp,bw,bh,bw,bh,p,fx,H);if(!cm)return;cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.drawImage(cm,Math.round(x0),Math.round(y0),bw,bh);cx.restore();return;}
     var cz=process(cx.canvas,W,H,W,H,p,fx,H);if(!cz)return;cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation='copy';cx.drawImage(cz,0,0,W,H);cx.restore();}catch(e){}}
 /* t：タイムラインの時刻（キーフレームの値に使う）。E.noFx：エフェクトページの「適用前」で、そのクリップの色補正・エフェクトを外して見せる */
-export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(GEOM.on)c=pathFlat(c,t==null?S.t.edit:t);if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawClip,cx,W,H,c,t);c=fxEval(c,t);var m=M(c.m),src=null,w=0,hh=0;if(!m||m.glb||m.mot||m.k!=='映像'&&m.k!=='画像')return;
+export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;t=holdT(c,t);if(GEOM.on)c=pathFlat(c,t==null?S.t.edit:t);if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawClip,cx,W,H,c,t);c=fxEval(c,t);var m=M(c.m),src=null,w=0,hh=0;if(!m||m.glb||m.mot||m.k!=='映像'&&m.k!=='画像')return;
   /* 書き出し（bakeFrame.ts）：FFmpeg で取り出したコマを使う */
   if(E.feed&&m.k==='映像'){src=E.feed.v[c.id];if(!src)return;w=src.width;hh=src.height;}
   else if(m.seq){if(m.gone)return;src=nestSrc(c,t,W,H);w=src.width;hh=src.height;}
@@ -288,6 +295,8 @@ export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(GEOM.on)c=pathFlat
     if(fb){E.idle.fb++;if(fb===E.thumbs[m.id])E.idle.thumb=(E.idle.thumb||0)+1;src=fb;w=fb.width||fb.naturalWidth;hh=fb.height||fb.naturalHeight;}}
   else if(w&&m.k==='映像'&&!m.seq&&!E.playing&&!E.feed)keepFrame(c.id,src,w,hh);
   if(!E.playing&&m.k==='映像'&&m.url)E.idle.frames++;
+  /* 残像・コマ落とし・フレーム補間：今の時刻ではないコマを使う（srcFrames.ts） */
+  if(w&&m.k==='映像'&&!m.seq){var sf=pickSrc(c,m,src,w,hh,t);if(sf===false){cx.restore();return;}if(sf){src=sf;w=sf.width;hh=sf.height;}}
   /* 手ぶれ補正：エフェクトの前に絵を動かす（書き出しと同じ） */
   if(w&&c.stab&&m.k==='映像'&&!m.seq&&E.noFx!==c.id){var sv=stabSrc(c,src,w,hh,W);if(sv!==src){src=sv;w=sv.width;hh=sv.height;}}
   /* リサイズ（横・縦の倍率）：拡大率と同じく、エフェクトのあと・回転の前に掛ける（書き出しと同じ） */
@@ -324,7 +333,7 @@ export var TST;
 /* テキストアニメーター（1 つのテロップに重ねられる）の値 */
 function aniOf(c){if(c.st==='shape'||c.st==='credit'||!fxnOn(c,'zta')&&!c.fxx)return null;var L=fxOrder(c).filter(function(k){return baseOf(k)==='zta'&&fxnOn(paramsOf(c,k),'zta');});return L.length?L.map(function(k){return fvals(paramsOf(c,k),'zta');}):null;}
 export function titleInfo(c){return {clip:c,ani:aniOf(c),label:c.label,path:c.st!=='shape'&&fxnOn(c,'ztp')?fvals(c,'ztp'):0,pathP:c.ztpP,pathO:+c.ztpC?0:1,st:c.st,sz:c.sz,fsz:c.fsz,look:c.look,font:c.font,weight:c.weight,only:c._ch,lh:c.lh,ls:c.ls,bold:c.bold,italic:c.italic,align:c.align,runs:c.runs,bgOn:c.bgOn,bgC:c.bgC,nwC:c.nwC,nwC2:c.nwC2,nwL:c.nwL,vert:+c.vert?1:0,bgO:c.bgO,bgP:c.bgP,bgR:c.bgR,t:c.start-c.in,d:Math.max(0.1,c.out)};}
-export function drawTitleClip(cx,W,H,c,t){if(GEOM.on)c=pathFlat(c,t==null?S.t.edit:t);if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawTitleClip,cx,W,H,c,t==null?S.t.edit:t);c=fxEval(c,t==null?S.t.edit:t);var T0=t==null?S.t.edit:t,sc=Math.max(0,valueAt(c,'scale',T0))/100,op=Math.max(0,Math.min(1,valueAt(c,'op',T0)/100))*fadeOp(c,T0-c.start,cLen(c));
+export function drawTitleClip(cx,W,H,c,t){t=holdT(c,t==null?S.t.edit:t);if(GEOM.on)c=pathFlat(c,t==null?S.t.edit:t);if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawTitleClip,cx,W,H,c,t==null?S.t.edit:t);c=fxEval(c,t==null?S.t.edit:t);var T0=t==null?S.t.edit:t,sc=Math.max(0,valueAt(c,'scale',T0))/100,op=Math.max(0,Math.min(1,valueAt(c,'op',T0)/100))*fadeOp(c,T0-c.start,cLen(c));
   cx.save();cx.globalAlpha*=op;cx.translate(W/2+valueAt(c,'x',T0)/100*W,H/2+valueAt(c,'y',T0)/100*H);cx.rotate(valueAt(c,'rot',T0)*Math.PI/180);if(sc<=0){cx.restore();return;}var rsq=rsScale(c);cx.scale(sc*rsq[0],sc*rsq[1]);cx.translate(-W/2,-H/2);
   var ti=titleInfo(c);ti.anim=animAt(c,T0);ti.now=T0-c.start;if(E.noFx===c.id){ti.path=0;ti.raw=1;}if(E.noFx===c.id||GEOM.on||ti.only!=null)ti.ani=null;
   /* カウンター・線を描く（fxCustom.ts） */

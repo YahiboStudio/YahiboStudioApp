@@ -29,8 +29,14 @@ export var FXN = [
     ['n', 'zrpD', '動きの遅れ', [0, 2, 0.01, '秒', 0, 2]]] },
   { id: 'zec', name: '残像', cat: '動き・複製', kind: 'mot', rows: [
     ['n', 'zecN', '残像の数', [1, 20, 1, '個', 6, 0]],
-    ['n', 'zecD', '間隔', [0.01, 0.5, 0.01, '秒', 0.05, 2]],
-    ['n', 'zecO', '濃さ', PCT(60, 1)]] },
+    ['n', 'zecD', '間隔', [0.01, 2, 0.01, '秒', 0.05, 2]],
+    ['n', 'zecO', '濃さ', PCT(60, 1)],
+    ['s', 'zecB', '重ね方', [['back', '後ろに重ねる'], ['front', '手前に重ねる'], ['add', '加算'], ['screen', 'スクリーン'], ['lighten', '比較（明）'], ['darken', '比較（暗）']]],
+    ['k', 'zecP', '映像', 0, '映像の中身も遅らせる']], init: { zecP: 1 } },
+  /* コマ落とし（時間のエフェクト。srcFrames.ts・fxMotion.ts の bakeHold） */
+  { id: 'zhd', name: 'コマ落とし', cat: '動き・複製', kind: 'mot', rows: [
+    ['n', 'zhdF', 'フレームレート', [1, 30, 1, 'コマ/秒', 12, 0]],
+    ['k', 'zhdM', '動き', 1, '動き・エフェクトにも適用']] },
   { id: 'zwg', name: 'ランダムな揺れ', cat: '動き・複製', kind: 'mot', rows: [
     ['n', 'zwgP', '位置の揺れ', [0, 300, 1, 'px', 12, 0]],
     ['n', 'zwgR', '回転の揺れ', [0, 90, 0.1, '°', 0.6, 1]],
@@ -252,7 +258,7 @@ export function defaults(d) {
 export var FXN_DEF = {}; FXN.forEach(function (d) { d.rows.forEach(function (r) { FXN_DEF[r[1]] = r[0] === 'n' ? r[3][4] : r[0] === 's' ? r[3][0][0] : r[3]; }); });
 /** 数値の欄の範囲（pages/edit.ts の PROPS に足す） */
 export var FXN_PROPS = {}, FXN_KF = {};
-FXN.forEach(function (d) { d.rows.forEach(function (r) { if (r[0] !== 'n') return; var q = r[3], kfOk = d.id !== 'zpt' && !/^(zrp[NC]|zec[ND]|zwg[FE]|zauR|zslN|zmrN|ztbE|zwp[DE]|zta[QCZV]|ztaPM)$/.test(r[1]); FXN_PROPS[r[1]] = { min: q[0], max: q[1], step: q[2], unit: q[3], def: q[4], dec: q[5] }; if (kfOk) FXN_KF[r[1]] = (d.sn || d.name) + 'の' + r[2]; }); });
+FXN.forEach(function (d) { d.rows.forEach(function (r) { if (r[0] !== 'n') return; var q = r[3], kfOk = d.id !== 'zpt' && !/^(zrp[NC]|zec[ND]|zhdF|zwg[FE]|zauR|zslN|zmrN|ztbE|zwp[DE]|zta[QCZV]|ztaPM)$/.test(r[1]); FXN_PROPS[r[1]] = { min: q[0], max: q[1], step: q[2], unit: q[3], def: q[4], dec: q[5] }; if (kfOk) FXN_KF[r[1]] = (d.sn || d.name) + 'の' + r[2]; }); });
 /* キーフレームを付けられないもの：個数・乱数の種・時間の刻みと、パーティクル（書き出しでくり返す絵を作るため） */
 /** 値の鍵 → エフェクト（'zwv~2/zwvA' の形でもよい） */
 export function fxnOfKey(k) { var i = String(k).indexOf('/'), p = i < 0 ? String(k) : k.slice(i + 1); return FXN_BY[p.slice(0, 3)] || null; }

@@ -392,6 +392,12 @@ pub struct Clip {
     pub ms: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rate: Option<f64>,
+    /// 書き出し用：コマ落とし（1 秒に映す枚数）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hz: Option<f64>,
+    /// フレーム補間（mix：前後の絵を合成、flow：動きから作る）
+    #[serde(deserialize_with = "nd", skip_serializing_if = "Option::is_none")]
+    pub itp: Option<String>,
     /// 素材の id（type が media のとき）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub m: Option<String>,
@@ -780,11 +786,9 @@ impl Clip {
             v("op", self.op, 100.0),
         ]
     }
-    /// 再生速度（倍）。書き出しの前に、画面が速さの一定な区間に分けて入れる（rate）
+    /// 再生速度（倍）。書き出しの前に、画面が速さの一定な区間に分けて入れる（rate）。0 は静止、負は逆再生（タイムリマップ）
     pub fn rate(&self) -> f64 {
-        self.rate
-            .filter(|r| r.is_finite() && *r > 0.0)
-            .unwrap_or(1.0)
+        self.rate.filter(|r| r.is_finite()).unwrap_or(1.0)
     }
     /// クリップの秒 s のときの、素材の秒（ms は in のときの素材の秒）
     pub fn media_at(&self, s: f64) -> f64 {

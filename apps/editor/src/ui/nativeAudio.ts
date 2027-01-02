@@ -21,7 +21,7 @@ export function payload() {
   var ids = {}; tracks.forEach(function (t) { ids[t.id] = 1; });
   var raw = P.clips.filter(function (c) { return c.type === 'media' && ids[c.tr]; }).map(function (c) {
     var o = {}; KEEP.forEach(function (k) { if (c[k] != null) o[k] = c[k]; });
-    if (o.kf) o.kf = o.kf.spd ? { spd: o.kf.spd } : undefined; return o;
+    if (o.kf) o.kf = o.kf.spd || o.kf.trm ? { spd: o.kf.spd, trm: o.kf.trm } : undefined; return o;
   });
   var clips = splitSpeedClips(raw, ps().fps).map(function (c) { delete c.kf; return c; });
   var used = {}; clips.forEach(function (c) { used[c.m] = 1; });

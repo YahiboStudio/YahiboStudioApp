@@ -37,7 +37,7 @@ function keyName(c, k) {
 }
 /* 出す値：位置は「x, y」、文字はそのまま */
 function show(v, c) { return Array.isArray(v) ? v.map(function (q, i) { return +toPx(posKeys(c)[i], q).toFixed(1); }).join(', ') + ' px' : typeof v === 'string' ? '「' + v.split('\n').join(' ').slice(0, 24) + '」' : String(+v.toFixed(2)); }
-function can(c, k) { return !!c && (!!PROPS[tailOf(k)] || k === '@pos' && !isCam(c) || k === '@text' && c.type === 'title' && c.st !== 'shape') && k !== 'spd' && !/^b[pq]_/.test(k); }
+function can(c, k) { return !!c && (!!PROPS[tailOf(k)] || k === '@pos' && !isCam(c) || k === '@text' && c.type === 'title' && c.st !== 'shape') && k !== 'spd' && k !== 'trm' && !/^b[pq]_/.test(k); }
 
 /* ---------- 数値の行（pages/edit.ts の numRow から） ---------- */
 /** { whip アイコン, line 式の行, v 出す値, dis 値を変えられないか }。エフェクトページのほかでは、式があるときだけ印を出す */

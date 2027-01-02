@@ -135,7 +135,10 @@ fn stab_expr(s: &Stab, k: usize, off: f64) -> String {
     }
     let n = s.v.len() - 1;
     let (a, b) = (s.t0 - off, s.t0 + n as f64 * s.dt - off);
-    let mut o = format!("if(lte(t,{a:.5}),{:.6},if(gte(t,{b:.5}),{:.6},", s.v[0][k], s.v[n][k]);
+    let mut o = format!(
+        "if(lte(t,{a:.5}),{:.6},if(gte(t,{b:.5}),{:.6},",
+        s.v[0][k], s.v[n][k]
+    );
     tree(&mut o, s, k, off, 0, n);
     o.push_str("))");
     o
@@ -1467,7 +1470,8 @@ fn audio_step(
         }
         let a = c.start.max(t0);
         let b = c.end().min(t1);
-        if b - a < 0.01 {
+        // 静止・逆再生の間は、音を出さない
+        if b - a < 0.01 || c.rate() <= 0.0 {
             continue;
         }
         args.push("-ss".into());
@@ -1773,6 +1777,106 @@ pub fn pairs<'a>(p: &'a Project, vtracks: &[&str]) -> Vec<Pair<'a>> {
     out
 }
 
+/// 映像の素材の読み方：読み始める秒と長さ、頭に足す長さ、フィルター（コマの時刻をそろえる前・そろえたあと）
+struct ReadPlan {
+    ss: f64,
+    t: f64,
+    pre: f64,
+    head: (String, String),
+}
+
+/// クリップの秒 src から len 秒ぶんを映すための読み方。速さ・静止・逆再生・フレーム補間・コマ落としをまとめて決める
+fn read_plan(c: &Clip, src: f64, len: f64, fps: Fps) -> ReadPlan {
+    let r = c.rate();
+    // コマ落とし：区切りの途中から始まるときは、その区切りの頭から読んで、あとで切り落とす
+    let hz = c.hz.filter(|h| *h > 0.0);
+    let lead = hz.map_or(0.0, |h| (src - ((src * h + 1e-4).floor() / h)).max(0.0));
+    let (src, len) = (src - lead, len + lead);
+    let after = hz.map_or(String::new(), |h| {
+        // 区切りが変わったコマだけを残し、間は同じ絵で埋める
+        let at = src.rem_euclid(1.0 / h);
+        let at = if (1.0 / h - at) < 1e-3 { 0.0 } else { at };
+        let q = |t: &str| format!("floor(({t}+{at:.6})*{h:.6}+0.001)");
+        format!(
+            ",select='isnan(prev_selected_t)+gt({},{})',fps={},tpad=stop_mode=clone:stop_duration={}{}",
+            q("t"),
+            q("prev_selected_t"),
+            fps.arg(),
+            f3(1.0 / h),
+            if lead > 1e-6 {
+                format!(",trim=start={lead:.6},setpts=PTS-STARTPTS")
+            } else {
+                String::new()
+            }
+        )
+    });
+    let ms = c.media_at(src);
+    // 静止：その秒に映っているコマを 1 枚だけ取り出して、止めておく（素材の終わりでも必ず取れるように、少し前から読む）
+    if r.abs() < 1e-9 {
+        let ss = (ms - 0.4).max(0.0);
+        return ReadPlan {
+            ss,
+            t: (ms.max(0.0) - ss) + 0.002,
+            pre: 0.0,
+            head: (
+                "reverse,trim=end_frame=1,setpts=PTS-STARTPTS".into(),
+                format!(",tpad=stop_mode=clone:stop_duration={}{after}", f3(len)),
+            ),
+        };
+    }
+    // 補間に使う、前後の余分（素材の秒）
+    let pad = if c.itp.is_some() { 0.2 } else { 0.0 };
+    let mi = |cut: f64| {
+        let mode = match c.itp.as_deref() {
+            Some("flow") => "mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1",
+            _ => "blend",
+        };
+        format!(
+            ",minterpolate=fps={}:mi_mode={mode},trim=start={:.6},setpts=PTS-STARTPTS",
+            fps.arg(),
+            cut.max(0.0)
+        )
+    };
+    // 逆再生：終わりの側から読んで裏返す。絵をためるので、要る分だけを読む（len には 1 秒の余裕が入っている）
+    if r < 0.0 {
+        let v = -r;
+        let need = (len - 1.0).max(0.04) + 0.1;
+        let (hi, lo) = (ms.max(0.0) + pad, (ms - need * v - pad).max(0.0));
+        let mut head = format!("reverse,setpts=(PTS-STARTPTS)/{v:.6}");
+        if c.itp.is_some() {
+            head += &mi(pad / v);
+        }
+        return ReadPlan {
+            ss: lo,
+            t: (hi - lo).max(0.05) + 0.002,
+            pre: 0.0,
+            head: (
+                head,
+                format!(",tpad=stop_mode=clone:stop_duration={}{after}", f3(len)),
+            ),
+        };
+    }
+    let pre = (-ms).max(0.0) / r;
+    if c.itp.is_some() {
+        let ss = (ms.max(0.0) - pad).max(0.0);
+        return ReadPlan {
+            ss,
+            t: ms.max(0.0) - ss + len * r + pad,
+            pre,
+            head: (
+                format!("setpts=PTS/{r:.6}{}", mi((ms.max(0.0) - ss) / r)),
+                after,
+            ),
+        };
+    }
+    ReadPlan {
+        ss: ms.max(0.0),
+        t: len * r,
+        pre,
+        head: (setpts(r), after),
+    }
+}
+
 /// 映像・画像のクリップの入力を args に足し、拡大率・回転・不透明度をつけるフィルター（`[n:v]...`、出力の名前はなし）と、
 /// 置く位置のずれ（x, y）、頭に足す長さ（素材の頭より前から始めるとき）、使った入力の数を返す
 fn clip_input(
@@ -1791,6 +1895,7 @@ fn clip_input(
     let fps = st.fps;
     let (w, h) = (st.width, st.height);
     let mut pre = 0.0;
+    let mut timing = None;
     if has_file(m) && m.k == "画像" {
         args.extend(["-loop", "1", "-framerate"].map(s));
         args.push(fps.arg());
@@ -1799,14 +1904,15 @@ fn clip_input(
         args.push("-i".into());
         args.push(m.path.clone().unwrap_or_default());
     } else if has_file(m) {
-        let ms = c.media_at(src);
-        pre = (-ms).max(0.0) / c.rate();
+        let r = read_plan(c, src, len, fps);
+        pre = r.pre;
         args.push("-ss".into());
-        args.push(f3(ms.max(0.0)));
+        args.push(f3(r.ss));
         args.push("-t".into());
-        args.push(f3(len * c.rate()));
+        args.push(f3(r.t));
         args.push("-i".into());
         args.push(m.path.clone().unwrap_or_default());
+        timing = Some(r.head);
     } else {
         // ファイルのない見本の素材：色の画面
         args.extend(["-f", "lavfi", "-i"].map(s));
@@ -1824,7 +1930,10 @@ fn clip_input(
         .and_then(|s| stab_chain(s, src + pre, w, h))
         .map(|f| format!(",{f}"))
         .unwrap_or_default();
-    let head = format!("[{n}:v]{}{steady},fps={}", setpts(c.rate()), fps.arg());
+    let head = match timing {
+        Some((a, b)) => format!("[{n}:v]{a}{steady},fps={}{b}", fps.arg()),
+        None => format!("[{n}:v]setpts=PTS-STARTPTS{steady},fps={}", fps.arg()),
+    };
     // キーフレームがあるとき：画面いっぱいの透明な画像に、フレームごとの位置・大きさ・回転・不透明度で置いたものを返す
     if c.animated() {
         let base = format!(
@@ -2473,7 +2582,23 @@ fn mask_input(
     let last = (sg.n.max(1) - 1) as f64 / mfps;
     // この区間の最初のフレームの、マスクの中の秒
     let at = c.media_at(c.src_in + t0) - sg.t0;
-    let ss = at.clamp(0.0, last);
+    let r = c.rate();
+    let (ss, head) = if r.abs() < 1e-9 {
+        (
+            at.clamp(0.0, last),
+            "trim=end_frame=1,setpts=PTS-STARTPTS".to_string(),
+        )
+    } else if r < 0.0 {
+        // 逆再生：要る分だけを読んで裏返す
+        let need = (len - 1.0).max(0.04) + 0.1;
+        let hi = at.clamp(0.0, last);
+        let lo = (at + need * r).clamp(0.0, hi);
+        args.push("-t".into());
+        args.push(f3(hi - lo + 1.5 / mfps));
+        (lo, format!("reverse,setpts=(PTS-STARTPTS)/{:.6}", -r))
+    } else {
+        (at.clamp(0.0, last), setpts(r))
+    };
     args.extend(["-f", "rawvideo", "-pix_fmt", "gray", "-video_size"].map(s));
     args.push(format!("{}x{}", sg.w, sg.h));
     args.push("-framerate".into());
@@ -2485,9 +2610,9 @@ fn mask_input(
     // マスクの前後（作った範囲の外）は、端のフレームで止める
     Some(format!(
         "[{i}:v]{},fps={},tpad=start_mode=clone:start_duration={}:stop_mode=clone:stop_duration={},format=gray",
-        setpts(c.rate()),
+        head,
         st.fps.arg(),
-        f3((ss - at).max(0.0) / c.rate()),
+        f3(if r > 0.0 { (ss - at).max(0.0) / r } else { 0.0 }),
         f3(len + 1.0)
     ))
 }
@@ -3155,9 +3280,15 @@ mod tests {
             assert_eq!(encoder_args(e, 8_000_000, f, &d).join(" "), want);
         }
         let t: Tune = serde_json::from_str(r#"{"rate":"quality","quality":70}"#).unwrap();
-        assert!(encoder_args("libsvtav1", 1, f, &t).join(" ").contains("-crf 30"));
-        assert!(encoder_args("hevc_amf", 1, f, &t).join(" ").contains("-qp_i 22"));
-        assert!(encoder_args("av1_amf", 1, f, &t).join(" ").contains("-qp_i 120"));
+        assert!(encoder_args("libsvtav1", 1, f, &t)
+            .join(" ")
+            .contains("-crf 30"));
+        assert!(encoder_args("hevc_amf", 1, f, &t)
+            .join(" ")
+            .contains("-qp_i 22"));
+        assert!(encoder_args("av1_amf", 1, f, &t)
+            .join(" ")
+            .contains("-qp_i 120"));
     }
 
     #[test]

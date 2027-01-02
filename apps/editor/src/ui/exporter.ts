@@ -14,7 +14,7 @@ import { audioBits, videoBits, workBytes } from '../core/exportInfo';
 import { DVD_AUDIO, dvdBitrate } from '../core/dvd';
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
 import { D } from './data';
-import { P, cEnd, progDur, setP } from './project';
+import { P, cEnd, progDur, setP, T } from './project';
 import { S } from './state';
 import { hm, mb, mmss, tc } from './util';
 import { HOST, forDisk, projName } from './desktop';
@@ -27,7 +27,7 @@ import { draw } from './render';
 import { ask, toast } from './menus';
 import { cubesReady, exportLuts } from './colorGL';
 import { hasKf } from '../core/keyframes';
-import { hasSpeed, speedSegments } from '../core/speed';
+import { hasSpeed, speedSegments, hasRemap } from '../core/speed';
 import { fxEval, fxKfKeys } from './fxkf';
 import { activeOrder, decoImages, fxMoves, mediaAlpha, needsOrder } from './deco';
 import { bakeMotion } from './fxMotion';
@@ -172,7 +172,7 @@ export function titleImages(from,to,W,H,fps,clips){var out=[];setNoPh(true);setN
    分ける数は最大 150（それより細かく変わるときは、何フレームかごとに値を変える） */
 export function splitFxClips(clips,fps){var f=fpsNum(fps),out=[];
   /* 追跡のキーフレーム（trX など）は絵を変えないので、区切らない */
-  clips.forEach(function(c){var keys=c.type==='media'?fxKfKeys(c).filter(function(k){return !/^tr[XYSR]$/.test(k)&&k!=='spd'&&!isPk(k)&&!smoothKey(k)&&!(c.d3&&D3_KEYS.indexOf(k)>=0);}):[];if(!keys.length){out.push(c);return;}
+  clips.forEach(function(c){var keys=c.type==='media'?fxKfKeys(c).filter(function(k){return !/^tr[XYSR]$/.test(k)&&k!=='spd'&&k!=='trm'&&!isPk(k)&&!smoothKey(k)&&!(c.d3&&D3_KEYS.indexOf(k)>=0);}):[];if(!keys.length){out.push(c);return;}
     var a0=Math.round(c.start*f),a1=Math.max(a0+1,Math.round(cEnd(c)*f)),n=a1-a0,step=Math.max(1,Math.ceil(n/150)),segs=[];
     for(var q=a0;q<a1;q+=step){var T=(q+step/2)/f,e=fxEval(c,Math.min(T,cEnd(c)-1e-6)),v=keys.map(function(k){var i=k.indexOf('/'),x=i<0?e[k]:(e.fxx&&e.fxx[k.slice(0,i)]||{})[k.slice(i+1)];return +(+x).toFixed(2);}),sig=v.join(',');
       var last=segs[segs.length-1];if(last&&last.sig===sig)last.b=Math.min(a1,q+step);else segs.push({a:q,b:Math.min(a1,q+step),sig:sig,v:v});}
@@ -185,10 +185,14 @@ export function splitFxClips(clips,fps){var f=fpsNum(fps),out=[];
 /* ---------- 再生速度（core/speed.ts）を書き出しに入れる ----------
    速さの変わるクリップを、速さが一定の短いクリップに分け、それぞれに in のときの素材の秒（ms）と速さ（rate）を入れる */
 export function splitSpeedClips(clips,fps){var out=[];
-  clips.forEach(function(c){if(c.type!=='media'||!hasSpeed(c)){out.push(c);return;}
-    var g=speedSegments(c,fpsNum(fps));
+  clips.forEach(function(c){var lag=+c.lag||0;if(c.type!=='media'||!hasSpeed(c)&&!lag){out.push(c);return;}
+    /* lag：残像。映す絵だけを、その秒数だけ前のものにする */
+    var g=speedSegments(lag?Object.assign({},c,{in:c.in-lag,out:c.out-lag}):c,fpsNum(fps));if(lag)g=g.map(function(q){return [q[0]+lag,q[1]+lag,q[2],q[3]];});
+    if(hasRemap(c)){var rt=T(c.tr),rm=M(c.m);
+      /* 静止・逆再生の間は、音を出さない。映像は、素材の終わりを越えないようにする */
+      if(rt&&rt.kind==='a')g=g.filter(function(q){return q[3]>0.05;});else if(rm&&rm.d)g.forEach(function(q){q[2]=Math.max(0,Math.min(rm.d-0.03,q[2]));});}
     g.forEach(function(q,i){var o=JSON.parse(JSON.stringify(c));if(g.length>1)o.id=c.id+'~v'+i;o.start=c.start+(q[0]-c.in);o.in=q[0];o.out=q[1];o.ms=+q[2].toFixed(6);o.rate=+q[3].toFixed(6);
-      delete o.spd;delete o.sa;if(o.kf){delete o.kf.spd;if(!Object.keys(o.kf).length)delete o.kf;}
+      delete o.spd;delete o.sa;delete o.lag;if(o.kf){delete o.kf.spd;delete o.kf.trm;if(!Object.keys(o.kf).length)delete o.kf;}
       if(i)delete o.fin,delete o.xin,delete o.xa;if(i<g.length-1)delete o.fout;out.push(o);});});
   return out;}
 /** デスクトップ版の書き出しに渡す内容（クリップ・テロップの画像・エフェクトのフィルターなど）を作る */

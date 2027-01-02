@@ -149,7 +149,7 @@ export function canFx(c, id) {
   if (!c || c.type === 'trans' || isAux(c)) return false;
   if (id.indexOf('zta:') === 0) id = 'zta';
   /* 3D の物：動きと、フェードだけ（絵に掛けるエフェクトは効かない） */
-  if (c.md) return id.indexOf('mo:') === 0 || id === 'mb' || id === 'fade' || ['zrp', 'zec', 'zwg', 'zau'].indexOf(id) >= 0;
+  if (c.md) return id.indexOf('mo:') === 0 || id === 'mb' || id === 'fade' || ['zrp', 'zec', 'zwg', 'zau', 'zhd'].indexOf(id) >= 0;
   var m = c.m && M(c.m), pic = c.type === 'media' && m && (m.k === '映像' || m.k === '画像');
   if (id.indexOf('mo:') === 0 || id === 'mb') return pic || c.type === 'title' && c.st !== 'credit';
   var tit = c.type === 'title' && c.st !== 'credit';
@@ -197,7 +197,7 @@ export function fxScroll(d) { var v = fxView(); v.o += d / v.z; fxView(); draw()
 /* ---------- 行のまとまり（モーション・エフェクトごと）と、絞り込み ----------
    S.kfFold：閉じているまとまり、S.kfOnly：キーフレームのある項目だけを出す */
 function kfUnit(p) {
-  if (KF_PROPS.indexOf(p) >= 0) return '#motion'; if (isPk(p) || isGroup(p)) return '#pose';
+  if (KF_PROPS.indexOf(p) >= 0 || p === 'trm' || p === 'spd') return '#motion'; if (isPk(p) || isGroup(p)) return '#pose';
   var i = p.indexOf('/'); if (i > 0) return '#' + p.slice(0, i);
   var u = Object.keys(UNIT_KEYS).filter(function (x) { return UNIT_KEYS[x].indexOf(p) >= 0; })[0]; return u ? '#' + u : '#etc';
 }

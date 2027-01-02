@@ -68,7 +68,7 @@ import { aux3Keys, canParent, is3d, isAux, isCam, isNull3, loops, num3 } from '.
 import { AMB_DEF, FALLS, LIGHTS, isLight, lightKeys } from '../../core/light3';
 import { R } from './media';
 import { asrPanel, asrTracks } from '../asr';
-import { hasSpeed, mediaAt } from '../../core/speed';
+import { hasSpeed, mediaAt, hasRemap, rateAt } from '../../core/speed';
 import { setSpeed, speedable } from '../speedOps';
 import { draw } from '../render';
 import { keyOf } from '../keys';
@@ -102,7 +102,7 @@ export function clipHtml(c,r,pps){var m=c.m?M(c.m):null,on=S.sel.indexOf(c.id)>=
   var k=c.nt?'midi':m&&m.k==='音声'?'bgm':m&&m.k==='テイク'?'na':'wave',fill={wave:'#cfe9ff',bgm:'#c4f5e4',na:'#e4dafc'}[k];
   return '<div class="ci '+k+' snd'+cls+'" data-c="'+c.id+'"'+tip+' style="'+st+cst+'">'+(c.nt?notesSvg(c,w,r.h):m&&m.k!=='画像'?waveOf(m,mediaAt(c,c.in),mediaAt(c,c.out),Math.max(4,Math.round(w)),fill,waveOpt(c)):'')+'<span class="cl">'+nm+spdTag(c)+(c.vol?'　'+(c.vol>0?'+':'')+(+c.vol).toFixed(1)+' dB':'')+'</span>'+gainHtml(c,w,r.h-2,pps,tr.lock)+tm+'</div>';}
 /* 波形に、音の編集（音量・エンベロープ・フェード・無音化・クロスフェード・チャンネル・逆再生）を映す */
-export function waveOpt(c){var L=cLen(c),x=xfMap()[c.id];return {gf:function(u){return clipLin(c,u*L);},gk:JSON.stringify([c.vol,c.fin,c.fout,c.fic,c.foc,c.env,c.sil,x,L]),ch:c.ch,rev:c.rev};}
+export function waveOpt(c){var L=cLen(c),x=xfMap()[c.id];return {gf:function(u){return clipLin(c,u*L);},gk:JSON.stringify([c.vol,c.fin,c.fout,c.fic,c.foc,c.env,c.sil,x,L]),ch:c.ch,rev:c.rev,mp:hasRemap(c)?function(u){var q=c.in+u*L;return rateAt(c,q)>0.05?mediaAt(c,q):null;}:null,mk:hasRemap(c)?JSON.stringify(c.kf.trm):''};}
 /* エンベロープ（黄色の線）と無音化の範囲（斜線） */
 function envSvg(c,w,hh,pps){var o='';
   (c.sil||[]).forEach(function(r){var a=(Math.min(r[0],r[1])-c.in)*pps,b=(Math.max(r[0],r[1])-c.in)*pps;a=Math.max(0,a);b=Math.min(w,b);if(b>a)o+='<rect class="silr" x="'+a.toFixed(1)+'" y="0" width="'+(b-a).toFixed(1)+'" height="'+hh+'"/>';});
@@ -190,7 +190,7 @@ export function propPct(key,v){var p=PROPS[key];return Math.max(0,Math.min(100,(
 export function propTxt(key,v){var d=PROPS[key].dec;return fineOf(key)<PROPS[key].step?String(+(+v).toFixed(2)).replace(/^(-?\d+)(?:\.(\d+))?$/,function(m,a,b){b=b||'';while(b.length<d)b+='0';return b?a+'.'+b:a;}):(+v).toFixed(d);}
 /* 細かく決められる数値：矢印・スライダーは step ずつ、直接の入力・プレビューでのドラッグ・Alt を押しながらの操作は、この細かさまで */
 var FINE={x:.01,y:.01,scale:.01,rot:.01,op:.1,z:.1,rx:.01,ry:.01,sxp:.01,syp:.01,apx:.1,apy:.1,apz:.1,spW:.1,spH:.1,spR:.1,spSW:.1,rsW:.01,rsH:.01,cpL:.01,cpR:.01,cpT:.01,cpB:.01,dcA:.01,dcP:.1,mkX:.01,mkY:.01,mkW:.01,mkH:.01,slX:.01,slY:.01,slW:.01,slH:.01,slR:.01,maskW:.01,maskH:.01,bdW:.1,shX:.1,shY:.1,ls:.1,cx:.1,cy:.1,cz:.1,tx:.1,ty:.1,tz:.1,ca:.01,cb:.01,cr:.01};
-export function fineOf(key,op){var p=PROPS[key],f=FINE[key]||(/^zcp\d[xy]$|^z3d[XYZ]$/.test(key)?.01:p.step);return op?Math.max(f,p.step/10):Math.min(f,p.step);}
+export function fineOf(key,op){if(key==='trm')return .001;var p=PROPS[key],f=FINE[key]||(/^zcp\d[xy]$|^z3d[XYZ]$/.test(key)?.01:p.step);return op?Math.max(f,p.step/10):Math.min(f,p.step);}
 export function kfDia(at,any){return at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>';}
 export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
   /* ◇：モーション（位置・拡大率・回転・不透明度）は、再生ヘッドの位置にキーフレームを置く・消す。キーフレームがあれば色を付ける */
@@ -209,8 +209,14 @@ export function motionForm(c){return motionRows(c)+
 /* 3D のときは、位置に奥行きを、回転に X・Y を並べる */
 function z3(c){return is3d(c)?numRow('位置 Z',c,'z'):'';}
 function rot3(c){return is3d(c)?numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot'):numRow('回転',c,'rot');}
+/* 時間：再生速度かタイムリマップと、フレーム補間（speedOps.ts・core/speed.ts） */
+function timeRows(c){var on=hasRemap(c),b=function(ic0,t,a){return '<button class="ib" aria-label="'+t+'" title="'+t+'"'+A(a,c.id)+'>'+ic0+'</button>';},vb=function(d){return '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">'+d+'</svg>';};
+  return (on?numRow('時間',c,'trm').replace(/<input type="range"[^>]*>/,'<span style="flex:1"></span>'):numRow('再生速度',c,'spd'))+
+  '<div class="fg"><span>タイムリマップ</span><div class="row" style="gap:2px"><label class="row" style="gap:6px;cursor:pointer;margin-right:auto"><input type="checkbox" data-in="trm" data-cid="'+c.id+'"'+(on?' checked':'')+' aria-label="タイムリマップ">オン</label>'+
+    b(vb('<path d="M20 6v12l-8-6zM11 6v12l-8-6z"/>'),'逆再生','trmRev')+b(vb('<path d="M9 5v14M15 5v14"/><path d="M3 12h3M18 12h3"/>'),'再生ヘッドの位置に静止を追加（1 秒）','trmHold')+b(vb('<rect x="4" y="5" width="16" height="14"/><path d="M10 9v6M14 9v6"/>'),'クリップ全体を再生ヘッドの位置で静止','trmFrz')+'</div></div>'+
+  '<div class="fg"><span>フレーム補間</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="itp" aria-label="フレーム補間" title="スローにしたときの、フレームの補い方">'+[['','なし'],['mix','フレームを合成'],['flow','動きから生成（書き出し時）']].map(function(x){return '<option value="'+x[0]+'"'+((c.itp||'')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}
 /* 位置・拡大率・回転・不透明度など（図形は、図形の項目の上にこれだけを入れる） */
-export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c)+paRow(c)+exprRows(c);}
+export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?timeRows(c):'')+blendRow(c)+paRow(c)+exprRows(c);}
 /* 値を変えて、同じ値を表示している部品（スライダー・数値）をそろえる */
 export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||isNaN(v))return;if(key==='fin'||key==='fout')v=Math.min(v,Math.max(0,cLen(c)-(key==='fin'?fades(c)[1]:fades(c)[0])));var st0=fineOf(key);v=Math.round(Math.max(p.min,Math.min(p.max,v))/st0)*st0;v=+v.toFixed(3);if(key.slice(0,2)==='cc')fillAdj(c);if(key==='xd'){if(c.xin)c.xin.d=v;drawTL();redrawProg();saveP();return;}
   if(key==='bw1'||key==='bw2'){if(!c.look)return;setRing(c,key==='bw1'?0:1,v);
@@ -220,6 +226,7 @@ export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||i
   if(key==='spSz'){var w0=sv(c,'spW'),h0=sv(c,'spH'),r=v/Math.max(w0,h0);c.spW=Math.max(4,Math.round(w0*r));c.spH=Math.max(4,Math.round(h0*r));
     ['spSz','spW','spH'].forEach(function(k2){var v2=propVal(c,k2);[].forEach.call(document.querySelectorAll('[data-k="'+k2+'"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v2;x.style.setProperty('--p',propPct(k2,v2)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(k2,v2);x.setAttribute('aria-valuenow',v2);}});});
     redrawSoon();saveP();return;}
+  if(key==='trm'){var tm=M(c.m);if(tm&&tm.d)v=Math.min(v,tm.d);}
   /* 再生速度：長さも変わるので、タイムラインも描き直す */
   if(key==='spd'){setSpeed(c,v);[].forEach.call(document.querySelectorAll('[data-k="spd"][data-cid="'+cid+'"]'),function(x){if(x.tagName==='INPUT'&&x.type==='range'){x.value=v;x.style.setProperty('--p',propPct(key,v)+'%');}else if(x.hasAttribute('data-hot')){x.firstChild.nodeValue=propTxt(key,v);x.setAttribute('aria-valuenow',v);}});clipInfo(c);drawTL();sync(S.t.edit,E.playing);redrawProg();saveP();return;}
   /* モーションにキーフレームがあれば、再生ヘッドの位置のキーフレームの値にする */
@@ -523,7 +530,7 @@ EYE='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hi
 CUBE='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
 LOCK='<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0110 0v3h1v11H6V10zm2 0h6V7a3 3 0 00-6 0z"/></svg>';
 PROPS={sbK:{min:1,max:100,step:1,unit:'',def:50,dec:0},sbZ:{min:0,max:50,step:1,unit:'%',def:15,dec:0},bgO:{min:0,max:100,step:1,unit:'%',def:60,dec:0},bgP:{min:0,max:200,step:1,unit:'px',def:24,dec:0},bgR:{min:0,max:200,step:1,unit:'px',def:8,dec:0},fsz:{min:1,max:300,step:1,unit:'px',def:59,dec:0},lh:{min:80,max:300,step:5,unit:'%',def:135,dec:0},ls:{min:-20,max:100,step:1,unit:'px',def:0,dec:0},x:{min:-100,max:100,step:1,unit:'%',def:0,dec:1},y:{min:-100,max:100,step:1,unit:'%',def:0,dec:1},scale:{min:0,max:400,step:1,unit:'%',def:100,dec:1},
-  rot:{min:-180,max:180,step:1,unit:'°',def:0,dec:1},op:{min:0,max:100,step:1,unit:'%',def:100,dec:1},vol:{min:-60,max:15,step:0.1,unit:'dB',def:0,dec:1},spd:{min:10,max:1000,step:1,unit:'%',def:100,dec:0},
+  rot:{min:-180,max:180,step:1,unit:'°',def:0,dec:1},op:{min:0,max:100,step:1,unit:'%',def:100,dec:1},vol:{min:-60,max:15,step:0.1,unit:'dB',def:0,dec:1},spd:{min:10,max:1000,step:1,unit:'%',def:100,dec:0},trm:{min:0,max:36000,step:0.1,unit:'秒',def:0,dec:2},
   fin:{min:0,max:600,step:0.05,unit:'s',def:0,dec:2},xd:{min:0.1,max:10,step:0.05,unit:'s',def:1,dec:2},fout:{min:0,max:600,step:0.05,unit:'s',def:0,dec:2},
   ccExp:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccCon:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccSat:{min:-100,max:100,step:1,unit:'',def:0,dec:0},
   ccTemp:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccTint:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccGam:{min:-100,max:100,step:1,unit:'',def:0,dec:0},ccLutAmt:{min:0,max:100,step:1,unit:'%',def:100,dec:0},
@@ -584,7 +591,7 @@ R.edit=function(){
 }
 
 /* クリップの名前の後ろに出す再生速度（キーフレームで変わるときは「可変」） */
-function spdTag(c){if(c.type!=='media'||!hasSpeed(c))return '';return '<span class="spdt">'+(c.kf&&c.kf.spd&&c.kf.spd.length?'速度 可変':(+c.spd).toFixed(0)+'%')+'</span>';}
+function spdTag(c){if(c.type!=='media'||!hasSpeed(c))return '';return '<span class="spdt">'+(hasRemap(c)?'リマップ':c.kf&&c.kf.spd&&c.kf.spd.length?'速度 可変':(+c.spd).toFixed(0)+'%')+'</span>';}
 /* アセットタブの素材：リスト（1 行ずつ）・グリッド・大きいグリッド。ドラッグでタイムラインへ、＋で追加 */
 function assetItem(m,av){var r=D.rights[m.r]||['—',''],can=(m.url&&!m.loading)||(m.sample&&m.k!=='音声'&&m.k!=='テイク');
   var bg=m.thumb?'#000 url('+m.thumb+') center / cover':m.k==='音声'?'#2f6b45':m.k==='テイク'?'#5a4a8a':(m.col||['#555'])[0];
