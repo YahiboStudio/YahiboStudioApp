@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { liveExpr } from './exprEd';
+import { liveVals } from './fxTl';
 import { matte } from './maskDraw';
 import { stabSrc } from './stabUi';
 import { vertUnits } from '../core/vert';
@@ -562,7 +562,7 @@ export function redrawProg(){if(X&&X.run&&!X.desk){clearTops();return;}if(S.mde)
 export function clampProg(){var d=progDur();S.t.edit=Math.max(0,Math.min(d,S.t.edit));if(P.pout!=null&&P.pout>d)P.pout=d;if(P.pin!=null&&P.pin>=(P.pout!=null?P.pout:d))P.pin=null;}
 /* 位置を動かす：針・時間はすぐ、映像の描き直しは画面の 1 コマに 1 回にまとめる（ドラッグで速く動かしても重くならない） */
 var SP_RAF=0;
-export function setProg(t){S.t.edit=Math.max(0,Math.min(progDur(),t));heads();if(!E.playing&&!SP_RAF)SP_RAF=requestAnimationFrame(function(){SP_RAF=0;if(!E.playing){sync(S.t.edit,false);redrawProg();liveExpr();}});}
+export function setProg(t){S.t.edit=Math.max(0,Math.min(progDur(),t));heads();if(!E.playing&&!SP_RAF)SP_RAF=requestAnimationFrame(function(){SP_RAF=0;if(!E.playing){sync(S.t.edit,false);redrawProg();liveVals();}});}
 /* 針・時間の要素：コマごとに探し直さず、画面を描き直したときだけ探し直す */
 var HC=null;
 function hcGet(){var pg=document.getElementById('page'),f=pg&&pg.firstElementChild;

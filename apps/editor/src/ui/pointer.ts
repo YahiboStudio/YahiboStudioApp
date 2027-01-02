@@ -24,7 +24,7 @@ export var DRAG;
 export function bodyPos(e){var b=document.querySelector('[data-body]'),r=b.getBoundingClientRect();return {x:(e.clientX-r.left)/SCALE+b.scrollLeft,y:(e.clientY-r.top)/SCALE+b.scrollTop,b:b};}
 /** 貼り付け先のトラックの印（見出しに色の線）を付け直す */
 export function markTarget(){[].forEach.call(document.querySelectorAll('[data-trh]'),function(h){h.classList.toggle('tgt',h.dataset.trh===S.tgtTrack);});}
-export function rowAt(y){for(var i=0;i<ROWS.length;i++)if(y<ROWS[i].y+ROWS[i].h+2)return ROWS[i];return ROWS[ROWS.length-1];}
+export function rowAt(y){for(var i=0;i<ROWS.length;i++)if(y<ROWS[i].y+ROWS[i].h+(ROWS[i].sp||0)+2)return ROWS[i];return ROWS[ROWS.length-1];}
 /* スナップする所：クリップの頭と終わりを先に（同じくらい近ければ、再生ヘッドやイン・アウト点よりクリップの端にそろえる）。
    p.soft は、後回しにする点（0 秒・再生ヘッド・イン点・アウト点）の数 */
 export function snapPts(skip){var p=[];P.clips.forEach(function(c){if(skip[c.id])return;p.push(c.start,cEnd(c));});var hard=p.length;p.push(0,S.t.edit);if(P.pin!=null)p.push(P.pin);if(P.pout!=null)p.push(P.pout);if(goalSec())p.push(goalSec());p.hard=hard;return p;}
@@ -52,6 +52,7 @@ document.addEventListener('pointerdown',function(e){if(e.button!==0)return;
   var hot=e.target.closest('[data-hot]');if(hot){e.preventDefault();mark();DRAG={k:'hot',el:hot,x0:e.clientX,v0:propVal(hostById(hot.dataset.cid)||{},hot.dataset.k),moved:false};return;}
   var sc=e.target.closest('[data-scrub="cut"]');if(sc){var r=sc.getBoundingClientRect();srcSeek((e.clientX-r.left)/r.width*TOTAL.cut);DRAG={k:'scut',el:sc};e.preventDefault();return;}
   if(e.target.closest('[data-cmfl]'))return;
+  if(e.target.closest('[data-kfc]'))return;
   var ru=e.target.closest('[data-rul]'),bd=e.target.closest('[data-body]');if(!ru&&!bd)return;
   var ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))ae.blur();
   var pps=S.pps||10;

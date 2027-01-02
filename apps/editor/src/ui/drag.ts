@@ -192,6 +192,8 @@ document.addEventListener('input',function(e){var k=e.target.dataset&&e.target.d
   else if(k==='memo'){var m=M(S.src);if(m){m.memo=e.target.value;saveP();}}else if(k==='xfile'){S.x.file=e.target.value;S.x.fileAuto=false;}
   else if(k==='zoom'){var v=+e.target.value;zoomTo(2*Math.pow(200,v/100));}
   else if(k==='cp'){setProp(e.target.dataset.cid,e.target.dataset.k,parseFloat(e.target.value));}
+  else if(k==='fxTq'){S.fxTq=e.target.value;S.fxSolo=null;drawTL();}
+  else if(k==='fxWs'){S.fxWs=e.target.value;try{localStorage.setItem('matsuko.fxWs',S.fxWs);}catch(x){}draw();}
   else if(k==='fxq'){S.fxq=e.target.value;draw();var q=document.querySelector('[data-in="fxq"]');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length);}}
   else if(k==='asrQ'){asrSearch(e.target.value);}
   else if(k==='asrText'){if(!e.target._m){mark();e.target._m=1;}asrEdit(e.target.dataset.cid,e.target.value);fitTa(e.target);}

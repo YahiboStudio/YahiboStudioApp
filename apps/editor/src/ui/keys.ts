@@ -18,6 +18,7 @@ import { linksOfRow } from './scriptLink';
 import { markTarget } from './pointer';
 import { atlReveal } from './audioTl';
 import { key3 } from './view3';
+import { fxNew } from './fxTl';
 
 /* ---------- キーボードショートカット（ファイル → 環境設定 で変えられる） ----------
    [動作の id, 分類, 名前, 初期のキー]。キーは「Ctrl+Shift+Z」のように書く（Ctrl は Mac の ⌘ も含む） */
@@ -36,9 +37,9 @@ export function keyLabel(c){if(!c)return '';return c.split('+').map(function(x){
 var A2C={aTrPrev:'trPrev',aTrNext:'trNext',aMute:'trMute',aSolo:'trSolo',aLock:'trLock',aSelAll:'selAll',aDel:'delSel',aRdel:'rdel',aCut:'cut2',aCopy:'copy',aPaste:'paste',aSplitHead:'split',aZin:'zin',aZout:'zout',aZfit:'zfit',aTSel:'tSel',aTSplit:'tSplit'};
 export function keyOf(id){if(!KEYMAP[id]&&A2C[id])id=A2C[id];return KEYMAP[id]&&KEYMAP[id][0]?keyLabel(KEYMAP[id][0]):'';}
 /* ページだけで効く分類（同じキーをほかのページの動作に使える）。オーディオは audioActionFor で受ける */
-export var SCOPE={'メディア':'media','台本':'script','カット':'cut','出力':'export','オーディオ':'audio'};
+export var SCOPE={'メディア':'media','台本':'script','カット':'cut','出力':'export','オーディオ':'audio','エフェクトの行':'fx'};
 /* 今のページの分類 → どのページでも効く分類 の順に探す */
-export function actionFor(c){var pg=S.page,i;for(i=0;i<KB.length;i++)if(SCOPE[KB[i][1]]===pg&&pg!=='audio'&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];for(i=0;i<KB.length;i++)if(!SCOPE[KB[i][1]]&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];return null;}
+export function actionFor(c){var pg=S.page,i;for(i=0;i<KB.length;i++)if(SCOPE[KB[i][1]]===pg&&pg!=='audio'&&(pg!=='fx'||fxNew())&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];for(i=0;i<KB.length;i++)if(!SCOPE[KB[i][1]]&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];return null;}
 /** オーディオページのタイムラインのキーの動作（なければ null） */
 export function audioActionFor(c){for(var i=0;i<KB.length;i++)if(KB[i][1]==='オーディオ'&&KEYMAP[KB[i][0]].indexOf(c)>=0)return KB[i][0];return null;}
 /* 動作を実行する（ページによって意味が変わるものはここで振り分ける） */
@@ -55,6 +56,7 @@ export function runKey(a,e){var pg=S.page;
     else if(a==='prev'||a==='next'){var Ls=[].map.call(document.querySelectorAll('[data-a="csrc"]'),function(x){return x.dataset.v;}),q=Ls.indexOf(S.src);if(Ls.length){e.preventDefault();ACT.csrc(Ls[Math.max(0,Math.min(Ls.length-1,q<0?0:q+(a==='prev'?-1:1)))]);}}
     else if((a==='delSel'||a==='rdel')&&primary()&&primary().tr==='V1'){e.preventDefault();ACT.rdel();}return;}
   /* エフェクトページ：タイムラインの拡大・縮小・全体表示 */
+  if(/^fx(Pos|Scl|Rot|Opa)$/.test(a)){e.preventDefault();ACT[a]();return;}
   var KT={ezEasy:'both',ezIn:'in',ezOut:'out'};if(KT[a]||a==='kfOnly'||a==='gfNext'){if(pg==='fx'){e.preventDefault();KT[a]?ACT.ezEasy(KT[a]):ACT[a]();}return;}
   if(a==='attrPaste'){if(pg==='fx'||pg==='edit'){e.preventDefault();ACT.attrPaste();}return;}
   if(pg==='fx'&&(a==='zin'||a==='zout'||a==='zfit')){e.preventDefault();ACT[a]();return;}
@@ -131,6 +133,7 @@ KB=[['play','再生','再生／停止',['Space']],['ramPv','再生','先読み�
   ['aArm','オーディオ','選んだトラックを録音するトラックにする',['Alt+R']],['aVolUp','オーディオ','選んだトラックの音量を 1 dB 上げる',['Alt+Shift+ArrowUp']],['aVolDn','オーディオ','選んだトラックの音量を 1 dB 下げる',['Alt+Shift+ArrowDown']],
   ['aAuto','オーディオ','オートメーションの表示を切り替え（なし・音量・パン）',['Shift+E']],['aWdb','オーディオ','波形の表示（直線／dB）を切り替え',['Shift+D']],['aMkNext','オーディオ','次のマーカーへ',['.']],
   ['aMix','オーディオ','ミキサーを開く／たたむ',['X']],
+  ['fxPos','エフェクトの行','位置だけを表示',['P']],['fxScl','エフェクトの行','拡大率だけを表示',['S']],['fxRot','エフェクトの行','回転だけを表示',['R']],['fxOpa','エフェクトの行','不透明度だけを表示',['T']],
   ['kfAdd','エフェクト','キーフレームを追加／削除',['K']],['kfPrev','エフェクト','前のキーフレームへ',['[']],['kfNext','エフェクト','次のキーフレームへ',[']']],['ezEasy','エフェクト','イージーイーズ',['F9']],['ezIn','エフェクト','イージーイーズ（入る側）',['Shift+F9']],['ezOut','エフェクト','イージーイーズ（出る側）',['Ctrl+Shift+F9']],['gfNext','エフェクト','値のグラフ・速度のグラフの切り替え',['Shift+F3']],['kfOnly','エフェクト','キーフレームのある項目だけを表示',['U']],['attrPaste','エフェクト','属性を貼り付け',['Ctrl+Alt+V']],['baTog','エフェクト','適用前・適用後の切り替え',['Alt+B']],
   ['v3Move','3D','位置を動かす',['W']],['v3Rot','3D','回転する',['E']],['v3Scl','3D','拡大・縮小する',['R']],['v3Cam','3D','カメラの操作を切り替え（回り込み・上下左右・前後）',['Q']],['v3View','3D','カメラと作業用の視点を切り替え',['Shift+V']],['v3Two','3D','2 画面で表示',['Shift+W']],['v3Grid','3D','グリッドを表示',['G']],['v3Fit','3D','全体が入る視点にする',['Shift+F']],
   ['trPrev','トラック','前のトラックを選ぶ',['Ctrl+ArrowUp']],['trNext','トラック','次のトラックを選ぶ',['Ctrl+ArrowDown']],['trMute','トラック','選んだトラックのミュート（映像は非表示）',['Alt+M']],['trSolo','トラック','選んだトラックのソロ',['Alt+S']],['trLock','トラック','選んだトラックのロック',['Alt+L']],

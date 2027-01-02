@@ -76,6 +76,12 @@ export function paRow(c) {
   return '<div class="fg"><span>親</span><span class="row" style="gap:6px;min-width:0"><button class="whip' + (c.pa ? ' has' : '') + '" data-whip="' + c.id + '|@pa" aria-label="ドラッグして親を選ぶ" title="ドラッグして、親にするクリップ（プレビュー・タイムライン）に重ねる">' + WHIP + '</button><select class="inp" data-in="pa2" data-cid="' + c.id + '" aria-label="親" style="flex:1;min-width:0"><option value="">なし</option>' + opts(paList(c), c.pa) + '</select></span></div>';
 }
 
+/** タイムラインの列に出す、親の選択 */
+export function paPick(c) {
+  if (isAux(c) && !c.nul || is3d(c) && !c.pa || c.type === 'adj' && !c.nul || c.st === 'credit') return '';
+  return '<button class="whip' + (c.pa ? ' has' : '') + '" data-whip="' + c.id + '|@pa" aria-label="ドラッグして親を選ぶ" title="ドラッグして、親にするクリップに重ねる">' + WHIP + '</button><select class="inp" data-in="pa2" data-cid="' + c.id + '" aria-label="親"><option value="">なし</option>' + opts(paList(c), c.pa) + '</select>';
+}
+
 /* ---------- ドラッグで連動 ---------- */
 function target(x, y, me) {
   var e = document.elementFromPoint(x, y); if (!e) return null; var pa = me.k === '@pa', r = !pa && e.closest('.pr');

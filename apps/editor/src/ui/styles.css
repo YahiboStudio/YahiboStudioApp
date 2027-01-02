@@ -2162,3 +2162,38 @@ html.touch .tl .rng .wae{width:24px}html.touch .tl .rng .wae.l{left:-16px}html.t
 html.phone .whip{width:26px;height:36px}html.phone .pr.prx{grid-template-columns:18px 26px minmax(0,72px) 1fr 34px 56px}
 .xpbt{display:flex;align-items:center;gap:6px;justify-self:start;touch-action:none}.xpbt svg{flex:none}.xpbt.has{color:var(--xp)}
 .xppx{display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--tx2);font-size:12px}
+
+/* ---------- エフェクトページの配置（fxTl.ts） ---------- */
+.fxw{flex:1;min-width:0;display:flex;flex-direction:column}
+.fxtools,.fxbar{flex:none;display:flex;align-items:center;gap:4px;padding:0 10px;background:var(--bg1);border-bottom:1px solid var(--ln);white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;font-size:11px}
+.fxtools{height:32px}.fxtools>*{flex:none}.fxtools .grow{flex:1}.fxtools .v3bar{border:0;padding:0;background:none;height:auto;min-height:0}
+.fxtb{width:28px;height:24px}.fxtb.on{background:var(--bg4);color:var(--ac)}.fxws{gap:6px;color:var(--tx2)}.fxtools .inp,.fxbar .inp{height:22px;font-size:11px;padding-top:0;padding-bottom:0}
+.fxtop{flex:none;display:flex;min-height:0}.fxtop>.pn{contain:size}.fxtop>.pc{flex:1;min-width:0}
+.fxl{flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--dv)}.fxlb{flex:1;min-height:0;display:flex;flex-direction:column}
+.fxbar{height:34px;gap:6px}.fxbar>*{flex:none}.fxbar .grow{flex:1}.fxbig{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;min-width:104px}.fxbar input[type=search]{width:170px}
+.fxl .tl2{grid-template-columns:var(--fxh) minmax(0,1fr);grid-template-rows:26px minmax(0,1fr)}
+.fxl .split.l{left:calc(var(--fxh) - 3px);right:auto;z-index:9}
+.fxl .tl2 .rul .rl{top:4px}.fxl .tl2 .rul .phk{top:10px!important}
+.fxl .corner.fxcols,.fxl .hrow.fxhr{display:flex;align-items:center;gap:4px;padding:0 6px 0 9px!important}
+.fxl .corner.fxcols{color:var(--tx2)!important;font-size:10.5px;font-weight:400}.fxl .corner .ib{width:16px;height:20px;margin-left:-2px;font-size:10px}
+.fxl .c-sw{width:62px;flex:none;display:flex;align-items:center}.fxl .c-sw .tb2{width:20px}.fxl .c-no{width:24px!important;flex:none}.fxl .c-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fxl .c-fx{width:44px;flex:none;display:flex;align-items:center}.fxl .c-m{width:84px;flex:none}.fxl .c-p{width:128px;flex:none;display:flex;align-items:center;gap:2px}
+.fxl .hrow select.inp{height:20px;font-size:11px;padding:0 16px 0 5px;min-width:0;width:100%;background-position:right 4px center}
+.fxtw{width:18px;height:20px;flex:none;padding:0;border:0;background:none;color:var(--tx2);display:inline-grid;place-items:center;cursor:pointer}
+.fxsw{width:20px;height:20px;padding:0;border:0;background:none;font-size:11px;font-weight:700;font-style:italic;color:var(--mu);cursor:pointer}.fxsw[aria-pressed=true]{color:var(--tx)}.fxsw[aria-pressed=false]{text-decoration:line-through}.fxsw.no{opacity:.35;display:inline-grid;place-items:center;cursor:default}
+.fxpr{position:absolute;left:0;right:0;box-sizing:border-box;padding:0 8px 0 50px;display:flex;align-items:center;gap:2px;background:var(--bg1);border-bottom:1px solid var(--ln);color:var(--tx);cursor:pointer;font-size:11px}
+.fxpr.on{background:var(--bg4)}.fxpr.fxgh{padding-left:30px;gap:6px;font-weight:600;background:var(--bg2)}
+.fxpr .pr{flex:1;min-width:0;display:flex;align-items:center;gap:3px;height:100%;min-height:0;padding:0;margin:0;border:0;background:none}.fxpr .pr .rg,.fxpr .pr .stp{display:none}
+.fxpr .pr .t2{flex:0 1 128px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;order:3}.fxpr .pr .kf{order:1;flex:none}.fxpr .pr .whip{order:2;flex:none}.fxpr .pr .v{order:4;width:auto;min-width:56px;text-align:left;margin:0}
+.fxpr .fxnv{width:14px;height:20px;flex:none;padding:0;border:0;background:none;color:var(--tx2);display:inline-grid;place-items:center;cursor:pointer}.fxpr .fxnv:disabled{opacity:.25}.fxpr .fxnv svg{width:8px;height:8px}
+.fxgb{width:22px;height:20px;flex:none;padding:0;border:0;background:none;color:var(--mu);display:inline-grid;place-items:center;cursor:pointer}.fxgb svg{width:14px;height:14px}.fxgb[aria-pressed=true]{color:var(--tx)}
+.fxpr .kfrs{position:absolute;left:0;right:0;bottom:-3px;height:6px;cursor:ns-resize;z-index:2}
+.tl2 .tl.fxln{position:absolute;left:0;flex:none;overflow:visible;background:var(--bg1)}.fxln .ar,.gfov .ar{left:0!important;right:0!important;top:0;bottom:0}
+.fxln .lane{left:0;right:0;background:none!important}
+.fxl .tl.gfov{position:absolute;left:var(--fxh);right:0;top:26px;bottom:0;z-index:7;background:var(--lane)}.gfov .gfin{position:absolute;left:0;right:0;top:-36px;bottom:0}.gfov .phl{z-index:6}
+.ki path{fill:var(--tx2)}.kd.sel .ki path{fill:var(--kfh)}.ki.at path{fill:var(--tx)}.kfxt{position:absolute;color:var(--xp);font:11px ui-monospace,monospace;white-space:nowrap;pointer-events:none}
+html.touch .fxl .c-sw .tb2{width:22px}html.touch .fxtb{width:36px;height:32px}html.touch .fxtools{height:40px}html.touch .fxbar{height:42px}html.touch .fxpr .fxnv{width:24px;height:30px}html.touch .fxtw{width:24px;height:30px}html.touch .fxl .c-sw{width:70px}
+.fxpr.fxgh{box-shadow:none!important;border-radius:0}
+.fxtop>.fxlib{width:var(--fxh);box-sizing:border-box}
+/* 幅に余裕があるときは、一覧を 2 列に */
+.fxlib>.scroll{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));align-content:start}.fxlib>.scroll>:not(.li){grid-column:1/-1}

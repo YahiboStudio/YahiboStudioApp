@@ -36,6 +36,7 @@ import { init as iGuides } from './guides';
 import { init as iFxPre } from './fxPresets';
 import { init as iWa } from './workArea';
 import { init as iKfT } from './kfTools';
+import { init as iFxTl } from './fxTl';
 import { init as iTrans } from './transPreview';
 import { init as iFan } from './fanout';
 import { init as iScript } from './scriptLink';
@@ -164,7 +165,7 @@ iTm();
 iTmd(); iTidy(); iLight();iDz();
 iSq(); iNest();
 iFd();iAp();iMs(); // 保存・開くの画面
-iRam();iKfT();iGraph();iGuides();iFxPre();iWa();
+iRam();iKfT();iFxTl();iGraph();iGuides();iFxPre();iWa();
 i26();
 initShigoro(); // Shigoro との受け渡し
 initMediaLink(); // Media Browser でダウンロードした素材を取り込む（デスクトップ版）

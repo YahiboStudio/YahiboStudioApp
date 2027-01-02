@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { corner, expand, fxNew, graphOver, headRow, trH } from '../fxTl';
 import { ramBar, ramBtn } from '../ramPreview';
 import { waBar } from '../workArea';
 import { kfMarks } from '../kfTools';
@@ -140,24 +141,26 @@ export function tlScrolled(b){if(!TLV.skip)return;var sl=b.scrollLeft,bw=b.clien
   S.tlx=sl;var html=tlClips(S.pps||10,bw);if(ph)ph.insertAdjacentHTML('beforebegin',html);else tlc.insertAdjacentHTML('beforeend',html);}
 export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelector('[data-body]'),bw=b?b.clientWidth:900,gl=(goalSec()||0)*pps,W=Math.ceil(Math.max(dur*pps+400,bw+200,gl<40000?gl+200:0)),y=0,hd='',ln='',cl='';ROWS=[];
   var GH=22,gs=P.tgroups||[],gOf=function(id){return gs.filter(function(g){return g.id===id;})[0];},prevG=null;
+  var NW=fxNew(),GP=NW?1:4;
   P.tracks.forEach(function(tr){var g=tr.grp&&gOf(tr.grp);
     if(g&&prevG!==g.id){var mem=P.tracks.filter(function(x){return x.grp===g.id;}),ids=mem.map(function(x){return x.id;}),allH=mem.every(function(x){return x.kind!=='v'||x.hide;});
       hd+='<div class="hrow tgh'+(g.fold?' fold':'')+'" data-tgh="'+g.id+'" style="top:'+y+'px;height:'+GH+'px"><button class="tgt" data-a="tgFold" data-v="'+g.id+'" aria-label="'+(g.fold?'グループを開く':'グループを畳む')+'" title="'+(g.fold?'グループを開く':'グループを畳む')+'">'+(g.fold?'▸':'▾')+'</button><span class="nm">'+h(g.name)+'</span><span class="mu tgn">'+mem.length+'</span>'+tbtn('tgHide',g.id,allH,allH?'表示する':'隠す',EYE,'eye')+'</div>';
       var sum='';if(g.fold)P.clips.forEach(function(c){if(ids.indexOf(c.tr)<0)return;sum+='<span style="left:'+(c.start*pps).toFixed(1)+'px;width:'+Math.max(2,(cEnd(c)-c.start)*pps).toFixed(1)+'px"></span>';});
       ln+='<div class="lane tgl'+(g.fold?' fold':'')+'" style="top:'+y+'px;height:'+GH+'px;width:'+W+'px">'+sum+'</div>';y+=GH+4;}
     prevG=g?g.id:null;if(g&&g.fold)return;
-    ROWS.push({id:tr.id,kind:tr.kind,y:y,h:tr.h});var off=tr.kind==='v'?tr.hide:!audible(tr);
-    hd+='<div class="trsz" data-trsz="'+tr.id+'" style="top:'+(y+tr.h-3)+'px" title="ドラッグで高さを変える"></div><div class="hrow'+(tr.lock?' lk':'')+(off?' off':'')+(S.tgtTrack===tr.id?' tgt':'')+'" data-tk="'+trackTint(tr)+'" data-trh="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px"><b>'+tr.id+'</b><span class="mu nm">'+h(tr.name||'')+'</span>'+
-      (tr.kind==='a'&&S.page==='audio'&&(!tr.inst||HOST)?tbtn('tarm',tr.id,armTrack()===tr.id,'録音するトラック','R','r'):'')+(tr.kind==='v'?cubeBtn(tr)+tbtn('thide',tr.id,tr.hide,tr.hide?'表示する':'隠す',EYE,'eye'):tbtn('tmute',tr.id,tr.mute,'ミュート','M','m')+tbtn('tsolo',tr.id,tr.solo,'ソロ','S','s'))+tbtn('tlock',tr.id,tr.lock,tr.lock?'ロックを解除':'ロック',LOCK,'l')+'</div>';
-    ln+='<div class="lane'+(tr.lock?' lk':'')+(off?' off':'')+'" data-lane="'+tr.id+'" style="top:'+y+'px;height:'+tr.h+'px;width:'+W+'px"></div>';y+=tr.h+4;});
+    var th=NW?trH():tr.h;ROWS.push({id:tr.id,kind:tr.kind,y:y,h:th});var off=tr.kind==='v'?tr.hide:!audible(tr);
+    hd+=(NW?'':'<div class="trsz" data-trsz="'+tr.id+'" style="top:'+(y+tr.h-3)+'px" title="ドラッグで高さを変える"></div>')+'<div class="hrow'+(NW?' fxhr':'')+(tr.lock?' lk':'')+(off?' off':'')+(S.tgtTrack===tr.id?' tgt':'')+'" data-tk="'+trackTint(tr)+'" data-trh="'+tr.id+'" style="top:'+y+'px;height:'+th+'px">'+(NW?headRow(tr,cubeBtn(tr)):'<b>'+tr.id+'</b><span class="mu nm">'+h(tr.name||'')+'</span>'+
+      (tr.kind==='a'&&S.page==='audio'&&(!tr.inst||HOST)?tbtn('tarm',tr.id,armTrack()===tr.id,'録音するトラック','R','r'):'')+(tr.kind==='v'?cubeBtn(tr)+tbtn('thide',tr.id,tr.hide,tr.hide?'表示する':'隠す',EYE,'eye'):tbtn('tmute',tr.id,tr.mute,'ミュート','M','m')+tbtn('tsolo',tr.id,tr.solo,'ソロ','S','s'))+tbtn('tlock',tr.id,tr.lock,tr.lock?'ロックを解除':'ロック',LOCK,'l'))+'</div>';
+    ln+='<div class="lane'+(tr.lock?' lk':'')+(off?' off':'')+'" data-lane="'+tr.id+'" style="top:'+y+'px;height:'+th+'px;width:'+W+'px"></div>';y+=th+GP;
+    var xp=NW&&expand(tr,y,pps,W);if(xp){hd+=xp.hd;ln+=xp.ln;y+=xp.h;ROWS[ROWS.length-1].sp=xp.h;}});
   var H=y;cl=tlClips(pps,bw);
   var step=tickStep(pps),lab='';for(var t=0;t*pps<W;t+=step)lab+='<div class="rl" style="left:'+(t*pps).toFixed(1)+'px">'+tc(t)+'</div>';
   var rng=waBar(pps,dur),ph0=S.t.edit*pps;
-  return '<div class="corner" data-time="edit">'+tc(S.t.edit)+'</div>'+
+  return (NW?corner():'<div class="corner" data-time="edit">'+tc(S.t.edit)+'</div>')+
     '<div class="rul" data-rul><div class="rin" style="width:'+W+'px;background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px '+(step*pps/5).toFixed(2)+'px)">'+lab+''+ramBar(pps)+rng+goalFlag(pps)+(S.page==='edit'?cmFlags(pps):'')+'<div class="phk" data-head="edit" style="left:'+ph0+'px;top:16px"></div></div>'+goalEdge()+'</div>'+
     '<div class="heads" data-heads><div class="hin" style="height:'+H+'px">'+hd+'</div></div>'+
     '<div class="body" data-body><div class="tlc" style="width:'+W+'px;height:'+Math.max(H,10)+'px">'+ln+cl+
-      goalLine(pps)+'<div class="phl" data-head="edit" style="left:'+ph0+'px"></div>'+coLayer()+'<div class="snapl" data-snapl hidden></div><div class="marq" data-marq hidden></div><div class="ghost" data-ghost hidden></div></div></div>';}
+      goalLine(pps)+'<div class="phl" data-head="edit" style="left:'+ph0+'px"></div>'+coLayer()+'<div class="snapl" data-snapl hidden></div><div class="marq" data-marq hidden></div><div class="ghost" data-ghost hidden></div></div></div>'+(NW?graphOver()+splitter('fxH','l'):'');}
 export function syncTLScroll(){var b=document.querySelector('[data-body]');if(!b)return;refreshKfSplit();var r=document.querySelector('[data-rul] .rin'),hd=document.querySelector('[data-heads] .hin');if(r)r.style.transform='translateX('+(-b.scrollLeft)+'px)';if(hd)hd.style.transform='translateY('+(-b.scrollTop)+'px)';goalEdgeSync((b.scrollLeft+b.clientWidth)/(S.pps||10));}
 export function tlAfter(){var b=document.querySelector('[data-body]');if(!b)return;if(S.pps==null){fitZoom();drawTL();return;}b.scrollLeft=S.tlx||0;b.scrollTop=S.tly||0;syncTLScroll();}
 /* 音量・フェードのスライダーを動かしている間は、タイムラインの描き直しを 1 コマに 1 回にまとめる */
@@ -188,13 +191,14 @@ export function propTxt(key,v){var d=PROPS[key].dec;return fineOf(key)<PROPS[key
 /* 細かく決められる数値：矢印・スライダーは step ずつ、直接の入力・プレビューでのドラッグ・Alt を押しながらの操作は、この細かさまで */
 var FINE={x:.01,y:.01,scale:.01,rot:.01,op:.1,z:.1,rx:.01,ry:.01,sxp:.01,syp:.01,apx:.1,apy:.1,apz:.1,spW:.1,spH:.1,spR:.1,spSW:.1,rsW:.01,rsH:.01,cpL:.01,cpR:.01,cpT:.01,cpB:.01,dcA:.01,dcP:.1,mkX:.01,mkY:.01,mkW:.01,mkH:.01,slX:.01,slY:.01,slW:.01,slH:.01,slR:.01,maskW:.01,maskH:.01,bdW:.1,shX:.1,shY:.1,ls:.1,cx:.1,cy:.1,cz:.1,tx:.1,ty:.1,tz:.1,ca:.01,cb:.01,cr:.01};
 export function fineOf(key,op){var p=PROPS[key],f=FINE[key]||(/^zcp\d[xy]$|^z3d[XYZ]$/.test(key)?.01:p.step);return op?Math.max(f,p.step/10):Math.min(f,p.step);}
+export function kfDia(at,any){return at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>';}
 export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
   /* ◇：モーション（位置・拡大率・回転・不透明度）は、再生ヘッドの位置にキーフレームを置く・消す。キーフレームがあれば色を付ける */
   /* ◇：動きのほか、エフェクトや文字サイズの値にも付けられる（fxkf.ts。重ねた 2 つ目からのエフェクトの値は除く） */
   /* 重ねた 2 つ目からのエフェクトは、クリップに「重ねた鍵/値の鍵」で持つ（kfTarget） */
   var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&(isPk(tg.k)||(isAux(tc0)?(isLight(tc0)?lightKeys(tc0):aux3Keys(tc0).concat(camFxKeys(tc0))).indexOf(key)>=0||key==='zsrV'||key==='zagV':(KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit')))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
   var lk=linkBits(c,key);if(lk&&lk.on)v=+(+lk.v).toFixed(3);
-  return '<div class="pr'+(lk?' prx':'')+(lk&&lk.on?' xon':'')+'">'+(kp?'<button class="kf'+(any?' has':'')+'" aria-label="'+label+'のキーフレームを追加／削除" title="キーフレームを追加／削除" aria-pressed="'+at+'"'+A('kfTog',(tc0?tc0.id:id)+'|'+tg.k)+'>'+(at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>')+'</button>':'<span class="kf" aria-hidden="true"></span>')+(lk?lk.whip:'')+'<span class="t2">'+label+'</span>'+
+  return '<div class="pr'+(lk?' prx':'')+(lk&&lk.on?' xon':'')+'">'+(kp?'<button class="kf'+(any?' has':'')+'" aria-label="'+label+'のキーフレームを追加／削除" title="キーフレームを追加／削除" aria-pressed="'+at+'"'+A('kfTog',(tc0?tc0.id:id)+'|'+tg.k)+'>'+kfDia(at,any)+'</button>':'<span class="kf" aria-hidden="true"></span>')+(lk?lk.whip:'')+'<span class="t2">'+label+'</span>'+
     '<input type="range"'+(lk&&lk.dis?' disabled':'')+' class="rg" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="--p:'+propPct(key,v)+'%" data-in="cp" data-k="'+key+'" data-cid="'+id+'" aria-label="'+label+'">'+
     '<span class="stp"><button aria-label="'+label+'を減らす"'+A('cstep',id+'|'+key+'|-1')+'>'+TRI.l+'</button><button aria-label="'+label+'を増やす"'+A('cstep',id+'|'+key+'|1')+'>'+TRI.r+'</button></span>'+
     '<span class="v hot" tabindex="0" role="spinbutton" aria-label="'+label+'" aria-valuenow="'+v+'" aria-valuemin="'+p.min+'" aria-valuemax="'+p.max+'" data-hot data-k="'+key+'" data-cid="'+id+'" title="左右にドラッグで増減（Shift で大きく、Alt で細かく）、クリックで入力">'+propTxt(key,v)+'<small>'+p.unit+'</small></span></div>'+(lk?lk.line:'');}
@@ -443,8 +447,8 @@ export function selTimed(){var c=primary();return c&&(c.type==='title'||c.type==
 /** 再生ボタンの帯の、スナップとトラックを追加（編集・エフェクトのページで同じもの） */
 export function tlTools(){return '<button class="ib tlib'+(S.snap?' on':'')+'" aria-pressed="'+S.snap+'"'+A('snapT')+' title="スナップ（N キー）" aria-label="スナップ">'+ic('magnet',16)+'</button><button class="ib tlib" aria-label="トラックを追加" title="トラックを追加"'+A('addTrk')+'>'+ic('addTrk',16)+'</button>';}
 export function tlPanel(compact){var tools=[['select','選択',keyOf('tSel')],['split','分割',keyOf('tSplit')],['trash','削除',''],['hand','ハンド',keyOf('tHand')],['text','文字','']],rngOn=P.pin!=null||P.pout!=null;
-  return '<div style="flex:1;min-height:0;display:flex"><div class="tlside" style="width:'+(compact?'36px':'44px')+';flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:'+(compact?'4px':'6px')+';background:var(--bg1);border-right:1px solid var(--ln)">'+
-      tools.map(function(t){var on=S.tool===t[0];return '<button aria-label="'+t[1]+'" title="'+t[1]+(t[2]?'（'+t[2]+' キー）':'')+'" aria-pressed="'+on+'"'+A('tool',t[0])+' style="width:'+(compact?'30px;height:28px;':'38px;height:44px;')+'padding:0;border:0;border-radius:4px;background:'+(on?'var(--bg4)':'transparent')+';color:'+(on?'var(--ac)':'var(--tx2)')+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">'+ic(t[0],16)+(compact?'':'<span style="font-size:10px;color:var(--tx2)">'+t[1]+'</span>')+'</button>';}).join('')+'</div>'+
+  return '<div style="flex:1;min-height:0;display:flex">'+(fxNew()?'':'<div class="tlside" style="width:'+(compact?'36px':'44px')+';flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:'+(compact?'4px':'6px')+';background:var(--bg1);border-right:1px solid var(--ln)">'+
+      tools.map(function(t){var on=S.tool===t[0];return '<button aria-label="'+t[1]+'" title="'+t[1]+(t[2]?'（'+t[2]+' キー）':'')+'" aria-pressed="'+on+'"'+A('tool',t[0])+' style="width:'+(compact?'30px;height:28px;':'38px;height:44px;')+'padding:0;border:0;border-radius:4px;background:'+(on?'var(--bg4)':'transparent')+';color:'+(on?'var(--ac)':'var(--tx2)')+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">'+ic(t[0],16)+(compact?'':'<span style="font-size:10px;color:var(--tx2)">'+t[1]+'</span>')+'</button>';}).join('')+'</div>')+
       '<div style="flex:1;min-width:0;display:flex;flex-direction:column">'+
         (rngOn?'<div class="row tlbar"><span class="t-ac" style="margin-left:6px">書き出し範囲 '+tc(P.pin||0)+' – '+tc(P.pout!=null?P.pout:progDur())+'</span>'+btn('範囲を消去','pclear','','s')+'</div>':'')+
         '<div class="tl tl2" data-tlwrap>'+tlInner()+'</div>'+

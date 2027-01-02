@@ -3,6 +3,7 @@
 // 編集・カット・オーディオの左のパネルは同じ幅（editL）を使う。
 // 幅は localStorage（matsuko.panels）に覚え、端をダブルクリックすると元の幅に戻す。
 import { draw } from './render';
+import { headW } from './fxTl';
 import { SCALE } from './fit';
 import { redrawProg } from './engine';
 
@@ -53,7 +54,7 @@ function clamp(k, w) {
 function save() { try { localStorage.setItem('matsuko.panels', JSON.stringify(PW)); } catch (e) {} }
 
 export function init() {
-  PW_DEF = { editL: 300, editR: 320, fxL: 260, fxR: 320, editP: 0, fxP: 0, fxS: 0, audC: 0 };
+  PW_DEF = { editL: 300, editR: 320, fxL: 260, fxR: 320, fxH: 0, editP: 0, fxP: 0, fxS: 0, audC: 0 };
   PW = {};
   try {
     var o = JSON.parse(localStorage.getItem('matsuko.panels') || '{}');
@@ -69,19 +70,20 @@ export function init() {
     LAST = { k: h.dataset.split, t: now };
     if (h.classList.contains('v')) {
       /* 上下：プレビューは 150px 縮めるまで、下（タイムライン）は 200px 残るまで */
-      var pc = h.closest('.pc'), rest = pc ? (pc.getBoundingClientRect().bottom - h.getBoundingClientRect().bottom) / SCALE : 300, d0 = pvd(h.dataset.split);
+      var pc = h.closest('.fxw') || h.closest('.pc'), rest = pc ? (pc.getBoundingClientRect().bottom - h.getBoundingClientRect().bottom) / SCALE : 300, d0 = pvd(h.dataset.split);
       /* タイムラインとキーフレームの境目（fxS）は、どちらも 60px 残るまで */
       var fx = h.dataset.split === 'fxS', base = fx ? +(h.parentElement.dataset.pvb || 200) : 0;
       DRAG = { k: h.dataset.split, v: true, y: e.clientY, d0: d0, lo: fx ? 60 - base : -150, hi: d0 + Math.max(0, rest - (fx ? 60 : 200)), h: h };
     } else
-    DRAG = { k: h.dataset.split, x: e.clientX, w: pn.getBoundingClientRect().width / SCALE, pn: pn, h: h, left: h.classList.contains('l') };
+    DRAG = { k: h.dataset.split, x: e.clientX, w: h.dataset.split === 'fxH' ? headW() : pn.getBoundingClientRect().width / SCALE, pn: pn, h: h, left: h.classList.contains('l') };
     h.classList.add('on'); document.body.classList.add('resizing');
   }, true);
   document.addEventListener('pointermove', function (e) {
     if (!DRAG) return;
     if (DRAG.v) { var dy = (e.clientY - DRAG.y) / SCALE; if (Math.abs(dy) > 2) DRAG.moved = true; setPv(DRAG.k, Math.round(Math.max(DRAG.lo, Math.min(DRAG.hi, DRAG.d0 + dy)))); return; }
-    var dx = (e.clientX - DRAG.x) / SCALE, w = clamp(DRAG.k, DRAG.w + (DRAG.left ? dx : -dx));
+    var dx = (e.clientX - DRAG.x) / SCALE, w = DRAG.k === 'fxH' ? Math.round(Math.max(240, Math.min(innerWidth * 0.55, DRAG.w + dx))) : clamp(DRAG.k, DRAG.w + (DRAG.left ? dx : -dx));
     if (Math.abs(dx) > 2) DRAG.moved = true;
+    if (DRAG.k === 'fxH') { var fl = document.querySelector('.fxw'); if (fl) fl.style.setProperty('--fxh', w + 'px'); PW[DRAG.k] = w; return; }
     DRAG.pn.style.width = w + 'px'; PW[DRAG.k] = w;
   }, true);
   function end() {

@@ -8,7 +8,7 @@ import { draw } from './render';
 import { toast } from './menus';
 import { locked } from './editOps';
 import { speedKfPrep } from './speedOps';
-import { bzOf, curProp, fxClip, keysOf, kfRefs } from './pages/fx';
+import { bzOf, curProp, fxClip, keysOf, kfRefs, kfShut } from './pages/fx';
 import { isGroup } from '../core/boneKf';
 import { kfIndex, kfList, srcTime } from '../core/keyframes';
 import { easyEase, reverseKeys } from '../core/kfEdit';
@@ -28,8 +28,8 @@ var K_ACT = {
     prep(c, L); easyEase(c.kf, L, side || 'both', bzOf); changed();
   },
   kfRev: function () { var c = fxClip(); if (!c || locked(c)) return; var L = refs(c); if (L.length < 2) return toast('キーフレームを 2 つ以上選択してください'); prep(c, L); S.kfSel = reverseKeys(c.kf, L); S.kfSelC = c.id; changed(); },
-  kfOnly: function () { S.kfOnly = !S.kfOnly; S.fxvy = 0; draw(); },
-  kfFold: function (g) { S.kfFold = S.kfFold || {}; S.kfFold[g] = !S.kfFold[g]; draw(); },
+  kfOnly: function () { S.kfOnly = !S.kfOnly; S.fxvy = 0; S.fxSolo = null; draw(); },
+  kfFold: function (g) { S.kfFold = S.kfFold || {}; S.kfFold[g] = !kfShut(g); draw(); },
   gfNext: function () { var m = gfMode(); GF_ACT.gfMode(m === 'v' ? 's' : m || 'v'); },
 };
 /** クリップの下の端に出す、キーフレームの位置の印（多いときは間引く） */

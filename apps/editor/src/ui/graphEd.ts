@@ -17,7 +17,7 @@ import { draw } from './render';
 import { speedKfPrep } from './speedOps';
 import { PROPS } from './pages/edit';
 import { locked } from './editOps';
-import { bzOf, curProp, fxClip, KF_LABEL, kfIsSel, kfRefs, kfSelect, kfTimeline, noSel } from './pages/fx';
+import { bzOf, curProp, fxClip, KF_LABEL, kfIsSel, kfRefs, kfSelect, noSel, paintKf } from './pages/fx';
 import { endSpeeds, isSmooth, mergeMoved, niceStep, setSpeed } from '../core/kfEdit';
 import { bzEase, ease, kfList, rawAt, setKf } from '../core/keyframes';
 import { graphOf, isGroup } from '../core/boneKf';
@@ -97,7 +97,7 @@ export function graphHtml(c, rows, g) {
 /* ---------- 操作 ---------- */
 function tip(x, y, s) { var e = document.getElementById('gftip'); if (s == null) { if (e) e.remove(); return; } if (!e) { e = document.createElement('div'); e.id = 'gftip'; e.className = 'gftip'; document.body.appendChild(e); } e.textContent = s; e.style.left = x + 14 + 'px'; e.style.top = y - 26 + 'px'; }
 var RQ = 0;
-function repaint(c) { if (RQ) return; RQ = requestAnimationFrame(function () { RQ = 0; var el = document.querySelector('[data-fxtl]'); if (el) el.outerHTML = kfTimeline(c); redrawProg(); }); }
+function repaint(c) { if (RQ) return; RQ = requestAnimationFrame(function () { RQ = 0; paintKf(c); redrawProg(); }); }
 function ctx(ar) {
   var tl = ar.closest('[data-fxtl]'), g = ar.querySelector('[data-gf]'), r = ar.getBoundingClientRect(), gr = g.getBoundingClientRect(), a = +tl.dataset.s, b = +tl.dataset.e, lo = +g.dataset.lo, hi = +g.dataset.hi;
   return { a: a, b: b, lo: lo, hi: hi, r: r, gr: gr, t: function (x) { return a + (b - a) * (x - r.left) / r.width; }, v: function (y) { return hi - (hi - lo) * (y - gr.top) / gr.height; } };
