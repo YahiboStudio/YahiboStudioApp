@@ -26,6 +26,7 @@ import { faceBoxes, faceDoc, facePick } from './segment';
 import { rsScale } from './deco';
 import { drawSel, selList } from './selEdit';
 import { selTrackDone } from './selTrack';
+import { drawMasks, pmTrackDone } from './maskPen';
 
 /** 動いている追跡：{id, cid, p, back} */
 export var TRK = { job: null };
@@ -34,6 +35,7 @@ export var TRK = { job: null };
 export function srcDims(c) {
   var e = E.els[c.id];
   if (e && e.videoWidth) return [e.videoWidth, e.videoHeight];
+  if (c.type === 'title') return seqWH(); /* テロップは画面いっぱいの絵 */
   var m = M(c.m), r = m && String(m.res || '').split(/[×x]/);
   /* ネストしたシーケンスの絵は、画面と同じ大きさ */
   if (m && m.seq) return seqWH();
@@ -141,7 +143,7 @@ function onJob(e) {
     if (np && np.length && c0) {
       /* 届く点の時刻は素材の秒。クリップの秒（再生速度を変えたクリップでも、タイムラインと同じ速さ）にする */
       np = np.map(function (q) { var r = q.slice(); r[0] = +clipAt(c0, q[0]).toFixed(4); return r; });
-      if (j.sel) j.sl = (j.sl || []).concat(np); /* 選択範囲の追跡：枠の動きは selEdit.ts が描く */
+      if (j.sel || j.pm) j.sl = (j.sl || []).concat(np); /* 選択範囲の追跡：枠の動きは selEdit.ts が描く */
       else j.live = (j.live || []).concat(np.map(function (q) { return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q; }));
       var lt = np[np.length - 1][0];
       setProg(c0.start + (lt - c0.in));
@@ -152,6 +154,7 @@ function onJob(e) {
   if (e.state === 'error') { toast(String(e.data && e.data.message || '追跡できませんでした')); draw(); return; }
   /* 選択範囲の追跡（selTrack.ts） */
   if (j.sel) { selTrackDone(j, e); return; }
+  if (j.pm) { pmTrackDone(j, e); return; }
   var c = C(j.cid); if (!c) { draw(); return; }
   var pts = (e.data.pts || []).map(function (q) { var r = q.slice(); r[0] = +clipAt(c, q[0]).toFixed(4); return r; }).map(function (q) { return q.length > 3 ? [q[0], q[1], q[2], +(q[3] * j.s0).toFixed(4), +(q[4] + j.a0).toFixed(2)] : q; }).sort(function (a, b) { return a[0] - b[0]; });
   if (!pts.length) { toast('追跡できませんでした'); draw(); return; }
@@ -359,7 +362,7 @@ export function drawOverlay() {
         var lab = String(q[0]), tw = x.measureText(lab).width + 8, th = Math.max(14, Math.round(W / 45)); x.fillStyle = on ? '#ffb454' : 'rgba(0,0,0,.6)'; x.fillRect(a[0], a[1] - th, tw, th); x.fillStyle = on ? '#000' : '#5ad1ff'; x.fillText(lab, a[0] + 4, a[1] - 2); });
       x.restore(); }
   }
-  drawSel(x, c, W, H, t);
+  drawSel(x, c, W, H, t); drawMasks(x, c, W, H, t);
   if (S.trDrag) { x.strokeRect(S.trDrag[0], S.trDrag[1], S.trDrag[2] - S.trDrag[0], S.trDrag[3] - S.trDrag[1]); }
 }
 /* ---------- パスを描く：プレビューを押して点を置き、最初の点を押す（またはダブルクリック・Enter）と閉じる。Esc でやめる、Backspace で 1 つ戻す ---------- */

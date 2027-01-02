@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { matte } from './maskDraw';
 import { stabSrc } from './stabUi';
 import { vertUnits } from '../core/vert';
 import { tachieFor } from './tachie';
@@ -354,7 +355,7 @@ if(typeof addEventListener!=='undefined'){
   var draftEnd=function(){DRAFT.arm=false;if(!DRAFT.on)return;DRAFT.on=false;var sl=DRAFT.slow;DRAFT.slow=false;if(sl&&!E.playing)requestAnimationFrame(function(){if(!DRAFT.on)redrawProg();});};
   addEventListener('pointerup',draftEnd,true);addEventListener('pointercancel',draftEnd,true);addEventListener('blur',draftEnd);}
 var PIX_PAD={};Object.keys(PIX).forEach(function(u){if(PIX[u].pad)PIX_PAD[u]=1;});
-var GEOM_KEEP={z3d:1,zcp:1,stBorder:1,stShadow:1,stCrop:1,stMask:1,rsz:1,flip:1,chroma:1,dclip:1};
+var GEOM_KEEP={z3d:1,zcp:1,stBorder:1,stShadow:1,stCrop:1,stMask:1,pm:1,rsz:1,flip:1,chroma:1,dclip:1};
 function geomUnit(u){return !!GEOM_KEEP[baseOf(u)];}
 export var NOPH=false;
 export function setNoPh(v){NOPH=v;}
@@ -496,8 +497,11 @@ function runUnits0(src,fw,fh,c,ord,cp,H,title,tm,tbox){var w0=Math.max(1,Math.ro
     x.globalCompositeOperation='copy';x.drawImage(cvs(0),0,0);x.globalCompositeOperation='source-over';x.drawImage(t,0,0);grp=null;};
   /* pre：ここまでのエフェクトで広がった分。形に沿うスタイルは、広がったあとの範囲に合わせる */
   var pre=0;
-  ord.forEach(function(key){var u=baseOf(key),q=paramsOf(c,key),full={x:m-pre,y:m-pre,w:w0+2*pre,h:h0+2*pre};if(!title)pre+=u==='stShadow'?shadowPad(q,k):u==='stBorder'?borderPad(q,k):pixPad(c,key,w0,h0,k);
+  ord.forEach(function(key,oi){var u=baseOf(key),q=paramsOf(c,key),full={x:m-pre,y:m-pre,w:w0+2*pre,h:h0+2*pre};if(!title)pre+=u==='stShadow'?shadowPad(q,k):u==='stBorder'?borderPad(q,k):pixPad(c,key,w0,h0,k);
     if(u==='sel'){close();var b=cvs(0).getContext('2d');b.globalCompositeOperation='copy';b.drawImage(UBUF,0,0);b.globalCompositeOperation='source-over';grp=q;return;}
+    /* パスマスク：続けて並んだものは、1 つの見える範囲にまとめて掛ける（maskDraw.ts） */
+    if(u==='pm'){if(oi&&baseOf(ord[oi-1])==='pm')return;var pl=[];for(var pj=oi;pj<ord.length&&baseOf(ord[pj])==='pm';pj++)pl.push(paramsOf(c,ord[pj]));
+      var mt=matte(pl.filter(Boolean),w,h,m,w0,h0,k);if(mt){x.globalCompositeOperation='destination-in';x.drawImage(mt,0,0);x.globalCompositeOperation='source-over';}return;}
     if(u==='color')gl(cp,null);
     else if(u==='fxblur')gl(null,blurFx(q));
     else if(u==='fxmosaic')gl(null,mosaicFx(q));

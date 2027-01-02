@@ -277,6 +277,13 @@ export function setKf(c: KfClip, p: KfProp, T: number, val: number | number[], e
   }
   put(c, p, l);
 }
+/** キーフレームのない値を入れる。重ねたエフェクトの鍵（'stShadow~2/shX'）なら、そのエフェクトの値に入れる */
+export function setBase(c: any, p: string, v: unknown): void {
+  const i = p.indexOf('/'),
+    o = i > 0 && c.fxx && c.fxx[p.slice(0, i)];
+  if (o) c.fxx = { ...c.fxx, [p.slice(0, i)]: { ...o, [p.slice(i + 1)]: v } };
+  else c[p] = v;
+}
 /** キーフレームを消す。最後の 1 つを消したら、その値をクリップの値にする */
 export function delKf(c: KfClip, p: KfProp, T: number): void {
   const s = srcTime(c, T),
@@ -285,7 +292,7 @@ export function delKf(c: KfClip, p: KfProp, T: number): void {
   const keep = l.filter((k) => Math.abs(k.t - s) >= KF_EPS);
   if (keep.length === l.length) return;
   if (!keep.length) {
-    c[p] = kfVal(l[0]);
+    setBase(c, p, kfVal(l[0]));
     clearKf(c, p);
   } else put(c, p, keep);
 }
@@ -305,7 +312,7 @@ export function setValue(c: KfClip, p: KfProp, T: number, v: number): void {
 }
 /** キーフレームをすべて外す（値はその時刻の値にする） */
 export function clearKf(c: KfClip, p: KfProp, T?: number): void {
-  if (T != null && kfList(c, p)) c[p] = valueAt(c, p, T);
+  if (T != null && kfList(c, p)) setBase(c, p, valueAt(c, p, T));
   if (c.kf) {
     delete c.kf[p];
     if (!Object.keys(c.kf).length) delete c.kf;

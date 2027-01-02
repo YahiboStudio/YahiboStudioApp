@@ -66,6 +66,7 @@ import { colorReset, lutOff, pickLut, fxApplySel } from './colorUI';
 import { hostById } from './deco';
 import { selDetail, selTrackClear, selTrackStart } from './selTrack';
 import { selPathStart } from './selEdit';
+import { isPmKey, pmKfClear, pmKfTog } from './maskPen';
 import { KF_PROPS, clearKf, kfTimes, setEase, srcTime, toggleKf } from '../core/keyframes';
 import { curProp, fxClip, kfCopySel, kfFocus, kfPaste } from './pages/fx';
 import { ASR, asrCancel, asrRange, asrStart, closeAsr, openAsr } from './asr';
@@ -159,10 +160,10 @@ ACT={
   cstep:function(v){var a=String(v).split('|'),c=hostById(a[0]),k=a[1];if(!c||!PROPS[k])return;var ev=window.event||{};mark();setProp(a[0],k,propVal(c,k)+(+a[2])*(ev.altKey?fineOf(k,true):PROPS[k].step*(ev.shiftKey?10:1)));drawTL();},
   /* キーフレーム（エフェクトページ・インスペクタの◇）。時刻は再生ヘッドの位置 */
   spdReset:function(v){var c=C(v);if(!c)return;mark();if(c.kf&&c.kf.spd){speedKfPrep(c,'spd');clearKf(c,'spd');}setSpeed(c,100);changed();},
-  kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;if(isPk(a[1])||isGroup(a[1])){if(locked(c))return;mark();poseKfTog(c,a[1]);S.kfProp=a[1];changed();return;}mark();if(KF_PROPS.indexOf(a[1])<0&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}speedKfPrep(c,a[1]);toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
-  kfToggle:function(){var c=fxClip();if(!c)return;var cp0=curProp(c);if(isPk(cp0)||isGroup(cp0)){ACT.kfTog(c.id+'|'+cp0);return;}mark();if(KF_PROPS.indexOf(cp0)<0&&c[cp0]==null)c[cp0]=propVal(c,cp0);speedKfPrep(c,cp0);toggleKf(c,cp0,S.t.edit);changed();},
+  kfTog:function(v){var a=v.split('|'),c=C(a[0]);if(!c)return;if(isPk(a[1])||isGroup(a[1])){if(locked(c))return;mark();poseKfTog(c,a[1]);S.kfProp=a[1];changed();return;}if(isPmKey(a[1])){if(locked(c))return;mark();pmKfTog(c,a[1]);S.kfProp=a[1];changed();return;}mark();if(KF_PROPS.indexOf(a[1])<0&&c[a[1]]==null){if(a[1].indexOf('/')>0){var iv=instValue(c,a[1]),pk=a[1].split('/')[1];c[a[1]]=iv!=null?+iv:(PROPS[pk]?PROPS[pk].def:0);}else c[a[1]]=propVal(c,a[1]);}speedKfPrep(c,a[1]);toggleKf(c,a[1],S.t.edit);S.kfProp=a[1];changed();},
+  kfToggle:function(){var c=fxClip();if(!c)return;var cp0=curProp(c);if(isPk(cp0)||isGroup(cp0)||isPmKey(cp0)){ACT.kfTog(c.id+'|'+cp0);return;}mark();if(KF_PROPS.indexOf(cp0)<0&&c[cp0]==null)c[cp0]=propVal(c,cp0);speedKfPrep(c,cp0);toggleKf(c,cp0,S.t.edit);changed();},
   kfEase:function(v){var c=fxClip();if(!c)return;mark();speedKfPrep(c,curProp(c));if(!setEase(c,curProp(c),S.t.edit,v))return toast('再生ヘッドの位置にキーフレームがありません');changed();},
-  kfClear:function(){var c=fxClip(),p=curProp(c);if(c&&(isPk(p)||isGroup(p))){var gk=groupKeys(c,p);if(!gk.length||locked(c))return;mark();gk.forEach(function(k){clearKf(c,k,S.t.edit);});changed();return;}if(!c||!(c.kf&&c.kf[p]))return;mark();speedKfPrep(c,p);clearKf(c,p,S.t.edit);changed();},
+  kfClear:function(){var c=fxClip(),p=curProp(c);if(c&&(isPk(p)||isGroup(p))){var gk=groupKeys(c,p);if(!gk.length||locked(c))return;mark();gk.forEach(function(k){clearKf(c,k,S.t.edit);});changed();return;}if(!c||!(c.kf&&c.kf[p]))return;if(isPmKey(p)){mark();pmKfClear(c,p);changed();return;}mark();speedKfPrep(c,p);clearKf(c,p,S.t.edit);changed();},
   kfPrev:function(){var c=fxClip();if(!c)return;var L=kfTl(c).filter(function(t){return t<S.t.edit-0.004;});if(!L.length)return;setProg(L[L.length-1]);draw();},
   kfNext:function(){var c=fxClip();if(!c)return;var L=kfTl(c).filter(function(t){return t>S.t.edit+0.004;});if(!L.length)return;setProg(L[0]);draw();},
   kfProp:function(v){S.kfProp=v;draw();},
@@ -170,7 +171,7 @@ ACT={
   selRedraw:function(v){selPathStart(v);},
   selPick:function(v){S.selPick=S.selPick===v?null:v;draw();},fxSet:function(v){var a=v.split('|'),cc=hostById(a[0]);if(!cc)return;mark();cc[a[1]]=a[2];changed();},
   fxTgl:function(v){var a=v.split('|');fxToggle(a[0],a[1]);},
-  fxOff:function(v){var a=v.split('|'),i=a[0].indexOf('::');if(i>=0){var cc=C(a[0].slice(0,i)),key=a[0].slice(i+2);if(!cc||!cc.fxx)return;mark();delete cc.fxx[key];if(!Object.keys(cc.fxx).length)delete cc.fxx;if(cc.fxOrder)cc.fxOrder=cc.fxOrder.filter(function(x){return x!==key;});changed();return;}
+  fxOff:function(v){var a=v.split('|'),i=a[0].indexOf('::');if(i>=0){var cc=C(a[0].slice(0,i)),key=a[0].slice(i+2);if(!cc||!cc.fxx)return;mark();delete cc.fxx[key];if(cc.kf){Object.keys(cc.kf).forEach(function(k){if(k.indexOf(key+'/')===0)delete cc.kf[k];});if(!Object.keys(cc.kf).length)delete cc.kf;}if(!Object.keys(cc.fxx).length)delete cc.fxx;if(cc.fxOrder)cc.fxOrder=cc.fxOrder.filter(function(x){return x!==key;});changed();return;}
     var c=C(a[0]);if(!c)return;mark();if(a[1][0]==='!'){var dk=a[1].slice(1);fxDrop(c,dk);if(dk.indexOf('~')>0&&c.fxOrder)c.fxOrder=c.fxOrder.filter(function(x){return x!==dk;});changed();return;}
     a[1].split(',').forEach(function(k){delete c[k];if(c.kf&&c.kf[k]&&KF_PROPS.indexOf(k)<0){delete c.kf[k];if(!Object.keys(c.kf).length)delete c.kf;}});changed();},
   fxApply:function(v){S.fx=v;fxApplySel(fxClip(),v);},

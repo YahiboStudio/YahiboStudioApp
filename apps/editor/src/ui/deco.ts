@@ -9,6 +9,7 @@
    値はクリップに平らに持つ（数値の欄・キーフレームと同じ形）
    ================================================================ */
 
+import { PM_DEF } from './maskDraw';
 import { boneHost } from './poseUi';
 import { MD_DEF } from '../core/model3';
 import { EX_DEF } from '../core/solid';
@@ -26,7 +27,7 @@ import { offKeys } from '../core/fxToggle';
 /* ---------- 同じエフェクトを重ねる ----------
    1 つ目の値はクリップに平らに持ち、2 つ目からは c.fxx に { 'stShadow~2': { shOp: 60, ... } } の形で持つ。
    掛ける順（c.fxOrder）には 'stShadow~2' のように入る。画面の欄では、クリップの id に '::' と鍵を付けたもの（'c3::stShadow~2'）で値を読み書きする */
-export var MULTI = { sel: 1, rblur: 1, lblur: 1, fxblur: 1, fxmosaic: 1, vig: 1, stBorder: 1, stGrad: 1, stBevel: 1, stCrop: 1, stMask: 1, stShadow: 1 };
+export var MULTI = { sel: 1, rblur: 1, lblur: 1, fxblur: 1, fxmosaic: 1, vig: 1, stBorder: 1, stGrad: 1, stBevel: 1, stCrop: 1, stMask: 1, pm: 1, stShadow: 1 };
 FXN.forEach(function (d) { if (d.kind === 'pix' || d.kind === 'cus' && !d.kf0) MULTI[d.id] = 1; });
 export function baseOf(key) { return String(key).split('~')[0]; }
 /** そのエフェクトの値を持つもの（1 つ目はクリップ、2 つ目からは c.fxx の中） */
@@ -44,6 +45,8 @@ export function addInstance(c, u, init) {
   c.fxx = c.fxx || {};
   var n = 2; while (c.fxx[u + '~' + n] || c.fxOff && c.fxOff[u + '~' + n]) n++;
   var key = u + '~' + n; c.fxx[key] = Object.assign({}, init || {});
+  /* 前に同じ番号で付けていたもののキーフレームが残っていれば捨てる */
+  if (c.kf) Object.keys(c.kf).forEach(function (k) { if (k.indexOf(key + '/') === 0) delete c.kf[k]; });
   return key;
 }
 
@@ -64,13 +67,13 @@ export var DECO_DEF = {
 };
 Object.assign(DECO_DEF, FXN_DEF);
 export function dv(c, k) { var v = c && c[k]; return v == null || v === '' ? DECO_DEF[k] : v; }
-Object.assign(DECO_DEF, EX_DEF, MD_DEF);
+Object.assign(DECO_DEF, EX_DEF, MD_DEF, PM_DEF);
 export function hasOver(c) { return dv(c, 'bdW') > 0 || dv(c, 'grOp') > 0 || dv(c, 'bvW') > 0; }
 export function hasMask(c) { return !!dv(c, 'mkS') || dv(c, 'cpL') > 0 || dv(c, 'cpR') > 0 || dv(c, 'cpT') > 0 || dv(c, 'cpB') > 0; }
 export function hasShadow(c) { return dv(c, 'shOp') > 0; }
 export function hasDeco(c) { return !!c && (hasOver(c) || hasMask(c) || hasShadow(c)); }
 /** 掛ける順を変えた・スタイルがある（書き出しに順を渡す） */
-export function needsOrder(c) { return !!c && (FXN_IDS.some(function (u) { return fxnOn(c, u); }) || !!c.slS || Object.keys(c.fxx || {}).some(function (k) { return k.indexOf("sel~") === 0; }) || hasOver(c) || hasMask(c) || (+c.rbA || 0) >= 0.5 || (+c.lbR || 0) >= 0.5 || !!+c.rsOn || !!+c.flOn || !!+c.lpOn || !!+c.ckOn || (+c.glS || 0) > 0 || (+c.flA || 0) > 0 || !!+c.dcOn || (+c.srA || 0) > 0 || (+c.rpA || 0) > 0 || (+c.caA || 0) > 0 || (+c.moS || 0) > 0 || !!c.icM || !!c.sgM || !!c.fcM || !!(c.fxOrder && c.fxOrder.length) || !!(c.fxx && Object.keys(c.fxx).length)); }
+export function needsOrder(c) { return !!c && (FXN_IDS.some(function (u) { return fxnOn(c, u); }) || !!c.slS || !!+c.pmS || Object.keys(c.fxx || {}).some(function (k) { return /^(sel|pm)~/.test(k); }) || hasOver(c) || hasMask(c) || (+c.rbA || 0) >= 0.5 || (+c.lbR || 0) >= 0.5 || !!+c.rsOn || !!+c.flOn || !!+c.lpOn || !!+c.ckOn || (+c.glS || 0) > 0 || (+c.flA || 0) > 0 || !!+c.dcOn || (+c.srA || 0) > 0 || (+c.rpA || 0) > 0 || (+c.caA || 0) > 0 || (+c.moS || 0) > 0 || !!c.icM || !!c.sgM || !!c.fcM || !!(c.fxOrder && c.fxOrder.length) || !!(c.fxx && Object.keys(c.fxx).length)); }
 
 function rgb(hex) { var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); var v = m ? parseInt(m[1], 16) : 0; return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
 function rgba(hex, a) { var c = rgb(hex); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
@@ -83,7 +86,7 @@ function cached(key, make) { if (CACHE[key]) return CACHE[key]; var v = make(); 
    c.fxOrder の順に掛ける（エフェクトコントロールでドラッグして変える）。モーションとシャドーは最後（拡大・回転のあと） */
 /* 変形：リサイズ（rsz）は拡大率と同じくエフェクトのあと（モーションの段。engine.ts・書き出しの scale）に掛けるので、順番の欄には並ぶが絵の上では何もしない。
    左右反転（flip）・画像ループ（loop）は、ほかのエフェクトと同じく順に掛ける（絵の大きさは変えない） */
-export var UNITS = ['sel', 'color', 'fxblur', 'fxmosaic', 'rblur', 'lblur', 'mblur', 'vig', 'stBorder', 'stGrad', 'stBevel', 'stCrop', 'stMask', 'stShadow', 'rsz', 'flip', 'loop', 'chroma', 'glow', 'flash', 'dclip', 'sharp', 'ripple', 'rgbs', 'mono', 'icomp', 'seg', 'face', 'fade'].concat(FXN_IDS);
+export var UNITS = ['sel', 'color', 'fxblur', 'fxmosaic', 'rblur', 'lblur', 'mblur', 'vig', 'stBorder', 'stGrad', 'stBevel', 'stCrop', 'stMask', 'pm', 'stShadow', 'rsz', 'flip', 'loop', 'chroma', 'glow', 'flash', 'dclip', 'sharp', 'ripple', 'rgbs', 'mono', 'icomp', 'seg', 'face', 'fade'].concat(FXN_IDS);
 export var OVER_UNITS = { stBorder: 1, stGrad: 1, stBevel: 1 }, MASK_UNITS = { stCrop: 1, stMask: 1 };
 export function styleOn(c, key) {
   return key === 'stBorder' ? dv(c, 'bdW') > 0 : key === 'stShadow' ? dv(c, 'shOp') > 0 : key === 'stCrop' ? (dv(c, 'cpL') > 0 || dv(c, 'cpR') > 0 || dv(c, 'cpT') > 0 || dv(c, 'cpB') > 0) :
@@ -93,6 +96,7 @@ export function unitOn(c, key, colorOn) {
   var u = baseOf(key); c = paramsOf(c, key); if (!c) return false;
   if (u === 'color') return !!colorOn;
   if (u === 'sel') return !!c.slS;
+  if (u === 'pm') return !!+c.pmS;
   if (u === 'fxblur') return (+c.fxBlur || 0) >= 0.05;
   if (u === 'fxmosaic') return (+c.fxMosaic || 0) >= 1;
   if (u === 'vig') return (+c.fxVig || 0) >= 0.5;
@@ -265,7 +269,7 @@ export function selCanvas(c, w, h, k, gray) {
 /* ---------- 透けている絵へのスタイル ----------
    縁取り・グラデーション・凸エッジは、上に並んだエフェクトを掛けたあとの形（透けていない所）に掛ける。
    透ける所のない四角い絵は、これまでどおり四角の枠・面取りで描く */
-var CUTS = { chroma: 1, stCrop: 1, stMask: 1, dclip: 1, ripple: 1, stBorder: 1, stShadow: 1, zlk: 1 }, AL = {};
+var CUTS = { pm: 1, chroma: 1, stCrop: 1, stMask: 1, dclip: 1, ripple: 1, stBorder: 1, stShadow: 1, zlk: 1 }, AL = {};
 /** 素材そのものに透けている所があるか（素材ごとに 1 回だけ、小さく描いて調べる） */
 export function mediaAlpha(c) {
   var m = c && c.type === 'media' && M(c.m); if (!m) return false; if (m.psd || m.seq) return true; if (!m.url) return false;

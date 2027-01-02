@@ -28,6 +28,8 @@ import { cloudPlayUrl } from '../media/cloud';
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
 /* テスト用：再生エンジンと、プロジェクトを差し替える関数（tests/playback.mjs が使う） */
+/* パスマスクは FFmpeg に置き換えられないので、プレビューと同じ描き方で書き出す */
+needFrame('pm',function(c){return !!+c.pmS||Object.keys(c.fxx||{}).some(function(k){return k.indexOf('pm~')===0;});});
 window.__matsuko={E:E,S:S,P:function(){return P;},setP:setP,changed:changed,setProg:setProg,drawFrame:drawFrame,deskReq:deskReq,fxApply:fxApply,setFxGpuOff:setFxGpuOff,bake3:bake3,desk3:desk3,needFrame:needFrame,threeReady:threeReady,render3:render3,drawTitleClip:drawTitleClip,openRough:openRough,XF:XF,playUrl:cloudPlayUrl};
 if(HOST){refreshRecent();
   /* .matsuko をダブルクリックして起動したときは、それを開く。そうでなければ前回のプロジェクト */
