@@ -11,6 +11,7 @@ import { snapEnd, snapMove } from './guides';
 import { hidden3 } from '../core/skin3';
 import { S } from './state';
 import { C, P, T, cEnd, vTracks } from './project';
+import { pathFlat } from './fxMotion';
 import { AFTER, E, GEOM, contentBox, cornerBase, drawClip, drawTitleClip, redrawProg } from './engine';
 import { locked, selIds } from './editOps';
 import { setProp, propVal } from './pages/edit';
@@ -92,7 +93,7 @@ function fracOf(cv, e) { var b = contentBox(cv), r = cv.getBoundingClientRect(),
    上へ伸びた線の先のつまみで回転、真ん中の丸で移動。座標は絵の映っている範囲の割合（横は ar 倍して回す） */
 var GEO = null, ALT = false;
 function geomOf(c, ar, cw, ch) {
-  var t = S.t.edit, kf = c.kf ? Object.assign({}, c.kf) : null; if (kf) delete kf.rot;
+  c = pathFlat(c, S.t.edit); var t = S.t.edit, kf = c.kf ? Object.assign({}, c.kf) : null; if (kf) delete kf.rot;
   var flat = Object.assign({}, c, { rot: 0, kf: kf });
   var b = boundsOf(flat, ar), tiny = propVal(c, 'scale') < 5; if (!b && !tiny) return null;
   var px = 0.5 + propVal(c, 'x') / 100, py = 0.5 + propVal(c, 'y') / 100, a = propVal(c, 'rot') * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
@@ -109,6 +110,7 @@ function geomOf(c, ar, cw, ch) {
 /* 四隅の変形（zcp）のつまみ：左上・右上・左下・右下の角の位置（絵の範囲の割合）と、動かした量を値に直す向き */
 var CORNER = [[0, 0], [1, 0], [0, 1], [1, 1]];
 function cornersOf(c, ar) {
+  c = pathFlat(c, S.t.edit);
   if (!+c.zcpOn) return null;
   var W = 1080 * ar, H = 1080, b = cornerBase(c, W, H), k = propVal(c, 'scale') / 100, rs = rsScale(c), kx = k * rs[0], ky = k * rs[1], a = propVal(c, 'rot') * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
   if (Math.abs(kx * b[2]) < 1 || Math.abs(ky * b[3]) < 1) return null;

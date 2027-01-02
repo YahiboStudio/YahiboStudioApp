@@ -27,6 +27,7 @@ import { rsScale } from './deco';
 import { drawSel, selList } from './selEdit';
 import { selTrackDone } from './selTrack';
 import { drawMasks, pmTrackDone } from './maskPen';
+import { pathFlat } from './fxMotion';
 
 /** 動いている追跡：{id, cid, p, back} */
 export var TRK = { job: null };
@@ -44,6 +45,7 @@ export function srcDims(c) {
 /** クリップの絵の中の位置（割合 u, v）→ 画面（W×H）の位置。時刻 t のモーションで */
 /* クリップの絵の大きさ（画面の px。拡大率・リサイズ込み）と回転（ラジアン）。engine.ts の drawClip と同じ順（拡大・リサイズのあとに回転） */
 function geo(c, t, W, H, min) {
+  c = pathFlat(c, t);
   var d = srcDims(c), s0 = Math.min(W / d[0], H / d[1]), sc = Math.max(min, valueAt(c, 'scale', t)) / 100, rs = rsScale(c);
   return { dw: d[0] * s0 * sc * rs[0], dh: d[1] * s0 * sc * rs[1], cx: W / 2 + valueAt(c, 'x', t) / 100 * W, cy: H / 2 + valueAt(c, 'y', t) / 100 * H, r: valueAt(c, 'rot', t) * Math.PI / 180 };
 }

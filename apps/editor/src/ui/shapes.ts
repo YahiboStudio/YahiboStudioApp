@@ -13,21 +13,29 @@ import { pic3 } from './three/pics';
 import { canDir } from './glb';
 import { A, h } from './util';
 import { C, M, P } from './project';
+import { seqWH } from './projectSettings';
 import { imgFor } from './engine';
+import { baseOf, fxOrder, paramsOf, unitOn } from './deco';
+import { FXN_BY, FXN_IDS, fvals } from './fxNew';
+import { isPath, ptCount } from '../core/maskPath';
+import { boundsOf, ellipseSub, flatten, offset, polySub, pucker, roundCorners, subLen, trim, twist, wiggle, zigzag } from '../core/pathOps';
 
 export var SHAPES = [
   ['rect', '四角形'], ['tri', '三角形'], ['pent', '五角形'], ['hex', '六角形'], ['oct', '八角形'], ['star', '星'], ['circle', '円'], ['diamond', 'ひし形'], ['poly', '多角形'],
   ['rrect', '角丸四角形'],
   ['arR', '右矢印'], ['arLR', '左右矢印'], ['arU', '上矢印'], ['arChev', 'シェブロン'], ['arPent', 'ホームベース'],
+  ['path', '自由な形'],
   ['ln', '線'], ['lnA', '矢印線'], ['lnAA', '両矢印線'], ['lnD', '丸付きの線'], ['lnDD', '両端が丸の線'], ['lnDA', '丸と矢印の線'],
 ];
 /** 線（幅が長さ、高さが線の太さ。始点・終点の形）：n なし・a 矢印・d 丸 */
 var LINES = { ln: ['n', 'n'], lnA: ['n', 'a'], lnAA: ['a', 'a'], lnD: ['n', 'd'], lnDD: ['d', 'd'], lnDA: ['d', 'a'] };
 export function isLine(k) { return !!LINES[k]; }
-export var SHAPE_DEF = { spK: 'rect', spW: 420, spH: 420, spR: 0, spSW: 0, spFill: '#ffffff', spStroke: '#ffffff', spFillOn: 1, spN: 5, spIn: 45, spStT: 'color', spStroke2: '#ff8a00', spStAng: 90, spStImg: '' };
+export var SHAPE_DEF = { spK: 'rect', spW: 420, spH: 420, spR: 0, spSW: 0, spFill: '#ffffff', spStroke: '#ffffff', spFillOn: 1, spN: 5, spIn: 45, spStT: 'color', spStroke2: '#ff8a00', spStAng: 90, spStImg: '', spP: null, spO: 0, spPos: 'out', spCap: 'butt', spJn: 'auto', spDsh: 0, spGap: 0, spDO: 0, spTS: 0, spTE: 0 };
 /** 形を変える。線・矢印・そのほかで大きさの意味が違う（線は高さが太さ）ので、種類が変わったら幅・高さを、その種類の初めの大きさにする */
 export function setShapeKind(c, k) {
   var grp = function (x) { return LINES[x] ? 'ln' : x === 'arU' ? 'arU' : /^ar/.test(x) ? 'ar' : 'o'; }, was = grp(sv(c, 'spK'));
+  /* 自由な形：今の形をそのままパスにする */
+  if (k === 'path') { toPath(c); return; }
   c.spK = k;
   if (grp(k) === was && c.spW != null) return;
   var g = grp(k);
@@ -112,8 +120,86 @@ export function shapePath(kind, w, hh, r, o) {
   else roundPoly(path, points(kind, w, hh, o || {}), Math.max(0, r || 0));
   return path;
 }
-/** 図形を描く（中心は画面の真ん中。位置・拡大率・回転は、呼ぶ側の変換で） */
-export function drawShape(cx, W, H, c) {
+/* ---------- パスとしての図形（エフェクトページの強化 FX3） ----------
+   自由な形（spK: 'path'。spP は core/maskPath.ts の並び、画面の大きさに対する %。spO 1 は開いたパス）と、パスの加工（fxNew.ts の kind: 'pth'）、
+   線の細かい設定（spPos 位置、spCap 端、spJn 角、spDsh・spGap・spDO 破線、spTS・spTE 始点・終点の先細り %）があるときは、こちらで描く。
+   どれもない図形は、前からの描き方のまま（見た目を変えない） */
+function opsOf(c) { if (!FXN_IDS.some(function (u) { return FXN_BY[u].kind === 'pth' && +c[u + 'On']; }) && !Object.keys(c.fxx || {}).length) return []; return fxOrder(c).filter(function (k) { var d = FXN_BY[baseOf(k)]; return d && d.kind === 'pth' && unitOn(c, k); }); }
+function isFine(c) { return ['spPos', 'spCap', 'spJn', 'spDsh', 'spTS', 'spTE'].some(function (k) { return String(sv(c, k)) !== String(SHAPE_DEF[k]); }); }
+/** 加工の前の形（px、中心が 0,0） */
+function baseSubs(W, H, c) {
+  var k = H / 1080, kind = sv(c, 'spK'), w = Math.max(1, sv(c, 'spW') * k), hh = Math.max(1, sv(c, 'spH') * k), r = sv(c, 'spR') * k;
+  if (kind === 'path') { if (!isPath(c.spP)) return []; var q = { p: c.spP.map(function (v, i) { return v * (i % 2 ? H : W) / 100; }), o: !!+c.spO }; return [r > 0 ? roundCorners(q, r) : q]; }
+  if (kind === 'circle') return [ellipseSub(w, hh)];
+  if (LINES[kind]) {
+    /* 線：linePath が描く命令を、点の並びとして受け取る */
+    var out = [], cur = null; linePath({ moveTo: function (x, y) { cur = [[x, y]]; }, lineTo: function (x, y) { cur.push([x, y]); }, closePath: function () { out.push(polySub(cur)); cur = null; }, arc: function (x, y, R) { var e = ellipseSub(R * 2, R * 2); e.p = e.p.map(function (v, i) { return i % 6 > 1 ? v : v + (i % 6 ? y : x); }); out.push(e); cur = null; } }, LINES[kind], w, hh); return out;
+  }
+  return [roundCorners(polySub(points(kind, w, hh, c)), kind === 'rrect' ? Math.max(r, Math.min(w, hh) * 0.2) : r)];
+}
+/** 加工まで済ませた形。o.t：クリップの頭からの秒、o.noTrim：トリミングを掛けない（範囲を調べるとき） */
+export function shapeSubs(W, H, c, o) {
+  var k = H / 1080, L = baseSubs(W, H, c), t = o && o.t || 0;
+  if (!(o && o.raw)) opsOf(c).forEach(function (key) {
+    var u = baseOf(key), v = fvals(paramsOf(c, key), u); if (!L.length) return;
+    if (u === 'ztr') { if (!(o && o.noTrim)) L = trim(L, v.ztrS / 100, v.ztrE / 100, v.ztrO / 360, v.ztrM === 'all'); }
+    else if (u === 'zrc') L = L.map(function (s) { return roundCorners(s, v.zrcR * k); });
+    else if (u === 'zzg') L = L.map(function (s) { return zigzag(s, v.zzgA * k, +v.zzgN, v.zzgT === 's'); });
+    else if (u === 'zpb') L = pucker(L, v.zpbA / 100);
+    else if (u === 'ztw') L = twist(L, +v.ztwA, v.ztwX * k, v.ztwY * k);
+    else if (u === 'zof') L = L.reduce(function (a, s) { return a.concat(offset(s, v.zofA * k, v.zofJ)); }, []);
+    else if (u === 'zwp') L = wiggle(L, v.zwpA * k, +v.zwpD, t * v.zwpS, +v.zwpE, v.zwpT === 's');
+  });
+  return L;
+}
+export function isFree(c) { return sv(c, 'spK') === 'path' || opsOf(c).length > 0 || isFine(c); }
+/** 輪郭の長さ（線を描くエフェクト用） */
+export function shapeLen(W, H, c) { return Math.max.apply(null, [1].concat(shapeSubs(W, H, c).map(subLen))); }
+/** 図形を、自由に編集できるパスに変える。形は変わらない（丸付きの線など、2 つ以上の形でできているものは変えられない） */
+export function canPath(c) { return sv(c, 'spK') !== 'path' && baseSubs(1920, 1080, c).length === 1; }
+export function toPath(c) {
+  var z = seqWH(), W = z[0], H = z[1];
+  if (!isPath(c.spP) || sv(c, 'spK') !== 'path') { var L = baseSubs(W, H, c); if (L.length === 1) { c.spP = L[0].p.map(function (v, i) { return +(v / (i % 2 ? H : W) * 100).toFixed(3); }); delete c.spO; delete c.spR; if (c.kf) { delete c.kf.spP; delete c.kf.spR; } } }
+  if (isPath(c.spP)) c.spK = 'path';
+}
+/** 形を変えるための、基本の形のパス（% の箱 b に合わせる） */
+export function presetPath(kind, b, W, H) {
+  var L = baseSubs(W, H, { spK: kind, spW: (b[2] - b[0]) / 100 * W * 1080 / H, spH: (b[3] - b[1]) / 100 * 1080, spN: 5, spIn: 45 }), g = boundsOf(L), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2, gx = (g[0] + g[2]) / 2, gy = (g[1] + g[3]) / 2; if (L.length !== 1) return null;
+  return L[0].p.map(function (v, i) { var q = i % 6, e = i % 2 ? H : W; return (q === 0 ? v - gx : q === 1 ? v - gy : v) / e * 100 + (q === 0 ? x : q === 1 ? y : 0); });
+}
+function toPath2D(L) {
+  var p = new Path2D(); L.forEach(function (s) { var q = s.p, n = ptCount(q); if (!n) return; p.moveTo(q[0], q[1]); for (var i = 0; i < (s.o ? n - 1 : n); i++) { var a = i * 6, b = ((i + 1) % n) * 6; if (!q[a + 4] && !q[a + 5] && !q[b + 2] && !q[b + 3]) p.lineTo(q[b], q[b + 1]); else p.bezierCurveTo(q[a] + q[a + 4], q[a + 1] + q[a + 5], q[b] + q[b + 2], q[b + 1] + q[b + 3], q[b], q[b + 1]); } if (!s.o) p.closePath(); }); return p;
+}
+/* 先細りの線：太さを長さに沿って変えた形を塗る */
+function taperPath(L, sw, a, b) {
+  var p = new Path2D(); L.forEach(function (s) {
+    var P = flatten(s, 6); if (!s.o && P.length) P.push(P[0]); var D = [0], i; for (i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); var T = D[D.length - 1] || 1;
+    /* まっすぐな辺も、太さが変わる途中を出すために細かく分ける */
+    var Q = []; for (i = 1; i < P.length; i++) { var n = Math.max(1, Math.ceil((D[i] - D[i - 1]) / 16)); for (var j = i === 1 ? 0 : 1; j <= n; j++) { var t = j / n; Q.push([P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t, (D[i - 1] + (D[i] - D[i - 1]) * t) / T]); } }
+    var wd = function (u) { var f = 1; if (a > 0 && u < a) f = Math.min(f, Math.sin(u / a * Math.PI / 2)); if (b > 0 && u > 1 - b) f = Math.min(f, Math.sin((1 - u) / b * Math.PI / 2)); return Math.max(0, f) * sw / 2; };
+    Q.forEach(function (q, k) { var r = wd(q[2]); if (r > 0.05) { p.moveTo(q[0] + r, q[1]); p.arc(q[0], q[1], r, 0, Math.PI * 2, true); } if (!k) return; var o = Q[k - 1], r0 = wd(o[2]), l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, x = -(q[1] - o[1]) / l, y = (q[0] - o[0]) / l; p.moveTo(o[0] + x * r0, o[1] + y * r0); p.lineTo(q[0] + x * r, q[1] + y * r); p.lineTo(q[0] - x * r, q[1] - y * r); p.lineTo(o[0] - x * r0, o[1] - y * r0); p.closePath(); });
+  }); return p;
+}
+function drawFree(cx, W, H, c, o) {
+  var k = H / 1080, L = shapeSubs(W, H, c, o), sw = Math.max(0, sv(c, 'spSW') * k); if (!L.length) return; var path = toPath2D(L);
+  cx.save(); cx.translate(W / 2, H / 2);
+  if (+sv(c, 'spFillOn')) { cx.fillStyle = sv(c, 'spFill'); cx.fill(path); }
+  if (sw > 0) {
+    var b = boundsOf(L), bw = 2 * Math.max(-b[0], b[2], 1), bh = 2 * Math.max(-b[1], b[3], 1), paint = strokePaint(cx, c, bw, bh, sw), ta = sv(c, 'spTS') / 100, tb = sv(c, 'spTE') / 100, jn = sv(c, 'spJn'), dsh = sv(c, 'spDsh') * k, gap = sv(c, 'spGap') * k;
+    var one = function (S, pos) {
+      if (!S.length) return; var p = toPath2D(S); cx.save();
+      if (ta > 0 || tb > 0) { cx.fillStyle = paint; cx.fill(taperPath(S, sw, ta, tb)); cx.restore(); return; }
+      if (pos === 'out') { var q = new Path2D(); q.rect(-W * 4, -H * 4, W * 8, H * 8); q.addPath(p); cx.clip(q, 'evenodd'); } else if (pos === 'in') cx.clip(p);
+      cx.lineWidth = pos === 'center' ? sw : sw * 2; cx.lineCap = sv(c, 'spCap'); cx.lineJoin = jn === 'auto' ? (sv(c, 'spR') > 0 || sv(c, 'spK') === 'circle' ? 'round' : 'miter') : jn; cx.miterLimit = 20; cx.strokeStyle = paint;
+      if (dsh > 0) { cx.setLineDash([dsh, gap > 0 ? gap : dsh]); cx.lineDashOffset = -sv(c, 'spDO') * k; } cx.stroke(p); cx.restore(); };
+    /* 開いたパスには内と外がないので、線の真ん中に描く */
+    one(L.filter(function (s) { return !s.o; }), sv(c, 'spPos')); one(L.filter(function (s) { return s.o; }), 'center');
+  }
+  cx.restore();
+}
+/** 図形を描く（中心は画面の真ん中。位置・拡大率・回転は、呼ぶ側の変換で）。o は shapeSubs と同じ */
+export function drawShape(cx, W, H, c, o) {
+  if (isFree(c)) return drawFree(cx, W, H, c, o);
   var k = H / 1080, w = Math.max(1, sv(c, 'spW') * k), hh = Math.max(1, sv(c, 'spH') * k), kind = sv(c, 'spK'), sw = Math.max(0, sv(c, 'spSW') * k);
   cx.save(); cx.translate(W / 2, H / 2);
   var path = shapePath(kind, w, hh, sv(c, 'spR') * k, c);
@@ -129,7 +215,7 @@ export function drawShape(cx, W, H, c) {
   cx.restore();
 }
 /** 図形の範囲（アニメーションの中心・ワイプの範囲） */
-export function shapeRect(W, H, c) { var k = H / 1080, sw = Math.max(0, sv(c, 'spSW') * k), w = sv(c, 'spW') * k + sw * 2, hh = sv(c, 'spH') * k * (LINES[sv(c, 'spK')] ? 3 : 1) + sw * 2; return [W / 2 - w / 2, H / 2 - hh / 2, w, hh]; }
+export function shapeRect(W, H, c) { if (isFree(c)) { var z = boundsOf(shapeSubs(W, H, c, { noTrim: 1 })), s = Math.max(0, sv(c, 'spSW') * H / 1080); return [W / 2 + z[0] - s, H / 2 + z[1] - s, z[2] - z[0] + 2 * s, z[3] - z[1] + 2 * s]; } var k = H / 1080, sw = Math.max(0, sv(c, 'spSW') * k), w = sv(c, 'spW') * k + sw * 2, hh = sv(c, 'spH') * k * (LINES[sv(c, 'spK')] ? 3 : 1) + sw * 2; return [W / 2 - w / 2, H / 2 - hh / 2, w, hh]; }
 
 /* ---------- 左のパネルの一覧 ---------- */
 var THUMB = {};
@@ -153,7 +239,7 @@ var PRIM3 = [['md:box', '立方体', '<path d="M48 14l30 17v34L48 82 18 65V31z"/
 export function threeItems() { return AUX3.concat(PRIM3).map(function (x) { return ['d3:' + x[0], x[1], '']; }); }
 export function threeIcon(id) { var x = AUX3.concat(PRIM3).filter(function (a) { return 'd3:' + a[0] === id; })[0]; return x ? '<svg class="fxico" viewBox="6 6 84 84" width="22" height="22" fill="none" stroke="currentColor" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + x[2] + '</svg>' : ''; }
 export function shapeGallery() {
-  return CATS.map(function (g) { return '<h4 class="tsh">' + h(g[0]) + '</h4>' + oneGallery(g[1].map(function (k) { return SHAPES.filter(function (x) { return x[0] === k; })[0]; })); }).join('');
+  return '<button class="b" style="width:100%;margin-bottom:8px"' + A('spPen') + '>ペンで図形を描く</button>' + CATS.map(function (g) { return '<h4 class="tsh">' + h(g[0]) + '</h4>' + oneGallery(g[1].map(function (k) { return SHAPES.filter(function (x) { return x[0] === k; })[0]; })); }).join('');
 }
 /** 3D のタブ：カメラ・ヌル・ライト・基本の形・読み込んだ 3D モデル */
 export function threeGallery() {

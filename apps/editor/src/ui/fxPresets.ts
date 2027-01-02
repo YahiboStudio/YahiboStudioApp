@@ -32,7 +32,7 @@ function isTit(c) { return c.type === 'title' && c.st !== 'credit'; }
 function nameOf(u) { return u === 'motion' ? 'モーション' : u === 'tanim' ? 'アニメーション' : UNIT_TITLE[u] || u; }
 function fits(c, u) {
   if (!c || isAux(c) || c.type === 'trans') return false; if (u === 'motion') return c.type === 'media' || isTit(c); if (u === 'tanim') return isTit(c);
-  if (c.type === 'adj') return u === 'color'; if (!UNIT_KEYS[u] || NO[u]) return false; var d = FXN_BY[u]; if (d) return d.for === 'pic' ? isPic(c) : d.for === 'tit' ? isTit(c) : isPic(c) || isTit(c);
+  if (c.type === 'adj') return u === 'color'; if (!UNIT_KEYS[u] || NO[u]) return false; var d = FXN_BY[u]; if (d) return d.for === 'pic' ? isPic(c) : d.for === 'tit' ? isTit(c) : d.for === 'shp' ? isTit(c) && c.st === 'shape' : d.for === 'txt' ? isTit(c) && c.st !== 'shape' : isPic(c) || isTit(c);
   if (u === 'chroma' || u === 'icomp') return isPic(c); return isPic(c) || isTit(c);
 }
 /** クリップに付いているもの：[鍵, 名前, 中身] */

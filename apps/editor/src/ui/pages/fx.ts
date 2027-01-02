@@ -52,7 +52,7 @@ import { TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { HOST } from '../desktop';
 import { TRK, TR_FX, detModel, detModels, STAMP_PARTS, isVideoClip, trShape } from '../tracking';
 import { selList } from '../selEdit';
-import { pmForm, pmList, pmTitle } from '../maskPen';
+import { freeForm, pathList, pmForm, pmList, pmTitle } from '../maskPen';
 import { canStab, stabForm, stabShown } from '../stabUi';
 import { SEL_DETAIL, selTrackInfo, selTrackable, selTracking } from '../selTrack';
 import { wheelPx, wheelZoom } from '../wheel';
@@ -72,7 +72,7 @@ function newBody(c, id) {
     if (r[0] === 'c') return colorRow(r[2], c, r[1]);
     if (r[0] === 'k') return r[5] && !r[5](get) ? '' : '<div class="fg"><span>' + r[2] + '</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="' + r[1] + '"' + (+get(r[1]) ? ' checked' : '') + ' aria-label="' + r[4] + '">' + r[4] + '</label></div>';
     return '<div class="fg"><span>' + r[2] + '</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="' + r[1] + '" aria-label="' + r[2] + '">' + r[3].map(function (o) { return '<option value="' + o[0] + '"' + (get(r[1]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
-  }).join('') + (FXN_BY[id].note ? '<div class="mu" style="padding:2px 0 6px">' + FXN_BY[id].note + '</div>' : '');
+  }).join('') + (id === 'zmp' ? freeForm(c, '@mp') : id === 'ztp' && get('ztpT') === 'pen' ? freeForm(c, '@tp') : '') + (FXN_BY[id].note ? '<div class="mu" style="padding:2px 0 6px">' + FXN_BY[id].note + '</div>' : '');
 }
 /* 一覧の分類ごとに足す */
 function withNew(L) {
@@ -93,6 +93,7 @@ export function fxLib() {
     ['色・質感', by['色補正'].concat(by['色・質感'])],
     ['3D', threeItems()],
     ['変形・動き・複製', by['変形'].concat(by['動き・複製'], by['動き（キーフレーム）'])],
+    ['図形・文字のパス', [['pen:shape', 'ペンで図形を描く', '#567']].concat(FXN.filter(function (d) { return d.cat === 'パス'; }).map(function (d) { return [d.id, d.name, '#567']; }))],
     ['テロップの登場', by['テロップの登場']], ['テロップの退場', by['テロップの退場']],
   ];
 }
@@ -144,7 +145,7 @@ export function canFx(c, id) {
   /* テロップには、凸エッジ以外のスタイルと、色補正・ぼかし・周辺を暗くを付けられる（縁取りは文字のふち、グラデーションは文字の色） */
   if (id.indexOf('st:') === 0) return pic || tit;
   if (id.indexOf('ti:') === 0 || id.indexOf('to:') === 0) return tit;
-  if (FXN_BY[id]) return FXN_BY[id].for === 'pic' ? pic : FXN_BY[id].for === 'tit' ? tit : pic || tit;
+  if (FXN_BY[id]) return FXN_BY[id].for === 'pic' ? pic : FXN_BY[id].for === 'tit' ? tit : FXN_BY[id].for === 'shp' ? tit && isShape(c) : FXN_BY[id].for === 'txt' ? tit && !isShape(c) : pic || tit;
   if (id === 'chroma' || id === 'icomp') return pic;
   if (id === 'seg') { var sm = c.type === 'media' && M(c.m); return segReady() && !!sm && (sm.k === '映像' || sm.k === '画像') && aiSrcOk(sm); }
   if (id === 'face') { var fm = c.type === 'media' && M(c.m); return faceReady() && !!fm && (fm.k === '映像' || fm.k === '画像') && aiSrcOk(fm); }
@@ -595,8 +596,8 @@ function controls(c) {
   /* トラッキング：左の一覧から付けたもの（trM）か、追跡の結果があるときだけ。× で外す（結果も消す） */
   if (HOST && HOST.track && isVideoClip(c) && (c.trM || c.track)) out += fsec('track', 'トラッキング', null, trackForm(c), 1).replace('</button>', '</button><button class="ib fxx" aria-label="トラッキングを削除" title="削除"' + A('trOff', c.id) + '>' + ic('close', 12) + '</button>');
   if (c.type === 'adj' && !isAux(c)) out += fsec('mask', '範囲', null, maskForm(c), 1);
-  /* テロップの背景・位置などは、インスペクタと同じく「テロップ」の項目（insTop）に入っている */
-  if (c.type !== 'adj' && canKf(c) && !(c.type === 'title' && !isShape(c))) out += fsec('fxmotion', 'モーション', null, motionForm(c), 1);
+  /* テロップ・図形の位置などは、インスペクタと同じく「テロップ」「図形」の項目（insTop）に入っている */
+  if (c.type !== 'adj' && canKf(c) && c.type !== 'title') out += fsec('fxmotion', 'モーション', null, motionForm(c), 1);
   var tit = c.type === 'title' && c.st !== 'credit', fxs = '';
   if (pic || tit || c.type === 'adj' && !isAux(c)) {
     /* 付けているエフェクトだけ、掛ける順に出す（見出しをドラッグして順を変える。× で外す） */
@@ -889,7 +890,7 @@ export function init() {
       '<div style="padding:10px 12px"><input class="inp" type="search" placeholder="エフェクトを検索" aria-label="エフェクトを検索" data-in="fxq" value="' + h(S.fxq || '') + '" style="width:100%"></div><div class="scroll">' + libPanel(c) + '</div></div>' +
       '<div class="pc">' + ph('プレビュー', '<span class="x">' + h(clipName(c)) + '</span><span class="seg">' + btn('適用前', 'ba', 'before', 's' + (after ? '' : ' on')) + btn('適用後', 'ba', 'after', 's' + (after ? ' on' : '')) + '</span>' + guideBtn()) +
       bar3() + '<div class="mon' + monCls3() + '" ' + pvh('fxP', 290) + '"><canvas data-prog ' + canvasAttrs() + ' ' + pvh('fxP', 270) + ';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>' +
-      (c && ((isVideoClip(c) || c.fc) && HOST || selList(c).length || pmList(c).length || S.pmDraw && S.pmDraw.cid === c.id || c.type === 'adj' && (c.maskS === 'path' || S.pDraw && S.pDraw.cid === c.id)) ? '<canvas data-trov="' + c.id + '" style="position:absolute;' + (S.trSel || S.pDraw && S.pDraw.cid === c.id ? 'cursor:crosshair' : S.trDets && S.trDets.cid === c.id || c.fc && c.fcT === 'sel' ? 'cursor:pointer' : 'pointer-events:none') + '"></canvas>' : '') + canvas3() + vsplitter('fxP') + '</div>' +
+      (c && ((isVideoClip(c) || c.fc) && HOST || selList(c).length || pathList(c).length || S.pmDraw && S.pmDraw.cid === c.id || c.type === 'adj' && (c.maskS === 'path' || S.pDraw && S.pDraw.cid === c.id)) ? '<canvas data-trov="' + c.id + '" style="position:absolute;' + (S.trSel || S.pDraw && S.pDraw.cid === c.id ? 'cursor:crosshair' : S.trDets && S.trDets.cid === c.id || c.fc && c.fcT === 'sel' ? 'cursor:pointer' : 'pointer-events:none') + '"></canvas>' : '') + canvas3() + vsplitter('fxP') + '</div>' +
       '<div class="tp"><span class="row tpl"><span class="tc" data-time="edit">' + tc(S.t.edit) + '</span>' + (onPhone() && tlMode() === 'kf' ? '' : tlTools()) + seqBtn() + '</span><span class="mid">' + ibtn('inPt', 'イン点を設定（I キー）', 'pin') + ibtn('outPt', 'アウト点を設定（O キー）', 'pout') + '<span class="vsep"></span>' + ibtn('toStart', '前のカットへ', 'fxPrevCut') + ibtn('back', '1フレーム戻る（←）', 'fb') + playBtn(E.playing) + ibtn('fwd', '1フレーム進む（→）', 'ff') + ibtn('nextCut', '次のカットへ', 'fxNextCut')+ramBtn() + '<span class="vsep"></span>' + ibtn('split', '再生ヘッドで分割（S キー）', 'split') + '</span><span class="end"></span></div>' +
       lowerArea(c) + '</div>' +
       (insClosed() ? '<div class="pn r insc"><button class="ib" aria-label="エフェクトコントロールを開く" title="エフェクトコントロールを開く"' + A('insToggle') + '>' + ic('chevL', 16) + '</button><span class="vt">エフェクトコントロール</span></div>' :

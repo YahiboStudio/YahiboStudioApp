@@ -36,27 +36,27 @@ export function splitAt(p: Path, i: number, t: number): Path {
 }
 export function removePts(p: Path, idx: number[]): Path { return p.filter((_, k) => idx.indexOf(Math.floor(k / 6)) < 0); }
 /** (x, y) にいちばん近い辺の位置。ax・ay は 1 % の長さ（px）で、d は px */
-export function nearest(p: Path, x: number, y: number, ax: number, ay: number): { i: number; t: number; d: number } {
+export function nearest(p: Path, x: number, y: number, ax: number, ay: number, open = false): { i: number; t: number; d: number } {
   const best = { i: 0, t: 0, d: Infinity }, N = 24;
   const dist = (i: number, t: number) => { const q = at(p, i, t); return Math.hypot((q[0] - x) * ax, (q[1] - y) * ay); };
-  for (let i = 0; i < ptCount(p); i++) for (let k = 0; k <= N; k++) { const d = dist(i, k / N); if (d < best.d) { best.i = i; best.t = k / N; best.d = d; } }
+  for (let i = 0; i < ptCount(p) - (open ? 1 : 0); i++) for (let k = 0; k <= N; k++) { const d = dist(i, k / N); if (d < best.d) { best.i = i; best.t = k / N; best.d = d; } }
   for (let w = 1 / N; w > 1e-5; w /= 2) for (const t of [best.t - w / 2, best.t + w / 2]) if (t >= 0 && t <= 1) { const d = dist(best.i, t); if (d < best.d) { best.t = t; best.d = d; } }
   return best;
 }
 /** 点の数を n にそろえる（いちばん長い辺を半分に分けていく。形は変わらない） */
-export function padTo(p: Path, n: number): Path {
+export function padTo(p: Path, n: number, open = false): Path {
   let o = p.slice();
   while (ptCount(o) < n) {
     let b = 0, bl = -1;
-    for (let i = 0; i < ptCount(o); i++) { let l = 0, q = at(o, i, 0); for (let k = 1; k <= 8; k++) { const r = at(o, i, k / 8); l += Math.hypot(r[0] - q[0], r[1] - q[1]); q = r; } if (l > bl) { bl = l; b = i; } }
+    for (let i = 0; i < ptCount(o) - (open ? 1 : 0); i++) { let l = 0, q = at(o, i, 0); for (let k = 1; k <= 8; k++) { const r = at(o, i, k / 8); l += Math.hypot(r[0] - q[0], r[1] - q[1]); q = r; } if (l > bl) { bl = l; b = i; } }
     o = splitAt(o, b, 0.5);
   }
   return o;
 }
 /** 曲線も含めた範囲 [左, 上, 右, 下] */
-export function bounds(p: Path): [number, number, number, number] {
+export function bounds(p: Path, open = false): [number, number, number, number] {
   const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < ptCount(p); i++) for (let k = 0; k < (straight(p, i) ? 1 : 24); k++) { const q = at(p, i, k / 24); b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
+  for (let i = 0; i < ptCount(p); i++) for (let k = 0; k < (straight(p, i) || (open && i === ptCount(p) - 1) ? 1 : 24); k++) { const q = at(p, i, k / 24); b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
   return b;
 }
 /** 形の中か（奇数・偶数ではなく、巻いた数で見る。描くときの塗り方と同じ） */
@@ -81,8 +81,8 @@ export function mapPath(p: Path, f: (x: number, y: number) => Pt, idx?: number[]
 export function corner(p: Path, i: number): Path { const o = p.slice(); for (let k = 2; k < 6; k++) o[i * 6 + k] = 0; return o; }
 export const isCorner = (p: Path, i: number): boolean => { const a = i * 6; return !p[a + 2] && !p[a + 3] && !p[a + 4] && !p[a + 5]; };
 /** 点 i を滑らかにする：手を前後の点を結ぶ向きに、それぞれの辺の長さの 1/3 で出す。ax・ay は 1 % の長さ（px） */
-export function smooth(p: Path, i: number, ax = 1, ay = 1): Path {
-  const n = ptCount(p), o = p.slice(), a = i * 6, b = ((i + n - 1) % n) * 6, c = ((i + 1) % n) * 6;
+export function smooth(p: Path, i: number, ax = 1, ay = 1, open = false): Path {
+  const n = ptCount(p), o = p.slice(), a = i * 6, b = (open && i === 0 ? 0 : (i + n - 1) % n) * 6, c = (open && i === n - 1 ? i : (i + 1) % n) * 6;
   let dx = (p[c] - p[b]) * ax, dy = (p[c + 1] - p[b + 1]) * ay; const l = Math.hypot(dx, dy);
   if (l < 1e-9) { dx = -(p[c + 1] - p[a + 1]) * ay; dy = (p[c] - p[a]) * ax; }
   const L = Math.hypot(dx, dy) || 1, A = Math.hypot((p[b] - p[a]) * ax, (p[b + 1] - p[a + 1]) * ay) / 3, B = Math.hypot((p[c] - p[a]) * ax, (p[c + 1] - p[a + 1]) * ay) / 3;

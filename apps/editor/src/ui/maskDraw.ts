@@ -9,12 +9,12 @@ import { blurMask, isPath, mixMask, ptCount, startsFull } from '../core/maskPath
 export var PM_DEF = { pmS: 0, pmP: null, pmM: 'add', pmInv: 0, pmF: 0, pmFa: 100, pmE: 0, pmO: 100, pmC: '', pmN: '', pmL: 0 };
 function val(p, k) { var v = p[k]; return v == null || v === '' ? PM_DEF[k] : v; }
 /** 形を ctx に引く。sx・sy は 1 % の長さ、ox・oy は絵の中心 */
-export function tracePath(x, P, ox, oy, sx, sy) {
+export function tracePath(x, P, ox, oy, sx, sy, open) {
   var n = ptCount(P); x.beginPath(); if (!n) return; x.moveTo(ox + P[0] * sx, oy + P[1] * sy);
-  for (var i = 0; i < n; i++) { var a = i * 6, b = ((i + 1) % n) * 6;
+  for (var i = 0; i < (open ? n - 1 : n); i++) { var a = i * 6, b = ((i + 1) % n) * 6;
     if (!P[a + 4] && !P[a + 5] && !P[b + 2] && !P[b + 3]) x.lineTo(ox + P[b] * sx, oy + P[b + 1] * sy);
     else x.bezierCurveTo(ox + (P[a] + P[a + 4]) * sx, oy + (P[a + 1] + P[a + 5]) * sy, ox + (P[b] + P[b + 2]) * sx, oy + (P[b + 1] + P[b + 3]) * sy, ox + P[b] * sx, oy + P[b + 1] * sy); }
-  x.closePath();
+  if (!open) x.closePath();
 }
 var CA = new Map(), PX = 0;
 /** 見える範囲の絵（w×h、白・不透明度が見える量）。m は絵の左上の余白、w0・h0 は絵の大きさ、k は 1080p に対する倍率。効くマスクがなければ null */

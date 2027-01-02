@@ -5,7 +5,8 @@
    id はそのまま掛ける順（fxOrder）の鍵。値の鍵は id で始まる。付いているかは id + 'On'。
    rows：['n', 鍵, 名前, [最小, 最大, 刻み, 単位, はじめの値, 小数の桁], 出す条件] 数値 ／ ['s', 鍵, 名前, [[値, 名前]...]] 選択 ／ ['c', 鍵, 名前, 色] ／ ['k', 鍵, 名前, 0|1, 説明, 出す条件] チェック
    kind：pix 画素ごとの式（core/fxPix.ts） ／ cus 決まった作り方（fxCustom.ts） ／ mot 動き（fxMotion.ts）
-   for：pic 映像・画像だけ ／ tit テロップ・図形だけ（なければ両方）
+   for：pic 映像・画像だけ ／ tit テロップ・図形だけ ／ shp 図形だけ ／ txt 文字だけ（なければ両方）
+   pth 図形のパスの加工（shapes.ts） ／ txp パスに沿う文字（textPath.ts）。more：欄に出ない値の鍵（ペンで描いたパスなど）
    ================================================================ */
 var PCT = function (d, a, b) { return [a == null ? 0 : a, b == null ? 100 : b, 1, '%', d, 0]; };
 var POS = [-50, 50, 0.5, '%', 0, 1], DEG = function (d) { return [-180, 180, 1, '°', d, 0]; };
@@ -74,6 +75,47 @@ export var FXN = [
     ['n', 'zauA', '量', [-200, 200, 1, '%', 30, 0]],
     ['n', 'zauG', '反応する音の大きさ', PCT(20)],
     ['n', 'zauR', '戻る速さ', [0.02, 1, 0.01, '秒', 0.15, 2]]] },
+  { id: 'zmp', name: 'パスに沿って移動', cat: '動き・複製', kind: 'mot', kf0: { zmpV: [0, 100, 2] }, more: ['zmpP', 'zmpO'], rows: [
+    ['n', 'zmpV', '進み', [-200, 300, 0.5, '%', 0, 1]],
+    ['k', 'zmpR', '向き', 0, '進む向きに回転'],
+    ['n', 'zmpA', '角度の補正', DEG(0), is('zmpR', '1')]] },
+  { id: 'ztp', name: 'パスに沿う文字', cat: 'パス', kind: 'txp', for: 'txt', more: ['ztpP', 'ztpC'], rows: [
+    ['s', 'ztpT', '形', [['arc', '円弧'], ['circle', '円'], ['wave', '波'], ['pen', '自由な形（ペン）']]],
+    ['n', 'ztpB', '曲がり', PCT(40, -100), is('ztpT', 'arc')],
+    ['n', 'ztpQ', '半径', [20, 1500, 1, 'px', 300, 0], is('ztpT', 'circle')],
+    ['n', 'ztpW', '長さ', [100, 5000, 5, 'px', 1200, 0], is('ztpT', 'arc|wave')],
+    ['n', 'ztpH', '波の高さ', [0, 500, 1, 'px', 80, 0], is('ztpT', 'wave')],
+    ['n', 'ztpN', '波の数', [0.5, 10, 0.5, '', 1.5, 1], is('ztpT', 'wave')],
+    ['s', 'ztpA', '揃え', [['center', '中央'], ['left', '始点'], ['right', '終点']]],
+    ['n', 'ztpS', '位置', [-300, 300, 0.5, '%', 0, 1]],
+    ['n', 'ztpG', '文字の間隔', [-100, 300, 0.5, 'px', 0, 1]],
+    ['n', 'ztpD', 'パスからの距離', [-300, 300, 1, 'px', 0, 0]],
+    ['k', 'ztpR', '側', 0, '反対側に配置'],
+    ['k', 'ztpU', '向き', 0, '文字を立てたままにする']] },
+  /* ---- 図形のパス ---- */
+  { id: 'ztr', name: 'パスのトリミング', cat: 'パス', kind: 'pth', for: 'shp', kf0: { ztrE: [0, 100, 1.2] }, rows: [
+    ['n', 'ztrS', '開始点', [0, 100, 0.5, '%', 0, 1]],
+    ['n', 'ztrE', '終了点', [0, 100, 0.5, '%', 100, 1]],
+    ['n', 'ztrO', 'オフセット', [-1080, 1080, 1, '°', 0, 0]],
+    ['s', 'ztrM', '複数のパス', [['each', '同時に'], ['all', '順番に']]]] },
+  { id: 'zrc', name: '角を丸くする', cat: 'パス', kind: 'pth', for: 'shp', rows: [['n', 'zrcR', '半径', [0, 500, 1, 'px', 40, 0]]] },
+  { id: 'zzg', name: 'ジグザグ', cat: 'パス', kind: 'pth', for: 'shp', rows: [
+    ['n', 'zzgA', '大きさ', [-300, 300, 1, 'px', 16, 0]],
+    ['n', 'zzgN', '辺ごとの山の数', [1, 60, 1, '', 6, 0]],
+    ['s', 'zzgT', '点', [['c', '直線'], ['s', 'スムーズ']]]] },
+  { id: 'zpb', name: 'パンク・膨張', cat: 'パス', kind: 'pth', for: 'shp', rows: [['n', 'zpbA', '量', PCT(40, -200, 200)]] },
+  { id: 'ztw', name: '旋回', cat: 'パス', kind: 'pth', for: 'shp', rows: [
+    ['n', 'ztwA', '角度', [-1440, 1440, 1, '°', 90, 0]],
+    ['n', 'ztwX', '中心 X', [-1000, 1000, 1, 'px', 0, 0]], ['n', 'ztwY', '中心 Y', [-1000, 1000, 1, 'px', 0, 0]]] },
+  { id: 'zof', name: 'パスのオフセット', cat: 'パス', kind: 'pth', for: 'shp', rows: [
+    ['n', 'zofA', '量', [-500, 500, 1, 'px', 20, 0]],
+    ['s', 'zofJ', '角の形', [['miter', '角'], ['round', '丸'], ['bevel', '面取り']]]] },
+  { id: 'zwp', name: 'パスのゆらぎ', cat: 'パス', kind: 'pth', for: 'shp', moves: true, rows: [
+    ['n', 'zwpA', '大きさ', [0, 300, 1, 'px', 12, 0]],
+    ['n', 'zwpD', '細かさ', [1, 40, 1, '', 6, 0]],
+    ['n', 'zwpS', '速さ', [0, 15, 0.1, '回/秒', 1, 1]],
+    ['s', 'zwpT', '点', [['s', 'スムーズ'], ['c', '直線']]],
+    ['n', 'zwpE', 'パターン', [1, 99, 1, '', 1, 0]]] },
   /* ---- 変形 ---- */
   { id: 'zwv', name: '波打ち', cat: '変形', kind: 'pix', rows: [
     ['s', 'zwvD', '向き', [['v', '上下'], ['h', '左右'], ['b', '両方']]],
@@ -164,7 +206,7 @@ export function defaults(d) {
 export var FXN_DEF = {}; FXN.forEach(function (d) { d.rows.forEach(function (r) { FXN_DEF[r[1]] = r[0] === 'n' ? r[3][4] : r[0] === 's' ? r[3][0][0] : r[3]; }); });
 /** 数値の欄の範囲（pages/edit.ts の PROPS に足す） */
 export var FXN_PROPS = {}, FXN_KF = {};
-FXN.forEach(function (d) { d.rows.forEach(function (r) { if (r[0] !== 'n') return; var q = r[3], kfOk = d.id !== 'zpt' && !/^(zrp[NC]|zec[ND]|zwg[FE]|zauR|zslN|zmrN|ztbE)$/.test(r[1]); FXN_PROPS[r[1]] = { min: q[0], max: q[1], step: q[2], unit: q[3], def: q[4], dec: q[5] }; if (kfOk) FXN_KF[r[1]] = d.name + 'の' + r[2]; }); });
+FXN.forEach(function (d) { d.rows.forEach(function (r) { if (r[0] !== 'n') return; var q = r[3], kfOk = d.id !== 'zpt' && !/^(zrp[NC]|zec[ND]|zwg[FE]|zauR|zslN|zmrN|ztbE|zwp[DE])$/.test(r[1]); FXN_PROPS[r[1]] = { min: q[0], max: q[1], step: q[2], unit: q[3], def: q[4], dec: q[5] }; if (kfOk) FXN_KF[r[1]] = d.name + 'の' + r[2]; }); });
 /* キーフレームを付けられないもの：個数・乱数の種・時間の刻みと、パーティクル（書き出しでくり返す絵を作るため） */
 /** 値の鍵 → エフェクト（'zwv~2/zwvA' の形でもよい） */
 export function fxnOfKey(k) { var i = String(k).indexOf('/'), p = i < 0 ? String(k) : k.slice(i + 1); return FXN_BY[p.slice(0, 3)] || null; }
@@ -174,7 +216,7 @@ export function fval(c, k) { var v = c && c[k]; return v == null || v === '' ? F
 export function fvals(c, id) { var o = {}; FXN_BY[id].rows.forEach(function (r) { o[r[1]] = fval(c, r[1]); }); return o; }
 export function fxnOn(c, id) { return !!(c && +c[id + 'On']); }
 /** 消すときの鍵 */
-export function fxnKeys(id) { return [id + 'On'].concat(FXN_BY[id].rows.map(function (r) { return r[1]; })); }
+export function fxnKeys(id) { return [id + 'On'].concat(FXN_BY[id].rows.map(function (r) { return r[1]; }), FXN_BY[id].more || []); }
 /** 付ける：はじめの値を入れる（前の値があれば残す）。kf0 があれば、再生ヘッドの位置からのキーフレームも付ける（T は素材の秒） */
 export function fxnAdd(c, id, T, end) {
   var d = FXN_BY[id], v = d.init || {}; c[id + 'On'] = 1;

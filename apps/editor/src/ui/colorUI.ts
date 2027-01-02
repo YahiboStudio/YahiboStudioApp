@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { pmNew } from './maskPen';
+import { ACT } from './actions';
 import { fxEnable, fxStash } from '../core/fxToggle';
 import { detModels } from './tracking';
 /* 色補正（M6）の操作：プリセット・元に戻す・LUT の読み込み。値の計算は core/color.ts、プレビューは colorGL.ts */
@@ -59,6 +60,7 @@ export function lutOff(cid) { var c = C(cid); if (!c) return; mark(); delete c.c
 /** 選んでいるクリップに付ける。テロップを複数選んでいれば、それぞれに付ける（元に戻すのは 1 回で） */
 export function fxApplySel(c, id) {
   if (id.indexOf('my:') === 0) { if (c && S.sel.indexOf(c.id) < 0) S.sel = [c.id]; return applyMy(id.slice(3)); } /* マイプリセット */
+  if (id === 'pen:shape') return ACT.spPen(); /* ペンで新しい図形 */
   if (id.indexOf('d3:') === 0) return addAux3(id.slice(3), S.t.edit); /* 3D のカメラ・ヌル・ライト */
   var L = multiTitles();
   if (!L || !c || L.indexOf(c) < 0) return fxApply(c, id);
@@ -97,7 +99,10 @@ export function fxApply(c, id) {
   if (unit && (c.type === 'media' || c.type === 'title')) moveLast(c, unit);
   if (id.indexOf('cc:') === 0) return colorPreset(c.id, id.slice(3));
   mark();
-  if (nw) { if (id === 'zmt') matteTip(c); var T1 = Math.max(c.in, Math.min(srcTime(c, S.t.edit), c.out)); if (!fxnOn(c, id)) fxnAdd(c, id, nw.kf0 && T1 > c.out - 0.3 ? c.in : T1, c.out); S.open[id] = 1; }
+  if (nw) { if (id === 'zmt') matteTip(c); var T1 = Math.max(c.in, Math.min(srcTime(c, S.t.edit), c.out)); if (!fxnOn(c, id)) fxnAdd(c, id, nw.kf0 && T1 > c.out - 0.3 ? c.in : T1, c.out); S.open[id] = 1;
+    /* トリミングは線で描く図形に使うので、線がなければ塗りを線に変える */
+    if (id === 'ztr' && !(+c.spSW > 0)) { c.spSW = 10; c.spStroke = c.spFill || '#ffffff'; c.spFillOn = 0; c.spCap = 'round'; c.spJn = 'round'; c.spPos = 'center'; }
+    if (id === 'zmp' || id === 'ztp') { S.pmA = c.id + '::' + (id === 'zmp' ? '@mp' : '@tp'); S.pmPts = []; } }
   else if (id === 'sel') { if (!c.slS) c.slS = 'rect'; S.open.sel = 1; }
   else if (id === 'blur') c.fxBlur = c.fxBlur || 8;
   else if (id === 'mosaic') c.fxMosaic = c.fxMosaic || 24;
