@@ -300,7 +300,7 @@ export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(!GEOM.on&&E.noFx!=
         zf=Math.ceil(zf*4)/4;if(DRAFT.on&&DRAFT.slow)zf=Math.min(zf,1);
         /* 同じエフェクト・同じ絵（画像、または同じ時刻の映像のフレーム）なら、前に作った結果を使う。
            位置・拡大率・回転・不透明度（キーフレーム）はエフェクトのあとに掛けるので、動かしても作り直さない */
-        var vid=m.k==='映像',sk0=vid?(src.currentTime!=null?'v'+src.currentTime:'f'+(src._t!=null?src._t:src.width)):'i',mv=!GEOM.on&&fxMoves(c,ord),pf=ord.some(function(u){return PIX_PAD[baseOf(u)];})&&floats(c)?1:0,useC=!((vid||mv)&&(E.playing||E.feed));
+        var vid=m.k==='映像',sk0=vid?(src.currentTime!=null?'v'+src.currentTime:'f'+(src._t!=null?src._t:src.width)):'i',mv=!GEOM.on&&fxMoves(c,ord),pf=ord.some(function(u){return PIX_PAD[baseOf(u)];})&&floats(c)?1:0,useC=!((vid||mv)&&(E.playing||E.feed||RAMRUN));
         var ck=useC?(GEOM.on?'g':'c')+'|'+fxKey(c)+'|'+m.id+'|'+(m.url||'')+'|'+sk0+'|'+Math.round(fw*zf)+'x'+Math.round(fh*zf)+'|'+(H*zf).toFixed(1)+'|'+pf+(mv?'|'+(t-c.start).toFixed(3):''):null,hit=ck&&ucGet(ck);
         if(hit){src=hit;UBUF_M=hit.m;}else{src=runUnits(src,fw*zf,fh*zf,c,ord,cp,H*zf,false,t-c.start);UBUF_M=UBUF.m||0;if(ck)src=ucPut(ck,src,UBUF_M);}
         /* シャドーがあると、絵のまわりに余白（m）が付く。真ん中は変わらない */
@@ -334,7 +334,7 @@ export function drawTitleClip(cx,W,H,c,t){if(!GEOM.on&&E.noFx!==c.id&&hasMotionF
   f=Math.ceil(f*4)/4;if(DRAFT.on&&DRAFT.slow)f=Math.min(f,1);var TW=Math.round(W*f),TH=Math.round(H*f);
   /* 同じテロップ・同じエフェクト・同じ大きさなら、前に作った結果を使う（動き・拡大率・回転のキーフレームでは作り直さない）。
      登場・退場のアニメーションの途中や、流れるクレジットは毎回作る */
-  var mvT=!GEOM.on&&fxMoves(c,ord),ckT=!ti.anim&&ti.st!=='credit'&&!((mvT||ti.trace||fxnOn(c,'zct'))&&(E.playing||E.feed))?(GEOM.on?'tg|':'t|')+(on?'':'off|')+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0)+(mvT?'|'+(T0-c.start).toFixed(3):''):null,hitT=ckT&&ucGet(ckT);
+  var mvT=!GEOM.on&&fxMoves(c,ord),ckT=!ti.anim&&ti.st!=='credit'&&!((mvT||ti.trace||fxnOn(c,'zct'))&&(E.playing||E.feed||RAMRUN))?(GEOM.on?'tg|':'t|')+(on?'':'off|')+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0)+(mvT?'|'+(T0-c.start).toFixed(3):''):null,hitT=ckT&&ucGet(ckT);
   if(hitT){cx.imageSmoothingQuality='high';cx.drawImage(hitT,0,0,W,H);cx.restore();return;}
   var tb=drawTitleClip.tb||(drawTitleClip.tb=document.createElement('canvas'));if(tb.width!==TW||tb.height!==TH){tb.width=TW;tb.height=TH;}
   var tx=tb.getContext('2d');tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,TW,TH);tx.scale(TW/W,TH/H);drawTitle(tx,W,H,ti,t);tx.setTransform(1,0,0,1,0,0);
@@ -510,6 +510,9 @@ var SELBUF=[];
 export function idleRedraw(){if(!E.playing)redrawProg();}
 /* AFTER：描いたあとに呼ぶもの（エフェクトページのトラッキングの四角など） */
 export var AFTER=[];
+/* 先読みプレビュー（ramPreview.ts）がコマを作っている間 */
+var RAMRUN=false;
+export function setRamPlay(v){RAMRUN=!!v;}
 /* テロップをくっきり描く：いちばん上に重なっているテロップ（その上に映像・調整レイヤーがないもの）は、プレビューの画質の canvas ではなく、
    その上に重ねた画面の細かさ（表示の大きさ × devicePixelRatio）の canvas に描く。書き出しは、これまでどおり書き出しの大きさで描く */
 export function topTitles(t){var L=vTracks(),out=[],MT=mattesAt(t),HD=hidden3(P.clips);
@@ -518,7 +521,7 @@ export function topTitles(t){var L=vTracks(),out=[],MT=mattesAt(t),HD=hidden3(P.
   return out;}
 /* プレビューの canvas の絵が実際に映っている範囲（object-fit: contain。枠が狭いと上下か左右に余白ができる）：[左, 上, 幅, 高さ]（レイアウトの px） */
 export function contentBox(c){var bw=c.offsetWidth,bh=c.offsetHeight,a=c.width/c.height,w=Math.min(bw,bh*a),h=w/a;return [c.offsetLeft+(bw-w)/2,c.offsetTop+(bh-h)/2,w,h];}
-function topCanvas(c,cap){var o=c.nextElementSibling;if(!o||!o.hasAttribute('data-progtop')){o=document.createElement('canvas');o.setAttribute('data-progtop','');o.style.cssText='position:absolute;pointer-events:none';c.parentNode.insertBefore(o,c.nextSibling);}
+export function topCanvas(c,cap){var o=c.nextElementSibling;if(!o||!o.hasAttribute('data-progtop')){o=document.createElement('canvas');o.setAttribute('data-progtop','');o.style.cssText='position:absolute;pointer-events:none';c.parentNode.insertBefore(o,c.nextSibling);}
   var b=contentBox(c);o.style.left=b[0]+'px';o.style.top=b[1]+'px';o.style.width=b[2]+'px';o.style.height=b[3]+'px';
   /* 縦横の比はプレビューの canvas と同じにする（片方だけ大きくすると、図形やテロップがゆがむ） */
   var r=c.getBoundingClientRect(),d=window.devicePixelRatio||1,sc=Math.min(Math.max(1,(cap||3840)/c.width),Math.max(1,r.width*b[2]/Math.max(1,c.offsetWidth)*d/c.width)), /* プレビューを拡大したときは細かく描く（重くなりすぎないよう横 3840 まで） */w=Math.round(c.width*sc),h=Math.round(c.height*sc);if(o.width!==w||o.height!==h){o.width=w;o.height=h;}return o;}
@@ -529,7 +532,10 @@ function buriedTitle(t,tt){var top={};tt.forEach(function(c){top[c.id]=1;});retu
 /* 値を続けて変えるとき（スライダー・つまみのドラッグ）は、プレビューの描き直しを 1 コマに 1 回にまとめる */
 var RS=0;
 export function redrawSoon(){if(E.playing){return;}if(RS)return;RS=requestAnimationFrame(function(){RS=0;redrawProg();});}
-export function redrawProg(){if(X&&X.run&&!X.desk){clearTops();return;}if(S.mde){/* モデルの編集中は、隠れているプレビューを描かない */AFTER.forEach(function(f){try{f();}catch(e){}});return;}var t=S.t.edit,tt=topTitles(t),skip={};tt.forEach(function(c){skip[c.id]=1;});
+export function redrawProg(){if(X&&X.run&&!X.desk){clearTops();return;}if(S.mde){/* モデルの編集中は、隠れているプレビューを描かない */AFTER.forEach(function(f){try{f();}catch(e){}});return;}if(RAMRUN)return;var t=S.t.edit;
+  /* 再生中：先読みしたコマがあれば、それを出す */
+  if(E.playing&&E.ram&&E.ram(t)){AFTER.forEach(function(f){try{f();}catch(e){}});return;}
+  var tt=topTitles(t),skip={};tt.forEach(function(c){skip[c.id]=1;});
   if(!E.playing&&buriedTitle(t,tt)){[].forEach.call(document.querySelectorAll('canvas[data-prog]'),function(c){var o=topCanvas(c,2560),x=o.getContext('2d');x.setTransform(1,0,0,1,0,0);drawFrame(x,o.width,o.height,t,null);});
     AFTER.forEach(function(f){try{f();}catch(e){}});return;}
   [].forEach.call(document.querySelectorAll('canvas[data-prog]'),function(c){drawFrame(c.getContext('2d'),c.width,c.height,t,skip);
@@ -568,17 +574,17 @@ export function progPlay(){if(X&&X.run&&!X.desk)return toast('書き出し中は
   /* デスクトップ版：音声エンジンで鳴らし、時計はエンジンの位置に合わせる（使えなければ audio 要素に戻す） */
   if(naOn())naPlay(E.base).then(function(ok){if(!ok&&E.playing)sync(S.t.edit,true);});
   E.stats={frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]};
-  (function loop(){if(!E.playing)return;var now=performance.now(),st=E.stats;if(st.last){var gap=now-st.last;st.maxGap=Math.max(st.maxGap,gap);if(gap>50){st.slow++;if(st.at.length<40)st.at.push('gap@'+S.t.edit.toFixed(2)+'('+Math.round(gap)+')');}}st.last=now;st.frames++;if(naOn()&&now-(E.naAt||0)>150){E.naAt=now;naSync();naFollow(function(){return E.base+(clockMs()-E.t0)/1000;},function(ms){E.t0+=ms;});}var t=E.base+(clockMs()-E.t0)/1000;if(t>=progDur()&&!E.over){S.t.edit=progDur();progStop();return;}S.t.edit=t;sync(t,true);heads(true);redrawProg();E.raf=requestAnimationFrame(loop);})();}}
+  (function loop(){if(!E.playing)return;var now=performance.now(),st=E.stats;if(st.last){var gap=now-st.last;st.maxGap=Math.max(st.maxGap,gap);if(gap>50){st.slow++;if(st.at.length<40)st.at.push('gap@'+S.t.edit.toFixed(2)+'('+Math.round(gap)+')');}}st.last=now;st.frames++;if(naOn()&&now-(E.naAt||0)>150){E.naAt=now;naSync();naFollow(function(){return E.base+(clockMs()-E.t0)/1000;},function(ms){E.t0+=ms;});}var t=E.base+(clockMs()-E.t0)/1000;if(E.loop&&t>=E.loop.b){var lp=E.loop;progStop();S.t.edit=lp.a;E.loop=lp;progPlay();return;}if(t>=progDur()&&!E.over){S.t.edit=progDur();progStop();return;}S.t.edit=t;sync(t,true);heads(true);redrawProg();E.raf=requestAnimationFrame(loop);})();}}
 /* 時刻 t に映っている映像のクリップの要素 */
 /* 時刻 t に鳴っている音声のクリップの audio 要素（再生を始める前に、読み込みを待つ） */
 export function activeAudio(t){return P.clips.filter(function(c){var m=c.type==='media'&&M(c.m),tr=T(c.tr);return m&&m.url&&tr&&tr.kind==='a'&&audible(tr)&&t>=c.start-1e-6&&t<cEnd(c);}).map(function(c){return E.els[c.id];}).filter(Boolean);}
 export function activeVideos(t){return P.clips.filter(function(c){var m=c.type==='media'&&M(c.m),tr=T(c.tr);return m&&m.url&&m.k==='映像'&&tr&&tr.kind==='v'&&!tr.hide&&t>=c.start-1e-6&&t<cEnd(c);}).reduce(function(o,c){return o.concat(M(c.m).seq?Object.keys(E.els).filter(function(k){return k.indexOf(c.id+'~')===0;}).map(function(k){return E.els[k];}):E.els[c.id]);},[]).filter(Boolean);}
 export function clockMs(){return E.useCtx&&E.ctx?E.ctx.currentTime*1000:performance.now();}
-export function progStop(){E.playing=false;naStop();cancelAnimationFrame(E.raf);sync(S.t.edit,false);heads();redrawProg();syncPlayBtn();}
+export function progStop(){E.playing=false;E.loop=null;naStop();cancelAnimationFrame(E.raf);sync(S.t.edit,false);heads();redrawProg();syncPlayBtn();}
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
-E={feed:null,noFx:null,prevTr:null,ctx:null,master:null,mon:null,els:{},imgs:{},last:{},thumbs:{},idle:{frames:0,ph:0,fb:0},playing:false,raf:0,base:0,t0:0,stats:{frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]}};
+E={feed:null,ram:null,loop:null,noFx:null,prevTr:null,ctx:null,master:null,mon:null,els:{},imgs:{},last:{},thumbs:{},idle:{frames:0,ph:0,fb:0},playing:false,raf:0,base:0,t0:0,stats:{frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]}};
 PLAYERR={};
 /* デスクトップ版：止まっている間も、編集した音声のクリップを音声エンジンに渡しておく（素材の読み込みを先に済ませる） */
 setInterval(function(){if(!E.playing)naSync();},1500);

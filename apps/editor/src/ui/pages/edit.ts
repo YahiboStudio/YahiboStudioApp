@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { ramBar, ramBtn } from '../ramPreview';
 import { nestLook } from '../nestUi';
 import { goalEdge, goalEdgeSync, goalFlag, goalLine, goalSec } from '../goal';
 import { midBtns, midName, notesSvg } from '../midi';
@@ -26,7 +27,7 @@ import * as KS from '../../core/silence';
 import { D } from '../data';
 import { C, M, P, T, cEnd, cLen, fades, gainFrac, hasFx, progDur, trackTint } from '../project';
 import { S } from '../state';
-import { A, TRI, btn, ibt, diamond, filmStyle, fsec, h, ibtn, ic, kv, mmss, ph, playBtn, sel, tabs, tc, waveOf } from '../util';
+import { A, TRI, setShut, btn, ibt, diamond, filmStyle, fsec, h, ibtn, ic, kv, mmss, ph, playBtn, sel, tabs, tc, waveOf } from '../util';
 import { mark, saveP } from '../store';
 import { clipLin, xfFresh, xfMap } from '../clipEdit';
 import { envDb } from '../../core/clipAudio';
@@ -148,7 +149,7 @@ export function tlInner(){var pps=S.pps||10,dur=progDur(),b=document.querySelect
   var step=tickStep(pps),lab='';for(var t=0;t*pps<W;t+=step)lab+='<div class="rl" style="left:'+(t*pps).toFixed(1)+'px">'+tc(t)+'</div>';
   var rng=P.pin!=null||P.pout!=null?'<div class="rng" style="left:'+((P.pin||0)*pps)+'px;width:'+(((P.pout!=null?P.pout:dur)-(P.pin||0))*pps)+'px" title="書き出し範囲"></div>':'',ph0=S.t.edit*pps;
   return '<div class="corner" data-time="edit">'+tc(S.t.edit)+'</div>'+
-    '<div class="rul" data-rul><div class="rin" style="width:'+W+'px;background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px '+(step*pps/5).toFixed(2)+'px)">'+lab+'<div class="rd" style="width:'+(dur*pps)+'px;right:auto"></div>'+rng+goalFlag(pps)+(S.page==='edit'?cmFlags(pps):'')+'<div class="phk" data-head="edit" style="left:'+ph0+'px;top:16px"></div></div>'+goalEdge()+'</div>'+
+    '<div class="rul" data-rul><div class="rin" style="width:'+W+'px;background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px '+(step*pps/5).toFixed(2)+'px)">'+lab+''+ramBar(pps)+rng+goalFlag(pps)+(S.page==='edit'?cmFlags(pps):'')+'<div class="phk" data-head="edit" style="left:'+ph0+'px;top:16px"></div></div>'+goalEdge()+'</div>'+
     '<div class="heads" data-heads><div class="hin" style="height:'+H+'px">'+hd+'</div></div>'+
     '<div class="body" data-body><div class="tlc" style="width:'+W+'px;height:'+Math.max(H,10)+'px">'+ln+cl+
       goalLine(pps)+'<div class="phl" data-head="edit" style="left:'+ph0+'px"></div>'+coLayer()+'<div class="snapl" data-snapl hidden></div><div class="marq" data-marq hidden></div><div class="ghost" data-ghost hidden></div></div></div>';}
@@ -443,7 +444,11 @@ export function tlFoot(){return '<div class="tlfoot"><button aria-label="縮小"
 var NOFX=0;
 export function inspectorSecs(c){var keep=S.sel;if(c&&primary()!==c)S.sel=[c.id];var r;NOFX=1;try{r=inspector();}finally{S.sel=keep;NOFX=0;}
   return r.html.split(/(?=<div class="fs[" ])/).filter(function(x){return x.indexOf('<div class="fs')===0;}).map(function(x){var m=/data-a="sec" data-v="([^"]*)"/.exec(x);return {key:m?m[1]:'',html:x};});}
-export function inspector(){var r=inspector0(),c=primary();
+/* 高度な欄は、使っていない間は閉じておく（細かい調整はエフェクトページで行う） */
+function shutSecs(c){return S.page!=='edit'||!c?null:{place3:!c.d3&&!c.md,solid:!isSolid(c),camdf:1,camsk:1};}
+/* 映像トラックのクリップを 1 つ選んでいるとき：エフェクトページで開くボタン */
+function toFxBtn(){var L=S.sel.map(C).filter(function(x){return x&&T(x.tr)&&T(x.tr).kind==='v';});return L.length===1?'<button class="ib" style="flex:none;width:24px;height:24px" aria-label="エフェクトページで開く" title="エフェクトページで開く（キーフレーム・エフェクトの細かい調整）"'+A('toFx',L[0].id)+'>'+ic('toFx',16)+'</button>':'';}
+export function inspector(){var c=primary();setShut(shutSecs(c));var r=inspector0();
   /* アニメーションは、3D・立体化のすぐ下（足したエフェクトの上）に出す（エフェクトのページは自分で出す） */
   if(c&&!NOFX&&c.type==='title'&&c.st!=='credit'&&(S.sel.length===1||multiTitles()))r.html+=tanimSec(c);
   /* エフェクトのページで足したエフェクトも、ここで変えられるように（エフェクトのページは自分で出すので除く） */
@@ -551,7 +556,7 @@ R.edit=function(){
   return '<div class="pn l" style="width:'+leftWidth()+'px">'+splitter('editL','l')+''+assetTabs(S.etab==='text'||S.etab==='trans'||S.etab==='shape'||S.etab==='three'?S.etab:'assets')+left+'</div>'+
   '<div class="pc" style="background:var(--bg0)">'+
     '<div '+(S.pvMax?'class="pvmax" ':'')+pvh('editP',280)+';flex:none;display:flex;flex-direction:column;background:var(--bg1)">'+ph('プレビュー','<span class="x">全長 '+mmss(progDur())+'</span>')+bar3()+'<div class="mon'+monCls3()+'" style="flex:1;min-height:0"><canvas data-prog '+canvasAttrs()+' '+pvh('editP',203)+';width:auto;aspect-ratio:var(--ar,16/9);max-width:100%;object-fit:contain;display:block"></canvas>'+canvas3()+vsplitter('editP')+'</div>'+
-      '<div class="tp" style="height:34px;border-bottom:0;padding:0 12px"><span class="row tpl"><span class="tc" data-time="edit">'+tc(S.t.edit)+'</span>'+tlTools()+''+seqBtn()+'</span><span class="mid">'+ibtn('inPt','イン点を設定（I キー）','pin')+ibtn('outPt','アウト点を設定（O キー）','pout')+'<span class="vsep"></span>'+ibtn('prevCut','前の編集点へ（↑）','prev')+ibtn('back','1フレーム戻る（←）','fb')+playBtn(E.playing)+ibtn('fwd','1フレーム進む（→）','ff')+ibtn('nextCut','次の編集点へ（↓）','next')+'<span class="vsep"></span>'+ibtn('split','再生ヘッドで分割（S キー）','split')+'</span><span class="end row" style="justify-content:flex-end;gap:6px"><button class="b s" style="height:24px;padding:0 8px;border:0;background:none;color:var(--mu)" title="プレビューの画質"'+A('psOpen')+'>'+pqLabel()+'</button>'+ibtn(S.pvMax?'shrink':'full',S.pvMax?'プレビューを元に戻す（'+(keyOf('pvMax')||'Esc')+' キー）':'プレビューを最大化（'+keyOf('pvMax')+' キー）','pvMax',S.pvMax?'on':'')+'</span></div></div>'+
+      '<div class="tp" style="height:34px;border-bottom:0;padding:0 12px"><span class="row tpl"><span class="tc" data-time="edit">'+tc(S.t.edit)+'</span>'+tlTools()+''+seqBtn()+'</span><span class="mid">'+ibtn('inPt','イン点を設定（I キー）','pin')+ibtn('outPt','アウト点を設定（O キー）','pout')+'<span class="vsep"></span>'+ibtn('prevCut','前の編集点へ（↑）','prev')+ibtn('back','1フレーム戻る（←）','fb')+playBtn(E.playing)+ibtn('fwd','1フレーム進む（→）','ff')+ibtn('nextCut','次の編集点へ（↓）','next')+ramBtn()+'<span class="vsep"></span>'+ibtn('split','再生ヘッドで分割（S キー）','split')+'</span><span class="end row" style="justify-content:flex-end;gap:6px"><button class="b s" style="height:24px;padding:0 8px;border:0;background:none;color:var(--mu)" title="プレビューの画質"'+A('psOpen')+'>'+pqLabel()+'</button>'+ibtn(S.pvMax?'shrink':'full',S.pvMax?'プレビューを元に戻す（'+(keyOf('pvMax')||'Esc')+' キー）':'プレビューを最大化（'+keyOf('pvMax')+' キー）','pvMax',S.pvMax?'on':'')+'</span></div></div>'+
     tlPanel()+'</div>'+
   /* インスペクタ：幅は固定（前にドラッグで広げられた最大の幅の 85%）。見出しの右のボタンで閉じて、細い帯にできる */
   (insClosed()?'<div class="pn r insc"><button class="ib" aria-label="インスペクタを開く" title="インスペクタを開く"'+A('insToggle')+'>'+ic('chevL',16)+'</button><span class="vt">インスペクタ</span></div>':
@@ -585,7 +590,7 @@ function cmOn(){return S.insTab==='cm';}
 function insHead(x){
   return '<div style="display:flex;align-items:stretch;border-bottom:1px solid var(--dv);background:var(--bg1);flex:none">'+tabs([['ins','インスペクタ'],['asr','文字起こし'],['cm',cmTab()]],asrTab()?'asr':cmOn()?'cm':'ins','insTab','インスペクタの表示').replace('class="tabs"','class="tabs" style="flex:1;border-bottom:0"')+
     '<button class="ib" style="align-self:center;margin-right:6px" aria-label="インスペクタを閉じる" title="インスペクタを閉じる"'+A('insToggle')+'>'+ic('chevR',16)+'</button></div>'+
-    (x?'<div class="mu" style="flex:none;padding:6px 16px;border-bottom:1px solid var(--dv);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+x+'</div>':'');}
+    (x?'<div class="mu" style="flex:none;display:flex;align-items:center;min-height:30px;padding:0 6px 0 16px;border-bottom:1px solid var(--dv);font-size:12px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+x+'</span>'+toFxBtn()+'</div>':'');}
 /* インスペクタを閉じているか（このブラウザに覚える） */
 /* 右のパネル（編集ページのインスペクタ・エフェクトページのエフェクトコントロール）を閉じているか。ページごとに覚える */
 function insKey(){return S.page==='fx'?'matsuko.fxcontrols':'matsuko.inspector';}

@@ -38,7 +38,7 @@ import { PHONE, phMenuWas } from './phone';
 import { atlReveal } from './audioTl';
 import { C, M, P, T, cEnd, cLen, emptyProject, isUsed, progDur, sampleProject } from './project';
 import { S } from './state';
-import { btn, h, mmss, tc } from './util';
+import { secOpen, btn, h, mmss, tc } from './util';
 import { IDB, changed, mark, redo, saveP, undo } from './store';
 import { importFiles, openPicker } from './importWeb';
 import { HOST, JOBS, importPaths, createProject, ensureProject, newProjectDlg, openProject, packProject, projName, relink, saveNow, unpackProject, closeSave, closeNoSave, PKG_ACT } from './desktop';
@@ -200,7 +200,9 @@ ACT={
   undo:undo,redo:redo,
   sfb:function(){srcSeek(S.t.cut-frameSec());},sff:function(){srcSeek(S.t.cut+frameSec());},
   etab:function(v){S.etab=v;draw();},tool:function(v){S.tool=v;draw();if(v==='text')toast('タイムラインをクリックした位置にテロップを追加します');},
-  sec:function(v){S.open[v]=S.open[v]===0?1:0;draw();},
+  sec:function(v){S.open[v]=secOpen(v)?0:1;draw();},
+  /* 編集ページ → エフェクトページ（選んだクリップのまま、再生ヘッドがクリップの外なら先頭へ） */
+  toFx:function(v){var c=v&&C(v);if(c&&S.sel.indexOf(c.id)<0)S.sel=[c.id];c=C(S.sel[0]);go('fx');if(c&&(S.t.edit<c.start||S.t.edit>=cEnd(c)))setProg(c.start);},
   fxg:function(v){S.fxClosed[v]=!S.fxClosed[v];draw();},frameOut:function(){exportFrame();},tMine:function(v){applyTemplate(v);},tplNew:function(v){createTemplate(v||S.sel[0]);},tplRen:function(v){renameTemplate(v);},tplDel:function(v){deleteTemplate(v);},tcat:function(v){S.tcatClosed=S.tcatClosed||{};S.tcatClosed[v]=!S.tcatClosed[v];draw();},fxi:function(v){S.fx=v;draw();},ba:function(v){S.ba=v;draw();},kfm:function(v){S.kfMode=v;draw();},
   rmode:function(v){if(RC.on||RC.count)return;S.rmode=v;draw();},line:function(v){S.line=+v;draw();},tsel:function(v){S.tsel=+v;draw();},take:function(v){S.take=+v;S.tsel=+v;draw();},
   mute:function(v){S.mute[v]=!S.mute[v];draw();},solo:function(v){S.solo[v]=!S.solo[v];draw();},

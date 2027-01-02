@@ -110,7 +110,11 @@ export function sel(label,opts,cur,style,key){if(opts.indexOf(cur)<0)opts=[cur].
 export function prop(p){return '<div class="pr"><button class="kf" aria-label="'+h(p[0])+'のキーフレーム" aria-pressed="'+!!p[3]+'">'+diamond(p[3])+'</button><span class="t2">'+h(p[0])+'</span>'+
   '<div class="slr" style="--p:'+p[1]+'%"><i style="left:'+p[1]+'%"></i></div><span class="stp"><button aria-label="減らす '+h(p[0])+'">'+TRI.l+'</button><button aria-label="増やす '+h(p[0])+'">'+TRI.r+'</button></span><span class="v">'+h(p[2])+'</span></div>';}
 /* fx：2 のとき見出しに fx の印（エフェクトのページで足したエフェクト・アニメーションだけ） */
-export function fsec(key,title,on,body,fx){var o=S.open[key]!==0&&!!body;return '<div class="fs"><div class="h"><button class="tg" aria-expanded="'+o+'"'+A('sec',key)+'>'+(o?TRI.d:TRI.rr)+(fx===2?'<span class="fxb">fx</span>':'')+h(title)+'</button>'+
+/* 初めは閉じておく欄（編集ページのインスペクタの高度な欄。まだ開閉していないときだけ効く） */
+export var SHUT={};
+export function setShut(o){SHUT=o||{};}
+export function secOpen(key){var v=S.open[key];return v==null?!SHUT[key]:v!==0;}
+export function fsec(key,title,on,body,fx){var o=secOpen(key)&&!!body;return '<div class="fs"><div class="h"><button class="tg" aria-expanded="'+o+'"'+A('sec',key)+'>'+(o?TRI.d:TRI.rr)+(fx===2?'<span class="fxb">fx</span>':'')+h(title)+'</button>'+
   (on!==null?'<input type="checkbox"'+(on?' checked':'')+' aria-label="'+h(title)+'を有効">':'')+'</div>'+(o?'<div class="bd">'+body+'</div>':'')+'</div>';}
 export function transport(key,btns,end){return '<div class="tp"><span class="tc" data-time="'+key+'">'+tc(S.t[key])+'</span><span class="mid">'+btns+'</span><span class="end">'+(end||'')+'</span></div>';}
 export function playBtn(on){return '<button class="ib play'+(on?' on':'')+'" aria-label="'+(on?'一時停止':'再生')+'" title="再生／一時停止（スペース）"'+A('play')+'>'+ic(on?'pause':'play')+'</button>';}
@@ -128,7 +132,7 @@ I={
   chevD:'<path d="M7.4 8.6 6 10l6 6 6-6-1.4-1.4-4.6 4.6z"/>',
   chevL:'<path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/>',chevR:'<path d="M8.6 7.4 10 6l6 6-6 6-1.4-1.4 4.6-4.6z"/>',
   list:'<path d="M4 6h2v2H4zm4 0h12v2H8zM4 11h2v2H4zm4 0h12v2H8zM4 16h2v2H4zm4 0h12v2H8z"/>',grid:'<path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/>',gridL:'<path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/>',
-  play:'<path d="M8 5v14l11-7z"/>',pause:'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>',stop:'<rect x="6" y="6" width="12" height="12"/>',rec:'<circle cx="12" cy="12" r="7"/>',
+  play:'<path d="M8 5v14l11-7z"/>',toFx:'<path d="M4 5h9v2H6v10h12v-4h2v6H4z"/><path d="M14 4h6v6h-2V7.4l-6.3 6.3-1.4-1.4L16.6 6H14z"/>',ram:'<path d="M5 4v11l8.5-5.5z"/><path d="M15 8h5v2h-5zM15 12h5v2h-5zM4 18h16v2H4z"/>',pause:'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>',stop:'<rect x="6" y="6" width="12" height="12"/>',rec:'<circle cx="12" cy="12" r="7"/>',
   prevCut:'<path d="M5 5h2v14H5zM19 5v14L9 12z"/>',nextCut:'<path d="M17 5h2v14h-2zM5 5v14l10-7z"/>',
   back:'<path d="M15 6v12l-8-6z"/>',fwd:'<path d="M9 6v12l8-6z"/>',toStart:'<path d="M6 5h2v14H6zM20 5v14L9 12z"/>',
   inPt:'<path d="M8 4h7v2h-5v12h5v2H8z"/>',outPt:'<path d="M16 4H9v2h5v12H9v2h7z"/>',

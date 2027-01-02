@@ -48,6 +48,7 @@ export function runKey(a,e){var pg=S.page;
   if(/^a[A-Z]/.test(a))return;
   if(KEY_GLOBAL[a]){e.preventDefault();KEY_GLOBAL[a]();return;}
   if(a==='undo'||a==='redo'){e.preventDefault();a==='undo'?undo():redo();return;}
+  if(a==='ramPv'){if(pg==='edit'||pg==='fx'){e.preventDefault();ACT.ramPv();}return;}
   if(a==='play'){if(['edit','export','cut','fx','audio'].indexOf(pg)>=0){e.preventDefault();ACT.play();}else if(pg==='media'&&S.media){e.preventDefault();ACT.mKey(S.media);}return;}
   if(pg==='cut'){var cm={pin:'setIn',pout:'setOut',fb:'sfb',ff:'sff',cIns:'cutIns',cOvr:'cutOvr',cDetect:'detect',cDelAll:'delAll'};if(cm[a]){e.preventDefault();ACT[cm[a]]();}
     else if(/^cRate[123]$/.test(a)){e.preventDefault();ACT.rate(['採用','保留','不採用'][+a.slice(-1)-1]);}
@@ -109,7 +110,7 @@ var AUDIO_OK={trPrev:1,trNext:1,trMute:1,trSolo:1,trLock:1,fb:1,ff:1,sb:1,sf:1,p
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
-KB=[['play','再生','再生／停止',['Space']],
+KB=[['play','再生','再生／停止',['Space']],['ramPv','再生','先読みプレビュー（編集・エフェクト）',['Shift+Space']],
   ['fb','再生','1 フレーム戻る',['ArrowLeft']],['ff','再生','1 フレーム進む',['ArrowRight']],['sb','再生','1 秒戻る',['Shift+ArrowLeft']],['sf','再生','1 秒進む',['Shift+ArrowRight']],
   ['prev','再生','前の編集点へ（メディア：前の素材）',['ArrowUp','PageUp']],['next','再生','次の編集点へ（メディア：次の素材）',['ArrowDown','PageDown']],['top','再生','先頭へ',['Home']],['end','再生','最後へ',['End']],
   ['pin','再生','イン点（編集：書き出し範囲／カット：ソース）',['I']],['pout','再生','アウト点',['O']],['gin','再生','イン点へ移動',['Shift+I']],['gout','再生','アウト点へ移動',['Shift+O']],['pclear','再生','イン点・アウト点を消去',['Alt+X']],

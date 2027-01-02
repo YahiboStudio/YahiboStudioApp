@@ -31,7 +31,7 @@ var RAW = 'raw-', INS = 'rawi-', TR = 'mxfull', NO = 1000;
 export function usesFrame() { return P.clips.some(needsFrame); }
 
 /* 時刻 t に映っているクリップ（トランジションの間は、クリップの外にはみ出す分も）。pairs は trPairs() */
-function shown(t, pairs) {
+export function shown(t, pairs) {
   var to = transAt(t), vis = {}, below = {}, two = {}, out = [], has = {};
   vTracks().forEach(function (x, i) { if (x.hide) return; vis[x.id] = 1; if (to && i > to.ti) below[x.id] = 1; });
   pairs.forEach(function (q) { if (t >= q.w0 - 1e-9 && t < q.w1) two[q.a.id] = two[q.b.id] = 1; });

@@ -30,6 +30,7 @@ import { init as i23 } from './pointer';
 import { init as i24 } from './drag';
 import { init as i25 } from './fit';
 import { init as i26 } from './boot';
+import { init as iRam } from './ramPreview';
 import { init as iTrans } from './transPreview';
 import { init as iFan } from './fanout';
 import { init as iScript } from './scriptLink';
@@ -156,6 +157,7 @@ iTm();
 iTmd(); iTidy(); iLight();iDz();
 iSq(); iNest();
 iFd();iAp();iMs(); // 保存・開くの画面
+iRam();
 i26();
 initShigoro(); // Shigoro との受け渡し
 initMediaLink(); // Media Browser でダウンロードした素材を取り込む（デスクトップ版）

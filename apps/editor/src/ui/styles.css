@@ -191,7 +191,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ac);width:14px;height:
 .tl .ar{position:absolute;left:90px;right:0;top:0;bottom:0}
 .tl .ru{position:absolute;left:0;right:0;top:0;height:32px;background:var(--bg2);border-bottom:1px solid var(--ln);background-image:repeating-linear-gradient(90deg,var(--bd2) 0 1px,transparent 1px 4%);background-size:100% 6px;background-repeat:no-repeat;background-position:0 bottom}
 .tl .rl{position:absolute;top:8px;height:22px;border-left:1px solid var(--mu);padding-left:4px;color:var(--tx2);white-space:nowrap}
-.tl .rd{position:absolute;left:0;right:0;top:28px;height:3px;background:#3fb950}
+/* 先読みプレビューで覚えたコマの範囲 */
+.ram{position:absolute;left:0;right:0;bottom:0;height:3px;pointer-events:none}.ram i{position:absolute;top:0;bottom:0;background:#3fb950}
+.ram-b{position:relative}.ram-b.on{color:#3fb950}.ram-b.on::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--p,0);background:#3fb950}
 .tl .lane{position:absolute;left:0;right:0;background:var(--lane)}
 .tl .ci{position:absolute;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
 .ci.video{background:#8fd3ee;border:1px solid #d9f3fc}

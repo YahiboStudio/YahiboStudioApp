@@ -39,6 +39,8 @@ function blurred(src, w, h, r) {
 
 /* 動画合成で使う動画（素材ごとに 1 つ、音なしでくり返す） */
 var VEL = {};
+/** 合成する動画が、まだその位置の絵になっていないか（先読みプレビューが待つ） */
+export function insertBusy() { return Object.keys(VEL).some(function (k) { var v = VEL[k]; return !v.error && v.readyState < 2 || v.seeking; }); }
 function videoFor(m) {
   var v = VEL[m.id];
   if (!v || v._src !== m.url) { v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; if (HOST) v.crossOrigin = 'anonymous'; v.src = m.url; v._src = m.url; v.addEventListener('seeked', idleRedraw); v.addEventListener('loadeddata', idleRedraw); VEL[m.id] = v; }
