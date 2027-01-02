@@ -6,7 +6,7 @@
    ================================================================ */
 import { valueAt } from '../core/keyframes';
 import { ID, applyS, invS, isSim, loops2, mulS } from '../core/link2';
-import { bakeExprs } from './link';
+import { bakeExprs, withAsp } from './link';
 import { C } from './project';
 import { simplify } from '../core/pix';
 import { fval, fxnKeys, fxnOn } from './fxNew';
@@ -60,7 +60,7 @@ export function bind2(c, id, T) {
 /** 親を解除する（いまの見た目は変えない）。動きのないクリップは位置・拡大率・回転の値に直し、動きのあるものは置き方だけを残す */
 export function release2(c, T) {
   if (!hasPa(c)) return; var s = paSim(c, T), K = ['x', 'y', 'scale', 'rot'], m = {}; delete c.pa; delete c.pam;
-  if (K.some(function (k) { return c.kf && c.kf[k] && c.kf[k].length || c.xpr && c.xpr[k]; }) || fxnOn(c, 'zmp')) { if (Math.abs(s[0]) + Math.abs(s[1]) + Math.abs(s[2] - 1) + Math.abs(s[3]) > 1e-4) c.pam = s.map(function (v) { return +v.toFixed(6); }); return; }
+  if (K.some(function (k) { return c.kf && c.kf[k] && c.kf[k].length || c.xpr && (c.xpr[k] || c.xpr['@pos']); }) || fxnOn(c, 'zmp')) { if (Math.abs(s[0]) + Math.abs(s[1]) + Math.abs(s[2] - 1) + Math.abs(s[3]) > 1e-4) c.pam = s.map(function (v) { return +v.toFixed(6); }); return; }
   K.forEach(function (k) { m[k] = valueAt(c, k, T); }); c.pam = s; paPut(c, m, T); delete c.pam; c.x = +m.x.toFixed(3); c.y = +m.y.toFixed(3); c.scale = +m.scale.toFixed(3); c.rot = +m.rot.toFixed(3);
 }
 
@@ -98,10 +98,11 @@ export function motionLayers(c, T, asp) {
   return out;
 }
 /** 動きのエフェクトとキーフレームを除き、決まった位置に置くクリップの写し（エフェクトのキーフレームは残す） */
-export function layerClip(c, m) {
+export function layerClip(c, m, T) {
+  if (T != null) c = withAsp(c, T);
   var o = Object.assign({}, c, m); IDS.forEach(function (u) { fxnKeys(u).forEach(function (k) { delete o[k]; }); });
   delete o.kfRep; delete o.pa; delete o.pam;
-  if (c.xpr) { o.xpr = {}; Object.keys(c.xpr).forEach(function (k) { if (P5.indexOf(k) < 0 && IDS.indexOf(k.slice(0, 3)) < 0) o.xpr[k] = c.xpr[k]; }); }
+  if (c.xpr) { o.xpr = {}; Object.keys(c.xpr).forEach(function (k) { if (P5.indexOf(k) < 0 && k !== '@pos' && IDS.indexOf(k.slice(0, 3)) < 0) o.xpr[k] = c.xpr[k]; }); }
   if (c.kf) { o.kf = {}; Object.keys(c.kf).forEach(function (k) { if (P5.indexOf(k) < 0 && IDS.indexOf(k.slice(0, 3)) < 0) o.kf[k] = c.kf[k]; }); if (!Object.keys(o.kf).length) delete o.kf; }
   return o;
 }

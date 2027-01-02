@@ -52,7 +52,7 @@ import { libPanel } from '../library';
 import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
 import { SHAPES, isShape, isLine, shapeGallery, threeGallery, sv } from '../shapes';
 import { shapePathRows } from '../maskPen';
-import { linkBits, paRow } from '../exprEd';
+import { exprRows, linkBits, paRow } from '../exprEd';
 import { KF_PROPS, hasKf, kfIndex, rawAt, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
 import { holdBones } from '../three/hold';
@@ -206,7 +206,7 @@ export function motionForm(c){return motionRows(c)+
 function z3(c){return is3d(c)?numRow('位置 Z',c,'z'):'';}
 function rot3(c){return is3d(c)?numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot'):numRow('回転',c,'rot');}
 /* 位置・拡大率・回転・不透明度など（図形は、図形の項目の上にこれだけを入れる） */
-export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c)+paRow(c);}
+export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c)+paRow(c)+exprRows(c);}
 /* 値を変えて、同じ値を表示している部品（スライダー・数値）をそろえる */
 export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||isNaN(v))return;if(key==='fin'||key==='fout')v=Math.min(v,Math.max(0,cLen(c)-(key==='fin'?fades(c)[1]:fades(c)[0])));var st0=fineOf(key);v=Math.round(Math.max(p.min,Math.min(p.max,v))/st0)*st0;v=+v.toFixed(3);if(key.slice(0,2)==='cc')fillAdj(c);if(key==='xd'){if(c.xin)c.xin.d=v;drawTL();redrawProg();saveP();return;}
   if(key==='bw1'||key==='bw2'){if(!c.look)return;setRing(c,key==='bw1'?0:1,v);
@@ -278,7 +278,7 @@ function fontRow(c){var cur=c.font||'gothic',sys=systemFonts(),st=systemFontsSta
 export function styleGallery(cat){var t=selTitle(),cur=t&&t.lookId;
   return '<div class="tsg" role="list">'+TITLE_PRESETS.filter(function(p){return (p.cat||'')===(cat||'');}).map(function(p){return '<button class="tsl'+(cur===p.id?' on':'')+'" role="listitem" title="'+h(p.name)+'" aria-label="'+h(p.name)+'"'+(cur===p.id?' aria-pressed="true"':'')+A('tLook',p.id)+'><span class="tsb"><img src="'+presetThumb(p,t&&t.font,t&&t.weight)+'" alt=""></span><span class="tsn">'+h(p.name)+'</span></button>';}).join('')+'</div>';}
 /* テロップの位置・文字サイズ・拡大率など（動画のクリップと同じ形） */
-export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+blendRow(c)+paRow(c);}
+export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+blendRow(c)+paRow(c)+exprRows(c);}
 /* 色補正（M6）：プリセット・明るさなど・LUT。映像・画像のクリップと調整レイヤー */
 export function colorForm(c){var ls=cubeState(c),L=c.ccLut;
   return '<div class="fg"><span>プリセット</span><select class="inp" data-in="ccPreset" data-cid="'+c.id+'" aria-label="色補正のプリセット"><option value="">選ぶ…</option>'+COLOR_PRESETS.map(function(p){return '<option value="'+p.id+'">'+h(p.name)+'</option>';}).join('')+'</select></div>'+
@@ -433,7 +433,7 @@ function lightForm(c){var k=c.lgt,amb=k==='amb',far=k==='spot'||k==='point';
 /** 3D のクリップの、光と影の受け方。ライトを置いたプロジェクトでだけ出す */
 function litRows(c){if(!P.clips.some(isLight))return '';var on=c.lgOn!==0;
   return sub3('ライト')+chk4(c,'光を受ける','lgOn')+(on?chk4(c,'影を受ける','lgRs'):'')+chk4(c,'影を落とす','lgCs')+(on&&!isSolid(c)&&!c.md?numRow('つや',c,'lgSp'):'');}
-function nullForm(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('位置 Z',c,'z')+numRow('拡大率',c,'scale')+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot')+pathRow(c)+parRow(c);}
+function nullForm(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+numRow('位置 Z',c,'z')+numRow('拡大率',c,'scale')+numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot')+pathRow(c)+parRow(c)+exprRows(c);}
 export function selTitle(){var c=primary();return c&&c.type==='title'?c:null;}
 /** 開始・長さを数で決めるもの（テロップ・トランジションのオブジェクト） */
 export function selTimed(){var c=primary();return c&&(c.type==='title'||c.type==='trans')?c:null;}

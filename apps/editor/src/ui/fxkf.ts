@@ -5,6 +5,7 @@
    描くときは、その時刻の値を入れたクリップの写し（fxEval）で描く。
    重ねた 2 つ目からのエフェクト（c.fxx['stShadow~2'] など）の値は、クリップの c.kf['stShadow~2/shX'] のように「重ねた鍵/値の鍵」で持つ
    ================================================================ */
+import { calc, withAsp } from './link';
 import { KF_PROPS, valueAt } from '../core/keyframes';
 import { C } from './project';
 import { FXN_KF } from './fxNew';
@@ -42,11 +43,13 @@ export function fxKfKeys(c) { if (!c || !c.kf) return []; return Object.keys(c.k
 export function xprKeys(c) { return c && c.xpr ? Object.keys(c.xpr).filter(function (k) { return c.xpr[k] && !(c.xpo && c.xpo[k]); }) : []; }
 /** 時刻 T の値を入れたクリップの写し（エフェクト・文字サイズなど）。キーフレームがなければそのまま */
 export function fxEval(c, T) {
-  var keys = fxKfKeys(c), xk = xprKeys(c).filter(function (k) { return KF_PROPS.indexOf(k) < 0; }); if (!keys.length && !xk.length) return c;
+  var keys = fxKfKeys(c), xk = xprKeys(c).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && k !== '@pos'; }); if (c && c.xpr && c.xpr.scale) c = withAsp(c, T); if (!keys.length && !xk.length) return c;
   var o = Object.assign({}, c), fx = null;
   /* 式の値は、ここで求めた値に置き換える（写しをもう一度読んでも、二重に掛からないように） */
   if (xk.length) { o.xpr = Object.assign({}, c.xpr); if (c.kf) o.kf = Object.assign({}, c.kf); xk.forEach(function (k) { delete o.xpr[k]; if (o.kf) delete o.kf[k]; if (keys.indexOf(k) < 0) keys.push(k); }); }
   keys.forEach(function (k) {
+    /* 文字の式。文字ごとの飾り（runs）は、長さが同じときだけ残す */
+    if (k === '@text') { try { var s = calc(c, k, T); if (s !== c.label) { o.label = s.trim() ? s : '\u200b'; /* 空のときに、入力前の見本の文字を出さない */ if (c.runs && s.length !== String(c.label || '').length) delete o.runs; } } catch (e) { /* 誤りのある式：もとの文字のまま */ } return; }
     var v = valueAt(c, k, T), i = k.indexOf('/');
     if (i < 0) { o[k] = v; return; }
     var inst = k.slice(0, i), pk = k.slice(i + 1); if (!c.fxx || !c.fxx[inst]) return;

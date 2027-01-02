@@ -156,7 +156,7 @@ export function titleImages(from,to,W,H,fps,clips){var out=[];setNoPh(true);setN
       var xk=fxKfKeys(c),kf2=null;if(xk.length){kf2={};xk.forEach(function(k){kf2[k]=c.kf[k];});}
       var cc=hasKf(c)?Object.assign({},c,{x:0,y:0,scale:100,rot:0,op:100,kf:kf2}):c,an=hasTitleAnim(c),d=an?animDur(c):[0,0,0];
       /* エフェクト・文字サイズが時間で変わるテロップは、クリップの全部のフレームを画像にする */
-      if(xk.length||fxMoves(c,activeOrder(c,false))){var fA=fpsNum(fps),a0=Math.round(c.start*fA),a1=Math.round(cEnd(c)*fA),all=[];
+      if(xk.length||c.xpr&&c.xpr['@text']||fxMoves(c,activeOrder(c,false))){var fA=fpsNum(fps),a0=Math.round(c.start*fA),a1=Math.round(cEnd(c)*fA),all=[];
         for(var q=a0;q<a1;q++){var vq=document.createElement('canvas');vq.width=W;vq.height=H;drawTitleClip(vq.getContext('2d'),W,H,cc,q/fA);all.push(vq.toDataURL('image/png'));}
         drawTitleClip(cv.getContext('2d'),W,H,cc,c.start);
         out.push({clip:c.id,png:cv.toDataURL('image/png'),scroll:false,animIn:all,animOut:[]});return;}

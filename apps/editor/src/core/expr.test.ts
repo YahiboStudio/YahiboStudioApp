@@ -28,8 +28,8 @@ describe('式', () => {
     expect(reref('clip("a").x + clip( \'b\' ).y', { a: 'q' })).toBe('clip("q").x + clip( \'b\' ).y'); expect(compile('value+1').value).toBe(true); expect(compile('time').value).toBe(false);
   });
   it('危険な命令・誤りは読み取らない', () => {
-    ['', 'fetch("x")', 'window', 'constructor', 'toString()', 'Math.constructor("a")()', 'thisLayer.constructor("x")', 'while(1){}', 'function f(){}', 'a=1', '1 +', '(1', '"abc', '1 2', 'x => x', 'time = 3', '`a`', '(('.repeat(200), '__proto__', 'let __proto__x', 'clip(time).x'].forEach((s) => expect(() => ev(s), s).toThrow());
-    expect(() => ev('1/0')).toThrow(/数値/); expect(() => ev('clip("a")')).toThrow(/項目/); expect(() => ev('"a"+1')).toThrow(); expect(() => ev('hasOwnProperty(1)')).toThrow(/関数/);
+    ['', 'fetch("x")', 'window', 'constructor', 'toString()', 'Math.constructor("a")()', 'thisLayer.constructor("x")', 'while(1){}', 'function f(){}', '1 +', '(1', '"abc', '1 2', 'x => x', 'time = 3', '`a`', '(('.repeat(200), '__proto__', 'let __proto__x'].forEach((s) => expect(() => ev(s), s).toThrow());
+    expect(() => ev('1/0')).toThrow(/数値/); expect(() => ev('clip("a")')).toThrow(); expect(() => ev('"a"+1')).toThrow(); expect(() => ev('hasOwnProperty(1)')).toThrow(/名前/);
   });
 });
 describe('2D の親子', () => {

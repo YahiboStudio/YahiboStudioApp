@@ -40,10 +40,10 @@ function layers(t) {
 /** クリップだけを小さな絵に描いて、不透明度（1 画素 1 バイト）を返す。
     同じ状態（クリップの値・時刻・画面の比）なら覚えておいた結果を使う（ポインターを動かすたび・描き直すたびに描かない） */
 var AC = new Map();
-function alphaOf(c, ar, t) {
-  var key = ar.toFixed(4) + '|' + t.toFixed(3) + '|' + JSON.stringify(c);
+function alphaOf(c, ar, t, sw) {
+  sw = sw || SW; var key = sw + '|' + ar.toFixed(4) + '|' + t.toFixed(3) + '|' + JSON.stringify(c);
   var hit = AC.get(key); if (hit) return hit;
-  var w = SW, h = Math.max(1, Math.round(SW / ar)), x = scratch(w, h);
+  var w = sw, h = Math.max(1, Math.round(sw / ar)), x = scratch(w, h);
   /* 形だけを描く（色補正・ぼかしなど、形を変えないエフェクトは掛けない） */
   GEOM.on = true;
   try { if (c.type === 'title') drawTitleClip(x, w, h, c, t); else drawClip(x, w, h, c, t); } finally { GEOM.on = false; }
@@ -78,8 +78,9 @@ function inPoly(fx, fy, P, ar) {
   return inside;
 }
 /** クリップの見えている範囲（0〜1 の割合：[左, 上, 幅, 高さ]）。見えなければ null（覚えておく） */
-export function boundsOf(c, ar) {
-  var r = alphaOf(c, ar, S.t.edit); if (r.b !== null) return r.b || null;
+/* sw：調べるときの横のピクセル数（細かく調べたいとき） */
+export function boundsOf(c, ar, sw) {
+  var r = alphaOf(c, ar, S.t.edit, sw); if (r.b !== null) return r.b || null;
   var x0 = r.w, y0 = r.h, x1 = -1, y1 = -1;
   for (var j = 0; j < r.h; j++) { var row = j * r.w; for (var i = 0; i < r.w; i++) if (r.a[row + i] > 12) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; } }
   r.b = x1 < 0 ? 0 : [x0 / r.w, y0 / r.h, (x1 - x0 + 1) / r.w, (y1 - y0 + 1) / r.h];

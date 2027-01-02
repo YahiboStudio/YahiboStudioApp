@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { liveExpr } from './exprEd';
 import { matte } from './maskDraw';
 import { stabSrc } from './stabUi';
 import { vertUnits } from '../core/vert';
@@ -220,11 +221,11 @@ function drawMatted(cx,W,H,t,tr,mt,view,skip){
   ax.setTransform(1,0,0,1,0,0);ax.globalAlpha=1;ax.globalCompositeOperation=mt.inv?'destination-out':'destination-in';ax.drawImage(b,0,0);ax.globalCompositeOperation='source-over';
   cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation=blendOp(mt.bm)||'source-over';cx.drawImage(a,0,0);cx.restore();}
 /* リピーター・残像・揺れ・音に反応（fxMotion.ts）：同じクリップを、奥から順に、決まった場所へ描く */
-function drawLayers(fn,cx,W,H,c,t){motionLayers(c,t,W/H).map(function(m,i){return [m,i];}).reverse().forEach(function(q){if(ONLY>=0&&q[1]!==ONLY||q[0].op<=0)return;fn(cx,W,H,layerClip(c,q[0]),t);});}
+function drawLayers(fn,cx,W,H,c,t){motionLayers(c,t,W/H).map(function(m,i){return [m,i];}).reverse().forEach(function(q){if(ONLY>=0&&q[1]!==ONLY||q[0].op<=0)return;fn(cx,W,H,layerClip(c,q[0],t),t);});}
 /* モーションブラー（c.mb：シャッター角 0〜360°）：動いているクリップは、1 フレームの 1/8 ごとの位置で描いたものを平均する。
    書き出し（matsuko-core の anim_chain）と同じ時刻：フレームの時刻を中心に、シャッター角の分だけ */
 export var MB_SUB=8;
-export function moving(c){var kf=c.kf||{};return hasMotionFx(c)||['x','y','scale','rot'].some(function(p){return kf[p]&&kf[p].length>1||c.xpr&&c.xpr[p];});}
+export function moving(c){var kf=c.kf||{};return hasMotionFx(c)||['x','y','scale','rot'].some(function(p){return kf[p]&&kf[p].length>1||c.xpr&&(c.xpr[p]||c.xpr['@pos']);});}
 export function mbCount(c){return +c.mb>0&&moving(c)?Math.max(1,Math.min(MB_SUB,Math.round(MB_SUB*Math.min(360,+c.mb)/360))):1;}
 var MBL={};
 function mbDrawSafe(fn,cx,W,H,c,t,n){var fr=frameSec(),acc=mbCanvas('acc',W,H),ax=acc.getContext('2d'),one=mbCanvas('one',W,H),ox=one.getContext('2d'),tf=cx.getTransform();
@@ -561,7 +562,7 @@ export function redrawProg(){if(X&&X.run&&!X.desk){clearTops();return;}if(S.mde)
 export function clampProg(){var d=progDur();S.t.edit=Math.max(0,Math.min(d,S.t.edit));if(P.pout!=null&&P.pout>d)P.pout=d;if(P.pin!=null&&P.pin>=(P.pout!=null?P.pout:d))P.pin=null;}
 /* 位置を動かす：針・時間はすぐ、映像の描き直しは画面の 1 コマに 1 回にまとめる（ドラッグで速く動かしても重くならない） */
 var SP_RAF=0;
-export function setProg(t){S.t.edit=Math.max(0,Math.min(progDur(),t));heads();if(!E.playing&&!SP_RAF)SP_RAF=requestAnimationFrame(function(){SP_RAF=0;if(!E.playing){sync(S.t.edit,false);redrawProg();}});}
+export function setProg(t){S.t.edit=Math.max(0,Math.min(progDur(),t));heads();if(!E.playing&&!SP_RAF)SP_RAF=requestAnimationFrame(function(){SP_RAF=0;if(!E.playing){sync(S.t.edit,false);redrawProg();liveExpr();}});}
 /* 針・時間の要素：コマごとに探し直さず、画面を描き直したときだけ探し直す */
 var HC=null;
 function hcGet(){var pg=document.getElementById('page'),f=pg&&pg.firstElementChild;

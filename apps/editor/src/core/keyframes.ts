@@ -221,7 +221,11 @@ export function repTime(c: KfClip, l: Kf[], s: number): number {
 let XPR: ((c: any, p: string, T: number, def?: number) => number) | null = null;
 export function setExprHook(f: typeof XPR): void { XPR = f; }
 /** 式が付いた項目なら、式を掛けた値。付いていなければ null */
-export function exprAt(c: any, p: string, T: number, def?: number): number | null { const x = c && c.xpr; return XPR && x && x[p] && !(c.xpo && c.xpo[p]) ? XPR(c, p, T, def) : null; }
+export function exprAt(c: any, p: string, T: number, def?: number): number | null {
+  const x = c && c.xpr, off = c && c.xpo; if (!XPR || !x) return null; if (x[p] && !(off && off[p])) return XPR(c, p, T, def);
+  /* 位置をまとめた式（'@pos'）：軸ごとに取り出す */
+  return (p === 'x' || p === 'y' || p === 'z') && x['@pos'] && !(off && off['@pos']) ? XPR(c, '@pos:' + p, T, def) : null;
+}
 /** タイムラインの時刻 T のときの値（式があれば、式を掛けた値） */
 export function valueAt(c: KfClip, p: KfProp, T: number): number {
   const v = exprAt(c, p, T); return v == null ? rawAt(c, p, T) : v;

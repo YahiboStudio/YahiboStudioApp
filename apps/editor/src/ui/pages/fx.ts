@@ -30,6 +30,7 @@ import { canvasAttrs } from '../projectSettings';
 import { COLOR_PRESETS, hasColor } from '../../core/color';
 import { fxIcon } from '../fxIcons';
 import { threeIcon, threeItems } from '../shapes';
+import { exprOn } from '../link';
 import { FX_KF, fxKfKeys, kfName, xprKeys } from '../fxkf';
 import { camFxKeys } from '../../core/cam3';
 import { aux3Keys, isAux } from '../../core/scene3';
@@ -167,7 +168,7 @@ export function canKf(c) { return kfPropsOf(c).length > 0; }
 /** 選んでいるプロパティ（そのクリップで選べないものなら最初のもの） */
 export function curProp(c) { var L = kfPropsOf(c); return L.indexOf(S.kfProp) >= 0 ? S.kfProp : L[0] || 'scale'; }
 /** キーフレームを付けられるプロパティ（調整レイヤーは、範囲があるときの位置だけ） */
-export function kfPropsOf(c) { if (!c) return []; if (isAux(c)) return isLight(c) ? lightKeys(c) : aux3Keys(c).concat(camFxKeys(c), fxKfKeys(c).filter(function (k) { return /(^|\/)z(sr|ag)V$/.test(k); })); if (c.type === 'media' || c.type === 'title' && c.st !== 'credit') return (c.type === 'media' ? boneRows(c) : []).concat(KF_PROPS, fxKfKeys(c).concat(xprKeys(c).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && !(c.kf && c.kf[k]); })).filter(function (k) { return !isPk(k); })); /* ポーズの行は、いちばん上 */ if (c.type === 'adj' && ((c.maskW != null && c.maskW < 100) || (c.maskH != null && c.maskH < 100))) return ['x', 'y', 'rot', 'maskW', 'maskH']; return []; }
+export function kfPropsOf(c) { if (!c) return []; if (isAux(c)) return isLight(c) ? lightKeys(c) : aux3Keys(c).concat(camFxKeys(c), fxKfKeys(c).filter(function (k) { return /(^|\/)z(sr|ag)V$/.test(k); })); if (c.type === 'media' || c.type === 'title' && c.st !== 'credit') return (c.type === 'media' ? boneRows(c) : []).concat(KF_PROPS, fxKfKeys(c).concat(xprKeys(c).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && k[0] !== '@' && !(c.kf && c.kf[k]); })).filter(function (k) { return !isPk(k); })); /* ポーズの行は、いちばん上 */ if (c.type === 'adj' && ((c.maskW != null && c.maskW < 100) || (c.maskH != null && c.maskH < 100))) return ['x', 'y', 'rot', 'maskW', 'maskH']; return []; }
 
 var MY_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
 /* 左：エフェクトの一覧 */
@@ -260,7 +261,7 @@ export function kfTimeline(c) {
       ar += '<svg style="position:absolute;left:0;top:' + (y + 6) + 'px;width:100%;height:' + (hgt - 12) + 'px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke-linejoin="round" stroke-linecap="round" shape-rendering="geometricPrecision" stroke="' + (on ? 'var(--ac)' : 'var(--tx2)') + '" stroke-opacity="' + (on ? 1 : 0.7) + '" stroke-width="' + (on ? 1.5 : 1.2) + '" vector-effect="non-scaling-stroke" points="' + pts.map(function (q) { return q[0].toFixed(3) + ',' + (100 - (q[1] - lo) / (hi - lo) * 100).toFixed(3); }).join(' ') + '"/></svg>';
     }
     /* 式の結果の線（元の値の線とは色を変え、行の高さいっぱいに合わせる） */
-    if (c.xpr && c.xpr[p] && !(c.xpo && c.xpo[p])) {
+    if (exprOn(c, p) || /^[xyz]$/.test(p) && exprOn(c, '@pos')) {
       var xv = [], xl = L.length ? lo : Infinity, xh = L.length ? hi : -Infinity; for (var xi = 0; xi <= 300; xi++) { var xt = Math.max(ca, Math.min(cb, a + len * xi / 300)), xq = valueAt(c, p, xt); xv.push([xi / 3, xq]); if (!L.length) { xl = Math.min(xl, xq); xh = Math.max(xh, xq); } }
       if (xh - xl < 1e-6) { xh += 1; xl -= 1; }
       ar += '<svg style="position:absolute;left:0;top:' + (y + 6) + 'px;width:100%;height:' + (hgt - 12) + 'px;pointer-events:none;overflow:hidden" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--xp)" stroke-width="1.4" vector-effect="non-scaling-stroke" points="' + xv.map(function (q) { return q[0].toFixed(2) + ',' + (100 - (q[1] - xl) / (xh - xl) * 100).toFixed(2); }).join(' ') + '"/></svg>';
