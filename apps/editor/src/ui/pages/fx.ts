@@ -48,6 +48,7 @@ import { multiTitles } from '../fanout';
 import { isShape } from '../shapes';
 import { baseOf, moveBefore, shownOrder, styleOn, unitOn, dv } from '../deco';
 import { FXN, FXN_BY, fxnKeys, fval } from '../fxNew';
+import { ZTA_PRE } from '../textAnimDraw';
 import { TITLE_IN, TITLE_OUT } from '../titleAnim';
 import { HOST } from '../desktop';
 import { TRK, TR_FX, detModel, detModels, STAMP_PARTS, isVideoClip, trShape } from '../tracking';
@@ -66,13 +67,16 @@ export var KF_LABEL = new Proxy(KF_BASE, { get: function (o, p) { return typeof 
 /* 追加したエフェクト（fxNew.ts）の設定の欄 */
 function newBody(c, id) {
   var get = function (k) { return fval(c, k); };
-  return FXN_BY[id].rows.map(function (r) {
+  var HD = FXN_BY[id].heads || {}; return FXN_BY[id].rows.map(function (r) {
+    if (HD[r[1]]) return '<div class="fxhd">' + HD[r[1]] + '</div>' + row(r); return row(r); }).join('') + tail();
+  function row(r) {
     if (r[0] !== 'k' && r[4] && !r[4](get)) return '';
     if (r[0] === 'n') return numRow(r[2], c, r[1]);
     if (r[0] === 'c') return colorRow(r[2], c, r[1]);
     if (r[0] === 'k') return r[5] && !r[5](get) ? '' : '<div class="fg"><span>' + r[2] + '</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="' + r[1] + '"' + (+get(r[1]) ? ' checked' : '') + ' aria-label="' + r[4] + '">' + r[4] + '</label></div>';
     return '<div class="fg"><span>' + r[2] + '</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="' + r[1] + '" aria-label="' + r[2] + '">' + r[3].map(function (o) { return '<option value="' + o[0] + '"' + (get(r[1]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
-  }).join('') + (id === 'zmp' ? freeForm(c, '@mp') : id === 'ztp' && get('ztpT') === 'pen' ? freeForm(c, '@tp') : '') + (FXN_BY[id].note ? '<div class="mu" style="padding:2px 0 6px">' + FXN_BY[id].note + '</div>' : '');
+  }
+  function tail() { return (id === 'zmp' ? freeForm(c, '@mp') : id === 'ztp' && get('ztpT') === 'pen' ? freeForm(c, '@tp') : '') + (FXN_BY[id].note ? '<div class="mu" style="padding:2px 0 6px">' + FXN_BY[id].note + '</div>' : ''); }
 }
 /* 一覧の分類ごとに足す */
 function withNew(L) {
@@ -94,6 +98,7 @@ export function fxLib() {
     ['3D', threeItems()],
     ['変形・動き・複製', by['変形'].concat(by['動き・複製'], by['動き（キーフレーム）'])],
     ['図形・文字のパス', [['pen:shape', 'ペンで図形を描く', '#567']].concat(FXN.filter(function (d) { return d.cat === 'パス'; }).map(function (d) { return [d.id, d.name, '#567']; }))],
+    ['テキストアニメーター', ZTA_PRE.map(function (q) { return ['zta:' + q[0], q[1], '#567']; })],
     ['テロップの登場', by['テロップの登場']], ['テロップの退場', by['テロップの退場']],
   ];
 }
@@ -137,6 +142,7 @@ export function canFx(c, id) {
   if (id.indexOf('my:') === 0) return canMy(c, id.slice(3));
   if (id === 'stab') return canStab(c);
   if (!c || c.type === 'trans' || isAux(c)) return false;
+  if (id.indexOf('zta:') === 0) id = 'zta';
   /* 3D の物：動きと、フェードだけ（絵に掛けるエフェクトは効かない） */
   if (c.md) return id.indexOf('mo:') === 0 || id === 'mb' || id === 'fade' || ['zrp', 'zec', 'zwg', 'zau'].indexOf(id) >= 0;
   var m = c.m && M(c.m), pic = c.type === 'media' && m && (m.k === '映像' || m.k === '画像');

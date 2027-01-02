@@ -394,6 +394,7 @@ select.inp{padding:0 28px 0 10px}
 .fs>.h{height:40px;padding:0 16px;gap:10px}
 .fs>.h>.tg{height:40px;gap:10px}
 .fs>.bd{padding:10px 16px 16px}
+.fxhd{margin:10px 0 2px;padding-top:8px;border-top:1px solid var(--ln);color:var(--tx2);font-size:12px}.bd>.fxhd:first-child{margin-top:0;border-top:0}
 .fg{grid-template-columns:84px 1fr;gap:12px;min-height:40px}
 .pr{grid-template-columns:18px 78px 1fr 36px 56px;gap:6px;height:36px}
 .pr>.t2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

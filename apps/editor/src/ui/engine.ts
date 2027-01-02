@@ -33,8 +33,9 @@ import { D3_KEYS } from '../core/scene3';
 import { blendOp } from '../core/blend';
 import { fadeOp } from './fxExtra';
 import { fxEval } from './fxkf';
-import { activeOrder, applyUnit, baseOf, paramsOf, shadowPad, borderPad, rsScale, selCanvas } from './deco';
+import { activeOrder, fxOrder, applyUnit, baseOf, paramsOf, shadowPad, borderPad, rsScale, selCanvas } from './deco';
 import { selAutoMask } from './selAuto';
+import { drawCells } from './textAnimDraw';
 import { CHAR_KINDS, animAt, blockAnim, boxAlpha, charAnim } from './titleAnim';
 import { drawShape, isFree, shapeLen, shapeRect, sv } from './shapes';
 import { drawOnPath } from './textPath';
@@ -319,10 +320,12 @@ export function thumbFor(m){var e=E.thumbs[m.id];if(!e||e._src!==m.thumb){e=new 
 /* テロップ：name=店名（画面下・白文字縁取り） q=質問（画面上・黄色帯） sub=字幕（下中央・半透明帯） credit=クレジット（下から上へ流れる） */
 export var TST;
 /* テロップのクリップを描く：位置・拡大率・回転・不透明度は、動画のクリップと同じく画面の中心を基準にする */
-export function titleInfo(c){return {clip:c,label:c.label,path:c.st!=='shape'&&fxnOn(c,'ztp')?fvals(c,'ztp'):0,pathP:c.ztpP,pathO:+c.ztpC?0:1,st:c.st,sz:c.sz,fsz:c.fsz,look:c.look,font:c.font,weight:c.weight,only:c._ch,lh:c.lh,ls:c.ls,bold:c.bold,italic:c.italic,align:c.align,runs:c.runs,bgOn:c.bgOn,bgC:c.bgC,nwC:c.nwC,nwC2:c.nwC2,nwL:c.nwL,vert:+c.vert?1:0,bgO:c.bgO,bgP:c.bgP,bgR:c.bgR,t:c.start-c.in,d:Math.max(0.1,c.out)};}
+/* テキストアニメーター（1 つのテロップに重ねられる）の値 */
+function aniOf(c){if(c.st==='shape'||c.st==='credit'||!fxnOn(c,'zta')&&!c.fxx)return null;var L=fxOrder(c).filter(function(k){return baseOf(k)==='zta'&&fxnOn(paramsOf(c,k),'zta');});return L.length?L.map(function(k){return fvals(paramsOf(c,k),'zta');}):null;}
+export function titleInfo(c){return {clip:c,ani:aniOf(c),label:c.label,path:c.st!=='shape'&&fxnOn(c,'ztp')?fvals(c,'ztp'):0,pathP:c.ztpP,pathO:+c.ztpC?0:1,st:c.st,sz:c.sz,fsz:c.fsz,look:c.look,font:c.font,weight:c.weight,only:c._ch,lh:c.lh,ls:c.ls,bold:c.bold,italic:c.italic,align:c.align,runs:c.runs,bgOn:c.bgOn,bgC:c.bgC,nwC:c.nwC,nwC2:c.nwC2,nwL:c.nwL,vert:+c.vert?1:0,bgO:c.bgO,bgP:c.bgP,bgR:c.bgR,t:c.start-c.in,d:Math.max(0.1,c.out)};}
 export function drawTitleClip(cx,W,H,c,t){if(GEOM.on)c=pathFlat(c,t==null?S.t.edit:t);if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawTitleClip,cx,W,H,c,t==null?S.t.edit:t);c=fxEval(c,t==null?S.t.edit:t);var T0=t==null?S.t.edit:t,sc=Math.max(0,valueAt(c,'scale',T0))/100,op=Math.max(0,Math.min(1,valueAt(c,'op',T0)/100))*fadeOp(c,T0-c.start,cLen(c));
   cx.save();cx.globalAlpha*=op;cx.translate(W/2+valueAt(c,'x',T0)/100*W,H/2+valueAt(c,'y',T0)/100*H);cx.rotate(valueAt(c,'rot',T0)*Math.PI/180);if(sc<=0){cx.restore();return;}var rsq=rsScale(c);cx.scale(sc*rsq[0],sc*rsq[1]);cx.translate(-W/2,-H/2);
-  var ti=titleInfo(c);ti.anim=animAt(c,T0);ti.now=T0-c.start;if(E.noFx===c.id){ti.path=0;ti.raw=1;}
+  var ti=titleInfo(c);ti.anim=animAt(c,T0);ti.now=T0-c.start;if(E.noFx===c.id){ti.path=0;ti.raw=1;}if(E.noFx===c.id||GEOM.on||ti.only!=null)ti.ani=null;
   /* カウンター・線を描く（fxCustom.ts） */
   if(E.noFx!==c.id){if(fxnOn(c,'zct'))ti.label=countText(ti.label,fval(c,'zctA'),fval(c,'zctP'));if(fxnOn(c,'zld')&&!GEOM.on)ti.trace=fvals(c,'zld');}
   /* エフェクト（縁取り・シャドー・グラデーション・色補正など）があれば、文字を画面の大きさの絵に描いてから、エフェクトの順に掛ける。
@@ -364,7 +367,7 @@ export var TITLE_PH='テキストを入力';
 /* 文字・図形の範囲（追加したエフェクトの中心・大きさの基準）。幅 480px で描いて調べるので、プレビューと書き出しで同じになる。
    登場・退場や「線を描く」の途中でも、範囲は変わらない */
 var TBOX=new Map();
-function titleBox(ti,W,H){var o=Object.assign({},ti,{anim:null,trace:null,now:0,full:1}),bw=480,bh=Math.max(2,Math.round(480*H/W)),c=ti.clip,sk=ti.st==='shape'?Object.keys(c).filter(function(k){return k.slice(0,2)==='sp'||k==='fxx'||k==='fxOrder'||/^z(tr|rc|zg|pb|tw|of|wp)/.test(k);}).map(function(k){return c[k];}):0,key=UCVER+JSON.stringify([Object.assign({},o,{clip:0}),sk,bh]),b=TBOX.get(key);
+function titleBox(ti,W,H){var o=Object.assign({},ti,{anim:null,ani:null,trace:null,now:0,full:1}),bw=480,bh=Math.max(2,Math.round(480*H/W)),c=ti.clip,sk=ti.st==='shape'?Object.keys(c).filter(function(k){return k.slice(0,2)==='sp'||k==='fxx'||k==='fxOrder'||/^z(tr|rc|zg|pb|tw|of|wp)/.test(k);}).map(function(k){return c[k];}):0,key=UCVER+JSON.stringify([Object.assign({},o,{clip:0}),sk,bh]),b=TBOX.get(key);
   if(b===undefined){var v=document.createElement('canvas');v.width=bw;v.height=bh;var x=v.getContext('2d');x.scale(480/W,bh/H);drawTitle(x,W,H,o,0);b=alphaBox(x,bw,bh);if(TBOX.size>300)TBOX.clear();TBOX.set(key,b);}
   return b?{x:b[0]*W/bw,y:b[1]*H/bh,w:b[2]*W/bw,h:b[3]*H/bh}:{x:0,y:0,w:W,h:H};}
 /** 四隅の変形のもとの範囲（100% の大きさ。クリップの中心からの px）。プレビューのつまみ（canvasEdit.ts）が使う */
@@ -408,12 +411,17 @@ export function drawTitle(cx,W,H,ti,t){
   function chSt(gi,ch,x,y,w,hh){if(cells){var m=cx.getTransform(),q=[x,y-hh/2,w,hh];cells.push([m.a*q[0]+m.c*q[1]+m.e,m.b*q[0]+m.d*q[1]+m.f,m.a*w,m.d*hh,ch]);}if(only!=null&&only!==gi)return{a:0,dy:0};return chars?charAnim(an,gi,N):{a:1,dy:0};}
   function each(l,x,y,draw){if(!one)return put(draw,l,x,y);var al0=cx.textAlign,wl=mw(l),x0=al0==='center'?x-wl/2:al0==='right'||al0==='end'?x-wl:x,cs=Array.from(l),pre='';cx.textAlign='left';
     cs.forEach(function(ch){var st=chSt(g++,ch,x0+mw(pre),y,mw(ch),lh);if(st.a>0){cx.save();cx.globalAlpha*=st.a;put(draw,ch,x0+mw(pre),y+st.dy*fs);cx.restore();}pre+=ch;});cx.textAlign=al0;}
+  /* テキストアニメーター：文字を集めてから、まとめて描く（textAnimDraw.ts） */
+  var ANI=only==null&&!cells&&ti.ani,AC=[],AG=0,aniEnd=function(){if(ANI)drawCells(cx,AC,{ani:ANI,t:ti.now||0,k:H/1080,fs:fs,BW:BW,ITAL:ITAL,font:fontOf,look:lookOf});};
+  function aniLine(i,x,y,mode){var al0=cx.textAlign,w=lineW(i),f=al0==='center'?.5:al0==='right'||al0==='end'?1:0,x0=x-w*f,base=mode==='outl'?'#fff':cx.fillStyle;
+    segsOf(i).forEach(function(sg){cx.save();cx.font=fontOf(sg.st);var pre='';Array.from(sg.t).forEach(function(ch){var cw=cx.measureText(ch).width,z=chSt(AG++,ch,0,0,0,0);AC.push({ch:ch,x:x0+mw(pre)+cw/2,y:y,w:cw,h:sfsOf(sg.st),sf:sfsOf(sg.st),st:sg.st,mode:mode,base:base,line:i,a:z.a,dy:z.dy,al:f});pre+=ch;});x0+=mw(sg.t);cx.restore();});}
   function outl0(l,x,y){if(lk)return drawLookText(cx,l,x,y,fs,lk,BW);cx.lineWidth=fs*.18+BW;cx.strokeStyle='rgba(0,0,0,.85)';cx.strokeText(l,x,y);cx.fillStyle='#fff';boldFill(l,x,y);}
   function plain0(l,x,y){if(lk)drawLookText(cx,l,x,y,fs,lk,BW);else boldFill(l,x,y);}
   function outl(l,x,y){each(l,x,y,outl0);}
   function plain(l,x,y){var fsty=cx.fillStyle;each(l,x,y,function(a,b,c2){cx.fillStyle=fsty;plain0(a,b,c2);});}
   /* 1 行を描く：mode は outl（ふちあり）・plain（ふちなし）。見た目の違う部分は、それぞれのフォント・色・スタイルで続けて描く */
   function drawLine(i,x,y,mode){
+    if(ANI)return aniLine(i,x,y,mode);
     if(!R){if(mode==='outl')outl(lines[i],x,y);else plain(lines[i],x,y);return;}
     var al0=cx.textAlign,w=lineW(i),x0=al0==='center'?x-w/2:al0==='right'||al0==='end'?x-w:x,fsty=cx.fillStyle;cx.textAlign='left';
     segsOf(i).forEach(function(sg){cx.save();cx.font=fontOf(sg.st);var sf=sfsOf(sg.st),L=lookOf(sg.st),fill=sg.st&&sg.st.fill;
@@ -439,7 +447,8 @@ export function drawTitle(cx,W,H,ti,t){
     cx.save();blockAnim(cx,an,r,W,H);
     if(BG||!(q||sub))bgBox(r);else if(!(only>=0)){cx.save();cx.globalAlpha*=boxAlpha(an);cx.fillStyle=q?'rgba(255,210,60,.92)':'rgba(0,0,0,.6)';cx.fillRect(X-pad,Y-pad*.4,VW+pad*2,VH+pad*.8);cx.restore();}
     var base=q?'#1a1400':'#fff',S0=[],gi=0;
-    cols.forEach(function(c,i){var cxx=X+VW-lh*(i+.5),y0=Y+(va==='center'?(VH-c.len)/2:va==='right'?VH-c.len:0);c.L.forEach(function(o){var cy=y0+o.y+(o.adv-LS)/2,s=one?chars||cells||only!=null?chStV(gi++,o,cxx,cy,nU):{a:1,dy:0}:{a:1,dy:0};S0.push({o:o,x:cxx,y:cy,a:s.a,dy:s.dy});});});
+    cols.forEach(function(c,i){var cxx=X+VW-lh*(i+.5),y0=Y+(va==='center'?(VH-c.len)/2:va==='right'?VH-c.len:0);c.L.forEach(function(o){var cy=y0+o.y+(o.adv-LS)/2,s=one?chars||cells||only!=null?chStV(gi++,o,cxx,cy,nU):{a:1,dy:0}:{a:1,dy:0};S0.push({o:o,x:cxx,y:cy,a:s.a,dy:s.dy});if(ANI)AC.push({ch:o.u.t,u:o.u,tw:o.w,x:cxx,y:cy,w:o.sf,h:Math.max(1,o.adv-LS),sf:o.sf,st:o.sg.st,mode:mode,base:base,line:i,a:s.a,dy:s.dy,al:va==='center'?.5:va==='right'?1:0,ax:'y'});});});
+    if(ANI){aniEnd();cx.restore();return;}
     /* 太いふちが隣の文字に重ならないよう、全部の文字のふちを描いてから、塗りをもう一度重ねる */
     [0,1].forEach(function(ps){S0.forEach(function(e){if(e.a<=0||ps&&e.a<1)return;var o=e.o,u=o.u,sf=o.sf,Lk=lookOf(o.sg.st),fill=o.sg.st&&o.sg.st.fill,bw=BW*sf/fs;
       if(ps&&Lk&&(!(Lk.strokes||[]).length||!/^#[0-9a-f]{6}$/i.test(Lk.fill)))return;if(ps&&!Lk&&mode!=='outl')return;
@@ -452,7 +461,7 @@ export function drawTitle(cx,W,H,ti,t){
     cx.restore();}
   function chStV(gi,o,x,y,n){var N0=N;N=n;try{var hh=Math.max(o.adv-LS,1),w=o.u.k==='tcy'?Math.max(o.sf,1):lh*.9;return chSt(gi,o.u.t,x-w/2,y,w,hh);}finally{N=N0;}}
   /* パスに沿う文字（textPath.ts） */
-  if(ti.path&&ti.st!=='credit'){drawOnPath(cx,W,H,{ti:ti,an:an,fs:fs,lh:lh,lines:lines,LS:LS,BW:BW,ITAL:ITAL,segs:segsOf,sfs:sfsOf,font:fontOf,look:lookOf,block:blockAnim,
+  if(ti.path&&ti.st!=='credit'){drawOnPath(cx,W,H,{ti:ti,an:an,ani:ANI&&{ani:ANI,t:ti.now||0,k:H/1080,fs:fs,BW:BW,ITAL:ITAL,font:fontOf,look:lookOf},fs:fs,lh:lh,lines:lines,LS:LS,BW:BW,ITAL:ITAL,segs:segsOf,sfs:sfsOf,font:fontOf,look:lookOf,block:blockAnim,
     st:one?function(gi,ch,x,y,w,n){var N0=N;N=n;try{return chSt(gi,ch,x-w/2,y,w,w);}finally{N=N0;}}:null});return;}
   if(ti.vert&&ti.st!=='credit'){drawVert();return;}
   cx.save();
@@ -464,7 +473,7 @@ export function drawTitle(cx,W,H,ti,t){
   /* tl：左上（ニュース風の速報・中継） */
   else if(ti.st==='tl'){var alt=al||'left',yt=H*.12;blockAnim(cx,an,blk(ax(W*.06),alt,yt),W,H);bgBox(blk(ax(W*.06),alt,yt));cx.textAlign=alt;lines.forEach(function(l,i){drawLine(i,ax(W*.06),yt+lh*(i+.5),'outl');});}
   else{var aln=al||'left',yb=H*.9-bh;blockAnim(cx,an,blk(ax(W*.06),aln,yb),W,H);bgBox(blk(ax(W*.06),aln,yb));cx.textAlign=aln;lines.forEach(function(l,i){drawLine(i,ax(W*.06),yb+lh*(i+.5),'outl');});}
-  cx.restore();}
+  aniEnd();cx.restore();}
 /** 文字の範囲（W×H の px。描く順に [x, y, 幅, 高さ, 文字]）と、背景があるか。文字ごとの 3D に使う */
 var CELLCV=null;
 export function charCells(c,W,H,t){CELLCV=CELLCV||document.createElement('canvas');CELLCV.width=CELLCV.height=1;var ti=titleInfo(c);ti.anim=animAt(c,t);if(fxnOn(c,'zct'))ti.label=countText(ti.label,fval(c,'zctA'),fval(c,'zctP'));ti.only=-2;ti.cells=[];drawTitle(CELLCV.getContext('2d'),W,H,ti,t);

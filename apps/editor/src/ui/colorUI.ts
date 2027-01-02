@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { pmNew } from './maskPen';
+import { ztaKf, ztaPreset } from './textAnimDraw';
 import { ACT } from './actions';
 import { fxEnable, fxStash } from '../core/fxToggle';
 import { detModels } from './tracking';
@@ -15,7 +16,7 @@ import { HOST } from './desktop';
 import { toast } from './menus';
 import { applyMotionPreset, srcTime } from '../core/keyframes';
 import { canFx } from './pages/fx';
-import { FXN_BY, fxnAdd, fxnOn } from './fxNew';
+import { FXN_BY, fxnAdd, fxnKeys, fxnOn } from './fxNew';
 import { MULTI, addInstance, moveLast, unitOn } from './deco';
 import { applyMy } from './fxPresets';
 import { S } from './state';
@@ -81,6 +82,13 @@ export function fxApply(c, id) {
     if (tm === 'vit' && !aiHas('vit')) return toast('ViT（OpenCV）が未インストールです');
     if (tm === 'det' && !detModels().length) return toast('YOLOX が未インストールです');
     mark(); c.trM = tm; S.trMethod = tm; S.open.track = 1; changed(); return;
+  }
+  /* テキストアニメーター：プリセットの値とキーフレームを入れる。もうあれば重ねる */
+  if (id === 'zta' || id.indexOf('zta:') === 0) {
+    var zq = ztaPreset(id), zk = ztaKf(zq, c), zv = Object.assign({}, zq[2]), zn = 'zta'; mark();
+    if (fxnOn(c, 'zta') || fxStash(c, 'zta')) { zn = addInstance(c, 'zta', Object.assign({ ztaOn: 1 }, zv)); S.open['fx_' + zn] = 1; } else { fxnKeys('zta').forEach(function (k) { delete c[k]; if (c.kf) delete c.kf[k]; }); Object.assign(c, { ztaOn: 1 }, zv); S.open.zta = 1; }
+    if (zk) { c.kf = Object.assign({}, c.kf); c.kf[(zn === 'zta' ? '' : zn + '/') + zk.k] = zk.v; }
+    moveLast(c, zn); changed(); return;
   }
   /* パスマスク（maskPen.ts） */
   if (id.indexOf('pm:') === 0) return pmNew(c, id.slice(3));

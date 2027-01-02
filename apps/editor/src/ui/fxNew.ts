@@ -92,6 +92,42 @@ export var FXN = [
     ['n', 'ztpD', 'パスからの距離', [-300, 300, 1, 'px', 0, 0]],
     ['k', 'ztpR', '側', 0, '反対側に配置'],
     ['k', 'ztpU', '向き', 0, '文字を立てたままにする']] },
+  /* ---- テキストアニメーター（core/textAnim.ts・textAnimDraw.ts） ---- */
+  { id: 'zta', name: 'テキストアニメーター', sn: '文字', cat: '文字', kind: 'ani', for: 'txt', moves: function (v) { return +v.ztaV !== 0 || +v.ztaW > 0 && +v.ztaZ > 0 || !!+v.ztaPN; },
+    heads: { ztaU: '範囲', ztaPX: '変化させる値', ztaR: '順番と動き方', ztaW: 'ゆらぎ' }, rows: [
+    ['s', 'ztaU', '単位', [['char', '文字'], ['word', '単語'], ['line', '行']]],
+    ['s', 'ztaF', '範囲の形', [['up', '上へ傾斜'], ['dn', '下へ傾斜'], ['sq', '四角'], ['tri', '三角'], ['rnd', '円形'], ['smo', 'スムーズ']]],
+    ['n', 'ztaS', '開始', [-100, 200, 0.5, '%', 0, 1]],
+    ['n', 'ztaE', '終了', [-100, 200, 0.5, '%', 100, 1]],
+    ['n', 'ztaO', 'オフセット', [-200, 200, 0.5, '%', 0, 1]],
+    ['n', 'ztaA', '量', PCT(100, -100)],
+    ['n', 'ztaM', '境界の滑らかさ', PCT(100), is('ztaF', 'sq')],
+    ['n', 'ztaPX', '位置 X', [-2000, 2000, 1, 'px', 0, 0]],
+    ['n', 'ztaPY', '位置 Y', [-1000, 1000, 1, 'px', 0, 0]],
+    ['n', 'ztaPS', '拡大率 X', [0, 500, 1, '%', 100, 0]],
+    ['n', 'ztaPT', '拡大率 Y', [0, 500, 1, '%', 100, 0]],
+    ['n', 'ztaPR', '回転', [-1080, 1080, 1, '°', 0, 0]],
+    ['n', 'ztaPK', '傾き', [-80, 80, 1, '°', 0, 0]],
+    ['n', 'ztaPO', '不透明度', PCT(100)],
+    ['n', 'ztaPB', 'ぼかし', [0, 100, 0.5, 'px', 0, 1]],
+    ['n', 'ztaPG', '字間', [-200, 500, 1, 'px', 0, 0]],
+    ['n', 'ztaPL', 'ふちの太さ', [0, 60, 0.5, 'px', 0, 1]],
+    ['c', 'ztaPD', 'ふちの色', '#e0453a', function (p) { return +p('ztaPL') > 0; }],
+    ['k', 'ztaPF', '色', 0, '文字の色を変更'],
+    ['c', 'ztaPC', '文字の色', '#ffb020', is('ztaPF', '1')],
+    ['k', 'ztaPN', '文字', 0, '別の文字に切り替える'],
+    ['n', 'ztaPM', '切り替えの速さ', [1, 60, 1, '回/秒', 15, 0], is('ztaPN', '1')],
+    ['s', 'ztaG', '基準点', [['char', '文字ごと'], ['word', '単語ごと'], ['line', '行ごと']]],
+    ['n', 'ztaGY', '基準点の高さ', PCT(0, -200, 200)],
+    ['s', 'ztaR', '順番', [['fwd', '前から'], ['rev', '後ろから'], ['center', '中央から'], ['edge', '両端から'], ['random', 'ランダム']]],
+    ['s', 'ztaI', '動き方', [['n', '標準'], ['back', '行き過ぎて戻る'], ['ela', 'ばね'], ['bnc', '弾む']]],
+    ['n', 'ztaL', '緩急（効きはじめ）', PCT(0, -100)],
+    ['n', 'ztaH', '緩急（効ききるとき）', PCT(0, -100)],
+    ['n', 'ztaV', 'くり返しの速さ', [-5, 5, 0.05, '回/秒', 0, 2]],
+    ['n', 'ztaW', 'ゆらぎの量', PCT(0)],
+    ['n', 'ztaZ', 'ゆらぎの速さ', [0, 15, 0.1, '回/秒', 2, 1]],
+    ['n', 'ztaC', 'まとまり', PCT(0)],
+    ['n', 'ztaQ', 'パターン', [1, 99, 1, '', 1, 0]]] },
   /* ---- 図形のパス ---- */
   { id: 'ztr', name: 'パスのトリミング', cat: 'パス', kind: 'pth', for: 'shp', kf0: { ztrE: [0, 100, 1.2] }, rows: [
     ['n', 'ztrS', '開始点', [0, 100, 0.5, '%', 0, 1]],
@@ -206,7 +242,7 @@ export function defaults(d) {
 export var FXN_DEF = {}; FXN.forEach(function (d) { d.rows.forEach(function (r) { FXN_DEF[r[1]] = r[0] === 'n' ? r[3][4] : r[0] === 's' ? r[3][0][0] : r[3]; }); });
 /** 数値の欄の範囲（pages/edit.ts の PROPS に足す） */
 export var FXN_PROPS = {}, FXN_KF = {};
-FXN.forEach(function (d) { d.rows.forEach(function (r) { if (r[0] !== 'n') return; var q = r[3], kfOk = d.id !== 'zpt' && !/^(zrp[NC]|zec[ND]|zwg[FE]|zauR|zslN|zmrN|ztbE|zwp[DE])$/.test(r[1]); FXN_PROPS[r[1]] = { min: q[0], max: q[1], step: q[2], unit: q[3], def: q[4], dec: q[5] }; if (kfOk) FXN_KF[r[1]] = d.name + 'の' + r[2]; }); });
+FXN.forEach(function (d) { d.rows.forEach(function (r) { if (r[0] !== 'n') return; var q = r[3], kfOk = d.id !== 'zpt' && !/^(zrp[NC]|zec[ND]|zwg[FE]|zauR|zslN|zmrN|ztbE|zwp[DE]|zta[QCZV]|ztaPM)$/.test(r[1]); FXN_PROPS[r[1]] = { min: q[0], max: q[1], step: q[2], unit: q[3], def: q[4], dec: q[5] }; if (kfOk) FXN_KF[r[1]] = (d.sn || d.name) + 'の' + r[2]; }); });
 /* キーフレームを付けられないもの：個数・乱数の種・時間の刻みと、パーティクル（書き出しでくり返す絵を作るため） */
 /** 値の鍵 → エフェクト（'zwv~2/zwvA' の形でもよい） */
 export function fxnOfKey(k) { var i = String(k).indexOf('/'), p = i < 0 ? String(k) : k.slice(i + 1); return FXN_BY[p.slice(0, 3)] || null; }
