@@ -19,6 +19,7 @@ import { maskWait } from './segment';
 import { insertBusy } from './fxExtra';
 import { A, ic, mmss } from './util';
 import { ACT } from './actions';
+import { linkedTo } from './link';
 import { toast } from './menus';
 import { fxClip } from './pages/fx';
 
@@ -38,6 +39,8 @@ function keyer() {
     /* ネストしたシーケンスの中・音に反応するエフェクトは、ほかの所の編集でも絵が変わる */
     if (m && m.seq) x += nest || (nest = hash(JSON.stringify(P.seqs || [])));
     if (s.indexOf('"zauOn":1') >= 0) x += aud || (aud = hash(JSON.stringify(P.clips.filter(function (q) { var t = T(q.tr); return t && t.kind === 'a'; }))));
+    /* 親・式の参照先が変わると、絵も変わる */
+    if (c.pa || c.xpr) { if (/audio\(/.test(s)) x += aud || (aud = hash(JSON.stringify(P.clips.filter(function (q) { var t = T(q.tr); return t && t.kind === 'a'; })))); x += JSON.stringify(linkedTo(c)); }
     return H[c.id] = hash(s + x + no[c.tr]);
   };
   var base = hash(JSON.stringify([ps().res, fr, WH, E.noFx || '']));

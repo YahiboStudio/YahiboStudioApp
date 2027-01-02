@@ -1,5 +1,6 @@
 // @ts-nocheck
 // 画面本体（ブラウザ版から機械的に分けたもの）。型は少しずつ付けていく（docs/tauri-plan.md の M2）
+import { relink } from '../core/link2';
 import { nestTap } from './nestUi';
 import { goalSec } from './goal';
 import { ACT } from './actions';
@@ -142,7 +143,7 @@ document.addEventListener('pointerup',function(e){var d=DRAG;DRAG=null;if(!d)ret
   if(d.k!=='move'&&d.k!=='trim')return;
   if(!d.moved){HIST.pop();if(d.k==='move'&&!(e.shiftKey||e.ctrlKey||e.metaKey)){S.sel=d.clickIds;if(nestTap(d.cid))return;}draw();return;}
   if(d.k==='move'){var skip={},L=d.ids.map(C).filter(Boolean);L.forEach(function(c){skip[c.id]=1;});
-    if(e.altKey){var moved=JSON.parse(JSON.stringify(L)),base=JSON.parse(d.base),re={};P.clips=base;moved.forEach(function(o){o.id=uid('c');if(o.link){re[o.link]=re[o.link]||uid('L');o.link=re[o.link];}carve(o.tr,o.start,cEnd(o));P.clips.push(o);});S.sel=moved.map(function(c){return c.id;});changed();return toast('複製しました');}
+    if(e.altKey){var moved=JSON.parse(JSON.stringify(L)),base=JSON.parse(d.base),re={},ri={};P.clips=base;moved.forEach(function(o){var oi=o.id;o.id=uid('c');ri[oi]=o.id;if(o.link){re[o.link]=re[o.link]||uid('L');o.link=re[o.link];}carve(o.tr,o.start,cEnd(o));P.clips.push(o);});relink(moved,ri);S.sel=moved.map(function(c){return c.id;});changed();return toast('複製しました');}
     if(e.ctrlKey||e.metaKey){var mn=Math.min.apply(null,L.map(function(c){return c.start;})),mx=Math.max.apply(null,L.map(cEnd));L.forEach(function(c){P.clips.splice(P.clips.indexOf(c),1);});openRange(mn,mx-mn);L.forEach(function(c){P.clips.push(c);});changed();return toast('挿入しました（後ろをずらしました）');}
     L.forEach(function(c){carve(c.tr,c.start,cEnd(c),skip);});changed();return;}
   changed();});

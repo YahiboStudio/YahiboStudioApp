@@ -54,6 +54,7 @@ import { renderPrefs } from './prefs';
 import { S } from './state';
 import { draw } from './render';
 import { init as iCx } from './cxmenu';
+import { init as iXp } from './exprEd';
 import { init as iEase } from './easePop';
 import { init as iTGroup } from './trackGroup';
 import { init as iTachie } from './tachie';
@@ -142,7 +143,7 @@ iCpk();
 /* AI の部品が変わったら、環境設定（開いていれば）とエフェクトページ（トラッキングの方式）を描き直す */
 onAiChange(function(){var d=document.getElementById('dlg');if(d&&!d.hidden&&d.querySelector('.prefs')&&S.ptab==='ai')renderPrefs();if(S.page==='fx')draw();});
 iAi();
-iCx();
+iXp();iCx();
 iEase();iTachie();iTGroup();
 iMp();
 iCe();

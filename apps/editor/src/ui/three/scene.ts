@@ -28,6 +28,7 @@ var MOVE = ['x', 'y', 'scale', 'rot', 'op'];
 export function flat3(c) {
   var o = Object.assign({}, c, { x: 0, y: 0, scale: 100, rot: 0, op: 100, bm: null });
   if (c.kf) { o.kf = Object.assign({}, c.kf); MOVE.forEach(function (k) { delete o.kf[k]; }); }
+  if (c.xpr) { o.xpr = Object.assign({}, c.xpr); MOVE.forEach(function (k) { delete o.xpr[k]; }); } delete o.pa; delete o.pam;
   return o;
 }
 /** 時刻 t のカメラ（いちばん上のトラックのもの）。なければ null。view：トランジションのオブジェクトの A・B の形 */

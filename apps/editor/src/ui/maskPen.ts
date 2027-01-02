@@ -31,7 +31,8 @@ import { clipAt, mediaAt, timeOfMedia } from '../core/speed';
 import { MASK_MODES, MAX_PTS, aligned, bounds, clean, corner, ellipsePath, inside, isCorner, isPath, mapPath, nearest, padTo, ptCount, rectPath, removePts, setHandle, smooth, splitAt, thinPaths, trackPath } from '../core/maskPath';
 import { tracePath } from './maskDraw';
 import { fval, fxnOn } from './fxNew';
-import { MOVE_PATH, pathFlat } from './fxMotion';
+import { MOVE_PATH, paSim, pathFlat } from './fxMotion';
+import { applyS } from '../core/link2';
 import { canPath, isShape, presetPath, SHAPES, sv, toPath } from './shapes';
 import { textSub } from './textPath';
 import { matchPts } from '../core/pathOps';
@@ -113,7 +114,7 @@ function penFinish(closed) { var D = S.pmDraw, c = D && C(D.cid), open = !!(D &&
 /* ---------- 描く（tracking.ts の drawOverlay から） ---------- */
 function unitOfPx(c, t, W, H, key) {
   /* 移動パス：クリップの位置（キーフレームがあれば、いまの値）を中心にした、画面に対する % */
-  if (key === '@mp') return { o: [W / 2 + valueAt(c, 'x', t) / 100 * W, H / 2 + valueAt(c, 'y', t) / 100 * H], ax: W / 100, ay: H / 100, r: 0 };
+  if (key === '@mp') { var ps = paSim(c, t), po = applyS(ps, valueAt(c, 'x', t) * W / H, valueAt(c, 'y', t)); return { o: [W / 2 + po[0] / 100 * H, H / 2 + po[1] / 100 * H], ax: W / 100 * ps[2], ay: H / 100 * ps[2], r: ps[3] * Math.PI / 180 }; }
   var q = toCanvas(c, t, 0.5, 0.5, W, H); return { o: q, ax: Math.max(1e-6, q[2] / 100), ay: Math.max(1e-6, q[3] / 100), r: valueAt(pathFlat(c, t), 'rot', t) * Math.PI / 180 }; }
 function toPx(g, x, y) { var X = x * g.ax, Y = y * g.ay, a = Math.cos(g.r), b = Math.sin(g.r); return [g.o[0] + X * a - Y * b, g.o[1] + X * b + Y * a]; }
 function activeOf(c) { var L = pathList(c); return L.filter(function (q) { return q.id === S.pmA; })[0] || null; }

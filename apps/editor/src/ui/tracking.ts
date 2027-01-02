@@ -60,7 +60,7 @@ export function fromCanvas(c, t, x, y, W, H) {
   return sq ? stabPt(c, mediaAtT(c, t), o[0], o[1], sq[0] / sq[1], true) : o;
 }
 /** クリップ自身の回転（度） */
-function clipRot(c, t) { return valueAt(c, 'rot', t); }
+function clipRot(c, t) { return valueAt(pathFlat(c, t), 'rot', t); }
 /** 素材の秒 s のときの追跡：[中心の横, 縦（割合）, 倍率, 回転（度）]（範囲の外なら null）。点は [秒, 横, 縦, 倍率, 回転]（古い結果は倍率・回転なし） */
 function pv(q) { return [q[1], q[2], q[3] != null ? q[3] : 1, q[4] != null ? q[4] : 0]; }
 /** 点の列：追跡中はそのとき追った点も含める（プレビューに枠・軌跡を出すため） */

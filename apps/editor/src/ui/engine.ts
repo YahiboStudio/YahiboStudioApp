@@ -224,7 +224,7 @@ function drawLayers(fn,cx,W,H,c,t){motionLayers(c,t,W/H).map(function(m,i){retur
 /* モーションブラー（c.mb：シャッター角 0〜360°）：動いているクリップは、1 フレームの 1/8 ごとの位置で描いたものを平均する。
    書き出し（matsuko-core の anim_chain）と同じ時刻：フレームの時刻を中心に、シャッター角の分だけ */
 export var MB_SUB=8;
-export function moving(c){var kf=c.kf||{};return hasMotionFx(c)||['x','y','scale','rot'].some(function(p){return kf[p]&&kf[p].length>1;});}
+export function moving(c){var kf=c.kf||{};return hasMotionFx(c)||['x','y','scale','rot'].some(function(p){return kf[p]&&kf[p].length>1||c.xpr&&c.xpr[p];});}
 export function mbCount(c){return +c.mb>0&&moving(c)?Math.max(1,Math.min(MB_SUB,Math.round(MB_SUB*Math.min(360,+c.mb)/360))):1;}
 var MBL={};
 function mbDrawSafe(fn,cx,W,H,c,t,n){var fr=frameSec(),acc=mbCanvas('acc',W,H),ax=acc.getContext('2d'),one=mbCanvas('one',W,H),ox=one.getContext('2d'),tf=cx.getTransform();

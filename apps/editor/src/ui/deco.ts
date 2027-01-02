@@ -28,7 +28,7 @@ import { offKeys } from '../core/fxToggle';
    1 つ目の値はクリップに平らに持ち、2 つ目からは c.fxx に { 'stShadow~2': { shOp: 60, ... } } の形で持つ。
    掛ける順（c.fxOrder）には 'stShadow~2' のように入る。画面の欄では、クリップの id に '::' と鍵を付けたもの（'c3::stShadow~2'）で値を読み書きする */
 export var MULTI = { sel: 1, rblur: 1, lblur: 1, fxblur: 1, fxmosaic: 1, vig: 1, stBorder: 1, stGrad: 1, stBevel: 1, stCrop: 1, stMask: 1, pm: 1, stShadow: 1 };
-FXN.forEach(function (d) { if (d.kind === 'pix' || d.kind === 'pth' || d.kind === 'ani' || d.kind === 'cus' && !d.kf0) MULTI[d.id] = 1; });
+FXN.forEach(function (d) { if (d.kind === 'pix' || d.kind === 'pth' || d.kind === 'ani' || d.kind === 'ctl' || d.kind === 'cus' && !d.kf0) MULTI[d.id] = 1; });
 export function baseOf(key) { return String(key).split('~')[0]; }
 /** そのエフェクトの値を持つもの（1 つ目はクリップ、2 つ目からは c.fxx の中） */
 export function paramsOf(c, key) { return key.indexOf('~') < 0 ? c : (c.fxx && c.fxx[key]) || null; }
@@ -133,7 +133,7 @@ export function fxOrder(c) {
   return o;
 }
 /** 付いているものを、掛ける順に */
-export function activeOrder(c, colorOn) { return fxOrder(c).filter(function (u) { return unitOn(c, u, colorOn); }); }
+export function activeOrder(c, colorOn) { return fxOrder(c).filter(function (u) { var d = FXN_BY[baseOf(u)]; return !(d && d.kind === 'ctl') && unitOn(c, u, colorOn); }); } /* 制御（スライダーなど）は絵を変えないので除く */
 /** 欄に並べるもの：付いているものと、無効にしているもの */
 export function shownOrder(c, colorOn) { var off = offKeys(c); return fxOrder(c).filter(function (u) { return unitOn(c, u, colorOn) || off.indexOf(u) >= 0; }); }
 /** u を、付いているものの最後に回す（新しく付けたとき） */

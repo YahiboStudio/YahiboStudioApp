@@ -5,6 +5,9 @@
    プレビューは、同じクリップを何度か描く。書き出しは、1 フレームごとの値をキーフレームに焼き込んだクリップ（個数分）に直す（bakeMotion）
    ================================================================ */
 import { valueAt } from '../core/keyframes';
+import { ID, applyS, invS, isSim, loops2, mulS } from '../core/link2';
+import { bakeExprs } from './link';
+import { C } from './project';
 import { simplify } from '../core/pix';
 import { fval, fxnKeys, fxnOn } from './fxNew';
 import { fxEval } from './fxkf';
@@ -14,7 +17,9 @@ import { ruler } from '../core/pathOps';
 import { seqWH } from './projectSettings';
 
 var IDS = ['zrp', 'zec', 'zwg', 'zau', 'zmp'], P5 = ['x', 'y', 'scale', 'rot', 'op'];
-export function hasMotionFx(c) { return !!c && (c.type === 'media' || c.type === 'title') && IDS.some(function (u) { return fxnOn(c, u); }); }
+export function hasMotionFx(c) { return !!c && (c.type === 'media' || c.type === 'title') && (hasPa(c) || IDS.some(function (u) { return fxnOn(c, u); })); }
+/** 2D の親に付いている（または、親を解除したあとの置き方が残っている） */
+export function hasPa(c) { return !!c && (!!c.pa || isSim(c.pam)); }
 
 /* なめらかな乱数（−1〜1）：速さの違う波を重ねる */
 function wob(t, s) { return (Math.sin(t * 6.2832 + s * 1.7) + 0.7 * Math.sin(t * 6.2832 * 1.73 + s * 2.9 + 1) + 0.5 * Math.sin(t * 6.2832 * 0.61 + s * 4.3 + 2)) / 2.2; }
@@ -31,8 +36,32 @@ function pathAdd(c, T) {
 }
 /** パスの分を位置・回転に足したクリップの写し（選択の枠・パスの表示が、見えている絵に合うように） */
 export function pathFlat(c, T) {
-  if (!c || !(c.type === 'media' || c.type === 'title') || !fxnOn(c, 'zmp')) return c; var a = pathAdd(c, T), o = Object.assign({}, c, { zmpOn: 0, x: valueAt(c, 'x', T) + a.x, y: valueAt(c, 'y', T) + a.y, rot: valueAt(c, 'rot', T) + a.rot });
-  if (c.kf) { o.kf = Object.assign({}, c.kf); delete o.kf.x; delete o.kf.y; delete o.kf.rot; } return o;
+  var zm = c && fxnOn(c, 'zmp'), pr = hasPa(c); if (!c || !(c.type === 'media' || c.type === 'title') || !zm && !pr && !c.xpr) return c; c = fxEval(c, T);
+  var m = {}; P5.forEach(function (p) { m[p] = valueAt(c, p, T); }); if (zm) { var a = pathAdd(c, T); m.x += a.x; m.y += a.y; m.rot += a.rot; } if (pr) paPut(c, m, T);
+  var o = Object.assign({}, c, m, { zmpOn: 0 }); delete o.pa; delete o.pam; delete o.xpr;
+  if (c.kf) { o.kf = Object.assign({}, c.kf); P5.forEach(function (p) { delete o.kf[p]; }); } return o;
+}
+
+/* ---------- 2D の親子（core/link2.ts） ---------- */
+function ratio() { var z = seqWH(); return z[0] / z[1]; }
+var DEEP = 0;
+/** クリップの、画面での置き方 [横, 縦, 大きさ, 回転]（高さ 100 の単位。揺れ・パス・親の動きを含む） */
+export function simAt(c, T) { if (DEEP > 32) return ID; DEEP++; try { var m = baseAt(c, T); return [m.x * ratio(), m.y, m.scale / 100, m.rot]; } finally { DEEP--; } }
+/** 親からの動き。クリップの位置・大きさ・回転の前に掛ける */
+export function paSim(c, T) { var s = isSim(c.pam) ? c.pam : ID, p = c.pa && c.pa !== c.id ? C(c.pa) : null; return p ? mulS(simAt(p, T), s) : s; }
+function paPut(c, m, T) { var s = paSim(c, T), r = ratio(), p = applyS(s, m.x * r, m.y); m.x = p[0] / r; m.y = p[1]; m.scale *= s[2]; m.rot += s[3]; }
+/** 親にできるクリップか */
+export function canPa(p) { return !!p && (p.type === 'media' || p.type === 'title' && p.st !== 'credit' || p.type === 'adj' && !!p.nul); }
+/** 親を付ける（いまの見た目は変えない）。付けられないときは false */
+export function bind2(c, id, T) {
+  var p = C(id); if (!canPa(p) || loops2(id, c.id, C)) return false; var now = paSim(c, T), q = invS(simAt(p, T)); if (!q) return false;
+  c.pa = id; c.pam = mulS(q, now).map(function (v) { return +v.toFixed(6); }); return true;
+}
+/** 親を解除する（いまの見た目は変えない）。動きのないクリップは位置・拡大率・回転の値に直し、動きのあるものは置き方だけを残す */
+export function release2(c, T) {
+  if (!hasPa(c)) return; var s = paSim(c, T), K = ['x', 'y', 'scale', 'rot'], m = {}; delete c.pa; delete c.pam;
+  if (K.some(function (k) { return c.kf && c.kf[k] && c.kf[k].length || c.xpr && c.xpr[k]; }) || fxnOn(c, 'zmp')) { if (Math.abs(s[0]) + Math.abs(s[1]) + Math.abs(s[2] - 1) + Math.abs(s[3]) > 1e-4) c.pam = s.map(function (v) { return +v.toFixed(6); }); return; }
+  K.forEach(function (k) { m[k] = valueAt(c, k, T); }); c.pam = s; paPut(c, m, T); delete c.pam; c.x = +m.x.toFixed(3); c.y = +m.y.toFixed(3); c.scale = +m.scale.toFixed(3); c.rot = +m.rot.toFixed(3);
 }
 
 /* 1 つの時刻の動き（揺れと音の反応を足したもの） */
@@ -49,6 +78,7 @@ function baseAt(c, T) {
     var q = fxEval(c, T), v = audioLevel(T, +fval(q, 'zauG') / 100, +fval(q, 'zauR')) * fval(q, 'zauA') / 100, k = fval(q, 'zauT');
     if (k === 'scale') m.scale *= Math.max(0, 1 + v); else if (k === 'op') m.op = Math.max(0, Math.min(100, v < 0 ? m.op * (1 + v) : m.op * Math.min(1, v))); else if (k === 'y') m.y -= v * 50; else m.rot += v * 90;
   }
+  if (hasPa(c)) paPut(c, m, T);
   return m;
 }
 /** 置く場所の一覧（先頭がいちばん手前）。asp は画面の横÷縦 */
@@ -70,13 +100,14 @@ export function motionLayers(c, T, asp) {
 /** 動きのエフェクトとキーフレームを除き、決まった位置に置くクリップの写し（エフェクトのキーフレームは残す） */
 export function layerClip(c, m) {
   var o = Object.assign({}, c, m); IDS.forEach(function (u) { fxnKeys(u).forEach(function (k) { delete o[k]; }); });
-  delete o.kfRep;
+  delete o.kfRep; delete o.pa; delete o.pam;
+  if (c.xpr) { o.xpr = {}; Object.keys(c.xpr).forEach(function (k) { if (P5.indexOf(k) < 0 && IDS.indexOf(k.slice(0, 3)) < 0) o.xpr[k] = c.xpr[k]; }); }
   if (c.kf) { o.kf = {}; Object.keys(c.kf).forEach(function (k) { if (P5.indexOf(k) < 0 && IDS.indexOf(k.slice(0, 3)) < 0) o.kf[k] = c.kf[k]; }); if (!Object.keys(o.kf).length) delete o.kf; }
   return o;
 }
 /** 書き出し：動きのエフェクトを、キーフレームの付いたクリップに直す */
 export function bakeMotion(clips, fps, asp) {
-  var out = [];
+  var out = []; clips = bakeExprs(clips, fps);
   clips.forEach(function (c) {
     if (!hasMotionFx(c)) { out.push(c); return; }
     var nf = Math.max(1, Math.ceil((c.out - c.in) * fps)), F = [], n = 0, i;

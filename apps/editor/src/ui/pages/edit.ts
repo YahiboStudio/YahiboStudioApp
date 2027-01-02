@@ -52,7 +52,8 @@ import { libPanel } from '../library';
 import { assetBody, assetTabs, loadAp, saveAp } from '../assetPanel';
 import { SHAPES, isShape, isLine, shapeGallery, threeGallery, sv } from '../shapes';
 import { shapePathRows } from '../maskPen';
-import { KF_PROPS, hasKf, kfIndex, setValue, srcTime, valueAt } from '../../core/keyframes';
+import { linkBits, paRow } from '../exprEd';
+import { KF_PROPS, hasKf, kfIndex, rawAt, setValue, srcTime, valueAt } from '../../core/keyframes';
 import { FX_KF, kfTarget } from '../fxkf';
 import { holdBones } from '../three/hold';
 import { EX_NAMES, exKey, exLabel, mouthOf, vr } from '../../core/vrm3';
@@ -181,7 +182,7 @@ function titlePx(c){return c.fsz||TITLE_PX[c.sz||'中']||59;}
 function ringVal(c,n){var L=rings(c),r=L[n];if(!r)return 0;var prev=n>0?L[n-1].s[1]:0;return +((r.s[1]-prev)/2*titlePx(c)).toFixed(1);}
 function setRing(c,n,v){var L=rings(c);if(!L[n])return;var vis=L.map(function(r,i){return (r.s[1]-(i>0?L[i-1].s[1]:0))/2;});vis[n]=Math.max(0,v)/titlePx(c);var acc=0;L.forEach(function(r,i){acc+=vis[i]*2;c.look.strokes[r.i]=[r.s[0],+acc.toFixed(4)];});}
 export function ringRows(c){var L=rings(c);if(!L.length)return '';if(L.length===1)return numRow('ふちの太さ',c,'bw1');return numRow('内側のふちの太さ',c,'bw1')+numRow('外側のふちの太さ',c,'bw2');}
-export function propVal(c,key){if(key==='bw1'||key==='bw2')return ringVal(c,key==='bw1'?0:1);if(String(c.id).indexOf('::')>0){var tq=kfTarget(c,key);if(tq.clip&&tq.clip.kf&&tq.clip.kf[tq.k])return +valueAt(tq.clip,tq.k,S.t.edit).toFixed(3);}if(c.kf&&(KF_PROPS.indexOf(key)>=0||c.kf[key]))return +valueAt(c,key,S.t.edit).toFixed(3);if(key.slice(0,2)==='cc'&&key!=='ccLutAmt'&&c.type==='adj'){var cp=colorOf(c);return cp&&cp[key]!=null?cp[key]:0;}if(key==='xd')return c.xin&&c.xin.d||1;if(key==='fsz'&&c.fsz==null)return TITLE_PX[c.sz||'中']||59;if(key==='spSz')return Math.max(sv(c,'spW'),sv(c,'spH'));return c[key]==null?PROPS[key].def:c[key];}
+export function propVal(c,key){if(key==='bw1'||key==='bw2')return ringVal(c,key==='bw1'?0:1);if(String(c.id).indexOf('::')>0){var tq=kfTarget(c,key);if(tq.clip&&tq.clip.kf&&tq.clip.kf[tq.k])return +rawAt(tq.clip,tq.k,S.t.edit).toFixed(3);}if(c.kf&&(KF_PROPS.indexOf(key)>=0||c.kf[key]))return +rawAt(c,key,S.t.edit).toFixed(3);if(key.slice(0,2)==='cc'&&key!=='ccLutAmt'&&c.type==='adj'){var cp=colorOf(c);return cp&&cp[key]!=null?cp[key]:0;}if(key==='xd')return c.xin&&c.xin.d||1;if(key==='fsz'&&c.fsz==null)return TITLE_PX[c.sz||'中']||59;if(key==='spSz')return Math.max(sv(c,'spW'),sv(c,'spH'));return c[key]==null?PROPS[key].def:c[key];}
 export function propPct(key,v){var p=PROPS[key];return Math.max(0,Math.min(100,(v-p.min)/(p.max-p.min)*100));}
 export function propTxt(key,v){var d=PROPS[key].dec;return fineOf(key)<PROPS[key].step?String(+(+v).toFixed(2)).replace(/^(-?\d+)(?:\.(\d+))?$/,function(m,a,b){b=b||'';while(b.length<d)b+='0';return b?a+'.'+b:a;}):(+v).toFixed(d);}
 /* 細かく決められる数値：矢印・スライダーは step ずつ、直接の入力・プレビューでのドラッグ・Alt を押しながらの操作は、この細かさまで */
@@ -191,11 +192,12 @@ export function numRow(label,c,key){var p=PROPS[key],v=propVal(c,key),id=c.id;
   /* ◇：モーション（位置・拡大率・回転・不透明度）は、再生ヘッドの位置にキーフレームを置く・消す。キーフレームがあれば色を付ける */
   /* ◇：動きのほか、エフェクトや文字サイズの値にも付けられる（fxkf.ts。重ねた 2 つ目からのエフェクトの値は除く） */
   /* 重ねた 2 つ目からのエフェクトは、クリップに「重ねた鍵/値の鍵」で持つ（kfTarget） */
-  var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&(isPk(tg.k)||(isAux(tc0)?(isLight(tc0)?lightKeys(tc0):aux3Keys(tc0).concat(camFxKeys(tc0))).indexOf(key)>=0:(KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit')))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
-  return '<div class="pr">'+(kp?'<button class="kf'+(any?' has':'')+'" aria-label="'+label+'のキーフレームを追加／削除" title="キーフレームを追加／削除" aria-pressed="'+at+'"'+A('kfTog',(tc0?tc0.id:id)+'|'+tg.k)+'>'+(at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>')+'</button>':'<span class="kf" aria-hidden="true"></span>')+'<span class="t2">'+label+'</span>'+
-    '<input type="range" class="rg" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="--p:'+propPct(key,v)+'%" data-in="cp" data-k="'+key+'" data-cid="'+id+'" aria-label="'+label+'">'+
+  var tg=kfTarget(c,key),tc0=tg.clip,kp=!!tc0&&(isPk(tg.k)||(isAux(tc0)?(isLight(tc0)?lightKeys(tc0):aux3Keys(tc0).concat(camFxKeys(tc0))).indexOf(key)>=0||key==='zsrV'||key==='zagV':(KF_PROPS.indexOf(key)>=0&&(c.type==='media'||c.type==='title'&&c.st!=='credit'||c.type==='adj'&&(key==='x'||key==='y')))||(!!FX_KF[key]&&(tc0.type==='media'||tc0.type==='title'&&tc0.st!=='credit')))),at=kp&&kfIndex(tc0,tg.k,srcTime(tc0,S.t.edit))>=0,any=kp&&hasKf(tc0,tg.k);
+  var lk=linkBits(c,key);if(lk&&lk.on)v=+(+lk.v).toFixed(3);
+  return '<div class="pr'+(lk?' prx':'')+(lk&&lk.on?' xon':'')+'">'+(kp?'<button class="kf'+(any?' has':'')+'" aria-label="'+label+'のキーフレームを追加／削除" title="キーフレームを追加／削除" aria-pressed="'+at+'"'+A('kfTog',(tc0?tc0.id:id)+'|'+tg.k)+'>'+(at||!any?diamond(at):'<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="none" stroke="var(--ac)" stroke-width="1.6"/></svg>')+'</button>':'<span class="kf" aria-hidden="true"></span>')+(lk?lk.whip:'')+'<span class="t2">'+label+'</span>'+
+    '<input type="range"'+(lk&&lk.dis?' disabled':'')+' class="rg" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+v+'" style="--p:'+propPct(key,v)+'%" data-in="cp" data-k="'+key+'" data-cid="'+id+'" aria-label="'+label+'">'+
     '<span class="stp"><button aria-label="'+label+'を減らす"'+A('cstep',id+'|'+key+'|-1')+'>'+TRI.l+'</button><button aria-label="'+label+'を増やす"'+A('cstep',id+'|'+key+'|1')+'>'+TRI.r+'</button></span>'+
-    '<span class="v hot" tabindex="0" role="spinbutton" aria-label="'+label+'" aria-valuenow="'+v+'" aria-valuemin="'+p.min+'" aria-valuemax="'+p.max+'" data-hot data-k="'+key+'" data-cid="'+id+'" title="左右にドラッグで増減（Shift で大きく、Alt で細かく）、クリックで入力">'+propTxt(key,v)+'<small>'+p.unit+'</small></span></div>';}
+    '<span class="v hot" tabindex="0" role="spinbutton" aria-label="'+label+'" aria-valuenow="'+v+'" aria-valuemin="'+p.min+'" aria-valuemax="'+p.max+'" data-hot data-k="'+key+'" data-cid="'+id+'" title="左右にドラッグで増減（Shift で大きく、Alt で細かく）、クリックで入力">'+propTxt(key,v)+'<small>'+p.unit+'</small></span></div>'+(lk?lk.line:'');}
 /** 合成モード（core/blend.ts） */
 export function blendRow(c){return '<div class="fg"><span>合成モード</span><select class="inp" data-in="fxSel" data-cid="'+c.id+'" data-k="bm" aria-label="合成モード">'+BLEND_MODES.map(function(x){return '<option value="'+x[0]+'"'+((c.bm||'normal')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>';}
 export function motionForm(c){return motionRows(c)+
@@ -204,7 +206,7 @@ export function motionForm(c){return motionRows(c)+
 function z3(c){return is3d(c)?numRow('位置 Z',c,'z'):'';}
 function rot3(c){return is3d(c)?numRow('回転 X',c,'rx')+numRow('回転 Y',c,'ry')+numRow('回転 Z',c,'rot'):numRow('回転',c,'rot');}
 /* 位置・拡大率・回転・不透明度など（図形は、図形の項目の上にこれだけを入れる） */
-export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c);}
+export function motionRows(c){var vm=c.type==='media'&&M(c.m);return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+(vm&&vm.k==='映像'?numRow('再生速度',c,'spd'):'')+blendRow(c)+paRow(c);}
 /* 値を変えて、同じ値を表示している部品（スライダー・数値）をそろえる */
 export function setProp(cid,key,v){var c=hostById(cid),p=PROPS[key];if(!c||!p||isNaN(v))return;if(key==='fin'||key==='fout')v=Math.min(v,Math.max(0,cLen(c)-(key==='fin'?fades(c)[1]:fades(c)[0])));var st0=fineOf(key);v=Math.round(Math.max(p.min,Math.min(p.max,v))/st0)*st0;v=+v.toFixed(3);if(key.slice(0,2)==='cc')fillAdj(c);if(key==='xd'){if(c.xin)c.xin.d=v;drawTL();redrawProg();saveP();return;}
   if(key==='bw1'||key==='bw2'){if(!c.look)return;setRing(c,key==='bw1'?0:1,v);
@@ -276,7 +278,7 @@ function fontRow(c){var cur=c.font||'gothic',sys=systemFonts(),st=systemFontsSta
 export function styleGallery(cat){var t=selTitle(),cur=t&&t.lookId;
   return '<div class="tsg" role="list">'+TITLE_PRESETS.filter(function(p){return (p.cat||'')===(cat||'');}).map(function(p){return '<button class="tsl'+(cur===p.id?' on':'')+'" role="listitem" title="'+h(p.name)+'" aria-label="'+h(p.name)+'"'+(cur===p.id?' aria-pressed="true"':'')+A('tLook',p.id)+'><span class="tsb"><img src="'+presetThumb(p,t&&t.font,t&&t.weight)+'" alt=""></span><span class="tsn">'+h(p.name)+'</span></button>';}).join('')+'</div>';}
 /* テロップの位置・文字サイズ・拡大率など（動画のクリップと同じ形） */
-export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+blendRow(c);}
+export function titleMotion(c){return numRow('位置 X',c,'x')+numRow('位置 Y',c,'y')+z3(c)+numRow('文字サイズ',c,'fsz')+numRow('拡大率',c,'scale')+rot3(c)+numRow('不透明度',c,'op')+blendRow(c)+paRow(c);}
 /* 色補正（M6）：プリセット・明るさなど・LUT。映像・画像のクリップと調整レイヤー */
 export function colorForm(c){var ls=cubeState(c),L=c.ccLut;
   return '<div class="fg"><span>プリセット</span><select class="inp" data-in="ccPreset" data-cid="'+c.id+'" aria-label="色補正のプリセット"><option value="">選ぶ…</option>'+COLOR_PRESETS.map(function(p){return '<option value="'+p.id+'">'+h(p.name)+'</option>';}).join('')+'</select></div>'+

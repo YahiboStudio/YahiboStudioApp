@@ -11,7 +11,8 @@ import { snapEnd, snapMove } from './guides';
 import { hidden3 } from '../core/skin3';
 import { S } from './state';
 import { C, P, T, cEnd, vTracks } from './project';
-import { pathFlat } from './fxMotion';
+import { hasPa, paSim, pathFlat } from './fxMotion';
+import { vecS } from '../core/link2';
 import { AFTER, E, GEOM, contentBox, cornerBase, drawClip, drawTitleClip, redrawProg } from './engine';
 import { locked, selIds } from './editOps';
 import { setProp, propVal } from './pages/edit';
@@ -54,7 +55,7 @@ function alphaOf(c, ar, t) {
 }
 /** 押した所（0〜1 の割合）にいちばん上に見えているクリップ。
     テロップ・図形は選択の枠の中ならどこでも当たる（文字のすき間も）。映像・画像は透明でない所 */
-function hitAt(fx, fy, ar, cw, ch) {
+export function hitAt(fx, fy, ar, cw, ch) {
   /* ロックしているクリップは素通りして、その下のものを選べるようにする（非表示のトラックは layers で除いてある） */
   var t = S.t.edit, L = layers(t).filter(editable);
   for (var i = 0; i < L.length; i++) {
@@ -86,7 +87,7 @@ export function boundsOf(c, ar) {
 }
 function selClip() { var c = C(S.sel[0]); return editable(c) && S.t.edit >= c.start - 1e-9 && S.t.edit < cEnd(c) ? c : null; }
 /** 押した位置を、絵の映っている範囲の中の割合に */
-function fracOf(cv, e) { var b = contentBox(cv), r = cv.getBoundingClientRect(), k = r.width / Math.max(1, cv.offsetWidth), ox = (b[0] - cv.offsetLeft) * k, oy = (b[1] - cv.offsetTop) * k; return { fx: (e.clientX - r.left - ox) / (b[2] * k), fy: (e.clientY - r.top - oy) / (b[3] * k), bw: b[2] * k, bh: b[3] * k, left: r.left + ox, top: r.top + oy }; }
+export function fracOf(cv, e) { var b = contentBox(cv), r = cv.getBoundingClientRect(), k = r.width / Math.max(1, cv.offsetWidth), ox = (b[0] - cv.offsetLeft) * k, oy = (b[1] - cv.offsetTop) * k; return { fx: (e.clientX - r.left - ox) / (b[2] * k), fy: (e.clientY - r.top - oy) / (b[3] * k), bw: b[2] * k, bh: b[3] * k, left: r.left + ox, top: r.top + oy }; }
 
 /* ---------- 選んでいるクリップの枠とつまみ ----------
    枠は回転する前の形の範囲を、クリップの回転に合わせて回したもの。四隅と辺の真ん中のつまみで拡大・縮小、
@@ -315,6 +316,10 @@ function onDown(e) {
   /* 選んでいるもののうち、いま見えていて動かせるものを、同じだけ動かす */
   var grp = S.sel.map(C).filter(function (x) { return x && editable(x) && S.t.edit >= x.start - 1e-9 && S.t.edit < cEnd(x); });
   if (grp.indexOf(c) < 0) grp = [c];
+  /* 親もいっしょに動かすときは、子は親に付いて動くので除く */
+  grp = grp.filter(function (x) { for (var q = x, n = 0; q && q.pa && n < 32; n++) { q = C(q.pa); if (q && grp.indexOf(q) >= 0) return false; } return true; }); if (grp.indexOf(c) < 0) c = grp[0];
+  /* 親に付いているクリップ：画面での動きを、親の中での動きに直す（横・縦とも %） */
+  var inPa = function (x, mx, my) { if (!hasPa(x)) return [mx, my]; var r = f.bw / f.bh, v = vecS(paSim(x, S.t.edit), mx * r, my); return [v[0] / r, v[1]]; };
   var p0 = grp.map(function (x) { return [propVal(x, 'x'), propVal(x, 'y')]; }), sx = e.clientX, sy = e.clientY, moved = false, sb0 = null;
   var mv = function (ev) {
     var dx = ev.clientX - sx, dy = ev.clientY - sy;
@@ -323,11 +328,11 @@ function onDown(e) {
     /* 表示しているガイドに合わせる（Ctrl・⌘ で無効） */
     if (!sb0) { if (GEO && GEO.pts && GEO.id === c.id) { var gx = GEO.pts.map(function (q) { return q[0]; }), gy = GEO.pts.map(function (q) { return q[1]; }), ml = Math.min.apply(null, gx), mt0 = Math.min.apply(null, gy); sb0 = [ml, mt0, Math.max.apply(null, gx) - ml, Math.max.apply(null, gy) - mt0]; var px0 = (propVal(c, 'x') - p0[grp.indexOf(c)][0]) / 100, py0 = (propVal(c, 'y') - p0[grp.indexOf(c)][1]) / 100; sb0[0] -= px0; sb0[1] -= py0; } else sb0 = null; }
     var sn = snapMove(sb0, dx / f.bw, dy / f.bh, f.bw, f.bh, ev.ctrlKey || ev.metaKey); dx = sn[0] * f.bw; dy = sn[1] * f.bh;
-    if (grp.length < 2) { setProp(c.id, 'x', +(p0[0][0] + dx / f.bw * 100).toFixed(2)); setProp(c.id, 'y', +(p0[0][1] + dy / f.bh * 100).toFixed(2)); return; }
+    if (grp.length < 2) { var d1 = inPa(c, dx / f.bw * 100, dy / f.bh * 100); setProp(c.id, 'x', +(p0[0][0] + d1[0]).toFixed(2)); setProp(c.id, 'y', +(p0[0][1] + d1[1]).toFixed(2)); return; }
     /* グループ：動かす量を 0.1% 単位にそろえ、それぞれの位置に足す（1 つずつ丸めると、文字の間がずれるため） */
     var mx = Math.round(dx / f.bw * 1000) / 10, my = Math.round(dy / f.bh * 1000) / 10;
     grp.forEach(function (x, i) {
-      var nx = +(p0[i][0] + mx).toFixed(2), ny = +(p0[i][1] + my).toFixed(2);
+      var dp = inPa(x, mx, my), nx = +(p0[i][0] + dp[0]).toFixed(2), ny = +(p0[i][1] + dp[1]).toFixed(2);
       if (x.kf && ((x.kf.x && x.kf.x.length) || (x.kf.y && x.kf.y.length))) { setProp(x.id, 'x', nx); setProp(x.id, 'y', ny); } else { x.x = nx; x.y = ny; }
     });
     redrawProg();

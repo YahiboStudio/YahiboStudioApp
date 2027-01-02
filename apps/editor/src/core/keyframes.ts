@@ -217,8 +217,17 @@ export function repTime(c: KfClip, l: Kf[], s: number): number {
   if (!(P > 0) || s <= l[0].t) return s;
   return l[0].t + ((s - l[0].t) % P);
 }
-/** タイムラインの時刻 T のときの値（キーフレームがなければ、クリップの値） */
+/* 式（c.xpr）が付いた項目の値を求めるもの。ui/link.ts が入れる */
+let XPR: ((c: any, p: string, T: number, def?: number) => number) | null = null;
+export function setExprHook(f: typeof XPR): void { XPR = f; }
+/** 式が付いた項目なら、式を掛けた値。付いていなければ null */
+export function exprAt(c: any, p: string, T: number, def?: number): number | null { const x = c && c.xpr; return XPR && x && x[p] && !(c.xpo && c.xpo[p]) ? XPR(c, p, T, def) : null; }
+/** タイムラインの時刻 T のときの値（式があれば、式を掛けた値） */
 export function valueAt(c: KfClip, p: KfProp, T: number): number {
+  const v = exprAt(c, p, T); return v == null ? rawAt(c, p, T) : v;
+}
+/** 式を掛ける前の値（キーフレームがなければ、クリップの値） */
+export function rawAt(c: KfClip, p: KfProp, T: number): number {
   const l = kfList(c, p);
   if (l && l[0].q) return interpQ(l, repTime(c, l, srcTime(c, T))) as any; // ボーン：数の並びを返す
   if (l) return interp(l, repTime(c, l, srcTime(c, T)));

@@ -17,6 +17,7 @@ import { go } from './render';
 import { toast } from './menus';
 import * as K from '../core/timeline';
 import { lockHere } from './seqLock';
+import { release2 } from './fxMotion';
 import { camDist, is3d, newCam, newNull, release3 } from '../core/scene3';
 import { lightName, newLight } from '../core/light3';
 import { seqWH } from './projectSettings';
@@ -53,7 +54,7 @@ export function closeRange(tid,a,b){K.closeRange(P,tid,a,b);}
 export function openRange(t,len,skip){K.openRange(ctx(),t,len,skip);}
 export function delClips(ids,ripple){var L=ids.map(C).filter(function(c){return c&&!locked(c);});if(!L.length)return toast('削除するクリップを選んでください');mark();
   /* 親を消すときは、子の見た目が変わらないように、先に親子付けを解除する */
-  var gone={},wa=seqWH();L.forEach(function(c){gone[c.id]=1;});P.clips.forEach(function(c){if(c.par&&gone[c.par]&&!gone[c.id])release3(c,S.t.edit,wa[0]/wa[1],C);});
+  var gone={},wa=seqWH();L.forEach(function(c){gone[c.id]=1;});P.clips.forEach(function(c){if(c.par&&gone[c.par]&&!gone[c.id])release3(c,S.t.edit,wa[0]/wa[1],C);if(c.pa&&gone[c.pa]&&!gone[c.id])release2(c,S.t.edit);});
   K.deleteClips(ctx(),L,ripple);
   S.sel=[];changed();toast(ripple?'削除して、後ろを詰めました':'削除しました（空白は Shift+Delete で詰められます）');}
 /* トラック tid の時刻 t にあるすき間 [a,b) */
@@ -84,7 +85,7 @@ export function track3(tr){var L=P.clips.filter(function(c){return c.tr===tr.id&
 /** トラックのクリップをまとめて 3D にする・戻す。3D のトラックには、あとから置いたクリップも 3D で入る（settle3） */
 export function toggleTrack3(id){var tr=T(id);if(!tr)return;if(tr.lock||lockHere())return toast('ロックされたトラックです');if(models3(tr)&&!P.clips.some(function(c){return c.tr===id&&can3(c);}))return toast('3D モデルのトラックは、いつも 3D です');var on=track3(tr)!==2,n=0;mark();
   if(on)tr.d3=1;else delete tr.d3;
-  P.clips.forEach(function(c){if(c.tr!==id||!can3(c)||coHeld(c)||!!is3d(c)===on)return;n++;if(on)c.d3=1;else delete c.d3;});
+  P.clips.forEach(function(c){if(c.tr!==id||!can3(c)||coHeld(c)||!!is3d(c)===on)return;n++;if(on){release2(c,S.t.edit);c.d3=1;}else delete c.d3;});
   changed();toast(tr.id+(on?' を 3D にしました':' を 2D に戻しました')+(n?'（クリップ '+n+' 個）':''));}
 /**
  * 3D のトラックに新しく入ったクリップを 3D にする（クリップごとに切ったものは d3 が 0 なので、そのまま）。
@@ -109,7 +110,7 @@ export function addPrim(k,t,tid){var x=MODELS.filter(function(q){return q[0]===k
 export function addTrack(kind){return K.addTrack(P,kind);}
 /** base のトラックより上で、ranges が空いている映像トラック（なければ足す） */
 export function freeTrack(base,ranges,skip){return K.freeTrackAbove(P,base,ranges,skip);}
-export function delTrack(id){var t=T(id);if(!t)return;var why=K.cannotDeleteTrack(P,t);if(why)return toast(why);mark();P.tracks.splice(P.tracks.indexOf(t),1);changed();}
+export function delTrack(id){var t=T(id);if(!t)return;var why=K.cannotDeleteTrack(P,t);if(why)return toast(why);mark();P.clips.forEach(function(c){var p=c.pa&&C(c.pa);if(p&&p.tr===id)release2(c,S.t.edit);});P.tracks.splice(P.tracks.indexOf(t),1);changed();}
 /* コピー・貼り付け・複製 */
 export function copySel(){var L=selClips();if(!L.length)return toast('コピーするクリップを選んでください');S.clipboard=K.copyClips(L);return L;}
 export function pasteAt(t,src,dest){src=src||S.clipboard;if(!src)return toast('貼り付けるものがありません');if((src.clips||src).some(function(c){var x=c.c||c;return seqOf(x.m)&&!nestOk(M(x.m));}))return;mark();var made=K.pasteClips(ctx(),t,src,dest||null);

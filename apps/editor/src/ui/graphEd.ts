@@ -19,7 +19,7 @@ import { PROPS } from './pages/edit';
 import { locked } from './editOps';
 import { bzOf, curProp, fxClip, KF_LABEL, kfIsSel, kfRefs, kfSelect, kfTimeline, noSel } from './pages/fx';
 import { endSpeeds, isSmooth, mergeMoved, niceStep, setSpeed } from '../core/kfEdit';
-import { bzEase, ease, kfList, setKf, valueAt } from '../core/keyframes';
+import { bzEase, ease, kfList, rawAt, setKf } from '../core/keyframes';
 import { graphOf, isGroup } from '../core/boneKf';
 
 var COL = ['#e5484d', '#2f9e5b', '#3b82d6', '#d08a00', '#9157c9', '#0e9aa7', '#d6409f', '#7a6a53'];
@@ -30,7 +30,7 @@ function shownProps(c, props) { var cur = curProp(c), on = S.gfOn || {}; return 
 function dec(p) { var q = PROPS[String(p).split('/').pop()]; return q || { min: -Infinity, max: Infinity, dec: 2, unit: '' }; }
 
 /* プロパティの値の関数（ボーンの回転は、動きの大きさにする） */
-function valFn(c, p) { var L = kfList(c, p) || [], G = L.length && L[0].q ? graphOf(L) : null; return { G: G, at: function (t) { var v = valueAt(c, p, t); return G ? G(v) : v; }, key: function (k) { return G ? G(k.q) : k.v; } }; }
+function valFn(c, p) { var L = kfList(c, p) || [], G = L.length && L[0].q ? graphOf(L) : null; return { G: G, at: function (t) { var v = rawAt(c, p, t); return G ? G(v) : v; }, key: function (k) { return G ? G(k.q) : k.v; } }; }
 /** キーフレームの点とハンドルの位置（秒と値）。点の左右のどちらの区間のものかを side で表す（1：出る側、2：入る側） */
 function handles(c, p, L, F, j, m) {
   var out = [], Tk = function (k) { return c.start + (k.t - c.in); }, one = function (a, b, side) {
@@ -155,7 +155,7 @@ function onDown(e) {
   if (hk) { e.preventDefault(); e.stopImmediatePropagation(); S.fxFoc = 'kf'; return dragHandle(c, hk, e, X); }
   if (kk) { e.preventDefault(); e.stopImmediatePropagation(); S.fxFoc = 'kf'; return dragKey(c, kk, e, X); }
   /* 続けて 2 回：キーフレームを足す（値は、今の曲線の上の値） */
-  var now = Date.now(); if (now - LAST < 400) { LAST = 0; var p = curProp(c); if (isGroup(p) || locked(c)) return; e.preventDefault(); e.stopImmediatePropagation(); var fr = frameSec(), T = Math.round(X.t(e.clientX) / fr) * fr; if (T < c.start - 1e-6 || T > cEnd(c)) return; mark(); speedKfPrep(c, p); setKf(c, p, T, valueAt(c, p, T)); S.kfSel = [[p, +(c.in + (T - c.start)).toFixed(4)]]; S.kfSelC = c.id; setProg(T); changed(); return; }
+  var now = Date.now(); if (now - LAST < 400) { LAST = 0; var p = curProp(c); if (isGroup(p) || locked(c)) return; e.preventDefault(); e.stopImmediatePropagation(); var fr = frameSec(), T = Math.round(X.t(e.clientX) / fr) * fr; if (T < c.start - 1e-6 || T > cEnd(c)) return; mark(); speedKfPrep(c, p); setKf(c, p, T, rawAt(c, p, T)); S.kfSel = [[p, +(c.in + (T - c.start)).toFixed(4)]]; S.kfSelC = c.id; setProg(T); changed(); return; }
   LAST = now;
 }
 function onWheel(e) {

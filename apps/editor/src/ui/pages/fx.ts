@@ -30,14 +30,14 @@ import { canvasAttrs } from '../projectSettings';
 import { COLOR_PRESETS, hasColor } from '../../core/color';
 import { fxIcon } from '../fxIcons';
 import { threeIcon, threeItems } from '../shapes';
-import { FX_KF, fxKfKeys, kfName } from '../fxkf';
+import { FX_KF, fxKfKeys, kfName, xprKeys } from '../fxkf';
 import { camFxKeys } from '../../core/cam3';
 import { aux3Keys, isAux } from '../../core/scene3';
 import { isLight, lightKeys } from '../../core/light3';
 import { boneRowName, boneRows, canPose, groupAt } from '../poseUi';
 import { POSE_ALL, graphOf, groupTimes, isGroup, keysAt } from '../../core/boneKf';
 import { isPk } from '../../core/pose3';
-import { KF_EPS, kfVal, setBase, KF_PROPS, MOTION_PRESETS, bzEase, easeNumName, parseBz, kfIndex, kfList, kfTimes, srcTime, valueAt } from '../../core/keyframes';
+import { KF_EPS, kfVal, setBase, KF_PROPS, MOTION_PRESETS, bzEase, easeNumName, parseBz, kfIndex, kfList, kfTimes, rawAt, srcTime, valueAt } from '../../core/keyframes';
 import { TRANSITIONS } from '../transitions';
 import { primary } from '../editOps';
 import { fxDisable, fxEnable, fxShown, fxStash } from '../../core/fxToggle';
@@ -72,6 +72,7 @@ function newBody(c, id) {
   function row(r) {
     if (r[0] !== 'k' && r[4] && !r[4](get)) return '';
     if (r[0] === 'n') return numRow(r[2], c, r[1]);
+    if (r[0] === 't') return '<div class="fg"><span>' + r[2] + '</span><input class="inp" type="text" maxlength="40" data-in="fxSel" data-cid="' + c.id + '" data-k="' + r[1] + '" value="' + h(get(r[1])) + '" placeholder="なし" aria-label="' + r[2] + '"></div>';
     if (r[0] === 'c') return colorRow(r[2], c, r[1]);
     if (r[0] === 'k') return r[5] && !r[5](get) ? '' : '<div class="fg"><span>' + r[2] + '</span><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-in="fxChk" data-cid="' + c.id + '" data-k="' + r[1] + '"' + (+get(r[1]) ? ' checked' : '') + ' aria-label="' + r[4] + '">' + r[4] + '</label></div>';
     return '<div class="fg"><span>' + r[2] + '</span><select class="inp" data-in="fxSel" data-cid="' + c.id + '" data-k="' + r[1] + '" aria-label="' + r[2] + '">' + r[3].map(function (o) { return '<option value="' + o[0] + '"' + (get(r[1]) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
@@ -98,6 +99,7 @@ export function fxLib() {
     ['3D', threeItems()],
     ['変形・動き・複製', by['変形'].concat(by['動き・複製'], by['動き（キーフレーム）'])],
     ['図形・文字のパス', [['pen:shape', 'ペンで図形を描く', '#567']].concat(FXN.filter(function (d) { return d.cat === 'パス'; }).map(function (d) { return [d.id, d.name, '#567']; }))],
+    ['制御（連動・式）', FXN.filter(function (d) { return d.kind === 'ctl'; }).map(function (d) { return [d.id, d.name, '#567']; })],
     ['テキストアニメーター', ZTA_PRE.map(function (q) { return ['zta:' + q[0], q[1], '#567']; })],
     ['テロップの登場', by['テロップの登場']], ['テロップの退場', by['テロップの退場']],
   ];
@@ -141,6 +143,7 @@ export function canFx(c, id) {
   if (id.indexOf('d3:') === 0) return true; /* カメラ・ヌル・ライト：クリップに付けるのではなく、タイムラインに足す */
   if (id.indexOf('my:') === 0) return canMy(c, id.slice(3));
   if (id === 'stab') return canStab(c);
+  if (c && c.type !== 'trans' && FXN_BY[id] && FXN_BY[id].kind === 'ctl') return true;
   if (!c || c.type === 'trans' || isAux(c)) return false;
   if (id.indexOf('zta:') === 0) id = 'zta';
   /* 3D の物：動きと、フェードだけ（絵に掛けるエフェクトは効かない） */
@@ -164,7 +167,7 @@ export function canKf(c) { return kfPropsOf(c).length > 0; }
 /** 選んでいるプロパティ（そのクリップで選べないものなら最初のもの） */
 export function curProp(c) { var L = kfPropsOf(c); return L.indexOf(S.kfProp) >= 0 ? S.kfProp : L[0] || 'scale'; }
 /** キーフレームを付けられるプロパティ（調整レイヤーは、範囲があるときの位置だけ） */
-export function kfPropsOf(c) { if (!c) return []; if (isAux(c)) return isLight(c) ? lightKeys(c) : aux3Keys(c).concat(camFxKeys(c)); if (c.type === 'media' || c.type === 'title' && c.st !== 'credit') return (c.type === 'media' ? boneRows(c) : []).concat(KF_PROPS, fxKfKeys(c).filter(function (k) { return !isPk(k); })); /* ポーズの行は、いちばん上 */ if (c.type === 'adj' && ((c.maskW != null && c.maskW < 100) || (c.maskH != null && c.maskH < 100))) return ['x', 'y', 'rot', 'maskW', 'maskH']; return []; }
+export function kfPropsOf(c) { if (!c) return []; if (isAux(c)) return isLight(c) ? lightKeys(c) : aux3Keys(c).concat(camFxKeys(c), fxKfKeys(c).filter(function (k) { return /(^|\/)z(sr|ag)V$/.test(k); })); if (c.type === 'media' || c.type === 'title' && c.st !== 'credit') return (c.type === 'media' ? boneRows(c) : []).concat(KF_PROPS, fxKfKeys(c).concat(xprKeys(c).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && !(c.kf && c.kf[k]); })).filter(function (k) { return !isPk(k); })); /* ポーズの行は、いちばん上 */ if (c.type === 'adj' && ((c.maskW != null && c.maskW < 100) || (c.maskH != null && c.maskH < 100))) return ['x', 'y', 'rot', 'maskW', 'maskH']; return []; }
 
 var MY_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
 /* 左：エフェクトの一覧 */
@@ -252,9 +255,15 @@ export function kfTimeline(c) {
     /* 値の線（クリップの長さを 80 に分けて計算）。選んでいないプロパティも、細い行に薄い色で描く */
     if (L.length) {
       var lo = Infinity, hi = -Infinity, pts = [];
-      for (var k = 0; k <= 1200; k++) { var t = Math.max(ca, Math.min(cb, a + len * k / 1200)), v = G ? G(valueAt(c, p, t)) : valueAt(c, p, t); pts.push([k / 1200 * 100, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      for (var k = 0; k <= 1200; k++) { var t = Math.max(ca, Math.min(cb, a + len * k / 1200)), v = G ? G(rawAt(c, p, t)) : rawAt(c, p, t); pts.push([k / 1200 * 100, v]); lo = Math.min(lo, v); hi = Math.max(hi, v); }
       if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
       ar += '<svg style="position:absolute;left:0;top:' + (y + 6) + 'px;width:100%;height:' + (hgt - 12) + 'px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke-linejoin="round" stroke-linecap="round" shape-rendering="geometricPrecision" stroke="' + (on ? 'var(--ac)' : 'var(--tx2)') + '" stroke-opacity="' + (on ? 1 : 0.7) + '" stroke-width="' + (on ? 1.5 : 1.2) + '" vector-effect="non-scaling-stroke" points="' + pts.map(function (q) { return q[0].toFixed(3) + ',' + (100 - (q[1] - lo) / (hi - lo) * 100).toFixed(3); }).join(' ') + '"/></svg>';
+    }
+    /* 式の結果の線（元の値の線とは色を変え、行の高さいっぱいに合わせる） */
+    if (c.xpr && c.xpr[p] && !(c.xpo && c.xpo[p])) {
+      var xv = [], xl = L.length ? lo : Infinity, xh = L.length ? hi : -Infinity; for (var xi = 0; xi <= 300; xi++) { var xt = Math.max(ca, Math.min(cb, a + len * xi / 300)), xq = valueAt(c, p, xt); xv.push([xi / 3, xq]); if (!L.length) { xl = Math.min(xl, xq); xh = Math.max(xh, xq); } }
+      if (xh - xl < 1e-6) { xh += 1; xl -= 1; }
+      ar += '<svg style="position:absolute;left:0;top:' + (y + 6) + 'px;width:100%;height:' + (hgt - 12) + 'px;pointer-events:none;overflow:hidden" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--xp)" stroke-width="1.4" vector-effect="non-scaling-stroke" points="' + xv.map(function (q) { return q[0].toFixed(2) + ',' + (100 - (q[1] - xl) / (xh - xl) * 100).toFixed(2); }).join(' ') + '"/></svg>';
     }
     /* 選んだキーフレーム（なければ再生ヘッドの位置のキーフレーム）から次までの区間に、ベジェのつまみを出す */
     if (on && L.length > 1) L.forEach(function (k, j) {
@@ -570,7 +579,7 @@ function selEnd() { return '<div class="seldrop">この枠の中のエフェク�
 function unitSec(c, key, drag) {
   /* 2 つ目からは、値を c.fxx に持つ（欄の id は 'クリップ::鍵'）。見出しは「シャドー 2」など */
   var off = isOff(c, key), c0 = c; if (off) c = fxShown(c, key);
-  var u = baseOf(key), n = key.split('~')[1], host = n ? Object.assign({ id: c.id + '::' + key, type: c.type }, c.fxx[key]) : c, title = u === 'pm' ? pmTitle(host, n) : (u === 'stBorder' && dv(host, 'bdJ') === 'sq' ? '角縁取り' : UNIT_TITLE[u]) + (n ? ' ' + n : u === 'sel' ? ' 1' : '');
+  var u = baseOf(key), n = key.split('~')[1], host = n ? Object.assign({ id: c.id + '::' + key, type: c.type }, c.fxx[key]) : c, title = u === 'pm' ? pmTitle(host, n) : (u === 'stBorder' && dv(host, 'bdJ') === 'sq' ? '角縁取り' : UNIT_TITLE[u]) + (FXN_BY[u] && FXN_BY[u].kind === 'ctl' && host[u + 'N'] ? '：' + h(host[u + 'N']) : n ? ' ' + n : u === 'sel' ? ' 1' : '');
   var html = fsec(n ? 'fx_' + key : u === 'vig' ? 'fxvig' : u, title, null, unitBody(host, u), 2);
   html = html.replace('</button>', '</button><button class="ib fxx" aria-label="' + title + 'を削除" title="削除"' + A('fxOff', off ? c.id + '|!' + key : n ? host.id + '|' : c.id + '|' + UNIT_KEYS[u].join(',')) + '>' + ic('close', 12) + '</button>');
   return withToggle(html, c0, key, title).replace('<div class="fs fst', '<div data-fxu="' + key + '"' + (drag ? ' data-fxdrag' : '') + ' class="fs fst');
@@ -610,6 +619,7 @@ function controls(c) {
     if (c.type === 'adj') out += adjColorSec(c);
     else fxs = unitList(c, shownOrder(c, hasColor(c)), true);
   }
+  if (c.type === 'adj') fxs += unitList(c, shownOrder(c, false).filter(function (u) { var d = FXN_BY[baseOf(u)]; return d && d.kind === 'ctl'; }), false);
   var tq = c.type === 'media' && trPairs().filter(function (q) { return q.b === c; })[0];
   if (tq) out += fsec('tin', '開始トランジション', null, tq ? '<div class="fg"><span>種類</span><select class="inp" data-in="trk" aria-label="トランジションの種類">' + TRANSITIONS.map(function (x) { return '<option value="' + x.id + '"' + (x.id === tq.k ? ' selected' : '') + '>' + h(x.name) + '</option>'; }).join('') + '</select></div>' + trColorRow(c, tq.k) + numRow('長さ', c, 'xd') + '<div class="row" style="justify-content:flex-end;padding-top:8px">' + ibt('削除', 'trDel', c.id, 's') + '</div>' : '<div class="mu" style="padding:6px 0">なし</div>', 1);
   /* 色補正を付けていない映像・画像も、インスペクタと同じく色補正を変えられるように */

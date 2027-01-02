@@ -8,6 +8,8 @@ import { toast } from './menus';
 import { nameDlg } from './myTemplates';
 import { coOld } from './collab';
 import { selClips } from './editOps';
+import { release2 } from './fxMotion';
+import { reref } from '../core/expr';
 import { goSeq, seqBusy } from './seqs';
 import { lockHere, lockName, lockOf } from './seqLock';
 import { newName, eachSeq, seqId } from '../core/seqs';
@@ -45,7 +47,8 @@ function wrap() {
   var ids = L.map(function (c) { return c.id; });
   nameDlg('シーケンスにまとめる', newName(P), 'まとめる', function (n) {
     ids = ids.filter(C); if (!ids.length) return;
-    mark(); var made = wrapClips(P, ids, uid('S'), n, uid); if (!made.length) { HIST.pop(); return; }
+    mark(); P.clips.forEach(function (c) { if (c.pa && (ids.indexOf(c.id) < 0) !== (ids.indexOf(c.pa) < 0)) release2(c, S.t.edit); }); /* 中と外にまたがる親子は解除する */
+    var made = wrapClips(P, ids, uid('S'), n, uid); if (!made.length) { HIST.pop(); return; }
     setP(P); S.sel = made.map(function (c) { return c.id; }); changed(); toast('「' + n + '」にまとめました。ダブルクリックで開けます');
   });
 }
@@ -76,7 +79,8 @@ function unwrap(id) {
     var c = q[1]; q[2].forEach(function (x) {
       var o = JSON.parse(JSON.stringify(x)), a = Math.max(0, c.in - x.start), b = Math.max(0, cEnd(x) - c.out);
       o.id = re[x.id]; o.tr = map[x.tr]; o.link = x.link ? re[x.link] : null; o.start = c.start + Math.max(0, x.start - c.in); o.in += a; o.out -= b; if (a) { delete o.fin; delete o.xin; } if (b) delete o.fout;
-      ['par', 'parb', 'mat', 'key'].forEach(function (k) { if (typeof o[k] === 'string' && re[o[k]]) o[k] = re[o[k]]; });
+      if (o.xpr) { o.xpr = Object.assign({}, o.xpr); Object.keys(o.xpr).forEach(function (k) { o.xpr[k] = reref(o.xpr[k], re); }); }
+      ['pa', 'par', 'parb', 'mat', 'key'].forEach(function (k) { if (typeof o[k] === 'string' && re[o[k]]) o[k] = re[o[k]]; });
       if (o.out - o.in <= 1e-6) return;
       if (q[0].kind === 'v') { if (!takePose(o, c, wh[0] / wh[1])) lost = true; }
       else if (+c.vol) { o.vol = Math.round(((+o.vol || 0) + +c.vol) * 100) / 100; if (o.kf && o.kf.vol) o.kf.vol = o.kf.vol.map(function (z) { return Object.assign({}, z, { v: z.v + +c.vol }); }); }

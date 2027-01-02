@@ -21,6 +21,8 @@ import { PROPS, propPct, propTxt, propVal } from './pages/edit';
 import { boundsOf } from './canvasEdit';
 import { keyOf } from './keys';
 import { wheelPx } from './wheel';
+import { paSim } from './fxMotion';
+import { applyS, vecS } from '../core/link2';
 import { kfIndex, kfList, kfTimes, setKf, setValue, srcTime } from '../core/keyframes';
 import { BASE_H, aimOf, apply, camAt, camAxes, inv, is3d, isAux, isCam, isNull3, num3, parentMat, project, worldCam, worldMat } from '../core/scene3';
 import { curved, focusDist, shotCam } from '../core/cam3';
@@ -104,7 +106,7 @@ function sel2() { if (S.page !== 'edit' && S.page !== 'fx') return null; var c =
 function pane2(cv) { var p = camPane(cv); p.cam = shotCam(null, S.t.edit, aspect(), C); return p; }
 export function wm(c, t, cam) { return worldMat(c, t == null ? S.t.edit : t, aspect(), C, cam ? camAxes(cam) : null); }
 /** 回転の中心（つまみを出す所）。カメラは、カメラの位置 */
-function pivot(c, t) { t = t == null ? S.t.edit : t; if (is2(c)) return [num3(c, 'x', t) / 100 * BASE_H * aspect(), num3(c, 'y', t) / 100 * BASE_H, 0]; if (hasPos(c)) return worldCam(c, t, aspect(), C).pos; return apply(wm(c, t), [num3(c, 'apx', t), num3(c, 'apy', t), num3(c, 'apz', t)]); }
+function pivot(c, t) { t = t == null ? S.t.edit : t; if (is2(c)) { var q2 = applyS(paSim(c, t), num3(c, 'x', t) * aspect(), num3(c, 'y', t)); return [q2[0] / 100 * BASE_H, q2[1] / 100 * BASE_H, 0]; } if (hasPos(c)) return worldCam(c, t, aspect(), C).pos; return apply(wm(c, t), [num3(c, 'apx', t), num3(c, 'apy', t), num3(c, 'apz', t)]); }
 export function sizeOf(c) { return modelSize(c, S.t.edit, c.m && (M(c.m) || {}).glb); }
 /* 3D の物の、箱の角 8 つ */
 function box8(c, cam) { var s = sizeOf(c), m = wm(c, null, cam), o = []; [-1, 1].forEach(function (z) { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (p) { o.push(apply(m, [p[0] * s[0] / 2, p[1] * s[1] / 2, z * s[2] / 2])); }); }); return o; }
@@ -153,7 +155,7 @@ function handles(c) {
   L.forEach(function (t, j) { ['i', 'o'].forEach(function (s) { if (s === 'i' ? !j : j === L.length - 1) return; var v = K.map(function (k) { var a = kfAt3(c, k, t); return a && a.q[s] || 0; }), O = pivot(c, t); out.push({ t: t, s: s, O: O, p: add(O, linear3(c, t, v), 1) }); }); }); return out;
 }
 /* 空間での動き d を、クリップの値での動きに直す */
-function inner(c, t, d) { if (is2(c)) return [d[0] / (BASE_H * aspect()) * 100, d[1] / BASE_H * 100, 0]; if (!hasPos(c)) return moveBy(c, t, aspect(), C, d); var m = parentMat(c, t, aspect(), C), q = m && inv(m); return q ? sub(apply(q, d), apply(q, [0, 0, 0])) : d; }
+function inner(c, t, d) { if (is2(c)) { var v2 = vecS(paSim(c, t), d[0], d[1]); return [v2[0] / (BASE_H * aspect()) * 100, v2[1] / BASE_H * 100, 0]; } if (!hasPos(c)) return moveBy(c, t, aspect(), C, d); var m = parentMat(c, t, aspect(), C), q = m && inv(m); return q ? sub(apply(q, d), apply(q, [0, 0, 0])) : d; }
 /* 手を、空間での向き d に向ける */
 function setHandle(c, t, s, d) { var l = inner(c, t, d); pathKeys(c).forEach(function (k, i) { var a = kfAt3(c, k, t); if (!a) return; var n = c.kf[k].slice(), o = Object.assign({}, a.q); o[s] = +l[i].toFixed(4); n[a.i] = o; c.kf[k] = n; }); }
 /* 通り道の形（空間の座標）。再生中は毎フレーム計算し直さず、0.5 秒ごとに作り直す */

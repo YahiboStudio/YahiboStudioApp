@@ -15,6 +15,7 @@ import { toast } from './menus';
 import { S } from './state';
 import { mark, changed } from './store';
 import { fxEval } from './fxkf';
+import { pathFlat } from './fxMotion';
 import { dv } from './deco';
 import { toCanvas, TRK } from './tracking';
 import { valueAt } from '../core/keyframes';
@@ -37,7 +38,7 @@ export function selList(c) {
 function geoOf(c, q, t, W, H) {
   var e = fxEval(c, t), p = q.key === 'sel' ? e : (e.fxx && e.fxx[q.key]) || {};
   var u = 0.5 + dv(p, 'slX') / 100, v = 0.5 + dv(p, 'slY') / 100, a = toCanvas(c, t, u, v, W, H);
-  return { cx: a[0], cy: a[1], hw: Math.max(1, dv(p, 'slW') / 200 * a[2]), hh: Math.max(1, dv(p, 'slH') / 200 * a[3]), r: (dv(p, 'slR') + valueAt(c, 'rot', t)) * Math.PI / 180, auto: dv(p, 'slS') === 'auto', ell: dv(p, 'slS') === 'ellipse', path: dv(p, 'slS') === 'path' && Array.isArray(p.slP) && p.slP.length >= 3 ? p.slP : null, dw: a[2], dh: a[3] };
+  return { cx: a[0], cy: a[1], hw: Math.max(1, dv(p, 'slW') / 200 * a[2]), hh: Math.max(1, dv(p, 'slH') / 200 * a[3]), r: (dv(p, 'slR') + valueAt(pathFlat(c, t), 'rot', t)) * Math.PI / 180, auto: dv(p, 'slS') === 'auto', ell: dv(p, 'slS') === 'ellipse', path: dv(p, 'slS') === 'path' && Array.isArray(p.slP) && p.slP.length >= 3 ? p.slP : null, dw: a[2], dh: a[3] };
 }
 /** 追跡中：届いた点のうち、その時刻にいちばん近いもので枠を動かす（中心・大きさ・回転） */
 function liveGeo(c, q, t, W, H, g) {
@@ -47,7 +48,7 @@ function liveGeo(c, q, t, W, H, g) {
   if (!best || bd > 0.2) return;
   var k = j.sel.pose && best.length > 3 ? best[3] : 1, a = toCanvas(c, t, best[1], best[2], W, H);
   g.cx = a[0]; g.cy = a[1]; g.hw = Math.max(1, j.sel.w * k / 200 * a[2]); g.hh = Math.max(1, j.sel.h * k / 200 * a[3]);
-  g.r = (j.sel.r + (j.sel.pose && best.length > 4 ? best[4] : 0) + valueAt(c, 'rot', t)) * Math.PI / 180;
+  g.r = (j.sel.r + (j.sel.pose && best.length > 4 ? best[4] : 0) + valueAt(pathFlat(c, t), 'rot', t)) * Math.PI / 180;
 }
 /** つまみ：[名前, 横（-1〜1）, 縦（-1〜1）] */
 var HANDLES = [['nw', -1, -1], ['n', 0, -1], ['ne', 1, -1], ['w', -1, 0], ['e', 1, 0], ['sw', -1, 1], ['s', 0, 1], ['se', 1, 1]];
@@ -162,7 +163,7 @@ function onDown(e) {
     addEventListener('pointermove', mvp, true); addEventListener('pointerup', upp, true);
     return;
   }
-  var g = hit.g, id = hit.q.id, cr = valueAt(c, 'rot', t) * Math.PI / 180, r0 = g.r * 180 / Math.PI - valueAt(c, 'rot', t);
+  var g = hit.g, id = hit.q.id, cr = valueAt(pathFlat(c, t), 'rot', t) * Math.PI / 180, r0 = g.r * 180 / Math.PI - valueAt(pathFlat(c, t), 'rot', t);
   var hp = HANDLES.filter(function (q) { return q[0] === hit.what; })[0];
   /* 押した位置から中心までのずれ（動かしたときに、つかんだ所がずれないように） */
   var ox = p0[0] - g.cx, oy = p0[1] - g.cy, moved = false;
@@ -173,7 +174,7 @@ function onDown(e) {
       var nx = p[0] - ox, ny = p[1] - oy, c0 = toCanvas(c, t, 0.5, 0.5, W, H), dx = nx - c0[0], dy = ny - c0[1], ca = Math.cos(-cr), sa = Math.sin(-cr);
       setProp(id, 'slX', (dx * ca - dy * sa) / Math.max(1e-6, g.dw) * 100); setProp(id, 'slY', (dx * sa + dy * ca) / Math.max(1e-6, g.dh) * 100);
     } else if (hit.what === 'rot') {
-      var a = Math.atan2(p[0] - g.cx, -(p[1] - g.cy)) * 180 / Math.PI - valueAt(c, 'rot', t);
+      var a = Math.atan2(p[0] - g.cx, -(p[1] - g.cy)) * 180 / Math.PI - valueAt(pathFlat(c, t), 'rot', t);
       if (ev.shiftKey) a = Math.round(a / 15) * 15;
       a = ((a + 180) % 360 + 360) % 360 - 180; setProp(id, 'slR', a);
     } else if (hp) {

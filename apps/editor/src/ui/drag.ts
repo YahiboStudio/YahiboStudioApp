@@ -34,6 +34,7 @@ import { lightName, setLightKind } from '../core/light3';
 import { pick3 } from './view3';
 import { addAux3, addTitle, addToTimeline, carve, gapAt, locked, placeMedia, reorderV1, selClips, selIds, zoomTo } from './editOps';
 import { hold3 } from './hold3';
+import { bind2, release2 } from './fxMotion';
 import { aimOf, bind3, camAt, release3, worldCam } from '../core/scene3';
 import { camMove, charClear, charMove, curvePath, focusDist, straightPath } from '../core/cam3';
 import { seqWH } from './projectSettings';
@@ -218,20 +219,21 @@ document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.
   else if(k==='recDev'){RC.dev=e.target.value;}
   else if(k==='v3ax'){v3s().ax=e.target.value;redrawProg();}
   else if(k==='v3view')setView(e.target.value);
-  else if(k==='d3On'){var dc=C(e.target.dataset.cid);if(dc){mark();if(e.target.checked)dc.d3=1;else{var dt=T(dc.tr);if(dt&&dt.d3)dc.d3=0;else delete dc.d3;}changed();}}
+  else if(k==='d3On'){var dc=C(e.target.dataset.cid);if(dc){mark();if(e.target.checked){release2(dc,S.t.edit);dc.d3=1;}else{var dt=T(dc.tr);if(dt&&dt.d3)dc.d3=0;else delete dc.d3;}changed();}}
   else if(k==='chk3'){var hc=C(e.target.dataset.cid),hk=e.target.dataset.k;if(hc){mark();if(e.target.checked)hc[hk]=e.target.dataset.on==='1'?1:e.target.dataset.on;else delete hc[hk];
     /* はじめてぼかすときは、目標点までの距離にピントを合わせる */
     if(hk==='df'&&hc.df&&hc.dfD==null){var wd=seqWH(),ad=wd[0]/wd[1];hc.dfD=Math.round(focusDist({dfT:'at'},worldCam(hc,S.t.edit,ad,C),S.t.edit,ad,C));}changed();}}
   else if(k==='charMv'){var ch0=C(e.target.dataset.cid),chv=e.target.value;if(ch0){mark();(multiTitles()||[ch0]).forEach(function(x){if(!chv)return charClear(x);if(x.st==='shape'||x.st==='credit')return;x.ch3=1;x.d3=1;if(chv!=='x')charMove(x,chv);});changed();}}
   else if(k==='camMv'){var mc3=C(e.target.dataset.cid);if(mc3&&e.target.value){var wm3=seqWH(),nm3=e.target.selectedOptions[0].textContent;mark();camMove(mc3,e.target.value,wm3[0]/wm3[1]);changed();toast('「'+nm3+'」のモーションを付けました');}}
   else if(k==='path3'){var pc3=C(e.target.dataset.cid);if(pc3){mark();if(e.target.value)curvePath(pc3,pathKeys(pc3),pathOf(pc3));else straightPath(pc3,pathKeys(pc3));changed();}}
+  else if(k==='pa2'){var p2=C(e.target.dataset.cid);if(p2){mark();if(!e.target.value)release2(p2,S.t.edit);else if(!bind2(p2,e.target.value,S.t.edit)){HIST.pop();toast('このクリップは親にできません');}changed();}}
   else if(k==='hold3')hold3(C(e.target.dataset.cid),e.target.value);
   else if(k==='par3'){var pc=C(e.target.dataset.cid);if(pc){var wa=seqWH(),as=wa[0]/wa[1];mark();if(e.target.value){if(!bind3(pc,e.target.value,S.t.edit,as,C)){HIST.pop();toast('このクリップは親にできません');}}else release3(pc,S.t.edit,as,C);changed();}}
   else if(k==='lens3'){var lc=C(e.target.dataset.cid);if(lc&&e.target.value){mark();setProp(lc.id,'fl',+e.target.value);changed();}}
   else if(k==='cam1'){var cc1=C(e.target.dataset.cid);if(cc1){mark();var w1=seqWH(),cm=camAt(cc1,S.t.edit,w1[0]/w1[1]);
     /* 種類を変えても、いまの見え方は変えない */
     if(e.target.value){var am=aimOf(cm.pos,cm.at);cc1.c1=1;cc1.ca=+am[0].toFixed(3);cc1.cb=+am[1].toFixed(3);}else{delete cc1.c1;['tx','ty','tz'].forEach(function(q,n){cc1[q]=+cm.at[n].toFixed(1);});}changed();}}
-  else if(k==='exOn'){var ex=C(e.target.dataset.cid);if(ex){mark();if(e.target.checked)exOn(ex);else exOff(ex);changed();}}
+  else if(k==='exOn'){var ex=C(e.target.dataset.cid);if(ex){mark();if(e.target.checked){release2(ex,S.t.edit);exOn(ex);}else exOff(ex);changed();}}
   else if(k==='exPre'){var ep=C(e.target.dataset.cid);if(ep&&e.target.value){mark();applyExPreset(ep,e.target.value);changed();}}
   else if(k==='exPart'){S.exPart=e.target.value;draw();}
   else if(k==='ccPreset'){if(e.target.value)colorPreset(e.target.dataset.cid,e.target.value);}

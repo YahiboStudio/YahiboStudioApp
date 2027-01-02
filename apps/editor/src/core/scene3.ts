@@ -9,7 +9,7 @@
 //   親子付け   … par 親のクリップの id、pari 付けたときの親の置き方の逆（付けても見た目が変わらないように）
 //                  parb 親のボーンの名前（キャラクターの手などに付ける。ボーンの位置と向きは、画面の側から setBoneMat で受け取る）
 //   カメラ     … 調整レイヤー（type:'adj'）に cam:1。古い版では、何もしない調整レイヤーとして開ける
-import { interp, repTime, srcTime, type Kf, type KfClip } from './keyframes';
+import { exprAt, interp, repTime, srcTime, type Kf, type KfClip } from './keyframes';
 
 export type V3 = [number, number, number];
 /** 3 行 4 列（右の列が位置） */
@@ -59,6 +59,7 @@ export function newCam(o: { id: string; tr: string; start: number; out: number }
 
 /** 時刻 T の値（キーフレームがあれば、その動き） */
 export function num3(c: Clip3, k: string, T: number, def = D3_DEF[k] ?? 0): number {
+  const x = exprAt(c, k, T, def); if (x != null) return x;
   const l = (c.kf as Record<string, Kf[]> | undefined)?.[k];
   if (l && l.length) return interp(l, repTime(c, l, srcTime(c, T)));
   const v = c[k];
@@ -281,7 +282,7 @@ export function facing(m: M34, cam: Cam): boolean {
 export function moves3(c: any, get: Get, n = 0): boolean {
   if (!c || n > 32) return false;
   const kf = c.kf || {}, keys = isCam(c) ? CAM_KEYS : ['x', 'y', 'scale', 'rot', ...D3_KEYS];
-  return keys.some((k) => kf[k] && kf[k].length > 1) || (isCam(c) && !!c.sk) || !!c.parb || moves3(parentOf(c, get), get, n + 1);
+  return keys.some((k) => (kf[k] && kf[k].length > 1) || (c.xpr && c.xpr[k])) || !!c.pa || (isCam(c) && !!c.sk) || !!c.parb || moves3(parentOf(c, get), get, n + 1);
 }
 
 export function apply(m: M34, p: V3): V3 {

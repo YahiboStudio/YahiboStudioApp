@@ -21,7 +21,7 @@ function pic(k, make) {
 }
 /** c：クリップ、p：動きのエフェクトを掛けた写し、t：絵の時刻、tt：置き方の時刻（モーションブラー） */
 export function charItems(L, c, p, ci, t, tt, W, H, drawFlat, o) {
-  var f = flat3(c), solid = isSolid(c); ['d3', 'ch3', 'chX', 'chY', 'chZ', 'chA', 'chB', 'chC', 'chO', 'chD', 'chN'].forEach(function (k) { delete f[k]; if (f.kf) delete f.kf[k]; });
+  var f = flat3(c), solid = isSolid(c); ['d3', 'ch3', 'chX', 'chY', 'chZ', 'chA', 'chB', 'chC', 'chO', 'chD', 'chN'].forEach(function (k) { delete f[k]; if (f.kf) delete f.kf[k]; if (f.xpr) delete f.xpr[k]; });
   var e = fxEval(f, t), Q = charCells(e, W, H, t), N = Q.list.length, k = BASE_H / H, asp = W / H, base = place3(p, tt, W, H, null, o.key, o.cam), key = null, out = [], D = solid ? Math.max(0, +ev(c, 'exD')) : 0; if (base.op <= 0) return out; if (solid) manySolids(N);
   var fade = fadeOp(c, t - c.start, c.out - c.in);
   /* 平らな絵：文字の範囲に、ふち・影・光の分の余白を付けて切り出す */

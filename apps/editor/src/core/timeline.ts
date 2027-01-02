@@ -1,5 +1,6 @@
 // タイムラインの計算と編集（画面に依存しない）。仕様は docs/timeline-spec.md。
 // どの関数も、渡されたプロジェクト p をその場で書き換える。画面の更新・元に戻す・通知は呼ぶ側（src/ui/editOps.ts）が行う。
+import { relink } from './link2';
 import type { Clip, IdMaker, Media, Project, Track, TrackKind } from './model';
 import { hasColor, type ColorParams } from './color';
 import { clipAt, type SpdClip } from './speed';
@@ -288,6 +289,7 @@ export function copyClips(list: Clip[]): Clipboard {
  */
 export function pasteClips(x: Ctx, t: number, src: Clipboard, dest?: string | null): Clip[] {
   const re: Record<string, string> = {}, made: Clip[] = [];
+  const ids: Record<string, string> = {};
   const move: Record<string, string | null> = {};
   const dt = dest ? trackOf(x.p, dest) : null;
   if (dt) {
@@ -307,6 +309,7 @@ export function pasteClips(x: Ctx, t: number, src: Clipboard, dest?: string | nu
     const tr = tid ? trackOf(x.p, tid) : null;
     if (!tr || tr.lock) continue;
     const c = clone(o, { id: x.id('c'), tr: tr.id, start: t + (o.start - src.base) });
+    if (o.id) ids[o.id] = c.id;
     if (o.link) {
       re[o.link] = re[o.link] || x.id('L');
       c.link = re[o.link];
@@ -315,6 +318,7 @@ export function pasteClips(x: Ctx, t: number, src: Clipboard, dest?: string | nu
     x.p.clips.push(c);
     made.push(c);
   }
+  relink(made, ids);
   return made;
 }
 

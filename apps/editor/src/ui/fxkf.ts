@@ -38,10 +38,14 @@ Object.assign(FX_KF, { z: '位置 Z', rx: '回転 X', ry: '回転 Y', sxp: '横�
   chX: '文字の位置 X', chY: '文字の位置 Y', chZ: '文字の位置 Z', chA: '文字の回転 X', chB: '文字の回転 Y', chC: '文字の回転 Z', chO: '文字の不透明度' });
 /** 動き以外でキーフレームが付いている値 */
 export function fxKfKeys(c) { if (!c || !c.kf) return []; return Object.keys(c.kf).filter(function (k) { return KF_PROPS.indexOf(k) < 0 && c.kf[k] && c.kf[k].length; }); }
+/** 式が付いている（有効な）値 */
+export function xprKeys(c) { return c && c.xpr ? Object.keys(c.xpr).filter(function (k) { return c.xpr[k] && !(c.xpo && c.xpo[k]); }) : []; }
 /** 時刻 T の値を入れたクリップの写し（エフェクト・文字サイズなど）。キーフレームがなければそのまま */
 export function fxEval(c, T) {
-  var keys = fxKfKeys(c); if (!keys.length) return c;
+  var keys = fxKfKeys(c), xk = xprKeys(c).filter(function (k) { return KF_PROPS.indexOf(k) < 0; }); if (!keys.length && !xk.length) return c;
   var o = Object.assign({}, c), fx = null;
+  /* 式の値は、ここで求めた値に置き換える（写しをもう一度読んでも、二重に掛からないように） */
+  if (xk.length) { o.xpr = Object.assign({}, c.xpr); if (c.kf) o.kf = Object.assign({}, c.kf); xk.forEach(function (k) { delete o.xpr[k]; if (o.kf) delete o.kf[k]; if (keys.indexOf(k) < 0) keys.push(k); }); }
   keys.forEach(function (k) {
     var v = valueAt(c, k, T), i = k.indexOf('/');
     if (i < 0) { o[k] = v; return; }

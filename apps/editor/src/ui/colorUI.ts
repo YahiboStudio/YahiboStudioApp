@@ -98,7 +98,7 @@ export function fxApply(c, id) {
   var nw = FXN_BY[id]; if (nw) unit = id;
   /* もう付いているエフェクトなら、もう 1 つ重ねる（2 つ目からは c.fxx に持つ） */
   var INIT = { sel: { slS: 'rect' }, rblur: { rbA: 30 }, lblur: { lbR: 12 }, blur: { fxBlur: 8 }, mosaic: { fxMosaic: 24 }, vig: { fxVig: 40 }, 'st:border': { bdW: 8 }, 'st:borderSq': { bdW: 8, bdJ: 'sq' }, 'st:shadow': { shOp: 60 }, 'st:crop': { cpL: 10, cpR: 10 }, 'st:mask': { mkS: 'rect' }, 'st:maskRect': { mkS: 'rect' }, 'st:maskEllipse': { mkS: 'ellipse' }, 'st:grad': { grOp: 100, grA: '#ffffff', grB: '#000000' }, 'st:bevel': { bvW: 12 } };
-  if (unit && MULTI[unit] && (c.type === 'media' || c.type === 'title') && (unitOn(c, unit, false) || fxStash(c, unit))) {
+  if (unit && MULTI[unit] && (c.type === 'media' || c.type === 'title' || nw && nw.kind === 'ctl') && (unitOn(c, unit, false) || fxStash(c, unit))) {
     mark(); var ni = null; if (nw) { ni = {}; fxnAdd(ni, id, 0, 0); } var key = addInstance(c, unit, ni || INIT[id]); moveLast(c, key); S.open['fx_' + key] = 1; changed(); return;
   }
   /* 無効にしているエフェクトを付け直したら、有効に戻す */
