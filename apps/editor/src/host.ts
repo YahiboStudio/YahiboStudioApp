@@ -178,7 +178,7 @@ export interface Host {
   /** 3D の書き出し：映像のコマを受け取り、描いたコマを渡す（three.rs） */
   three: {
     begin(req: Record<string, unknown>): Promise<void>;
-    layer(n: number, clip: string, from: number, to: number): Promise<void>;
+    layer(n: number, clip: string, from: number, to: number, size?: [number, number]): Promise<void>;
     read(n: number): Promise<Uint8Array>;
     out(n: number): Promise<void>;
     write(n: number, frame: Uint8Array): Promise<void>;
@@ -477,7 +477,7 @@ const host: Host = {
   },
   three: {
     begin: (req) => invoke('three_begin', { req }),
-    layer: (n, clip, from, to) => invoke('three_layer', { n, clip, from, to }),
+    layer: (n, clip, from, to, size) => invoke('three_layer', { n, clip, from, to, size }),
     read: async (n) => new Uint8Array(await invoke<ArrayBuffer>('three_read', { n })),
     out: (n) => invoke('three_out', { n }),
     write: (n, frame) => invoke('three_write', frame, { headers: { 'x-n': String(n) } }),

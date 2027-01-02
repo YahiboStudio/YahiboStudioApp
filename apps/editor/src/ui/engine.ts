@@ -168,7 +168,7 @@ export function transAt(t){var L=vTracks();for(var i=0;i<L.length;i++){if(L[i].h
 /* 背景を透過して描く（フレームを透過 PNG で書き出すとき） */
 export var NOBG=false;
 export function setNoBg(v){NOBG=!!v;}
-export function drawFrame(cx,W,H,t,skip){nestPrep(t,W,H);if(NOBG)cx.clearRect(0,0,W,H);else{cx.fillStyle='#000';cx.fillRect(0,0,W,H);}
+export function drawFrame(cx,W,H,t,skip){if(!E.feed)nestPrep(t,W,H);if(NOBG)cx.clearRect(0,0,W,H);else{cx.fillStyle='#000';cx.fillRect(0,0,W,H);}
   var L=vTracks(),to=transAt(t);
   /* トランジションのオブジェクトの間は、それより下のトラック全体を、始まりの映像（A）から終わりの映像（B）へ切り替える */
   if(to){var s=to.c.start,e=cEnd(to.c),below=L.slice(to.ti+1),la=layer('ta',W,H),lb=layer('tb',W,H);
@@ -273,14 +273,16 @@ export function adjust(cx,W,H,c,t){if(c&&E.noFx===c.id)return;var p=colorOf(c||{
     var cz=process(cx.canvas,W,H,W,H,p,fx,H);if(!cz)return;cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalAlpha=1;cx.globalCompositeOperation='copy';cx.drawImage(cz,0,0,W,H);cx.restore();}catch(e){}}
 /* t：タイムラインの時刻（キーフレームの値に使う）。E.noFx：エフェクトページの「適用前」で、そのクリップの色補正・エフェクトを外して見せる */
 export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(!GEOM.on&&E.noFx!==c.id&&hasMotionFx(c))return drawLayers(drawClip,cx,W,H,c,t);c=fxEval(c,t);var m=M(c.m),src=null,w=0,hh=0;if(!m||m.glb||m.mot||m.k!=='映像'&&m.k!=='画像')return;
-  if(m.seq){if(m.gone)return;src=nestSrc(c,t,W,H);w=src.width;hh=src.height;}
+  /* 書き出し（bakeFrame.ts）：FFmpeg で取り出したコマを使う */
+  if(E.feed&&m.k==='映像'){src=E.feed.v[c.id];if(!src)return;w=src.width;hh=src.height;}
+  else if(m.seq){if(m.gone)return;src=nestSrc(c,t,W,H);w=src.width;hh=src.height;}
   else if((m.url||m.psd)&&!m.loading){if(m.k==='画像'&&m.psd){src=tachieFor(m,c,t);if(src){w=src.width;hh=src.height;}}else if(m.k==='画像'){src=imgFor(m);if(src.complete){w=src.naturalWidth;hh=src.naturalHeight;}}else{src=E.els[c.id]||elFor(c,m,false);if(src.readyState>=2){w=src.videoWidth;hh=src.videoHeight;}if(E.playing){var st=E.stats,lt=c.in+(S.t.edit-c.start);st.vframes++;if(!w){st.blank++;if(st.at.length<40)st.at.push('blank@'+S.t.edit.toFixed(2));}else if(src.paused||src.seeking)st.stale++;else if(Math.abs(src.currentTime-lt)>0.15){st.late++;if(st.at.length<40)st.at.push('late@'+S.t.edit.toFixed(2)+'('+(src.currentTime-lt).toFixed(2)+')');}}}}
   var sc=Math.max(0,valueAt(c,'scale',t))/100;cx.save();cx.globalAlpha=Math.max(0,Math.min(1,valueAt(c,'op',t)/100))*fadeOp(c,t-c.start,cLen(c));
   cx.translate(W/2+valueAt(c,'x',t)/100*W,H/2+valueAt(c,'y',t)/100*H);cx.rotate(valueAt(c,'rot',t)*Math.PI/180);
   /* 映像の絵がまだ出ないとき（位置合わせ中・読み込み中）は、そのクリップで最後に描けた絵、なければサムネイルを出す */
   if(!w&&(m.k==='映像'||m.k==='画像')&&(m.url?!m.loading:!!m.thumb)){var fb=E.last[c.id];if(!fb&&m.thumb){var ti=thumbFor(m);if(ti.complete&&ti.naturalWidth)fb=ti;}
     if(fb){E.idle.fb++;if(fb===E.thumbs[m.id])E.idle.thumb=(E.idle.thumb||0)+1;src=fb;w=fb.width||fb.naturalWidth;hh=fb.height||fb.naturalHeight;}}
-  else if(w&&m.k==='映像'&&!m.seq&&!E.playing)keepFrame(c.id,src,w,hh);
+  else if(w&&m.k==='映像'&&!m.seq&&!E.playing&&!E.feed)keepFrame(c.id,src,w,hh);
   if(!E.playing&&m.k==='映像'&&m.url)E.idle.frames++;
   /* 手ぶれ補正：エフェクトの前に絵を動かす（書き出しと同じ） */
   if(w&&c.stab&&m.k==='映像'&&!m.seq&&E.noFx!==c.id){var sv=stabSrc(c,src,w,hh,W);if(sv!==src){src=sv;w=sv.width;hh=sv.height;}}
@@ -298,7 +300,7 @@ export function drawClip(cx,W,H,c,t){if(t==null)t=S.t.edit;if(!GEOM.on&&E.noFx!=
         zf=Math.ceil(zf*4)/4;if(DRAFT.on&&DRAFT.slow)zf=Math.min(zf,1);
         /* 同じエフェクト・同じ絵（画像、または同じ時刻の映像のフレーム）なら、前に作った結果を使う。
            位置・拡大率・回転・不透明度（キーフレーム）はエフェクトのあとに掛けるので、動かしても作り直さない */
-        var vid=m.k==='映像',sk0=vid?(src.currentTime!=null?'v'+src.currentTime:'f'+(src._t!=null?src._t:src.width)):'i',mv=!GEOM.on&&fxMoves(c,ord),pf=ord.some(function(u){return PIX_PAD[baseOf(u)];})&&floats(c)?1:0,useC=!((vid||mv)&&E.playing);
+        var vid=m.k==='映像',sk0=vid?(src.currentTime!=null?'v'+src.currentTime:'f'+(src._t!=null?src._t:src.width)):'i',mv=!GEOM.on&&fxMoves(c,ord),pf=ord.some(function(u){return PIX_PAD[baseOf(u)];})&&floats(c)?1:0,useC=!((vid||mv)&&(E.playing||E.feed));
         var ck=useC?(GEOM.on?'g':'c')+'|'+fxKey(c)+'|'+m.id+'|'+(m.url||'')+'|'+sk0+'|'+Math.round(fw*zf)+'x'+Math.round(fh*zf)+'|'+(H*zf).toFixed(1)+'|'+pf+(mv?'|'+(t-c.start).toFixed(3):''):null,hit=ck&&ucGet(ck);
         if(hit){src=hit;UBUF_M=hit.m;}else{src=runUnits(src,fw*zf,fh*zf,c,ord,cp,H*zf,false,t-c.start);UBUF_M=UBUF.m||0;if(ck)src=ucPut(ck,src,UBUF_M);}
         /* シャドーがあると、絵のまわりに余白（m）が付く。真ん中は変わらない */
@@ -332,7 +334,7 @@ export function drawTitleClip(cx,W,H,c,t){if(!GEOM.on&&E.noFx!==c.id&&hasMotionF
   f=Math.ceil(f*4)/4;if(DRAFT.on&&DRAFT.slow)f=Math.min(f,1);var TW=Math.round(W*f),TH=Math.round(H*f);
   /* 同じテロップ・同じエフェクト・同じ大きさなら、前に作った結果を使う（動き・拡大率・回転のキーフレームでは作り直さない）。
      登場・退場のアニメーションの途中や、流れるクレジットは毎回作る */
-  var mvT=!GEOM.on&&fxMoves(c,ord),ckT=!ti.anim&&ti.st!=='credit'&&!((mvT||ti.trace||fxnOn(c,'zct'))&&E.playing)?(GEOM.on?'tg|':'t|')+(on?'':'off|')+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0)+(mvT?'|'+(T0-c.start).toFixed(3):''):null,hitT=ckT&&ucGet(ckT);
+  var mvT=!GEOM.on&&fxMoves(c,ord),ckT=!ti.anim&&ti.st!=='credit'&&!((mvT||ti.trace||fxnOn(c,'zct'))&&(E.playing||E.feed))?(GEOM.on?'tg|':'t|')+(on?'':'off|')+fxKey(c)+'|'+TW+'x'+TH+'|'+(NOPH?1:0)+(mvT?'|'+(T0-c.start).toFixed(3):''):null,hitT=ckT&&ucGet(ckT);
   if(hitT){cx.imageSmoothingQuality='high';cx.drawImage(hitT,0,0,W,H);cx.restore();return;}
   var tb=drawTitleClip.tb||(drawTitleClip.tb=document.createElement('canvas'));if(tb.width!==TW||tb.height!==TH){tb.width=TW;tb.height=TH;}
   var tx=tb.getContext('2d');tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,TW,TH);tx.scale(TW/W,TH/H);drawTitle(tx,W,H,ti,t);tx.setTransform(1,0,0,1,0,0);
@@ -576,7 +578,7 @@ export function progStop(){E.playing=false;naStop();cancelAnimationFrame(E.raf);
 
 /* 読み込んだときの準備。元のファイルの順番を守るため、main.ts が順に呼ぶ */
 export function init(){
-E={noFx:null,prevTr:null,ctx:null,master:null,mon:null,els:{},imgs:{},last:{},thumbs:{},idle:{frames:0,ph:0,fb:0},playing:false,raf:0,base:0,t0:0,stats:{frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]}};
+E={feed:null,noFx:null,prevTr:null,ctx:null,master:null,mon:null,els:{},imgs:{},last:{},thumbs:{},idle:{frames:0,ph:0,fb:0},playing:false,raf:0,base:0,t0:0,stats:{frames:0,vframes:0,blank:0,stale:0,late:0,maxGap:0,slow:0,last:0,at:[]}};
 PLAYERR={};
 /* デスクトップ版：止まっている間も、編集した音声のクリップを音声エンジンに渡しておく（素材の読み込みを先に済ませる） */
 setInterval(function(){if(!E.playing)naSync();},1500);

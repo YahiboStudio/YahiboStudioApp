@@ -56,16 +56,23 @@ pub async fn three_layer(
     clip: String,
     from: u64,
     to: u64,
+    size: Option<(u32, u32)>,
 ) -> Result<(), String> {
     let j = job(&app)?;
     let r = blocking(move || {
-        let steps = layer_args(&j.project, &j.titles, &j.settings, &clip, from, to);
+        // size：取り出す大きさ（なければ書き出しの画面の大きさ）
+        let mut st = j.settings.clone();
+        if let Some((w, h)) = size {
+            st.width = w.clamp(16, 7680) / 2 * 2;
+            st.height = h.clamp(16, 7680) / 2 * 2;
+        }
+        let steps = layer_args(&j.project, &j.titles, &st, &clip, from, to);
         Ok(Reader::open(
             &tools::tool_path("ffmpeg"),
             &j.work,
             steps,
-            j.settings.width,
-            j.settings.height,
+            st.width,
+            st.height,
         ))
     })
     .await?;

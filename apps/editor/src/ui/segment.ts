@@ -96,6 +96,13 @@ export function maskPreload(from, to) {
   });
   return L.length ? Promise.all(L) : null;
 }
+/** 書き出し（bakeFrame.ts）：時刻 lt のマスクが読めるまで待つ */
+export async function maskWait(sg, lt) {
+  if (!sg || !sg.f || !sg.n || !sg.w) return;
+  var i = Math.max(0, Math.min(sg.n - 1, Math.round((lt - (+sg.t0 || 0)) * (+sg.fps || 30)))), k = Math.floor(i / CH);
+  for (var n = 0; n < 400; n++) { if (chunk(sg, k)) return; await new Promise(function (r) { setTimeout(r, 25); }); }
+  throw new Error('切り抜きのマスクを読めませんでした');
+}
 export function maskUnpin() { PIN.clear(); }
 /** クリップのその時刻のマスク（白で、透明度が人物らしさ）。まだ読めていなければ null */
 export function segMask(sg, lt, inv) {

@@ -126,6 +126,7 @@ function tuneDraw(open) {
     if (on('bframes') && t.profile !== 'baseline') o += row('B フレーム', pick('bframes', [['', '自動'], [0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4']], t.bframes), '0 にすると、対応していない機器でも再生しやすくなります');
     if (on('prores')) o += row('ProRes の種類', pick('prores', [['proxy', '422 Proxy（軽い）'], ['lt', '422 LT'], ['', '422'], ['hq', '422 HQ（高画質）']], t.prores));
     if (on('mjpeg')) o += row('画質', pick('mjpeg', [['low', '軽い'], ['', '標準'], ['high', '高画質']], t.mjpeg));
+    if (on('exact')) o += row('描画方法', pick('exact', [['', '自動（速い）'], ['1', 'プレビューと同じ']], t.exact ? '1' : ''), '「プレビューと同じ」は、すべてのコマをプレビューと同じ方法で描きます。見た目が一致しますが、時間がかかります');
     if (on('tag')) o += row('色の情報', chk('tag', t.tag, 'BT.709を書き出し'), '再生ソフトによって色が変わって見えるときに使います');
   } else {
     if (c === 'pcm' || c === 'prores') o += on('bits24') ? row('ビット数', pick('bits24', [['', '16 bit'], ['1', '24 bit']], t.bits24 ? '1' : '')) : '';
@@ -149,7 +150,7 @@ function setTune(k, el) {
   else if (k === 'au') { if (ok) x.au = Math.round(lim(64, 512)) + ' kbps'; }
   else if (k === 'fast') { if (el.checked) delete t.noFast; else t.noFast = true; }
   else if (k === 'tag') { if (el.checked) t.tag = true; else delete t.tag; }
-  else if (k === 'bits24' || k === 'mono') { if (v) t[k] = true; else delete t[k]; }
+  else if (k === 'bits24' || k === 'mono' || k === 'exact') { if (v) t[k] = true; else delete t[k]; }
   else if (v === '') delete t[k];
   else if (k === 'maxRate') t[k] = lim(0.5, 400) * 1e6;
   else if (k === 'gop') { t[k] = lim(0.1, 20); if (t[k] === 2) delete t[k]; }

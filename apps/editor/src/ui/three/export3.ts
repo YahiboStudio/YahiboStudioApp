@@ -24,13 +24,15 @@ export function uses3() { return P.clips.some(is3d); }
  *   { a, b（フレーム）, tr 置くトラック, list（下から上へ）, own（合成モード・トラックマットを引き継ぐクリップ）,
  *     side トランジションのオブジェクトの a・b と、その範囲 s・e（秒）, pair つなぎ目のトランジション }
  */
-export function plan3(from, to, fps) {
+export function plan3(from, to, fps, skip) {
   var f = function (s) { return Math.round(s * fps); }, a = f(from), b = f(to), cut = {}, out = [], open = {}, HD = hidden3(P.clips);
   var vis = {}; P.tracks.forEach(function (x) { if (x.kind === 'v' && !x.hide) vis[x.id] = 1; });
   var add = function (s) { var n = f(s); if (n > a && n < b) cut[n] = 1; };
+  (skip || []).forEach(function (r) { [r.a, r.b].forEach(function (n) { if (n > a && n < b) cut[n] = 1; }); });
   cut[a] = cut[b] = 1; P.clips.forEach(function (c) { if (!vis[c.tr]) return; add(c.start); add(cEnd(c)); if (c.xin) { var q = pairAt(c.start, c.tr); if (q) { add(q.w0); add(q.w1); } } });
   var k = Object.keys(cut).map(Number).sort(function (x, y) { return x - y; });
   for (var i = 0; i + 1 < k.length; i++) {
+    if (skip && skip.some(function (r) { return k[i] >= r.a && k[i] < r.b; })) { open = {}; continue; }
     var A = k[i], B = k[i + 1], mid = (A + B) / 2 / fps, now = {}, obj = transAt(mid), MT = mattesAt(mid), L = obj ? obj.L : P.tracks.filter(function (x) { return x.kind === 'v'; });
     var put = function (o) {
       o.skin = []; o.list.forEach(function (c) { skinIds(c).forEach(function (id) { if (o.skin.indexOf(id) < 0 && skinAt(id, mid)) o.skin.push(id); }); });
@@ -68,8 +70,8 @@ function spanOf(s, fps) {
 }
 /** io：{ layer(n, clip, a, b), read(n) → Uint8Array, out(n), write(n, bytes), done(n) → 場所 }。
     draw(cx, W, H, clip, t)：テロップ・画像の絵。each(進み具合 0〜1) が false を返したら中止 */
-function* bake(req, fps, io, draw, each) {
-  var S = plan3(req.from, req.to, fps), W = req.width, H = req.height, proj = req.project, mixC = {}, sheetOf = function (k) { var v = mixC[k] || (mixC[k] = document.createElement('canvas')); v.width = W; v.height = H; var x = v.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); return v; }; if (!S.length) return req;
+function* bake(req, fps, io, draw, each, skip) {
+  var S = plan3(req.from, req.to, fps, skip), W = req.width, H = req.height, proj = req.project, mixC = {}, sheetOf = function (k) { var v = mixC[k] || (mixC[k] = document.createElement('canvas')); v.width = W; v.height = H; var x = v.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); return v; }; if (!S.length) return req;
   var L = yield threeReady(), total = S.reduce(function (n, s) { return n + s.b - s.a; }, 0), done = 0, rn = 0, made = [];
   for (var si = 0; si < S.length; si++) {
     var s = S[si], lay = []; free3('x');
@@ -119,8 +121,10 @@ function* bake(req, fps, io, draw, each) {
   return req;
 }
 /** run：P を使う処理を包む（ネストしたシーケンスを書き出すとき）。await の間は、P を元に戻しておく */
-export async function bake3(req, fps, io, draw, each, run) {
-  var go = run || function (f) { return f(); }, g = go(function () { return bake(req, fps, io, draw, each); }), v, bad = false;
+export function bake3(req, fps, io, draw, each, run, skip) { return drive(function () { return bake(req, fps, io, draw, each, skip); }, run); }
+/** make() が作る、途中で待つ処理（yield で Promise を渡す）を最後まで進める */
+export async function drive(make, run) {
+  var go = run || function (f) { return f(); }, g = go(make), v, bad = false;
   for (;;) {
     var r = go(function () { return bad ? g.throw(v) : g.next(v); }); if (r.done) return r.value;
     bad = false; try { v = await r.value; } catch (e) { v = e; bad = true; }

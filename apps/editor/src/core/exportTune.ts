@@ -16,6 +16,7 @@ export interface Tune {
   mono?: boolean; bits24?: boolean;
   /** 音声のサンプリング周波数（なしでプロジェクト設定） */ rateHz?: number;
   /** 情報をファイルの先頭に置かない */ noFast?: boolean;
+  /** すべてのコマを、プレビューと同じ描き方で作る（画面だけの項目。Rust には渡さない） */ exact?: boolean;
 }
 export const LEVELS: [string, number, number][] = [['3.1', 3600, 108000], ['4.0', 8192, 245760], ['4.1', 8192, 245760], ['4.2', 8704, 522240], ['5.0', 22080, 589824], ['5.1', 36864, 983040], ['5.2', 36864, 2073600]];
 /** その大きさ・フレームレートを入れられるレベル */
@@ -43,11 +44,11 @@ export const ENC_NAMES: Record<string, string> = { hevc_nvenc: 'NVIDIA（NVENC�
 /** その形式・エンコーダーで効く項目。enc は実際に使うもの（自動なら、先に試すもの） */
 export function tuneKeys(codec: string, enc: string, ext: string): Key[] {
   const fast: Key[] = ext === 'mp4' || ext === 'mov' ? ['noFast'] : [], snd: Key[] = ext === 'webm' ? ['mono'] : ['mono', 'rateHz'];
-  if (codec === 'h264') return ['encoder', ...(HW[enc] || []), 'gop', 'tag', ...snd, ...fast];
-  if (codec === 'hevc' || codec === 'av1') return ['encoder', ...(HW[enc] || []), 'gop', 'tag', ...snd, ...fast];
-  if (codec === 'vp9') return ['speed', 'rate', 'maxRate', 'gop', 'tag', ...snd];
-  if (codec === 'prores') return ['prores', 'tag', 'bits24', ...snd, ...fast];
-  if (codec === 'mjpeg') return ['mjpeg', ...snd];
+  if (codec === 'h264') return ['encoder', ...(HW[enc] || []), 'gop', 'tag', 'exact', ...snd, ...fast];
+  if (codec === 'hevc' || codec === 'av1') return ['encoder', ...(HW[enc] || []), 'gop', 'tag', 'exact', ...snd, ...fast];
+  if (codec === 'vp9') return ['speed', 'rate', 'maxRate', 'gop', 'tag', 'exact', ...snd];
+  if (codec === 'prores') return ['prores', 'tag', 'exact', 'bits24', ...snd, ...fast];
+  if (codec === 'mjpeg') return ['mjpeg', 'exact', ...snd];
   if (codec === 'pcm') return ['bits24', ...snd];
   return codec === 'aac' || codec === 'mp3' ? snd : [];
 }
@@ -60,7 +61,7 @@ export function cleanTune(o: unknown): Tune {
     encoder: one(t.encoder, Object.keys(ENC_NAMES)), speed: one(t.speed, ['fast', 'good', 'best'] as const), rate: one(t.rate, ['vbr', 'cbr', 'quality'] as const),
     quality: nr(t.quality, 1, 100), maxRate: nr(t.maxRate, 1e5, 4e8), profile: one(t.profile, ['baseline', 'main', 'high'] as const), level: one(t.level, LEVELS.map((l) => l[0])),
     gop: nr(t.gop, 0.1, 20, 1), bframes: nr(t.bframes, 0, 4), prores: one(t.prores, ['proxy', 'lt', 'hq'] as const), mjpeg: one(t.mjpeg, ['high', 'low'] as const),
-    tag: t.tag === true || undefined, mono: t.mono === true || undefined, bits24: t.bits24 === true || undefined, rateHz: one(t.rateHz, [44100, 48000]), noFast: t.noFast === true || undefined,
+    tag: t.tag === true || undefined, mono: t.mono === true || undefined, bits24: t.bits24 === true || undefined, rateHz: one(t.rateHz, [44100, 48000]), noFast: t.noFast === true || undefined, exact: t.exact === true || undefined,
   };
   (Object.keys(r) as Key[]).forEach((k) => { if (r[k] === undefined) delete r[k]; });
   return r;

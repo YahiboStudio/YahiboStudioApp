@@ -272,7 +272,7 @@ export function mediaAlpha(c) {
   var key = m.id + '|' + m.url; if (AL[key] != null) return AL[key];
   var src = null;
   if (m.k === '画像') { var im = imgFor(m); if (im.complete && im.naturalWidth) src = im; }
-  else if (m.k === '映像') { if (/\.(mp4|m4v|mpe?g|ts|m2ts|wmv|flv|3gp)$/i.test(m.n || m.file || '')) return AL[key] = false; var v = E.els[c.id]; if (v && v.readyState >= 2 && v.videoWidth) src = v; else if (E.last[c.id]) src = E.last[c.id]; }
+  else if (m.k === '映像') { if (/\.(mp4|m4v|mpe?g|ts|m2ts|wmv|flv|3gp)$/i.test(m.n || m.file || '')) return AL[key] = false; var v = E.els[c.id]; if (E.feed && E.feed.v[c.id]) src = E.feed.v[c.id]; else if (v && v.readyState >= 2 && v.videoWidth) src = v; else if (E.last[c.id]) src = E.last[c.id]; }
   if (!src) return false;
   try { var cv = document.createElement('canvas'); cv.width = cv.height = 128; var x = cv.getContext('2d'); x.drawImage(src, 0, 0, 128, 128); var d = x.getImageData(0, 0, 128, 128).data, n = 0; for (var i = 3; i < d.length; i += 4) if (d[i] < 250) n++; return AL[key] = n > 0; } catch (e) { return AL[key] = false; }
 }
